@@ -78,3 +78,17 @@ Every AI must append a work-log entry before ending. The entry must state:
 - parse_hours behavior ported with tests.
 - Repair auth permission groups and endpoint permission map recorded in internal/auth/permissions.go.
 - Full auth session/password compatibility is NOT yet complete; do not mark auth migrated.
+
+
+## 2026-10-06 authentication checkpoint
+- Re-inspected Repair/auth.py and the authentication/tenant/session section of app.py.
+- Added Werkzeug PBKDF2-SHA256/scrypt verification foundation at internal/auth/password.go.
+- Added AUTH_MIGRATION_SPEC.md and AUTH_WORK_LOG.md.
+- Added golang.org/x/crypto dependency to go.mod.
+- Confirmed route decorators include both permission-based and legacy role-based authorization; these must not be collapsed into a single rule.
+- Attempted signed-session implementation was blocked by repository tool safety and is therefore NOT present.
+- Route inventory artifact write was also blocked; route inventory must be recreated before route implementation.
+- Tests were not executed in this session; no passing-test claim is made.
+- Repair remains read-only.
+- Latest destination commits: 3f6cc870b4626b015a721f6fc98f5681e1c68fc8 and 1aa5593f6459974a781117c9c8bb97475d768b89.
+- Next exact step: map auth database schema and implement/test session + CSRF + login semantics, then build the route inventory.
