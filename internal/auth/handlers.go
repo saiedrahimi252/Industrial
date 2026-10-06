@@ -13,6 +13,7 @@ type HTTPHandler struct {
 	Service  Service
 	Audit    AuditRepository
 	Throttle *LoginLimiter
+	UserLimit *int
 }
 
 type LoginLimiter struct {
