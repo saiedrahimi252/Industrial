@@ -263,3 +263,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Added transactional admin/reviewer request deletion to the Go Repair handler, including child rows, request row, event and audit records.
 - Wired `POST /requests/{id}/delete` in the server composition.
 - No automated build/test run was available from the repository connector after these commits; CI status is therefore not claimed.
+
+
+## 2026-10-06 — Request parity hardening
+- Current Repair request delete is admin-only; Go was aligned.
+- Request edit now validates contractor and material references against master tables.
+- Canonical SafeNextURL is used.
+- Request complete route is now wired and opens pending requests as in-progress.
+- Latest changes are not build/test verified.
+- Production remains frozen; Repair remains read-only.
