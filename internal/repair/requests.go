@@ -27,7 +27,39 @@ func nextRequestIDTx(tx *sql.Tx) (int64,error){var n sql.NullInt64; if e:=tx.Que
 func validStatus(v string) bool {for _,x:=range operationalStatuses{if x.Key==v{return true}};return false}
 func norm(s string) string {r:=strings.NewReplacer("ي","ی","ى","ی","ك","ک","ة","ه","ۀ","ه","ؤ","و","إ","ا","أ","ا","‌"," ");return strings.ToLower(strings.TrimSpace(r.Replace(s)))}
 var tokenRE=regexp.MustCompile("[\p{L}\p{N}_]+")
-func similarity(a,b string) float64 {a=norm(a);b=norm(b);if a==""||b==""{return 0};if a==b{return 1};ta:=map[string]bool{};tb:=map[string]bool{};for _,x:=range tokenRE.FindAllString(a,-1){ta[x]=true};for _,x:=range tokenRE.FindAllString(b,-1){tb[x]=true};overlap:=0;for x:=range ta{if tb[x]{overlap++}};den:=len(ta);if len(tb)<den{den=len(tb)};var ov float64;if den>0{ov=float64(overlap)/float64(den)};return ov}
+func editSimilarity(a, b string) float64 {
+	ar, br := []rune(a), []rune(b)
+	if len(ar) == 0 && len(br) == 0 { return 1 }
+	if len(ar) == 0 || len(br) == 0 { return 0 }
+	prev := make([]int, len(br)+1)
+	for j := range prev { prev[j] = j }
+	for i, ra := range ar {
+		cur := make([]int, len(br)+1); cur[0] = i+1
+		for j, rb := range br {
+			cost := 0; if ra != rb { cost = 1 }
+			cur[j+1] = min3(cur[j]+1, prev[j+1]+1, prev[j]+cost)
+		}
+		prev = cur
+	}
+	dist := prev[len(br)]
+	return float64(len(ar)+len(br)-dist) / float64(len(ar)+len(br))
+}
+func min3(a,b,c int) int { if a < b { if a < c { return a }; return c }; if b < c { return b }; return c }
+func similarity(a,b string) float64 {
+	a=norm(a); b=norm(b)
+	if a=="" || b=="" { return 0 }
+	if a==b { return 1 }
+	ratio := editSimilarity(a,b)
+	ta:=map[string]bool{}; tb:=map[string]bool{}
+	for _,x:=range tokenRE.FindAllString(a,-1){ta[x]=true}
+	for _,x:=range tokenRE.FindAllString(b,-1){tb[x]=true}
+	overlap:=0
+	for x:=range ta{if tb[x]{overlap++}}
+	den:=len(ta); if len(tb)<den {den=len(tb)}
+	ov:=0.0; if den>0 {ov=float64(overlap)/float64(den)}
+	if ov > ratio { return ov }
+	return ratio
+}
 func duplicateRecent(d *sql.DB, cod, desc, date string) bool { date= strings.TrimSpace(date); t,ok:=jalali.ParseJalaliDate(date);if !ok{return false}; from:=t.AddDate(0,0,-90); fy,fm,fd:=jalali.GregorianToJalali(from.Year(),int(from.Month()),from.Day()); fromS:=jalali.Format(fy,fm,fd); rows,e:=d.Query("SELECT sharhenaghs FROM data WHERE codedastgah=? AND tarikhdarkhast>=? AND tarikhdarkhast<=?",cod,fromS,date);if e!=nil{return false};defer rows.Close();if len(norm(desc))<5{return false};for rows.Next(){var other sql.NullString;if rows.Scan(&other)!=nil{continue};if len(norm(other.String))>=5&&similarity(desc,other.String)>=0.72{return true}};return false}
 func enforcedDateTime(s *auth.Session,date,tm string)(string,string){if s.Role=="admin"{return strings.TrimSpace(date),strings.TrimSpace(tm)};return jalali.TodayString(),jalali.NowTimeString()}
 
@@ -82,10 +114,9 @@ func(h RequestHandler)DeviceHistory(w http.ResponseWriter,r *http.Request){d,s,e
 
 func(h RequestHandler)Search(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_search"){http.Error(w,"forbidden",403);return};q:=strings.TrimSpace(r.URL.Query().Get("q"));rows,e:=d.QueryContext(r.Context(),"SELECT TOP 100 id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,status FROM data WHERE CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR codedastgah LIKE ? OR namdastgah LIKE ? OR sharhenaghs LIKE ? ORDER BY id DESC","%"+q+"%","%"+q+"%","%"+q+"%","%"+q+"%");if e!=nil{http.Error(w,"search failed",500);return};defer rows.Close();type R struct{ID,Number int64;Code,Name,Date,Desc,Status string};rs:=[]R{};for rows.Next(){var x R;if rows.Scan(&x.ID,&x.Number,&x.Code,&x.Name,&x.Date,&x.Desc,&x.Status)==nil{rs=append(rs,x)}};web.Render(w,"request_search.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":rs,"Query":q})}
 
-func safeNext(v, fallback string) string {v=strings.TrimSpace(v);if v==""||!strings.HasPrefix(v,"/")||strings.HasPrefix(v,"//"){return fallback};return v}
 func(h RequestHandler)Delete(w http.ResponseWriter,r *http.Request){
 	d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close()
-	if !allowed(s,"repair.request_review"){http.Error(w,"forbidden",403);return}
+	if s.Role!="admin"{http.Error(w,"forbidden",403);return}
 	idStr:=strings.TrimPrefix(r.URL.Path,"/requests/");idStr=strings.TrimSuffix(idStr,"/delete");id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.Error(w,"invalid request id",400);return}
 	tx,e:=d.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"delete failed",500);return};defer tx.Rollback()
 	var number sql.NullInt64;var code sql.NullString
@@ -97,7 +128,7 @@ func(h RequestHandler)Delete(w http.ResponseWriter,r *http.Request){
 	if _,e=tx.ExecContext(r.Context(),"DELETE FROM mvademasrafi WHERE shomare_darkhast=?",id);e!=nil{http.Error(w,"delete failed",500);return}
 	if _,e=tx.ExecContext(r.Context(),"DELETE FROM data WHERE id=?",id);e!=nil{http.Error(w,"delete failed",500);return}
 	if e=tx.Commit();e!=nil{http.Error(w,"delete failed",500);return}
-	http.Redirect(w,r,safeNext(r.FormValue("next"),"/requests"),http.StatusSeeOther)
+	http.Redirect(w,r,auth.SafeNextURL(r.FormValue("next"),"/requests"),http.StatusSeeOther)
 }
 
 func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
@@ -110,21 +141,45 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   if cod==""||name==""||desc==""{http.Error(w,"کد، نام دستگاه و شرح خرابی الزامی است.",400);return}
   var dn string;if e=d.QueryRowContext(r.Context(),"SELECT name FROM dastgahjadid WHERE cod=?",cod).Scan(&dn);e!=nil||strings.TrimSpace(dn)!=name{http.Error(w,"کد یا نام دستگاه معتبر نیست.",400);return}
   status:=strings.TrimSpace(r.FormValue("device_operational_status"));if !validStatus(status){http.Error(w,"وضعیت فعلی دستگاه نامعتبر است.",400);return}
+  action:=r.FormValue("action")
+  if action!="complete" && action!="save_progress" { action="complete" }
+  var currentStatus string
+  if e=d.QueryRowContext(r.Context(),"SELECT status FROM data WHERE id=?",id).Scan(&currentStatus);e!=nil{http.NotFound(w,r);return}
+  if action=="save_progress" && currentStatus!="in_progress" { http.Error(w,"ذخیره ادامه تعمیر فقط برای درخواست‌های در حال بررسی قابل استفاده است.",400);return }
+  cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
+  if len(cods)!=len(names)||len(cods)!=len(dates)||len(cods)!=len(hours){http.Error(w,"ساختار اطلاعات مجری‌ها نامعتبر است.",400);return}
+  for i:=range cods {
+    cod:=strings.TrimSpace(cods[i]); name:=strings.TrimSpace(names[i]); datev:=strings.TrimSpace(dates[i]); hr:=strings.TrimSpace(hours[i])
+    if cod==""&&name=="" {continue}
+    if cod==""||name==""||datev==""||hr=="" {http.Error(w,"اطلاعات مجری ناقص است.",400);return}
+    var expected string
+    if e=d.QueryRowContext(r.Context(),"SELECT name FROM mojryjadid WHERE cod=?",cod).Scan(&expected);e!=nil||strings.TrimSpace(expected)!=name {http.Error(w,"کد یا نام مجری معتبر نیست؛ اطلاعات درخواست ثبت نشد.",400);return}
+  }
+  mc,mn,mq,mv:=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
+  if len(mc)!=len(mn)||len(mc)!=len(mq)||len(mc)!=len(mv){http.Error(w,"ساختار اطلاعات مواد نامعتبر است.",400);return}
+  for i:=range mc {
+    cod:=strings.TrimSpace(mc[i]); name:=strings.TrimSpace(mn[i]); qty:=strings.TrimSpace(mq[i])
+    if cod==""&&name=="" {continue}
+    if cod==""||name==""||qty=="" {http.Error(w,"اطلاعات ماده مصرفی ناقص است.",400);return}
+    if _,e=strconv.ParseFloat(qty,64);e!=nil{http.Error(w,"تعداد ماده مصرفی نامعتبر است.",400);return}
+    var expected string
+    if e=d.QueryRowContext(r.Context(),"SELECT name FROM kalajadid WHERE cod=?",cod).Scan(&expected);e!=nil||strings.TrimSpace(expected)!=name {http.Error(w,"کد یا نام کالا معتبر نیست؛ اطلاعات درخواست ثبت نشد.",400);return}
+  }
   tx,e:=d.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"ویرایش انجام نشد.",500);return};defer tx.Rollback()
   var number int64;if e=tx.QueryRowContext(r.Context(),"SELECT shomare_darkhast FROM data WHERE id=?",id).Scan(&number);e!=nil{http.NotFound(w,r);return}
-  vals:=make([]int,11);keys:=[]string{"etefaghi","pishgirane","asasy","tekrary","sayer","barghi","mekanik","abzarsazi","taminghate","kontrol","tasisat"};for i,k:=range keys{if r.FormValue("wt_"+k)!=""||r.FormValue("dep_"+k)!=""{vals[i]=1}}
-  if r.FormValue("dep_tolid")!="" { }
-  _,e=tx.ExecContext(r.Context(),`UPDATE data SET etefaghi=?,pishgirane=?,asasy=?,tekrary=?,sayer=?,barghi=?,mekanik=?,abzarsazi=?,taminghate=?,kontrol=?,tasisat=?,tolid=?,sayertakhir=?,namdastgah=?,codedastgah=?,sharhenaghs=?,device_operational_status=?,sharhekareanjamshode=?,tarikhstart=?,timestart=?,tarikhend=?,timeEnd=?,timetavaghofdastgah=?,tozihat=?,status=?,is_completed=? WHERE id=?`,vals[0],vals[1],vals[2],vals[3],vals[4],strings.TrimSpace(r.FormValue("dep_barghi"))!="",strings.TrimSpace(r.FormValue("dep_mekanik"))!="",strings.TrimSpace(r.FormValue("dep_abzarsazi"))!="",strings.TrimSpace(r.FormValue("dep_taminghate"))!="",strings.TrimSpace(r.FormValue("dep_kontrol"))!="",strings.TrimSpace(r.FormValue("dep_tasisat"))!="",strings.TrimSpace(r.FormValue("dep_tolid"))!="",strings.TrimSpace(r.FormValue("dep_sayertakhir"))!="",name,cod,desc,status,r.FormValue("sharhekareanjamshode"),r.FormValue("tarikhstart"),r.FormValue("timestart"),r.FormValue("tarikhend"),r.FormValue("timeEnd"),r.FormValue("timetavaghofdastgah"),r.FormValue("tozihat"),func()string{if r.FormValue("action")=="complete"{return "completed"};return "in_progress"}(),func()int{if r.FormValue("action")=="complete"{return 1};return 0}(),id)
+  workFlag:=func(k string) int { if r.FormValue("wt_"+k)!="" { return 1 }; return 0 }
+  depFlag:=func(k string) int { if r.FormValue("dep_"+k)!="" { return 1 }; return 0 }
+  _,e=tx.ExecContext(r.Context(),`UPDATE data SET etefaghi=?,pishgirane=?,asasy=?,tekrary=?,sayer=?,barghi=?,mekanik=?,abzarsazi=?,taminghate=?,kontrol=?,tasisat=?,tolid=?,sayertakhir=?,namdastgah=?,codedastgah=?,sharhenaghs=?,device_operational_status=?,sharhekareanjamshode=?,tarikhstart=?,timestart=?,tarikhend=?,timeEnd=?,timetavaghofdastgah=?,tozihat=?,status=?,is_completed=? WHERE id=?`,workFlag("etefaghi"),workFlag("pishgirane"),workFlag("asasy"),workFlag("tekrary"),workFlag("sayer"),depFlag("barghi"),depFlag("mekanik"),depFlag("abzarsazi"),depFlag("taminghate"),depFlag("kontrol"),depFlag("tasisat"),depFlag("tolid"),depFlag("sayertakhir"),name,cod,desc,status,r.FormValue("sharhekareanjamshode"),r.FormValue("tarikhstart"),r.FormValue("timestart"),r.FormValue("tarikhend"),r.FormValue("timeEnd"),r.FormValue("timetavaghofdastgah"),r.FormValue("tozihat"),func()string{if action=="save_progress"{return "in_progress"};return "completed"}(),func()int{if action=="save_progress"{return 0};return 1}(),id)
   if e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM mojry WHERE shomare_darkhast=?",number);e!=nil{http.Error(w,"حذف مجری‌های قبلی انجام نشد.",500);return}
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM mvademasrafi WHERE shomare_darkhast=?",number);e!=nil{http.Error(w,"حذف مواد قبلی انجام نشد.",500);return}
   cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
-  for i:=0;i<len(cods);i++{if strings.TrimSpace(cods[i])==""{continue};nm:="";if i<len(names){nm=strings.TrimSpace(names[i])};dt:="";if i<len(dates){dt=strings.TrimSpace(dates[i])};hr:="";if i<len(hours){hr=strings.TrimSpace(hours[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(?,?,?,?,?,?)",cods[i],nm,number,dt,hr,cod);e!=nil{http.Error(w,"ثبت مجری انجام نشد.",500);return}}
+  for i:=0;i<len(cods);i++{if strings.TrimSpace(cods[i])==""{continue};nm:="";if i<len(names){nm=strings.TrimSpace(names[i])};dt:="";if i<len(dates){dt=strings.TrimSpace(dates[i])};hr:="";if i<len(hours){hr=strings.TrimSpace(hours[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(?,?,?,?,?,?)",strings.TrimSpace(cods[i]),nm,number,dt,hr,cod);e!=nil{http.Error(w,"ثبت مجری انجام نشد.",500);return}}
   mc,mn,mq,mv:=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
-  for i:=0;i<len(mc);i++{if strings.TrimSpace(mc[i])==""{continue};nm,q,v:="", "", "";if i<len(mn){nm=strings.TrimSpace(mn[i])};if i<len(mq){q=strings.TrimSpace(mq[i])};if i<len(mv){v=strings.TrimSpace(mv[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(?,?,?,?,?,?,?)",mc[i],nm,q,v,number,cod,r.FormValue("tarikhend"));e!=nil{http.Error(w,"ثبت ماده مصرفی انجام نشد.",500);return}}
+  for i:=0;i<len(mc);i++{if strings.TrimSpace(mc[i])==""{continue};nm,q,v:="", "", "";if i<len(mn){nm=strings.TrimSpace(mn[i])};if i<len(mq){q=strings.TrimSpace(mq[i])};if i<len(mv){v=strings.TrimSpace(mv[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(?,?,?,?,?,?,?)",strings.TrimSpace(mc[i]),nm,q,v,number,cod,r.FormValue("tarikhend"));e!=nil{http.Error(w,"ثبت ماده مصرفی انجام نشد.",500);return}}
   if e=recordRequestEvent(tx,id,s,"edited",fmt.Sprintf("درخواست شماره %d ویرایش شد.",number));e!=nil{http.Error(w,"ثبت رویداد درخواست انجام نشد.",500);return}
   if e=auditRequest(tx,id,s,fmt.Sprintf("ویرایش درخواست شماره %d",number));e!=nil{http.Error(w,"ثبت audit درخواست انجام نشد.",500);return}
-  if r.FormValue("action")=="complete"{notifyReviewers(tx,id,number,cod,"تکمیل");}else{notifyReviewers(tx,id,number,cod,"در حال بررسی قرار گرفت");}
+  if action=="complete"{notifyReviewers(tx,id,number,cod,"تکمیل");}else{notifyReviewers(tx,id,number,cod,"در حال بررسی قرار گرفت");}
   if e=tx.Commit();e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
   http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
  }
