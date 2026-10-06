@@ -83,3 +83,10 @@ The production metric foundation is based only on the documented current metric 
 - UI/template parity and CSRF enforcement remain pending.
 - Tenant/company and master routes remain pending.
 - No tests executed.
+
+
+### 2026-10-06 security checkpoint
+- CSRF and security-header middleware foundation added.
+- Master impersonation now has explicit session state and write blocking.
+- Focused tests added but not executed.
+- Remaining: exact template parity, server composition, full before-request section/company/session-version middleware, and route migration.
