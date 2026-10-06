@@ -122,3 +122,5 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - 2026-10-06: Production is frozen for now: no active production routes or new production schema bootstrap; continue migration on Repair core only.
 
 - 2026-10-06: Next session should continue Repair-only migration from the dashboard foundation. Prioritize device management and request creation/search; do not resume Production. Do not claim parity or tests without execution.
+
+- 2026-10-06: Continue Repair-only work. Device registry foundation exists at `/devices`; next inspect/implement exact source device profile/FM107 behavior and then request creation/search. Production stays frozen.
