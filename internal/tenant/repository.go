@@ -218,6 +218,26 @@ func (r Repository) VerifyMasterUser(ctx context.Context, username, password str
 	return id, fullName, username, true, nil
 }
 
+func (r Repository) RecordMasterAccess(ctx context.Context, masterUserID, companyID int64, companyName, ipAddress string) error {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
+	db, err := r.MasterDB(ctx)
+	if err != nil { return err }
+	defer db.Close()
+	if _, err := db.ExecContext(ctx, `IF OBJECT_ID('dbo.master_access_log','U') IS NULL
+	BEGIN
+		CREATE TABLE dbo.master_access_log (
+			id INT IDENTITY(1,1) PRIMARY KEY,
+			master_user_id INT,
+			company_id INT,
+			company_name NVARCHAR(255),
+			access_time NVARCHAR(40) NOT NULL,
+			ip_address NVARCHAR(100)
+		)
+	END`); err != nil { return err }
+	_, err = db.ExecContext(ctx, "INSERT INTO dbo.master_access_log (master_user_id,company_id,company_name,access_time,ip_address) VALUES (@p1,@p2,@p3,@p4,@p5)", masterUserID, companyID, companyName, time.Now().Format(time.RFC3339), ipAddress)
+	return err
+}
+
 func (r Repository) UpdateCompany(ctx context.Context, id int64, planCode string, active bool, expiresAt *string) error {
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
 	if _, ok := Plans[planCode]; !ok { return fmt.Errorf("invalid plan") }
