@@ -183,3 +183,10 @@ The production metric foundation is based only on the documented current metric 
 - [ ] Exact source audit IP/user-agent parity
 - [ ] Request delete parity
 - [ ] Build/test/CI verification
+
+## 2026-10-06 — Repair request deletion parity
+- [x] Transactional request deletion route
+- [x] Delete child contractor/material rows with request
+- [x] Delete event/audit trail before request removal
+- [ ] Exact source redirect/flash/UI parity
+- [ ] Full request-flow tests and CI verification
