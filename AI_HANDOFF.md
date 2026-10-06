@@ -157,3 +157,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - /requests/<id>/complete is wired through the review handler.
 - Latest request changes have not been compiled/tested in this session; do not claim green CI/tests.
 - Production remains frozen; Repair remains strictly read-only.
+
+## 2026-10-06 — CI route syntax fix
+- The latest CI failure was confirmed from job logs: `cmd/server/main.go` had an extra `)` closing the `/devices/` route.
+- Fixed on `main` in `0cc1f88f3c56f481c91d80d1165f0720c63c0a4b`.
+- Verify the new workflow before treating the repository as build/test clean.
