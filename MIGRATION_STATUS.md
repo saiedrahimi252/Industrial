@@ -111,3 +111,11 @@ The production metric foundation is based only on the documented current metric 
 - [ ] Master access audit logging
 - [ ] Full setup route parity
 - [ ] CI green verification for the latest changes
+
+
+## 2026-10-06 — Permission parity + plan limits
+- Exact Repair legacy permission mapping from auth.py was ported into Go migration logic, including production_access -> ALL_PERMISSIONS and one-time migration marker.
+- Authentication now runs the legacy permission migration before loading permissions/modes.
+- User permission persistence and view/write enforcement remain available through auth Repository methods.
+- Tenant CompanyLimit now mirrors Repair company_limit for users/devices and preserves enterprise unlimited limits.
+- No CI-green claim is made for these newest commits until GitHub Actions exposes a completed run.
