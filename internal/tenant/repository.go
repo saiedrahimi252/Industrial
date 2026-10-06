@@ -218,6 +218,22 @@ func (r Repository) VerifyMasterUser(ctx context.Context, username, password str
 	return id, fullName, username, true, nil
 }
 
+
+func (r Repository) CompanyLimit(ctx context.Context, companyID int64, kind string) (*Company, int, *int, error) {
+	c, err := r.GetCompany(ctx, companyID)
+	if err != nil { return nil, 0, nil, err }
+	if kind != "users" && kind != "devices" { return c, 0, nil, fmt.Errorf("invalid limit kind") }
+	db, err := r.ConfiguredCompanyDB(ctx, c.DBName)
+	if err != nil { return c, 0, nil, err }
+	defer db.Close()
+	table := "users"
+	maximum := Plans[c.PlanCode].MaxUsers
+	if kind == "devices" { table = "dastgahjadid"; maximum = Plans[c.PlanCode].MaxDevices }
+	var count int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM dbo."+table).Scan(&count); err != nil { return c, 0, maximum, err }
+	return c, count, maximum, nil
+}
+
 func (r Repository) RecordMasterAccess(ctx context.Context, masterUserID, companyID int64, companyName, ipAddress string) error {
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
 	db, err := r.MasterDB(ctx)
