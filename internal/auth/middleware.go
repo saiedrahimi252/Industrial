@@ -23,7 +23,7 @@ func RequireLogin(service Service, next http.Handler) http.Handler {
 		sess, err := service.SessionFromRequest(r.Context(), r)
 		if err != nil {
 			service.Sessions.Clear(w)
-			http.Redirect(w, r, "/login?next="+urlQueryEscape(SafeNextURL(r.URL.RequestURI())), http.StatusFound)
+			http.Redirect(w, r, "/login?next="+urlQueryEscape(SafeNextURL(r.URL.RequestURI(), "/")), http.StatusFound)
 			return
 		}
 		next.ServeHTTP(w, WithSession(r, sess))
