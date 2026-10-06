@@ -102,6 +102,15 @@ func (r Repository) EnsureSchema(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("ensure tenant schema: %w", err)
 	}
+	var count int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM dbo.companies").Scan(&count); err != nil {
+		return err
+	}
+	if count == 0 {
+		now := time.Now().Format(time.RFC3339)
+		_, err := db.ExecContext(ctx, "INSERT INTO dbo.companies (name,db_name,plan_code,is_active,starts_at,created_at,notes) VALUES (@p1,@p2,@p3,1,@p4,@p4,@p5)", "شرکت قطعه سازان ايتوک", "repair", "enterprise", now, "شرکت اول؛ دیتابیس repair فعلی حفظ شده است.")
+		if err != nil { return fmt.Errorf("seed initial company: %w", err) }
+	}
 	return nil
 }
 
