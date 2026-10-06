@@ -27,9 +27,10 @@ This is not yet behaviorally equivalent to Repair.
 - [x] initial OEE/Quality/Performance/interval test foundation
 - [x] helper parity pass (Jalali/text/time/parse_hours)
 - [x] GitHub Actions test workflow
-- [x] GitHub Actions test workflow
 - [ ] exact authentication parity
   - permission groups/endpoint map: [partial]
+  - Werkzeug hash verification foundation: [partial]
+  - signed Go session: [not implemented; attempted write was blocked]
 - [ ] authorization parity
 - [ ] session parity
 - [ ] tenant/master company parity
@@ -47,6 +48,8 @@ This is not yet behaviorally equivalent to Repair.
 - MIGRATION_STATUS.md
 - AI_HANDOFF.md
 - WORK_LOG.md
+- AUTH_MIGRATION_SPEC.md
+- AUTH_WORK_LOG.md
 - .env.example
 - Go foundation under cmd/ and internal/
 
@@ -54,12 +57,11 @@ This is not yet behaviorally equivalent to Repair.
 The production metric foundation is based only on the documented current metric contract discovered in Repair. It is not being presented as a complete migration of production.py.
 
 ## Next concrete work
-1. Compare internal/jalali exactly against Repair/jalali.py and port all edge cases.
-2. Port text_utils.py tests and behavior exactly.
-3. Port auth.py semantics, including permission modes, roles, endpoint permissions, session versioning and CSRF.
-4. Extract every route and dependency from app.py and migrate route-by-route.
-5. Preserve all 65 templates and both static JS files.
-6. Migrate tenant/tasks/reports/inspections/devices/contractors/goods/consumables/notifications.
-7. Migrate production.py and import_production_excel.py.
-8. Port all existing Python tests to Go and add integration tests.
-9. Extract SQL schema/query dependencies from repair_sqlserver.sql and validate against existing data.
+1. Complete exact auth database/session/CSRF behavior from Repair.
+2. Extract every route and dependency from app.py into a route inventory before implementation.
+3. Migrate app.py route-by-route, preserving permissions, templates and SQL behavior.
+4. Preserve all 65 templates and both static JS files.
+5. Migrate tenant/tasks/reports/inspections/devices/contractors/goods/consumables/notifications.
+6. Migrate production.py and import_production_excel.py.
+7. Port all existing Python tests to Go and add integration tests.
+8. Extract SQL schema/query dependencies from repair_sqlserver.sql and validate against existing data.
