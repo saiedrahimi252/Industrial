@@ -18,7 +18,7 @@ func (h Handler) db(r *http.Request) (*sql.DB, *auth.Session, error) {
  if err != nil || s.UserID == 0 || s.CompanyDB == "" { return nil,nil,http.ErrNoCookie }
  db, err := h.Tenants.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
  if err != nil { return nil,nil,err }
- return db,s,nil
+ return db,&s,nil
 }
 
 func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
