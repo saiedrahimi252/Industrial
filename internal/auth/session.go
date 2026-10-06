@@ -34,6 +34,9 @@ type Session struct {
 	CompanyName      string            `json:"company_name,omitempty"`
 	AppSection       string            `json:"app_section,omitempty"`
 	MasterImpersonation bool           `json:"master_impersonation,omitempty"`
+	MasterUserID       int64            `json:"master_user_id,omitempty"`
+	MasterUsername     string           `json:"master_username,omitempty"`
+	MasterFullName     string           `json:"master_full_name,omitempty"`
 	CSRFToken        string            `json:"csrf_token,omitempty"`
 	ExpiresAt        time.Time         `json:"expires_at"`
 }
