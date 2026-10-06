@@ -25,7 +25,7 @@ func (s Service) Authenticate(ctx context.Context, username, password string) (*
 	if err != nil {
 		return nil, nil, nil, ErrInvalidCredentials
 	}
-	if !VerifyWerkzeugPasswordHash(password, u.PasswordHash) {
+	if u == nil || !VerifyWerkzeugPasswordHash(password, u.PasswordHash) {
 		return nil, nil, nil, ErrInvalidCredentials
 	}
 	if u.IsActive == 0 {
