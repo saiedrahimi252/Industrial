@@ -40,7 +40,7 @@ type Repository struct {
 
 func intPtr(v int) *int { return &v }
 
-func (r Repository) MasterDB(ctx context.Context) (*sql.DB, error) {
+func (r Repository) ConfiguredCompanyDB(ctx context.Context, dbName string) (*sql.DB, error) { return database.OpenDatabase(r.Config, dbName) }\n\nfunc (r Repository) MasterDB(ctx context.Context) (*sql.DB, error) {
 	db, err := database.OpenDatabase(r.Config, "repair_master")
 	if err != nil {
 		return nil, err
