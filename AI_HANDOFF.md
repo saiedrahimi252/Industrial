@@ -135,3 +135,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Added a Persian edit form and edit link from request detail.
 - Important parity gaps remain: exact source validation/reference checks for contractor/material rows, event/audit/notification behavior, admin-only delete, and exact UI semantics.
 - No build/tests executed in this session. Do not claim green CI/tests. Production remains frozen; Repair remains read-only.
+
+### 2026-10-06 — Repair request event/audit continuation
+- Added request event/audit tables and notification tables to company schema bootstrap.
+- Request create/edit now record events and audit entries and notify users with `repair.request_review`; contractor/material row structure and quantity validation were tightened.
+- Exact source notification deduplication and audit metadata still need parity work; request deletion and full tests remain pending.
+- No build/tests executed in this session.
