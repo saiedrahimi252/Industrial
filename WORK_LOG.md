@@ -236,3 +236,5 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - 2026-10-06: Production Master Data foundation: tenant-aware routes, permission gate, schema bootstrap, and initial Products/Stations/Machines/Employees/Shifts CRUD views were added from verified Repair schema/routes.
 
 - 2026-10-06: Production phase frozen per project direction; active server routes and new production schema bootstrap are disabled. Existing migration work is retained for later phase.
+
+- 2026-10-06: Repair phase resumed with core company schema foundation (devices/requests/inspections) and the first real Go Repair dashboard wired at `/`. Production remains frozen.
