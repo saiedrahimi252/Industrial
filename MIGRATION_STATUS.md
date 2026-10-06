@@ -154,3 +154,5 @@ The production metric foundation is based only on the documented current metric 
 - 2026-10-06: Production Master Data foundation added: tenant-aware permission-protected routes plus verified Products/Stations/Machines/Employees/Shifts schema and initial CRUD UI.
 
 - 2026-10-06: Production is frozen for now: no active production routes or new production schema bootstrap; continue migration on Repair core only.
+
+- 2026-10-06: Repair core migration resumed: foundational CMMS tables and a permission-protected Repair dashboard are now wired. This is not full parity yet. Production remains frozen.
