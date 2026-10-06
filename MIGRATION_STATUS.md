@@ -140,3 +140,6 @@ The production metric foundation is based only on the documented current metric 
 - Core company schema bootstrap corrected for source-compatible `users.created_at` nullability and `audit_log.user_id` BIGINT.
 - Permission persistence now filters keys through the canonical permission registry.
 - Remaining admin parity: edit user, production employee account creation, explicit role/production-access actions, transactional create parity, and self-session refresh.
+
+
+- 2026-10-06: Added production-employee account creation parity and wired its POST route. CI not yet re-run for these latest commits.
