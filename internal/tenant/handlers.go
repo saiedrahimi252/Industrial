@@ -16,6 +16,16 @@ type HTTPHandler struct {
 	Sessions *auth.SessionManager
 }
 
+func (h HTTPHandler) ensureCSRF(w http.ResponseWriter, r *http.Request) string {
+	if s, err := h.Sessions.Get(r); err == nil && s.CSRFToken != "" {
+		return s.CSRFToken
+	}
+	token, err := auth.NewCSRFToken()
+	if err != nil { return "" }
+	_ = h.Sessions.Set(w, auth.Session{CSRFToken: token})
+	return token
+}
+
 func (h HTTPHandler) SelectCompany(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		id, _ := strconv.ParseInt(r.FormValue("company_id"), 10, 64)
@@ -26,13 +36,7 @@ func (h HTTPHandler) SelectCompany(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w,r,"/login",302); return
 	}
 	companies,err:=h.Repo.ListCompanies(r.Context()); if err!=nil { http.Error(w,"unable to load companies",500);return }
-	csrf := ""
-	if s, e := h.Sessions.Get(r); e == nil {
-		csrf = s.CSRFToken
-	} else if t, e := auth.NewCSRFToken(); e == nil {
-		csrf = t
-		_ = h.Sessions.Set(w, auth.Session{CSRFToken: csrf})
-	}
+	csrf := h.ensureCSRF(w, r)
 	web.Render(w, "select_company.html", map[string]any{"Companies": companies, "CSRF": csrf})
 }
 
@@ -45,8 +49,7 @@ func (h HTTPHandler) MasterSetup(w http.ResponseWriter,r *http.Request) {
 		if err:=h.Repo.CreateMasterUser(r.Context(),u,p,strings.TrimSpace(r.FormValue("full_name")));err!=nil{http.Error(w,"unable to create master user",500);return}
 		http.Redirect(w,r,"/master/login",302);return
 	}
-	csrf := ""
-	if s, e := h.Sessions.Get(r); e == nil { csrf = s.CSRFToken }
+	csrf := h.ensureCSRF(w, r)
 	web.Render(w, "master_setup.html", map[string]any{"CSRF": csrf})
 }
 
