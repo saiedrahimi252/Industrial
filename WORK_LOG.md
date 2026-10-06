@@ -222,3 +222,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Aligned company core schema bootstrap with source for nullable users.created_at and BIGINT audit_log.user_id.
 - Hardened permission persistence to ignore non-canonical permission keys rather than storing arbitrary values.
 - CI workflow runs are not yet exposed for the latest commits; no green result is claimed.
+
+
+## 2026-10-06 — Admin users parity hardening
+- Corrected admin-user permission SQL to use the canonical destination schema columns: permission_key and access_mode.
+- Fixed production-access action handling to convert repository permission results into the map expected by persistence.
+- Creation now derives production_access from the selected canonical production permissions, enforces personnel rules, user limit, and performs user/permission/production-employee creation in one transaction with reuse of an unlinked employee.
+- Expanded the Persian admin-users UI with role, production-access, reset-password, toggle, delete, and edit controls.
+- Latest checked commit has no exposed GitHub Actions workflow run yet; no test/CI success is claimed.
+- Repair remains strictly read-only.
