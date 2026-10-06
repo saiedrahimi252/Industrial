@@ -214,7 +214,7 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 		if version, vErr := h.Service.Repo.CurrentSessionVersion(r.Context(), userID); vErr == nil { s.SessionVersion = version }
 		s.Permissions = make([]string, 0, len(selected)); s.PermissionModes = selected
 		for p := range selected { s.Permissions = append(s.Permissions, p) }
-		h.Service.Sessions.Set(w, s)
+		h.Service.Sessions.Set(w, *s)
 	}
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
 }
