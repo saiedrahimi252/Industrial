@@ -2,6 +2,7 @@ package production
 
 import (
  "context"
+ "fmt"
  "database/sql"
  "net/http"
  "strconv"
@@ -10,11 +11,12 @@ import (
  "github.com/saiedrahimi252/game/internal/config"
  "github.com/saiedrahimi252/game/internal/database"
  "github.com/saiedrahimi252/game/internal/web"
+ "github.com/saiedrahimi252/game/internal/tenant"
 )
 
-type Handler struct { Config config.Config }
+type Handler struct { Config config.Config; Tenants tenant.Repository; Sessions *auth.SessionManager }
 
-func (h Handler) open(r *http.Request) (*sql.DB,error) { return database.OpenDatabase(h.Config, h.Config.MSSQLDatabase) }
+func (h Handler) open(r *http.Request) (*sql.DB,error) { s,err:=h.Sessions.Get(r); if err!=nil || s.CompanyDB=="" { return nil,fmt.Errorf("company session unavailable") }; return h.Tenants.ConfiguredCompanyDB(r.Context(),s.CompanyDB) }
 
 func queryMaps(db *sql.DB, ctx context.Context, q string, args ...any) ([]map[string]any,error) {
  rows,err:=db.QueryContext(ctx,q,args...); if err!=nil{return nil,err}; defer rows.Close()
