@@ -189,7 +189,7 @@ func (r Repository) CreateUser(ctx context.Context, username, password, fullName
 	if role=="admin" { var n int; if err:=r.DB.QueryRowContext(ctx,"SELECT COUNT(*) FROM users WHERE role='admin'").Scan(&n);err!=nil{return 0,err}; if n>0{return 0,fmt.Errorf("only one admin is allowed")} }
 	var exists int; if err:=r.DB.QueryRowContext(ctx,"SELECT COUNT(*) FROM users WHERE username=@p1",username).Scan(&exists);err!=nil{return 0,err}; if exists>0{return 0,fmt.Errorf("username already exists")}
 	hash,err:=HashPassword(password);if err!=nil{return 0,err}
-	res,err:=r.DB.ExecContext(ctx,"INSERT INTO users(username,password_hash,full_name,role,production_access,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)",strings.TrimSpace(username),hash,strings.TrimSpace(fullName),role,boolInt(productionAccess),time.Now().Format(time.RFC3339));if err!=nil{return 0,err}
+	res,err:=r.DB.ExecContext(ctx,"INSERT INTO users(username,password_hash,full_name,role,production_access,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)",strings.TrimSpace(username),hash,strings.TrimSpace(fullName),role,func() int { if productionAccess { return 1 }; return 0 }(),time.Now().Format(time.RFC3339));if err!=nil{return 0,err}
 	id,err:=res.LastInsertId(); if err==nil && id>0{return id,nil}
 	err=r.DB.QueryRowContext(ctx,"SELECT id FROM users WHERE username=@p1",username).Scan(&id); return id,err
 }
