@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
+	"time"
 )
 
 type User struct {
@@ -165,4 +167,29 @@ func (r Repository) MigrateLegacyPermissions(ctx context.Context) error {
 	if err := rows.Err(); err != nil { return err }
 	_, err = r.DB.ExecContext(ctx, "INSERT INTO permission_migration_state(migration_key) VALUES(@p1)", "legacy_roles_to_permissions_v1")
 	return err
+}
+
+
+func (r Repository) ListUsers(ctx context.Context) ([]User, error) {
+	rows, err := r.DB.QueryContext(ctx, "SELECT id,username,password_hash,ISNULL(full_name,''),role,is_active,production_access,ISNULL(session_version,0) FROM users ORDER BY id")
+	if err != nil { return nil, err }
+	defer rows.Close()
+	var out []User
+	for rows.Next() {
+		var u User; var active, prod int
+		if err := rows.Scan(&u.ID,&u.Username,&u.PasswordHash,&u.FullName,&u.Role,&active,&prod,&u.SessionVersion); err != nil { return nil, err }
+		u.IsActive=active!=0; u.ProductionAccess=prod!=0; out=append(out,u)
+	}
+	return out, rows.Err()
+}
+
+func (r Repository) CreateUser(ctx context.Context, username, password, fullName, role string, productionAccess bool) (int64,error) {
+	if role!="admin" && role!="user" { return 0, fmt.Errorf("invalid role") }
+	if strings.TrimSpace(username)=="" || len(password)<8 { return 0, fmt.Errorf("username and password are required; password must be at least 8 characters") }
+	if role=="admin" { var n int; if err:=r.DB.QueryRowContext(ctx,"SELECT COUNT(*) FROM users WHERE role='admin'").Scan(&n);err!=nil{return 0,err}; if n>0{return 0,fmt.Errorf("only one admin is allowed")} }
+	var exists int; if err:=r.DB.QueryRowContext(ctx,"SELECT COUNT(*) FROM users WHERE username=@p1",username).Scan(&exists);err!=nil{return 0,err}; if exists>0{return 0,fmt.Errorf("username already exists")}
+	hash,err:=HashPassword(password);if err!=nil{return 0,err}
+	res,err:=r.DB.ExecContext(ctx,"INSERT INTO users(username,password_hash,full_name,role,production_access,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)",strings.TrimSpace(username),hash,strings.TrimSpace(fullName),role,boolInt(productionAccess),time.Now().Format(time.RFC3339));if err!=nil{return 0,err}
+	id,err:=res.LastInsertId(); if err==nil && id>0{return id,nil}
+	err=r.DB.QueryRowContext(ctx,"SELECT id FROM users WHERE username=@p1",username).Scan(&id); return id,err
 }
