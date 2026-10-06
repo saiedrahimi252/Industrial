@@ -73,3 +73,11 @@ CSRF/security middleware is now present in internal/auth/security_middleware.go.
 
 ### Latest handoff — 2026-10-06
 The Go server is now composed with tenant + CSRF + security middleware and initial Auth/Master routes. Before treating this as runnable parity, execute gofmt/go test/go build and fix any compile issues. Then migrate the real templates and exact flash/redirect behavior. Master access audit logging and full master/company bootstrap semantics remain to be completed. Repair remains read-only.
+
+
+### Latest handoff — 2026-10-06 template/tenant pass
+- Fixed the concrete tenant compile failures reported by CI (undefined time references) and corrected the CSRF test fixture to set MasterImpersonation=true.
+- Added internal/web with embedded templates and replaced several placeholder HTTP responses with rendered Persian RTL HTML.
+- Section selection now has explicit Repair/Production permission gates before mutating AppSection.
+- Current templates are a migration foundation, not yet a claim of pixel/behavioral parity; exact flash semantics, setup bootstrap, master audit/access logging, and the remaining 65-template surface are still pending.
+- Next AI should verify the latest GitHub Actions run, then continue exact tenant/master bootstrap and app.py route migration. Do not claim tests pass until the current run is green.
