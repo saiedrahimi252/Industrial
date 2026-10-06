@@ -1,0 +1,42 @@
+package tenant
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/saiedrahimi252/game/internal/auth"
+)
+
+func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) {
+	s,err:=h.Sessions.Get(r);if err!=nil||s.Role!="master"{http.Redirect(w,r,"/master/login",302);return}
+	id,_:=strconv.ParseInt(r.PathValue("company_id"),10,64)
+	c,err:=h.Repo.GetCompany(r.Context(),id)
+	if err!=nil||!h.Repo.Allowed(c, now()) { http.Error(w,"company unavailable",400);return }
+	companyDB,err:=h.Repo.ConfiguredCompanyDB(r.Context(),c.DBName);if err!=nil{http.Error(w,"company database unavailable",500);return};defer companyDB.Close()
+	var uid int64;var username,fullName,role string;var active int
+	err=companyDB.QueryRowContext(r.Context(),"SELECT TOP 1 id,username,ISNULL(full_name,''),role,is_active FROM users WHERE role='admin' AND is_active=1 ORDER BY id").Scan(&uid,&username,&fullName,&role,&active)
+	if err!=nil{http.Error(w,"active company admin not found",400);return}
+	csrf,_:=auth.NewCSRFToken()
+	s.CompanyID=c.ID;s.CompanyDB=c.DBName;s.CompanyName=c.Name;s.UserID=uid;s.Username=username;s.FullName=fullName;s.Role=role;s.CSRFToken=csrf;s.AppSection="repair"
+	// Master impersonation is explicitly read-only and must remain identifiable in session state.
+	s.Permissions=nil;s.PermissionModes=map[string]string{};s.ExpiresAt=now().Add(auth.SessionMaxAge)
+	if err:=h.Sessions.Set(w,s);err!=nil{http.Error(w,"session error",500);return}
+	http.Redirect(w,r,"/",302)
+}
+
+func (h HTTPHandler) MasterReturn(w http.ResponseWriter,r *http.Request){
+	s,err:=h.Sessions.Get(r);if err!=nil||s.Role!="master"{http.Redirect(w,r,"/select-company",302);return}
+	csrf,_:=auth.NewCSRFToken()
+	if err:=h.Sessions.Set(w,auth.Session{UserID:s.UserID,Username:s.Username,FullName:s.FullName,Role:"master",CSRFToken:csrf});err!=nil{http.Error(w,"session error",500);return}
+	http.Redirect(w,r,"/master/companies",302)
+}
+
+func (h HTTPHandler) MasterCompanyUpdate(w http.ResponseWriter,r *http.Request){
+	s,err:=h.Sessions.Get(r);if err!=nil||s.Role!="master"{http.Redirect(w,r,"/master/login",302);return}
+	id,_:=strconv.ParseInt(r.PathValue("company_id"),10,64)
+	plan:=strings.TrimSpace(r.FormValue("plan_code"));active:=r.FormValue("is_active")=="1";expiry:=strings.TrimSpace(r.FormValue("expires_at"))
+	var ep *string;if expiry!=""{ep=&expiry}
+	if err:=h.Repo.UpdateCompany(r.Context(),id,plan,active,ep);err!=nil{http.Error(w,err.Error(),400);return}
+	http.Redirect(w,r,"/master/companies",302)
+}
