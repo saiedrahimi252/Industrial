@@ -144,3 +144,17 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 ### Safety
 - Repair remained strictly read-only.
+
+
+## 2026-10-06 — HTTP auth handler foundation
+### Changed in game
+- Added login/logout HTTP handler foundation using the existing password compatibility, signed session, login throttle, audit, and safe-next primitives.
+- Added authenticated-session middleware/context helpers.
+- Corrected repository permission loading to preserve separate permission keys and view/write modes.
+- Added tenant repository foundation for Repair master-company semantics.
+
+### Important limitations
+- These handlers are not yet wired into cmd/server/main.go.
+- GET login currently returns a minimal placeholder response; Repair templates/flash messages are not yet migrated.
+- CSRF enforcement, section routing, company-selection handlers, master handlers, impersonation read-only enforcement, and end-to-end tenant DB switching remain pending.
+- Tests have not been executed.
