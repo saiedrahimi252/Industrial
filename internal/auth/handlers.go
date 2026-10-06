@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+
+	"github.com/saiedrahimi252/game/internal/web"
 )
 
 type HTTPHandler struct {
@@ -35,8 +37,9 @@ func (l *LoginLimiter) Clear(key string) {
 
 func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int64, companyDB, companyName string) {
 	if r.Method == http.MethodGet {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("login"))
+		csrf := ""
+		if s, err := h.Service.Sessions.Get(r); err == nil { csrf = s.CSRFToken }
+		web.Render(w, "login.html", map[string]any{"CompanyName": companyName, "CSRF": csrf})
 		return
 	}
 	if r.Method != http.MethodPost {
