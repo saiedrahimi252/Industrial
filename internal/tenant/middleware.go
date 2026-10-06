@@ -1,0 +1,82 @@
+package tenant
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/saiedrahimi252/game/internal/auth"
+)
+
+func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if path == "/login" || path == "/setup" || path == "/select-company" ||
+			path == "/master/setup" || path == "/master/login" || path == "/master/logout" ||
+			strings.HasPrefix(path, "/static/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(path, "/master/") {
+			s, err := sessions.Get(r)
+			if err != nil || s.Role != "master" || s.MasterImpersonation {
+				http.Redirect(w, r, "/master/login", http.StatusFound)
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		s, err := sessions.Get(r)
+		if err != nil || s.CompanyID == 0 {
+			http.Redirect(w, r, "/select-company", http.StatusFound)
+			return
+		}
+
+		company, err := repo.GetCompany(r.Context(), s.CompanyID)
+		if err != nil || !repo.Allowed(company, now()) {
+			sessions.Clear(w)
+			http.Redirect(w, r, "/select-company", http.StatusFound)
+			return
+		}
+
+		db, err := repo.ConfiguredCompanyDB(context.Background(), company.DBName)
+		if err != nil {
+			http.Error(w, "company database unavailable", http.StatusInternalServerError)
+			return
+		}
+		defer db.Close()
+
+		if s.UserID > 0 {
+			authRepo := auth.Repository{DB: db}
+			version, err := authRepo.CurrentSessionVersion(r.Context(), s.UserID)
+			if err != nil || version != s.SessionVersion {
+				sessions.Clear(w)
+				target := "/select-company"
+				if err == nil {
+					target = "/login"
+				}
+				http.Redirect(w, r, target+"?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+				return
+			}
+		}
+
+		if s.UserID > 0 && path != "/section-select" && path != "/logout" {
+			if s.AppSection == "" {
+				http.Redirect(w, r, "/section-select?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+				return
+			}
+			if strings.HasPrefix(path, "/production") && s.AppSection != "production" {
+				http.Redirect(w, r, "/section-select?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+				return
+			}
+			if s.AppSection == "production" && !strings.HasPrefix(path, "/production") {
+				http.Redirect(w, r, "/production/dashboard", http.StatusFound)
+				return
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
