@@ -43,7 +43,7 @@ func main() {
 		h := auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions},Throttle:auth.NewLoginLimiter()}
 		h.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
 	})
-	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions},Sessions:sessions}; h.Logout(w,r) })
+	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions}}; h.Logout(w,r) })
 	mux.HandleFunc("/section-select",func(w http.ResponseWriter,r *http.Request){
 		s,err:=sessions.Get(r);if err!=nil{http.Redirect(w,r,"/login",302);return}
 		section:=r.URL.Query().Get("section")
