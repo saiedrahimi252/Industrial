@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"database/sql"
 	"net/http"
 	"strconv"
 	"strings"
@@ -79,6 +80,28 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	default: http.Error(w,"invalid action",400); return
 	}
 	http.Redirect(w,r,"/admin/users",http.StatusSeeOther)
+}
+
+func (h HTTPHandler) CreateUserForProductionEmployee(w http.ResponseWriter, r *http.Request, employeeID int64) {
+	s, ok := SessionFromContext(r.Context())
+	if !ok || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", http.StatusForbidden); return }
+	username := strings.TrimSpace(r.FormValue("username"))
+	password := r.FormValue("password")
+	if username == "" || len(password) < 8 { http.Error(w, "username and password (min 8) are required", 400); return }
+	var code, fullName string
+	var linked sql.NullInt64
+	err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT personnel_code,full_name,user_id FROM production_employees WHERE id=@p1", employeeID).Scan(&code,&fullName,&linked)
+	if err != nil { http.Error(w, "production employee not found", 404); return }
+	if linked.Valid { http.Error(w, "production employee already linked", 400); return }
+	var n int
+	if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE username=@p1", username).Scan(&n); err != nil { http.Error(w, err.Error(), 500); return }
+	if n > 0 { http.Error(w, "username already exists", 400); return }
+	id, err := h.Service.Repo.CreateUser(r.Context(), username, password, fullName, "user", true)
+	if err != nil { http.Error(w, err.Error(), 400); return }
+	perms := map[string]string{"production.dashboard":"write","production.entries":"write","production.attendance":"write"}
+	if err := h.Service.Repo.SetUserPermissions(r.Context(), id, perms); err != nil { http.Error(w, err.Error(), 500); return }
+	if _, err := h.Service.Repo.DB.ExecContext(r.Context(), "UPDATE production_employees SET user_id=@p1,is_active=1 WHERE id=@p2", id, employeeID); err != nil { http.Error(w, err.Error(), 500); return }
+	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
 }
 
 func PermissionLabel(p string) (string,bool) { for _,g:=range PermissionGroups { if label,ok:=g[p]; ok { return label,true } }; return "",false }
