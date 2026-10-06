@@ -232,3 +232,5 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Latest checked commit has no exposed GitHub Actions workflow run yet; no test/CI success is claimed.
 - Repair remains strictly read-only.
 - 2026-10-06: Admin Users parity pass: fixed Go template duplication/invalid view declaration, added full per-user edit form carrying personnel code, permissions, and access modes; hardened create validation and aligned legacy production-access toggle.
+
+- 2026-10-06: Production Master Data foundation: tenant-aware routes, permission gate, schema bootstrap, and initial Products/Stations/Machines/Employees/Shifts CRUD views were added from verified Repair schema/routes.
