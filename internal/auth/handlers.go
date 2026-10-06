@@ -14,7 +14,7 @@ type HTTPHandler struct {
 }
 
 type LoginLimiter struct {
-	inner *loginLimiter
+	inner *struct{}
 }
 
 func NewLoginLimiter() *LoginLimiter {
@@ -22,15 +22,15 @@ func NewLoginLimiter() *LoginLimiter {
 }
 
 func (l *LoginLimiter) TooMany(key string) bool {
-	return l.inner.tooMany(key)
+	return TooManyLoginAttempts(key)
 }
 
 func (l *LoginLimiter) Record(key string) {
-	l.inner.record(key)
+	RecordLoginAttempt(key)
 }
 
 func (l *LoginLimiter) Clear(key string) {
-	l.inner.clear(key)
+	ClearLoginAttempts(key)
 }
 
 func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int64, companyDB, companyName string) {
@@ -91,7 +91,7 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 	if h.Audit.DB != nil {
 		_ = h.Audit.Record(context.Background(), user.ID, user.Username, "login", r)
 	}
-	next := SafeNextURL(r.URL.Query().Get("next"))
+	next := SafeNextURL(r.URL.Query().Get("next"), "/")
 	http.Redirect(w, r, "/section-select?next="+urlQueryEscape(next), http.StatusFound)
 }
 
