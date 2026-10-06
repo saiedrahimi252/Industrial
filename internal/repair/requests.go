@@ -31,6 +31,21 @@ func similarity(a,b string) float64 {a=norm(a);b=norm(b);if a==""||b==""{return 
 func duplicateRecent(d *sql.DB, cod, desc, date string) bool { date= strings.TrimSpace(date); t,ok:=jalali.ParseJalaliDate(date);if !ok{return false}; from:=t.AddDate(0,0,-90); fy,fm,fd:=jalali.GregorianToJalali(from.Year(),int(from.Month()),from.Day()); fromS:=jalali.Format(fy,fm,fd); rows,e:=d.Query("SELECT sharhenaghs FROM data WHERE codedastgah=? AND tarikhdarkhast>=? AND tarikhdarkhast<=?",cod,fromS,date);if e!=nil{return false};defer rows.Close();if len(norm(desc))<5{return false};for rows.Next(){var other sql.NullString;if rows.Scan(&other)!=nil{continue};if len(norm(other.String))>=5&&similarity(desc,other.String)>=0.72{return true}};return false}
 func enforcedDateTime(s *auth.Session,date,tm string)(string,string){if s.Role=="admin"{return strings.TrimSpace(date),strings.TrimSpace(tm)};return jalali.TodayString(),jalali.NowTimeString()}
 
+func recordRequestEvent(tx *sql.Tx, requestID int64, s *auth.Session, eventType, description string) error {
+	_,err:=tx.Exec("INSERT INTO repair_request_events(request_id,event_type,description,user_id,username,event_time) VALUES(?,?,?,?,?,SYSUTCDATETIME())",requestID,eventType,description,s.UserID,s.Username)
+	return err
+}
+func auditRequest(tx *sql.Tx, requestID int64, s *auth.Session, action string) error {
+	_,err:=tx.Exec("INSERT INTO audit_log(user_id,username,action,event_time,ip_address,user_agent) VALUES(?,?,?,CONVERT(nvarchar(30),SYSUTCDATETIME(),126),'','')",s.UserID,s.Username,action)
+	return err
+}
+func notifyReviewers(tx *sql.Tx, requestID int64, number int64, cod, kind string) {
+	rows,e:=tx.Query("SELECT id FROM users WHERE is_active=1 AND (role='admin' OR id IN (SELECT user_id FROM user_permissions WHERE permission_key='repair.request_review'))")
+	if e!=nil{return};defer rows.Close()
+	msg:=fmt.Sprintf("درخواست شماره %d برای دستگاه %s %s شد.",number,cod,kind)
+	for rows.Next(){var uid int64;if rows.Scan(&uid)==nil{_,_=tx.Exec("INSERT INTO app_notifications(recipient_user_id,notification_type,title,message,url,is_read,created_at) VALUES(?,?,?,?,?,0,SYSUTCDATETIME())",uid,"request_"+kind,"وضعیت درخواست",msg,fmt.Sprintf("/requests/%d",requestID))}}
+}
+
 func(h RequestHandler)New(w http.ResponseWriter,r *http.Request){
 	d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_create"){http.Error(w,"forbidden",403);return}
 	if r.Method=="POST"{
@@ -49,6 +64,9 @@ func(h RequestHandler)New(w http.ResponseWriter,r *http.Request){
 		var id int64
 		e=tx.QueryRowContext(r.Context(),`INSERT INTO data(shomare_darkhast,etefaghi,pishgirane,asasy,tekrary,sayer,namdastgah,codedastgah,sharhenaghs,device_operational_status,darkhastkonande,tarikhdarkhast,timedarkhast,status,is_completed) OUTPUT INSERTED.id VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',0)`,n,flags[0],flags[1],flags[2],flags[3],flags[4],name,cod,desc,status,requester,date,tm).Scan(&id)
 		if e!=nil{http.Error(w,"ثبت درخواست انجام نشد.",500);return}
+		if e=recordRequestEvent(tx,id,s,"created",fmt.Sprintf("درخواست شماره %d ثبت شد.",n));e!=nil{http.Error(w,"ثبت رویداد درخواست انجام نشد.",500);return}
+		if e=auditRequest(tx,id,s,fmt.Sprintf("ثبت درخواست شماره %d",n));e!=nil{http.Error(w,"ثبت audit درخواست انجام نشد.",500);return}
+		notifyReviewers(tx,id,n,cod,"ثبت");
 		if e=tx.Commit();e!=nil{http.Error(w,"ثبت درخواست انجام نشد.",500);return}
 		http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
 	}
@@ -84,6 +102,9 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   for i:=0;i<len(cods);i++{if strings.TrimSpace(cods[i])==""{continue};nm:="";if i<len(names){nm=strings.TrimSpace(names[i])};dt:="";if i<len(dates){dt=strings.TrimSpace(dates[i])};hr:="";if i<len(hours){hr=strings.TrimSpace(hours[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(?,?,?,?,?,?)",cods[i],nm,number,dt,hr,cod);e!=nil{http.Error(w,"ثبت مجری انجام نشد.",500);return}}
   mc,mn,mq,mv:=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
   for i:=0;i<len(mc);i++{if strings.TrimSpace(mc[i])==""{continue};nm,q,v:="", "", "";if i<len(mn){nm=strings.TrimSpace(mn[i])};if i<len(mq){q=strings.TrimSpace(mq[i])};if i<len(mv){v=strings.TrimSpace(mv[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(?,?,?,?,?,?,?)",mc[i],nm,q,v,number,cod,r.FormValue("tarikhend"));e!=nil{http.Error(w,"ثبت ماده مصرفی انجام نشد.",500);return}}
+  if e=recordRequestEvent(tx,id,s,"edited",fmt.Sprintf("درخواست شماره %d ویرایش شد.",number));e!=nil{http.Error(w,"ثبت رویداد درخواست انجام نشد.",500);return}
+  if e=auditRequest(tx,id,s,fmt.Sprintf("ویرایش درخواست شماره %d",number));e!=nil{http.Error(w,"ثبت audit درخواست انجام نشد.",500);return}
+  if r.FormValue("action")=="complete"{notifyReviewers(tx,id,number,cod,"تکمیل");}else{notifyReviewers(tx,id,number,cod,"در حال بررسی قرار گرفت");}
   if e=tx.Commit();e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
   http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
  }
