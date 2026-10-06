@@ -1,6 +1,6 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>ثبت درخواست خرابی</title></head><body>
 <h1>ثبت درخواست خرابی / تعمیر</h1><p>شماره درخواست بعدی: {{.NextID}}</p>
-<form method="post">
+<form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 <label>تاریخ <input name="tarikhdarkhast" value="{{.Today}}" readonly></label>
 <label>ساعت <input name="timedarkhast" value="{{.Now}}" readonly></label>
 <label>درخواست کننده <input name="darkhastkonande" value="{{.FullName}}"></label>
