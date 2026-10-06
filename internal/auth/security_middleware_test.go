@@ -38,7 +38,7 @@ func TestCSRFMiddlewareBlocksMasterImpersonationWrites(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("csrf_token="+token))
 	req.Header.Set("Content-Type","application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
-	_ = s.Set(rec, Session{UserID:1, Role:"admin", CompanyID:2, CSRFToken:token})
+	_ = s.Set(rec, Session{UserID:1, Role:"admin", CompanyID:2, MasterImpersonation:true, CSRFToken:token})
 	req.Header.Set("Cookie", rec.Header().Get("Set-Cookie"))
 	rec = httptest.NewRecorder()
 	CSRFMiddleware(s, http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){ w.WriteHeader(204) })).ServeHTTP(rec, req)
