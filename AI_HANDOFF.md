@@ -65,3 +65,7 @@ Auth integration now has service, middleware, audit, and tenant repository found
 
 ## 2026-10-06 — Auth HTTP checkpoint
 The next AI should wire the auth handler into server composition only after adding company-selection and master handlers. Do not treat the current login GET response as migrated UI; it is a temporary handler foundation. Preserve Repair's exact redirects, flash semantics, CSRF-on-POST, master impersonation read-only behavior, and company DB selection.
+
+
+### Latest handoff — 2026-10-06
+CSRF/security middleware is now present in internal/auth/security_middleware.go. Master impersonation is explicit in the signed session and write methods are blocked. Before wiring the whole server, preserve Repair's exact session-version invalidation, company-active/expiry checks, section routing, and exception/redirect behavior. Do not claim tests pass until actually executed.
