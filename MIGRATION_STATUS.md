@@ -119,3 +119,16 @@ The production metric foundation is based only on the documented current metric 
 - User permission persistence and view/write enforcement remain available through auth Repository methods.
 - Tenant CompanyLimit now mirrors Repair company_limit for users/devices and preserves enterprise unlimited limits.
 - No CI-green claim is made for these newest commits until GitHub Actions exposes a completed run.
+
+
+### 2026-10-06 — Admin user management checkpoint
+- [x] Admin user creation foundation
+- [x] Permission selection + view/write mode parsing in creation flow
+- [x] Transactional user/permission/production-employee creation
+- [x] Production employee reuse for an existing unlinked personnel record
+- [x] Self-protection for toggle/delete and password-reset session-version invalidation
+- [ ] Admin user edit route parity
+- [ ] Production-employee account creation route parity
+- [ ] Separate production-access/role endpoints and self-session refresh parity
+- [ ] Exact flash/redirect/template parity
+- [ ] CI green verification for the newest admin-user commits
