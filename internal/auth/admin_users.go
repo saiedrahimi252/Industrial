@@ -193,19 +193,31 @@ func (h HTTPHandler) CreateUserForProductionEmployee(w http.ResponseWriter, r *h
 	username := strings.TrimSpace(r.FormValue("username"))
 	password := r.FormValue("password")
 	if username == "" || len(password) < 8 { http.Error(w, "username and password (min 8) are required", 400); return }
+	if h.UserLimit != nil {
+		var count int
+		if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users").Scan(&count); err != nil { http.Error(w, err.Error(), 500); return }
+		if count >= *h.UserLimit { http.Error(w, "user limit reached", 400); return }
+	}
 	var code, fullName string
 	var linked sql.NullInt64
-	err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT personnel_code,full_name,user_id FROM production_employees WHERE id=@p1", employeeID).Scan(&code,&fullName,&linked)
-	if err != nil { http.Error(w, "production employee not found", 404); return }
+	if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT personnel_code,full_name,user_id FROM production_employees WHERE id=@p1", employeeID).Scan(&code,&fullName,&linked); err != nil { http.Error(w, "production employee not found", 404); return }
 	if linked.Valid { http.Error(w, "production employee already linked", 400); return }
 	var n int
 	if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE username=@p1", username).Scan(&n); err != nil { http.Error(w, err.Error(), 500); return }
 	if n > 0 { http.Error(w, "username already exists", 400); return }
-	id, err := h.Service.Repo.CreateUser(r.Context(), username, password, fullName, "user", true)
-	if err != nil { http.Error(w, err.Error(), 400); return }
-	perms := map[string]string{"production.dashboard":"write","production.entries":"write","production.attendance":"write"}
-	if err := h.Service.Repo.SetUserPermissions(r.Context(), id, perms); err != nil { http.Error(w, err.Error(), 500); return }
-	if _, err := h.Service.Repo.DB.ExecContext(r.Context(), "UPDATE production_employees SET user_id=@p1,is_active=1 WHERE id=@p2", id, employeeID); err != nil { http.Error(w, err.Error(), 500); return }
+	hash, err := HashPassword(password)
+	if err != nil { http.Error(w, err.Error(), 500); return }
+	tx, err := h.Service.Repo.DB.BeginTx(r.Context(), nil)
+	if err != nil { http.Error(w, err.Error(), 500); return }
+	defer tx.Rollback()
+	var id int64
+	if err = tx.QueryRowContext(r.Context(), "INSERT INTO users(username,password_hash,full_name,role,production_access) OUTPUT INSERTED.id VALUES(@p1,@p2,@p3,'user',1)", username, hash, fullName).Scan(&id); err != nil { http.Error(w, err.Error(), 400); return }
+	for _, p := range []string{"production.dashboard","production.entries","production.attendance"} {
+		if _, err = tx.ExecContext(r.Context(), "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", id, p); err != nil { http.Error(w, err.Error(), 500); return }
+		if _, err = tx.ExecContext(r.Context(), "INSERT INTO user_permission_modes(user_id,permission_key,access_mode) VALUES(@p1,@p2,'write')", id, p); err != nil { http.Error(w, err.Error(), 500); return }
+	}
+	if _, err = tx.ExecContext(r.Context(), "UPDATE production_employees SET user_id=@p1,is_active=1 WHERE id=@p2", id, employeeID); err != nil { http.Error(w, err.Error(), 500); return }
+	if err = tx.Commit(); err != nil { http.Error(w, err.Error(), 500); return }
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
 }
 
