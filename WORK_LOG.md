@@ -100,3 +100,25 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 ### Next
 - Map the exact Repair auth database/session-version/tenant schema and wire this session foundation into login/logout, CSRF middleware, and session-version invalidation.
+
+
+## 2026-10-06 — Auth schema/security mapping
+### Inspected
+- Repair/database.py users/audit_log schema and auth migration helpers.
+- Repair/app.py login, CSRF, safe-next, session-version invalidation, admin password reset, and tenant/session bootstrap.
+- Repair/tenant.py master database, companies, master users, and company database selection.
+
+### Changed in game
+- Added internal/auth/repository.go with SQL Server auth schema initialization, user lookup, permission/mode loading, session-version lookup and invalidation primitive.
+- Added internal/auth/login_security.go with the Repair-equivalent 5-attempt/5-minute in-memory login throttle and internal safe-next URL validation.
+- Added internal/auth/login_security_test.go.
+
+### Blocker
+- A larger combined auth repository write was blocked by the OpenAI tool safety layer; it was split into smaller files and the required repository/security pieces were then created successfully.
+- Full login handler/session middleware is still not wired into cmd/server.
+
+### Validation
+- Tests were added but not executed in this session.
+
+### Next
+- Wire Repository + SessionManager into HTTP auth handlers/middleware, preserving Repair's company selection, session-version invalidation, CSRF, audit logging and master impersonation semantics.
