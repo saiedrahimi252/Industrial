@@ -134,7 +134,12 @@ func(h RequestHandler)Delete(w http.ResponseWriter,r *http.Request){
 func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
  d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close()
  if !allowed(s,"repair.request_review","repair.request_search"){http.Error(w,"forbidden",403);return}
- idStr:=strings.TrimSuffix(strings.TrimPrefix(r.URL.Path,"/requests/"),"/edit"); id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.NotFound(w,r);return}
+ path:=strings.TrimPrefix(r.URL.Path,"/requests/")
+  isCompletePath:=strings.HasSuffix(path,"/complete")
+  path=strings.TrimSuffix(path,"/edit")
+  path=strings.TrimSuffix(path,"/complete")
+  idStr:=strings.TrimSuffix(path,"/")
+  id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.NotFound(w,r);return}
  if r.Method=="POST"{
   if e=r.ParseForm();e!=nil{http.Error(w,"invalid form",400);return}
   cod,name,desc:=strings.TrimSpace(r.FormValue("codedastgah")),strings.TrimSpace(r.FormValue("namdastgah")),strings.TrimSpace(r.FormValue("sharhenaghs"))
@@ -143,6 +148,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   status:=strings.TrimSpace(r.FormValue("device_operational_status"));if !validStatus(status){http.Error(w,"وضعیت فعلی دستگاه نامعتبر است.",400);return}
   action:=r.FormValue("action")
   if action!="complete" && action!="save_progress" { action="complete" }
+  if isCompletePath { action="complete" }
   var currentStatus string
   if e=d.QueryRowContext(r.Context(),"SELECT status FROM data WHERE id=?",id).Scan(&currentStatus);e!=nil{http.NotFound(w,r);return}
   if action=="save_progress" && currentStatus!="in_progress" { http.Error(w,"ذخیره ادامه تعمیر فقط برای درخواست‌های در حال بررسی قابل استفاده است.",400);return }
@@ -183,9 +189,17 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   if e=tx.Commit();e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
   http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
  }
+ if isCompletePath {
+   if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=? AND (status='pending' OR status IS NULL)",id);e!=nil{http.Error(w,"بررسی درخواست انجام نشد.",500);return}
+ }
  var row struct{ID,Number int64;Code,Name,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string}
  e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat FROM data WHERE id=?",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes);if e!=nil{http.NotFound(w,r);return}
- web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
+ if row.Status=="completed" && isCompletePath { http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return }
+ contractors,ce:=d.QueryContext(r.Context(),"SELECT cod,name FROM mojryjadid ORDER BY name");if ce!=nil{http.Error(w,"contractor query failed",500);return};defer contractors.Close()
+ goods,ge:=d.QueryContext(r.Context(),"SELECT cod,name,vahed FROM kalajadid ORDER BY name");if ge!=nil{http.Error(w,"material query failed",500);return};defer goods.Close()
+ type Ref struct{Cod,Name,Vahed string}; var cs []Ref; for contractors.Next(){var x Ref;if contractors.Scan(&x.Cod,&x.Name)==nil{cs=append(cs,x)}}
+ var gs []Ref; for goods.Next(){var x Ref;if goods.Scan(&x.Cod,&x.Name,&x.Vahed)==nil{gs=append(gs,x)}}
+ web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Contractors":cs,"Goods":gs,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
 }
 
 func(h RequestHandler)Detail(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_search"){http.Error(w,"forbidden",403);return};idStr:=strings.TrimPrefix(r.URL.Path,"/requests/");idStr=strings.TrimSuffix(idStr,"/");id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.NotFound(w,r);return};var x struct{ID,Number int64;Code,Name,Date,Time,Requester,Desc,Status,Operational,Work string};e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,timedarkhast,darkhastkonande,sharhenaghs,status,device_operational_status,sharhekareanjamshode FROM data WHERE id=?",id).Scan(&x.ID,&x.Number,&x.Code,&x.Name,&x.Date,&x.Time,&x.Requester,&x.Desc,&x.Status,&x.Operational,&x.Work);if e!=nil{http.NotFound(w,r);return};web.Render(w,"request_detail.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Request":x})}
