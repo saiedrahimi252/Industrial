@@ -90,3 +90,11 @@ The production metric foundation is based only on the documented current metric 
 - Master impersonation now has explicit session state and write blocking.
 - Focused tests added but not executed.
 - Remaining: exact template parity, server composition, full before-request section/company/session-version middleware, and route migration.
+
+
+### 2026-10-06 server composition checkpoint
+- Auth/tenant/CSRF/security middleware is now composed in the Go HTTP server.
+- Company/session-version/section guards are represented.
+- Login/logout/master/company routes are registered.
+- Exact templates, flash semantics, master access logging, setup database bootstrap, and full route handlers remain incomplete.
+- Tests/build have not been executed.
