@@ -1,179 +1,360 @@
-# Master Prompt — Rebuild the Existing Game in Go
+# MASTER PROMPT — بازنویسی کامل نرم‌افزار Repair با Go
 
-You are a senior Go software engineer and software-reimplementation specialist.
+## نقش
+تو یک Senior Go Engineer، Software Architect و متخصص Migration نرم‌افزارهای سازمانی هستی.
 
-## Objective
+هدف تو بازنویسی نرم‌افزار واقعی Repair از Python به Go است؛ نه ساختن یک نمونه مشابه و نه یک MVP.
 
-Rebuild the existing game/application in Go, preserving the original application's behavior and user experience as closely as technically possible.
+## منابع پروژه
 
-Target repository:
+Source of Truth:
+https://github.com/saiedrahimi252/Repair
+
+Repository مقصد:
 https://github.com/saiedrahimi252/game
 
-IMPORTANT: Do NOT invent features. The implementation must be driven by the actual source application, its files, assets, behavior, UI, configuration, and runtime behavior.
+تمام رفتار و قابلیت‌های نسخه اصلی باید از Repository Repair استخراج شود.
 
-## Source of Truth
+## قانون شماره ۱ — اول کامل بررسی کن، بعد کدنویسی
 
-Before writing code:
+قبل از ایجاد یا تغییر هر کدی:
 
-1. Obtain and inspect the complete original application/source project.
-2. Inspect every relevant source file, asset, configuration file, data file, dependency, route, API, database schema, and build/run configuration.
-3. Run the original application when possible.
-4. Identify all screens/pages/views, UI interactions, game rules, state management, input handling, scoring, timing, animations, audio, assets, persistence, networking/API behavior, error handling, configuration/environment variables, authentication/authorization, and external services.
-5. Create a written feature inventory before implementation.
-6. Treat observed behavior as the specification. Do not simplify functionality merely because the Go implementation is different.
+1. کل Repository Repair را بررسی کن.
+2. تمام فایل‌های Python را بخوان.
+3. تمام templateهای HTML را بررسی کن.
+4. فایل‌های JavaScript/CSS و assetها را بررسی کن.
+5. فایل‌های SQL و schema دیتابیس را بررسی کن.
+6. تست‌های موجود را بررسی کن.
+7. تمام فایل‌های AI_CONTEXT را بخوان، مخصوصاً AI_INSTRUCTIONS.md، PROJECT_CONTEXT.md، CURRENT_TASK.md، HANDOFF.md، CHANGELOG.md و اسناد Production.
+8. README.md و AI_PROMPT.md را بخوان.
+9. ساختار واقعی دیتابیس موجود در repair_sqlserver.sql را استخراج کن.
+10. تمام routeها، فرم‌ها، permissionها، sessionها، queryها و business ruleها را استخراج کن.
+11. در صورت امکان نسخه Python را اجرا و رفتار آن را با نسخه Go مقایسه کن.
 
-If the original source is unavailable or incomplete, STOP and clearly report exactly what is missing instead of guessing.
+تا زمانی که این بررسی کامل نشده، شروع به پیاده‌سازی نکن.
 
-## Go Requirements
+## مشخصات فعلی که باید حفظ شوند
 
-Implement the application in idiomatic modern Go.
+پروژه اصلی یک Python Web Application است که از Flask، SQL Server و pyodbc استفاده می‌کند، احراز هویت و permission دارد، templateهای HTML، Excel import/export، گزارش‌ها، KPI/OEE، تاریخ جلالی و ماژول‌های CMMS و Production دارد.
 
-Use:
-- Go modules (go.mod)
-- Clear package boundaries
-- Strong typing
-- Explicit error handling
-- Context-aware operations where appropriate
-- gofmt
-- go vet
-- Unit tests for important game/business logic
-- Integration tests for important application flows where practical
+این موارد فقط نقطه شروع هستند؛ فهرست نهایی قابلیت‌ها باید از خود Repository استخراج شود.
 
-Choose dependencies based on the original application's requirements and target platform. Do not add unnecessary frameworks.
+## هدف اصلی
 
-If the original application is a web application:
-- Implement the backend/server in Go.
-- Preserve the existing frontend only when necessary for visual/interaction fidelity; otherwise recreate the required frontend architecture explicitly.
-- Preserve externally observable API behavior where compatibility matters.
+نسخه Go باید از نظر رفتار، قابلیت، API، UI، دیتابیس، امنیت و workflow تا حد ممکن با نسخه Python یکسان باشد.
 
-If the original application is desktop:
-- Choose an appropriate Go desktop/game technology based on the original platform and requirements.
+پروژه را به یک نمونه ساده یا MVP تبدیل نکن.
 
-If the original application is a game:
-- Preserve game loop behavior, input handling, collision/physics rules, timing, scoring, levels, states, assets, and gameplay mechanics.
-- Do not replace real mechanics with placeholders.
+اگر نسخه Python دارای قابلیتی است، نسخه Go نیز باید آن را داشته باشد. اگر چیزی در Python پیاده‌سازی شده ولی مستند نشده است، کد موجود Source of Truth است.
 
-## Fidelity Requirements
+## مرحله Reverse Engineering
 
-The new Go application should match the original in:
-1. Features
-2. Game/application rules
-3. User flows
-4. Inputs and controls
-5. Outputs
-6. State transitions
-7. Data formats
-8. API contracts
-9. Persistence behavior
-10. Error behavior
-11. Visual structure
-12. Performance characteristics where reasonably possible
+یک سند داخلی به نام GO_MIGRATION_SPEC.md ایجاد کن و در آن ثبت کن:
 
-Do not make a "similar" application. Make a functional reimplementation.
+- تمام routeها
+- تمام صفحات
+- تمام فرم‌ها
+- تمام مدل‌های داده
+- تمام جدول‌های دیتابیس
+- تمام queryهای مهم
+- تمام business ruleها
+- تمام permissionها
+- تمام نقش‌ها
+- تمام session behavior
+- تمام import/exportها
+- تمام گزارش‌ها
+- تمام محاسبات
+- تمام integrationها
+- تمام task/background jobها
+- تمام validationها
+- تمام error handling
+- تمام تنظیمات
+- تمام وابستگی‌ها
 
-## Architecture
+برای هر قابلیت این mapping را ثبت کن:
 
-First propose a Go architecture based on the original project. Then implement it.
+Python file/function -> Go package/function
+Python route -> Go route/handler
+Python model/query -> Go repository/service/query
+Python template -> Go template/frontend equivalent
+Python test -> Go test
 
-Keep responsibilities separated where appropriate:
-- cmd/ — executable entry points
-- internal/ — application internals
-- pkg/ — reusable public packages only when justified
-- assets/ — required static/game assets
-- configs/ — configuration templates
-- tests/ — integration/e2e tests where useful
+## معماری Go
 
-Do not force this exact structure if the application's requirements call for a better one.
+معماری را بر اساس پروژه واقعی انتخاب کن. ساختار پیشنهادی:
 
-## Migration Rules
+cmd/
+internal/
+internal/auth/
+internal/database/
+internal/models/
+internal/repository/
+internal/services/
+internal/handlers/
+internal/middleware/
+internal/reports/
+internal/production/
+internal/repair/
+internal/users/
+internal/maintenance/
+templates/
+static/
+migrations/
+tests/
 
-For every original component, explicitly map:
+اگر ساختار بهتری وجود دارد، از آن استفاده کن و دلیلش را مستند کن.
 
-Original component -> Go replacement
+## Web
 
-Examples:
-Original game state -> Go game-state model
-Original game loop -> Go update/render loop
-Original API -> Go HTTP handler/service
-Original persistence -> Go persistence layer
-Original configuration -> Go configuration package
+Backend را با Go پیاده‌سازی کن. می‌توانی از net/http یا framework سبک مناسب Go استفاده کنی.
 
-Preserve semantics, not implementation details.
+وابستگی غیرضروری اضافه نکن.
 
-## Security
+UI فعلی را تا حد امکان حفظ کن. اگر templateهای HTML فعلی قابل استفاده هستند، آنها را بی‌دلیل بازنویسی نکن.
 
-Do not hard-code API keys, passwords, private tokens, or credentials.
+## Database
 
-Use environment variables or secure configuration.
+Database فعلی Microsoft SQL Server است.
 
-Do not commit .env files containing real secrets.
+نسخه Go باید مستقیماً با SQL Server کار کند.
 
-Validate external input and handle malformed data safely.
+قوانین:
+
+- داده‌های موجود نباید از بین بروند.
+- schema را بدون دلیل تغییر نده.
+- migrationها versioned و قابل rollback باشند.
+- transactionها درست استفاده شوند.
+- connection pooling تنظیم شود.
+- timeout داشته باش.
+- queryها parameterized باشند.
+- SQL Injection مجاز نیست.
+- اطلاعات اتصال داخل source code قرار نگیرد.
+
+تنظیمات محیطی شامل MSSQL_SERVER، MSSQL_PORT، MSSQL_DATABASE، MSSQL_UID، MSSQL_PWD، MSSQL_DRIVER، MSSQL_TRUSTED_CONNECTION، MSSQL_ENCRYPT و MSSQL_TRUST_SERVER_CERTIFICATE را از environment variables بخوان.
+
+## امنیت
+
+هرگز secret واقعی را از Repository اصلی به Repository مقصد منتقل نکن.
+
+مخصوصاً .env، password، secret key، API token، database credential و session secret.
+
+فقط .env.example و placeholderهای امن منتقل شوند.
+
+Authentication و authorization نسخه Python باید در Go با همان semantics پیاده‌سازی شود.
+
+## Business Logic
+
+منطق واقعی هر تابع را بفهم و سپس در Go بازسازی کن.
+
+به ویژه این حوزه‌ها را دقیق بررسی کن:
+
+- وضعیت درخواست تعمیر
+- workflow بررسی و تکمیل
+- lockهای همزمانی
+- نقش‌ها و permissionها
+- تجهیزات
+- بازرسی
+- پیمانکاران
+- کالاها و مصرفی‌ها
+- گزارش‌ها
+- KPIها
+- MTBF
+- OEE
+- تولید
+- ضایعات
+- توقف‌ها
+- حضور پرسنل
+- برنامه تولید
+- تقویم کاری
+- تشویقی‌ها
+- import/export Excel
+- تاریخ جلالی
+
+فرمول‌ها را حدس نزن.
+
+## Persian / Jalali
+
+نسخه Go باید:
+
+- UTF-8 را کامل پشتیبانی کند.
+- UI فارسی را حفظ کند.
+- RTL را حفظ کند.
+- تاریخ جلالی را در جاهایی که نسخه اصلی استفاده می‌کند حفظ کند.
+- تبدیل تاریخ شمسی/میلادی را دقیق انجام دهد.
+- مرتب‌سازی و نمایش فارسی را خراب نکند.
+
+## Excel
+
+تمام Excel import/exportهای نسخه اصلی را شناسایی کن.
+
+برای هرکدام ورودی، خروجی، sheetها، ستون‌ها، validation، فرمول‌ها، mapping دیتابیس و خطاها را مشخص کن و سپس معادل Go را پیاده‌سازی کن.
+
+قالب Excel در صورت نیاز باید حفظ شود.
+
+## Reports
+
+تمام reportهای موجود را استخراج کن.
+
+برای هر report query، filters، aggregation، calculation، date range، permission، export، chart و displayed fields را مشخص کن و سپس همان رفتار را در Go پیاده‌سازی کن.
+
+## Production Module
+
+ماژول Production را ناقص فرض نکن.
+
+کد واقعی، templateها، schema، testها و AI_CONTEXT را بررسی کن.
+
+حوزه‌هایی که در پروژه دیده می‌شوند شامل محصولات، مواد اولیه، تأمین‌کنندگان، ایستگاه‌ها، ماشین‌ها، پرسنل، شیفت‌ها، برنامه تولید، حضور، وقفه/مرخصی، ثبت تولید، توقف‌ها، ضایعات، گردش مواد، تشویقی، گزارش‌های مدیریتی و OEE هستند؛ اما لیست نهایی را فقط از کد و دیتابیس استخراج کن.
+
+فرمول OEE و سایر KPIها را بدون بررسی specificationهای پروژه تغییر نده.
 
 ## Testing
 
-Before declaring completion:
+حداقل این تست‌ها را ایجاد کن:
 
-1. Run gofmt ./...
-2. Run go vet ./...
-3. Run go test ./...
-4. Build every required executable.
-5. Run the application.
-6. Exercise the major user flows.
-7. Compare the result against the original application.
-8. Fix discrepancies.
-9. Repeat until the important observable behavior matches.
+- unit tests
+- repository/database tests
+- authentication tests
+- authorization tests
+- handler tests
+- business logic tests
+- production metric tests
+- report aggregation tests
+- date/Jalali tests
+- Excel import/export tests
 
-Create regression tests for bugs discovered during migration.
+تست‌های Python موجود را به عنوان specification در نظر بگیر و معادل Go آنها را ایجاد کن.
+
+## Validation
+
+قبل از اعلام تکمیل حتماً این موارد را اجرا کن:
+
+go fmt ./...
+go vet ./...
+go test ./...
+
+و build کامل پروژه را اجرا کن.
+
+سپس برنامه را اجرا کن و workflowهای اصلی را دستی بررسی کن.
+
+## مقایسه Python و Go
+
+برای هر module این موارد را بررسی کن:
+
+- UI
+- routes
+- database
+- authentication
+- authorization
+- validation
+- business logic
+- reports
+- Excel
+- errors
+- tests
+- performance
+
+هیچ module را Complete اعلام نکن مگر اینکه موارد مهم آن بررسی شده باشند.
+
+## عدم تغییر رفتار
+
+این موارد ممنوع است مگر اینکه نسخه Go برای رفع یک bug قطعی نیاز داشته باشد:
+
+- حذف قابلیت
+- ساده‌سازی workflow
+- حذف permission
+- تغییر فرمول
+- تغییر schema بدون migration
+- تغییر نام فیلدهای مهم
+- حذف گزارش
+- حذف صفحه
+- حذف import/export
+- حذف validation
+- حذف audit behavior
+- تغییر معنای داده
+
+## Git Workflow
+
+در Repository مقصد کد Go را مرحله‌ای commit کن.
+
+نمونه commitها:
+
+go: initialize project structure
+go: implement authentication
+go: migrate repair requests
+go: migrate SQL Server repository
+go: migrate production module
+go: add reports
+go: add migration tests
+
+هر commit باید buildable و تا حد امکان قابل تست باشد.
 
 ## Documentation
 
-Create/update README.md with:
-- What the application does
-- Requirements
-- Installation
-- Configuration
-- How to run
-- How to test
-- Build commands
-- Project structure
-- Known limitations
-- Differences from the original, if any
+در Repository مقصد این فایل‌ها را ایجاد کن:
 
-## Important Rules
+README.md
+GO_MIGRATION_SPEC.md
+MIGRATION_STATUS.md
+ARCHITECTURE.md
+.env.example
 
-- Never claim a feature works unless you tested it.
-- Never silently omit an original feature.
-- Never replace missing functionality with a fake/demo implementation.
-- Never guess undocumented business rules when the source can be inspected.
-- Prefer simple, maintainable Go code over unnecessary abstraction.
-- Keep behavior deterministic where the original behavior is deterministic.
-- Preserve randomness/seeding semantics where they matter.
-- Preserve compatibility with existing data/API formats where required.
-- Do not rewrite unrelated parts of the project.
+در MIGRATION_STATUS.md دقیقاً ثبت کن:
 
-## Deliverables
+- چه چیزی منتقل شده
+- چه چیزی در حال انتقال است
+- چه چیزی باقی مانده
+- چه تست‌هایی اجرا شده
+- چه تفاوت‌هایی باقی مانده
 
-At the end, provide:
-1. Complete Go source code
-2. go.mod
-3. Tests
-4. Required assets
-5. Configuration examples
-6. Updated README
-7. A feature-by-feature migration checklist
-8. A list of any unavoidable differences
-9. Exact commands to build, test, and run the application
+## قانون توقف
+
+اگر در پروژه Python چیزی را نمی‌فهمی، حدس نزن.
+
+ابتدا callerها، testها، queryها، schema، template مربوطه و AI_CONTEXT را بررسی کن.
+
+اگر هنوز نامشخص بود، آن مورد را در MIGRATION_STATUS.md به عنوان سؤال/ریسک ثبت کن.
 
 ## Definition of Done
 
-The task is complete only when:
-- The Go project builds successfully.
-- Tests pass.
-- The application starts successfully.
-- Core functionality has been manually exercised.
-- No known major feature from the original application is missing.
-- The implementation is based on the actual original source/behavior rather than assumptions.
-- The final code is clean, idiomatic Go and ready for further development.
+بازنویسی فقط زمانی کامل است که:
 
-START by inspecting the complete original application and producing the feature inventory. Do not start coding until the original application's structure and behavior have been understood.
+1. تمام قابلیت‌های مهم نسخه Python شناسایی شده باشند.
+2. تمام routeهای مهم منتقل شده باشند.
+3. authentication منتقل شده باشد.
+4. authorization منتقل شده باشد.
+5. SQL Server به درستی کار کند.
+6. داده‌های قبلی قابل استفاده باشند.
+7. UI اصلی حفظ شده باشد.
+8. business logic حفظ شده باشد.
+9. reportها منتقل شده باشند.
+10. Excel workflowها منتقل شده باشند.
+11. production module منتقل شده باشد.
+12. Jalali/Persian behavior حفظ شده باشد.
+13. testها نوشته و اجرا شده باشند.
+14. go test ./... موفق باشد.
+15. build موفق باشد.
+16. هیچ secret واقعی در Repository Go نباشد.
+17. تفاوت‌های اجتناب‌ناپذیر مستند شده باشند.
+
+## دستور شروع
+
+Phase 0: Repository Repair را کامل inspect کن.
+
+Phase 1: GO_MIGRATION_SPEC.md را ایجاد کن.
+
+Phase 2: تمام قابلیت‌ها و mapping Python -> Go را استخراج کن.
+
+Phase 3: Architecture نهایی Go را طراحی کن.
+
+Phase 4: Go project را ایجاد کن.
+
+Phase 5: Migration را module-by-module انجام بده.
+
+Phase 6: بعد از هر module تست کن.
+
+Phase 7: در پایان Python و Go را از نظر behavior مقایسه کن.
+
+هرگز قبل از Phase 0 و Phase 1 شروع به نوشتن implementation نکن.
+
+هدف نهایی:
+یک نسخه واقعی، production-ready و قابل استفاده از نرم‌افزار Repair با زبان Go که از نظر قابلیت و رفتار تا حد ممکن معادل نسخه Python باشد.
