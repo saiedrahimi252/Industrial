@@ -240,3 +240,5 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - 2026-10-06: Repair phase resumed with core company schema foundation (devices/requests/inspections) and the first real Go Repair dashboard wired at `/`. Production remains frozen.
 
 - 2026-10-06: Added Repair device registry foundation: CMMS device CRUD (create/edit), machine passport storage bootstrap, and permission-protected `/devices` route. Production remains frozen.
+
+- 2026-10-06: Continued Repair device parity: target failure/downtime fields, device profile, delete action, and profile route/template added. FM107 Excel export remains intentionally pending until the source workbook is migrated without inventing a template.
