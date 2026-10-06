@@ -1,0 +1,25 @@
+# Work Log
+
+This file is append-only in spirit: do not erase previous entries. Add a new dated entry for every meaningful migration action.
+
+## 2026-10-06 — Initial migration session
+### Action
+- Scanned the complete recursive tree of Repair without writing to Repair.
+- Confirmed 109 tree entries / 105 files.
+- Confirmed major source sizes and route/function counts.
+- Inspected the AI_CONTEXT project instructions and production metric/OEE/ERD specifications.
+- Created the persistent migration specification, status and handoff documents in game.
+
+### Important findings
+- Repair contains 15 Python files, 65 HTML templates, 2 JavaScript files, a large SQL Server schema/script and an XLSX source.
+- app.py contains 70 Flask route decorators and substantial shared/security/business logic.
+- production.py contains 29 production routes plus OEE/availability/quality/performance logic.
+- Existing tests must be treated as behavioral specifications.
+- Repair explicitly requires AI handoff/changelog discipline; this Go project adopts the same principle.
+
+### Safety
+- No file in Repair was modified.
+- No real .env/credentials were copied to game.
+
+### Next action
+Build and test the Go foundation, then migrate modules in dependency order.
