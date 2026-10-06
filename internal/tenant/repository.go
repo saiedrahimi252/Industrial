@@ -47,11 +47,25 @@ func intPtr(v int) *int { return &v }
 func (r Repository) ConfiguredCompanyDB(ctx context.Context, dbName string) (*sql.DB, error) { return database.OpenDatabase(r.Config, dbName) }
 
 func (r Repository) MasterDB(ctx context.Context) (*sql.DB, error) {
-	db, err := database.OpenDatabase(r.Config, "repair_master")
+	return database.OpenDatabase(r.Config, "repair_master")
+}
+
+func (r Repository) EnsureMasterDatabase(ctx context.Context) error {
+	root, err := database.OpenDatabase(r.Config, "master")
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("open SQL Server master database: %w", err)
 	}
-	return db, nil
+	defer root.Close()
+	var exists int
+	if err := root.QueryRowContext(ctx, "SELECT COUNT(*) FROM sys.databases WHERE name=@p1", "repair_master").Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		if _, err := root.ExecContext(ctx, "CREATE DATABASE [repair_master]"); err != nil {
+			return fmt.Errorf("create repair_master: %w", err)
+		}
+	}
+	return r.EnsureSchema(ctx)
 }
 
 func (r Repository) EnsureSchema(ctx context.Context) error {
@@ -92,6 +106,7 @@ func (r Repository) EnsureSchema(ctx context.Context) error {
 }
 
 func (r Repository) GetCompany(ctx context.Context, id int64) (*Company, error) {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return nil, err }
 	db, err := r.MasterDB(ctx)
 	if err != nil {
 		return nil, err
@@ -101,6 +116,7 @@ func (r Repository) GetCompany(ctx context.Context, id int64) (*Company, error) 
 }
 
 func (r Repository) ListCompanies(ctx context.Context) ([]Company, error) {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return nil, err }
 	db, err := r.MasterDB(ctx)
 	if err != nil {
 		return nil, err
@@ -167,6 +183,7 @@ func safeDBName(name string) string {
 }
 
 func (r Repository) MasterUsersExist(ctx context.Context) (bool, error) {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return false, err }
 	db, err := r.MasterDB(ctx); if err != nil { return false, err }; defer db.Close()
 	var n int
 	err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM master_users").Scan(&n)
@@ -174,6 +191,7 @@ func (r Repository) MasterUsersExist(ctx context.Context) (bool, error) {
 }
 
 func (r Repository) CreateMasterUser(ctx context.Context, username, password, fullName string) error {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
 	db, err := r.MasterDB(ctx); if err != nil { return err }; defer db.Close()
 	hash, err := auth.HashPassword(password); if err != nil { return err }
 	_, err = db.ExecContext(ctx, "INSERT INTO master_users (username,password_hash,full_name,created_at) VALUES (@p1,@p2,@p3,@p4)", username, hash, fullName, time.Now().Format(time.RFC3339))
@@ -181,6 +199,7 @@ func (r Repository) CreateMasterUser(ctx context.Context, username, password, fu
 }
 
 func (r Repository) VerifyMasterUser(ctx context.Context, username, password string) (int64, string, string, bool, error) {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return 0, "", "", false, err }
 	db, err := r.MasterDB(ctx); if err != nil { return 0,"","",false,err }; defer db.Close()
 	var id int64; var hash, fullName string; var active int
 	err = db.QueryRowContext(ctx, "SELECT id,password_hash,ISNULL(full_name,''),is_active FROM master_users WHERE username=@p1", username).Scan(&id,&hash,&fullName,&active)
@@ -191,6 +210,7 @@ func (r Repository) VerifyMasterUser(ctx context.Context, username, password str
 }
 
 func (r Repository) UpdateCompany(ctx context.Context, id int64, planCode string, active bool, expiresAt *string) error {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
 	if _, ok := Plans[planCode]; !ok { return fmt.Errorf("invalid plan") }
 	db, err := r.MasterDB(ctx); if err != nil { return err }; defer db.Close()
 	var expiry any
@@ -202,6 +222,7 @@ func (r Repository) UpdateCompany(ctx context.Context, id int64, planCode string
 func boolInt(v bool) int { if v { return 1 }; return 0 }
 
 func (r Repository) CreateCompany(ctx context.Context, name, adminUsername, adminPassword, adminFullName, planCode string) error {
+	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
 	if _, ok := Plans[planCode]; !ok { return fmt.Errorf("پلن نامعتبر است.") }
 	name, adminUsername, adminFullName = strings.TrimSpace(name), strings.TrimSpace(adminUsername), strings.TrimSpace(adminFullName)
 	if name == "" || adminUsername == "" || len(adminPassword) < 8 { return fmt.Errorf("نام شرکت، نام کاربری مدیر و رمز حداقل ۸ کاراکتری الزامی است.") }
