@@ -98,3 +98,16 @@ The production metric foundation is based only on the documented current metric 
 - Login/logout/master/company routes are registered.
 - Exact templates, flash semantics, master access logging, setup database bootstrap, and full route handlers remain incomplete.
 - Tests/build have not been executed.
+
+
+### 2026-10-06 template/tenant integration checkpoint
+- [x] Embedded Go HTML template renderer foundation
+- [x] Login/company/master/section placeholder responses replaced with real HTML templates
+- [x] Section permission gates added for Repair and Production permission families
+- [x] Tenant middleware request-context correction
+- [x] Master impersonation CSRF test fixture corrected
+- [ ] Exact flash-message parity
+- [ ] Exact master DB bootstrap and initial company bootstrap
+- [ ] Master access audit logging
+- [ ] Full setup route parity
+- [ ] CI green verification for the latest changes
