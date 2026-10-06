@@ -1,3 +1,10 @@
+type AdminUserView struct {
+	User User
+	PersonnelCode string
+	Permissions map[string]bool
+	PermissionModes map[string]string
+}
+
 package auth
 
 import (
@@ -14,7 +21,17 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	if !ok || s.UserID == 0 || s.Role != "admin" { http.Error(w,"forbidden",http.StatusForbidden); return }
 	if r.Method == http.MethodGet {
 		users, err := h.Service.Repo.ListUsers(r.Context()); if err != nil { http.Error(w,err.Error(),500); return }
-		web.Render(w,"admin_users.html",map[string]any{"Users":users,"CSRF":s.CSRFToken,"PermissionGroups":PermissionGroups})
+		views := make([]AdminUserView, 0, len(users))
+		for _, u := range users {
+			v := AdminUserView{User: u, Permissions: map[string]bool{}, PermissionModes: map[string]string{}}
+			_ = h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT TOP 1 ISNULL(personnel_code,'') FROM production_employees WHERE user_id=@p1 ORDER BY id", u.ID).Scan(&v.PersonnelCode)
+			perms, err := h.Service.Repo.Permissions(r.Context(), u.ID); if err != nil { http.Error(w,err.Error(),500); return }
+			for _, p := range perms { v.Permissions[p] = true }
+			modes, err := h.Service.Repo.PermissionModes(r.Context(), u.ID); if err != nil { http.Error(w,err.Error(),500); return }
+			v.PermissionModes = modes
+			views = append(views, v)
+		}
+		web.Render(w,"admin_users.html",map[string]any{"Users":views,"CSRF":s.CSRFToken,"PermissionGroups":PermissionGroups})
 		return
 	}
 	if r.Method != http.MethodPost { http.Error(w,"method not allowed",405); return }
