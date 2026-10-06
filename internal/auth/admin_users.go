@@ -27,6 +27,16 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		role := strings.TrimSpace(r.FormValue("role"))
 		if role == "" { role = "user" }
 		if role != "admin" && role != "user" { http.Error(w, "invalid role", 400); return }
+		if username == "" { http.Error(w, "username is required", 400); return }
+		if len(password) < 8 { http.Error(w, "password must be at least 8 characters", 400); return }
+		var duplicate int
+		if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE username=@p1", username).Scan(&duplicate); err != nil { http.Error(w, err.Error(), 500); return }
+		if duplicate > 0 { http.Error(w, "username already exists", 400); return }
+		if role == "admin" {
+			var admins int
+			if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE role='admin'").Scan(&admins); err != nil { http.Error(w, err.Error(), 500); return }
+			if admins > 0 { http.Error(w, "only one admin is allowed", 400); return }
+		}
 		selected := map[string]string{}
 		for _, p := range r.Form["permissions[]"] {
 			if _, ok := PermissionLabel(p); !ok { continue }
@@ -88,8 +98,6 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		for _, p := range perms { permMap[p] = "write" }
 		if enable {
 			permMap["production.dashboard"] = "write"
-			permMap["production.entries"] = "write"
-			permMap["production.attendance"] = "write"
 		} else {
 			for p := range permMap { if strings.HasPrefix(p, "production.") { delete(permMap, p) } }
 		}
