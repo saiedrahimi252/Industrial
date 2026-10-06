@@ -92,6 +92,8 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 	})
 
 	mux.HandleFunc("/devices",func(w http.ResponseWriter,r *http.Request){
+	mux.HandleFunc("/requests/new",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.New(w,r)})
+	mux.HandleFunc("/requests",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Search(w,r)})
 		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
 		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.devices" { allowed=true; break } } }
 		if !allowed { http.Error(w,"forbidden",403); return }
