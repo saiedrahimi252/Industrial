@@ -57,3 +57,7 @@ Do not mark the following as fully migrated merely because scaffolding exists:
 - This is a foundation only: login/logout wiring, Flask interoperability decision, DB-backed session-version invalidation, CSRF middleware, login throttling, tenant/master-company behavior, audit logging and safe next-URL handling remain.
 - Repair remains read-only.
 - Next exact step: inspect Repair database.py + repair_sqlserver.sql for users, session_version, permissions, audit/login-throttling and company tables; then wire auth services/repositories.
+
+
+## 2026-10-06 — Latest handoff
+Auth integration now has service, middleware, audit, and tenant repository foundations in game. Repair source behavior was re-read directly before implementation. Next work must wire HTTP handlers and server composition without simplifying tenant/master semantics. In particular preserve: company selection before login, master setup/login, active/expiry checks, master impersonation as read-only, session-version invalidation, CSRF on POST, login rate limiting, safe next URLs, audit login/logout, and production/repair section routing. Do not claim tests pass; none were executed in this session. Repair remains read-only.
