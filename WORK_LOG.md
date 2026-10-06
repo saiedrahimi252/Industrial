@@ -158,3 +158,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - GET login currently returns a minimal placeholder response; Repair templates/flash messages are not yet migrated.
 - CSRF enforcement, section routing, company-selection handlers, master handlers, impersonation read-only enforcement, and end-to-end tenant DB switching remain pending.
 - Tests have not been executed.
+
+
+## 2026-10-06 — CSRF/security middleware foundation
+- Re-read Repair before_request and CSRF implementation to preserve behavior.
+- Added Go CSRF middleware for POST/PUT/PATCH/DELETE.
+- Added security response headers matching Repair.
+- Added explicit signed-session master impersonation state and enforced read-only writes.
+- Added focused CSRF/security middleware tests.
+- Tests have not been executed in this session.
