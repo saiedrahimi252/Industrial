@@ -21,7 +21,6 @@ type Repository struct{ DB *sql.DB }
 
 func (r Repository) EnsureSchema(ctx context.Context) error {
 	statements := []string{
-		"IF OBJECT_ID('dbo.permission_migration_state','U') IS NULL BEGIN CREATE TABLE dbo.permission_migration_state (migration_key NVARCHAR(100) PRIMARY KEY, applied_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()) END",
 		"IF COL_LENGTH('dbo.users', 'session_version') IS NULL BEGIN ALTER TABLE dbo.users ADD session_version INT NOT NULL CONSTRAINT DF_users_session_version DEFAULT 0 END",
 		"IF OBJECT_ID('dbo.user_permissions','U') IS NULL BEGIN CREATE TABLE dbo.user_permissions (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permissions UNIQUE(user_id, permission_key)) END",
 		"IF OBJECT_ID('dbo.user_permission_modes','U') IS NULL BEGIN CREATE TABLE dbo.user_permission_modes (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, access_mode NVARCHAR(10) NOT NULL DEFAULT 'write', created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permission_modes UNIQUE(user_id, permission_key), CONSTRAINT CK_user_permission_modes_access_mode CHECK (access_mode IN ('view','write'))) END",
@@ -123,39 +122,3 @@ func (r Repository) PermissionWriteAllowed(ctx context.Context, userID int64, ro
 }
 
 
-func (r Repository) MigrateLegacyPermissions(ctx context.Context) error {
-	if err := r.EnsureSchema(ctx); err != nil { return err }
-	var applied int
-	if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM permission_migration_state WHERE migration_key=@p1", "legacy_roles_to_permissions_v1").Scan(&applied); err != nil { return err }
-	if applied > 0 { return nil }
-	rows, err := r.DB.QueryContext(ctx, "SELECT id, role, ISNULL(production_access,0) FROM users")
-	if err != nil { return err }
-	defer rows.Close()
-	legacy := map[string][]string{
-		"viewer": {"repair.dashboard","repair.request_search","repair.reports"},
-		"requester": {"repair.dashboard","repair.request_create","repair.request_search"},
-		"reviewer": {"repair.dashboard","repair.request_search","repair.request_review"},
-		"operator": {"repair.dashboard"},
-		"user": {},
-	}
-	for rows.Next() {
-		var id int64; var role string; var production int
-		if err := rows.Scan(&id,&role,&production); err != nil { return err }
-		if role == "admin" { continue }
-		var count int
-		if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_permissions WHERE user_id=@p1", id).Scan(&count); err != nil { return err }
-		if count == 0 {
-			keys := legacy[role]
-			if production != 0 { keys = append(keys, "production.dashboard") }
-			for _, key := range keys {
-				if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", id,key); err != nil { return err }
-			}
-		}
-		if role != "user" {
-			if _, err := r.DB.ExecContext(ctx, "UPDATE users SET role='user' WHERE id=@p1", id); err != nil { return err }
-		}
-	}
-	if err := rows.Err(); err != nil { return err }
-	_, err = r.DB.ExecContext(ctx, "INSERT INTO permission_migration_state(migration_key) VALUES(@p1)", "legacy_roles_to_permissions_v1")
-	return err
-}
