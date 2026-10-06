@@ -26,6 +26,7 @@ This is not yet behaviorally equivalent to Repair.
 - [x] Persian/time normalization foundation
 - [x] initial OEE/Quality/Performance/interval test foundation
 - [x] GitHub Actions test workflow
+- [x] GitHub Actions test workflow
 - [ ] exact authentication parity
 - [ ] authorization parity
 - [ ] session parity
