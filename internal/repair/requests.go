@@ -21,7 +21,7 @@ type RequestHandler struct{ Config config.Config; Tenants tenant.Repository; Ses
 var workTypes = []struct{ Key, Label string }{{"etefaghi","تعمیرات اتفاقی"},{"pishgirane","پیشگیرانه"},{"asasy","تعمیرات اساسی"},{"tekrary","خرابی تکراری"},{"sayer","سایر"}}
 var operationalStatuses = []struct{ Key, Label string }{{"stopped","دستگاه متوقف شده"},{"will_stop","دستگاه متوقف خواهد شد"},{"running","دستگاه در حال کار است"}}
 
-func (h RequestHandler) db(r *http.Request)(*sql.DB,*auth.Session,error){s,e:=h.Sessions.Get(r);if e!=nil||s.CompanyDB==""{return nil,nil,fmt.Errorf("company database unavailable")};d,e:=h.Tenants.ConfiguredCompanyDB(r.Context(),s.CompanyDB);return d,s,e}
+func (h RequestHandler) db(r *http.Request)(*sql.DB,*auth.Session,error){s,e:=h.Sessions.Get(r);if e!=nil||s.CompanyDB==""{return nil,nil,fmt.Errorf("company database unavailable")};d,e:=h.Tenants.ConfiguredCompanyDB(r.Context(),s.CompanyDB);return d,&s,e}
 func allowed(s *auth.Session, ps ...string) bool { if s.Role=="admin"{return true}; for _,p:=range ps{for _,x:=range s.Permissions{if x==p{return true}}};return false }
 func nextRequestIDTx(tx *sql.Tx) (int64,error){var n sql.NullInt64; if e:=tx.QueryRow("SELECT ISNULL(MAX(shomare_darkhast),0) FROM data WITH (UPDLOCK,HOLDLOCK)").Scan(&n);e!=nil{return 0,e};return n.Int64+1,nil}
 func validStatus(v string) bool {for _,x:=range operationalStatuses{if x.Key==v{return true}};return false}
@@ -60,8 +60,8 @@ func similarity(a,b string) float64 {
 	if a==b { return 1 }
 	ratio := editSimilarity(a,b)
 	ta:=map[string]bool{}; tb:=map[string]bool{}
-	for _,x:=range tokenRE.FindAllString(a,-1){ta[x]=true}
-	for _,x:=range tokenRE.FindAllString(b,-1){tb[x]=true}
+	for x:=range tokenSet(a){ta[x]=true}
+	for x:=range tokenSet(b){tb[x]=true}
 	overlap:=0
 	for x:=range ta{if tb[x]{overlap++}}
 	den:=len(ta); if len(tb)<den {den=len(tb)}
@@ -119,7 +119,7 @@ func(h RequestHandler)New(w http.ResponseWriter,r *http.Request){
 func nextRequestIDDirect(d *sql.DB)int64{var n sql.NullInt64;if d.QueryRow("SELECT ISNULL(MAX(shomare_darkhast),0) FROM data").Scan(&n)!=nil{return 1};return n.Int64+1}
 
 func(h RequestHandler)DeviceSearch(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_create","repair.request_search"){http.Error(w,"forbidden",403);return};q:=norm(r.URL.Query().Get("q"));rows,e:=d.QueryContext(r.Context(),"SELECT TOP 20 cod,name FROM dastgahjadid ORDER BY name");if e!=nil{http.Error(w,"search failed",500);return};defer rows.Close();type D struct{Cod,Name string};out:=[]D{};for rows.Next(){var x D;if rows.Scan(&x.Cod,&x.Name)!=nil{continue};if q==""||strings.Contains(norm(x.Cod),q)||strings.Contains(norm(x.Name),q){out=append(out,x)}};w.Header().Set("Content-Type","application/json; charset=utf-8"); _=json.NewEncoder(w).Encode(out)}
-func(h RequestHandler)DeviceHistory(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_create"){http.Error(w,"forbidden",403);return};cod:=strings.TrimSpace(r.URL.Query().Get("cod"));rows,e:=d.QueryContext(r.Context(),"SELECT TOP 20 codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,sharhekareanjamshode FROM data WHERE codedastgah=? ORDER BY id DESC",cod);if e!=nil{http.Error(w,"history failed",500);return};defer rows.Close();out:=[]map[string]any{};for rows.Next(){var c,n,dt,ds,work sql.NullString;if rows.Scan(&c,&n,&dt,&ds,&work)==nil{out=append(out,map[string]any{"codedastgah":c.String,"namdastgah":n.String,"tarikhdarkhast":dt.String,"sharhenaghs":ds.String,"sharhekareanjamshode":work.String})}};web.JSON(w,out)}
+func(h RequestHandler)DeviceHistory(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_create"){http.Error(w,"forbidden",403);return};cod:=strings.TrimSpace(r.URL.Query().Get("cod"));rows,e:=d.QueryContext(r.Context(),"SELECT TOP 20 codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,sharhekareanjamshode FROM data WHERE codedastgah=? ORDER BY id DESC",cod);if e!=nil{http.Error(w,"history failed",500);return};defer rows.Close();out:=[]map[string]any{};for rows.Next(){var c,n,dt,ds,work sql.NullString;if rows.Scan(&c,&n,&dt,&ds,&work)==nil{out=append(out,map[string]any{"codedastgah":c.String,"namdastgah":n.String,"tarikhdarkhast":dt.String,"sharhenaghs":ds.String,"sharhekareanjamshode":work.String})}};w.Header().Set("Content-Type","application/json; charset=utf-8"); _=json.NewEncoder(w).Encode(out)}
 
 func(h RequestHandler)Search(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_search"){http.Error(w,"forbidden",403);return};q:=strings.TrimSpace(r.URL.Query().Get("q"));rows,e:=d.QueryContext(r.Context(),"SELECT TOP 100 id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,status FROM data WHERE CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR codedastgah LIKE ? OR namdastgah LIKE ? OR sharhenaghs LIKE ? ORDER BY id DESC","%"+q+"%","%"+q+"%","%"+q+"%","%"+q+"%");if e!=nil{http.Error(w,"search failed",500);return};defer rows.Close();type R struct{ID,Number int64;Code,Name,Date,Desc,Status string};rs:=[]R{};for rows.Next(){var x R;if rows.Scan(&x.ID,&x.Number,&x.Code,&x.Name,&x.Date,&x.Desc,&x.Status)==nil{rs=append(rs,x)}};web.Render(w,"request_search.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":rs,"Query":q})}
 
