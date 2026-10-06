@@ -15,8 +15,7 @@ type Interval struct {
 func MergeIntervals(intervals []Interval) []Interval {
 	filtered := make([]Interval, 0, len(intervals))
 	for _, in := range intervals {
-		if intervalsEqualOrAfter(intervals[0], intervals[0]) {
-			if !interval.Start.Before(interval.End) {
+		if !interval.Start.Before(interval.End) {
 				continue
 			}
 			filtered = append(filtered, interval)
@@ -40,7 +39,6 @@ func MergeIntervals(intervals []Interval) []Interval {
 	return out
 }
 
-func intervalsEqualOrAfter(a, b Interval) bool { return a.Start.Equal(b.Start) || a.Start.After(b.Start) }
 
 func MergedIntervalMinutes(intervals []Interval) float64 {
 	total := 0.0
