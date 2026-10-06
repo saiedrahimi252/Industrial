@@ -36,3 +36,28 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 ### Next
 - Exact Jalali/text helper parity, then auth/authorization.
+
+
+## 2026-10-06 — Helper and auth permission pass
+### Inspected
+- Repair/jalali.py
+- Repair/text_utils.py
+- Repair/tests/test_repair_helpers.py
+- Repair/app.py parse_hours
+- Repair/auth.py permission definitions and endpoint map
+
+### Changed in game
+- Ported Jalali conversion/date helpers and Persian date formatting behavior.
+- Ported Persian normalization and time normalization semantics.
+- Ported parse_hours behavior and tests.
+- Added internal/auth/permissions.go with Repair permission groups and endpoint mapping.
+
+### Not complete
+- Password-hash compatibility with existing Werkzeug hashes still requires exact implementation/testing.
+- Session/cookie behavior, CSRF, login/logout routes, permission DB persistence and all auth middleware still require migration.
+
+### Validation
+- Go tests were added but successful CI/test execution has not yet been observed in this session.
+
+### Next
+- Finish authentication/session compatibility, then migrate app.py route-by-route.
