@@ -54,7 +54,7 @@ func(h RequestHandler)New(w http.ResponseWriter,r *http.Request){
 		http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
 	}
 	rows,e:=d.QueryContext(r.Context(),"SELECT cod,name FROM dastgahjadid ORDER BY name");if e!=nil{http.Error(w,"device query failed",500);return};defer rows.Close();type D struct{Cod,Name string};ds:=[]D{};for rows.Next(){var x D;if rows.Scan(&x.Cod,&x.Name)==nil{ds=append(ds,x)}}
-	web.Render(w,"request_form.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"NextID":nextRequestIDDirect(d),"Today":jalali.TodayString(),"Now":jalali.NowTimeString(),"Devices":ds,"WorkTypes":workTypes,"Statuses":operationalStatuses})
+	web.Render(w,"request_form.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"NextID":nextRequestIDDirect(d),"Today":jalali.TodayString(),"Now":jalali.NowTimeString(),"CSRFToken":s.CSRFToken,"Devices":ds,"WorkTypes":workTypes,"Statuses":operationalStatuses})
 }
 func nextRequestIDDirect(d *sql.DB)int64{var n sql.NullInt64;if d.QueryRow("SELECT ISNULL(MAX(shomare_darkhast),0) FROM data").Scan(&n)!=nil{return 1};return n.Int64+1}
 
