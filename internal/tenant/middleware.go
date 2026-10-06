@@ -1,7 +1,6 @@
 package tenant
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"strings"
