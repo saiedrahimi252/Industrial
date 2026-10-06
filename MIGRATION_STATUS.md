@@ -75,3 +75,11 @@ The production metric foundation is based only on the documented current metric 
 - Repository permission loading now separates permission keys from permission modes.
 - Still pending: actual /login, /logout, /section-select, /select-company, /master/* handlers; CSRF middleware integration; master DB bootstrap/create-database behavior; company DB session switching; master impersonation read-only enforcement; end-to-end session-version invalidation.
 - Tests have not been executed in this environment/session.
+
+
+### 2026-10-06 HTTP auth checkpoint
+- Login/logout handler foundation added but not yet composed into the server.
+- Session validation middleware exists.
+- UI/template parity and CSRF enforcement remain pending.
+- Tenant/company and master routes remain pending.
+- No tests executed.
