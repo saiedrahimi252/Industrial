@@ -107,3 +107,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 
 
 - 2026-10-06: Admin user edit parity added transactionally, including permission replacement, production employee link/reuse/unlink logic, single-admin/self-demotion protections, session refresh for self-edit, and route wiring. CI still pending.
+
+
+### Latest handoff — 2026-10-06 admin users hardening
+- Fixed destination permission column-name drift in admin user mutations.
+- Creation path is transactional and derives production_access from selected production permissions, with employee reuse.
+- UI exposes role/production/reset/toggle/delete actions.
+- Verify GitHub Actions before claiming compile/test success; latest commit currently exposes no workflow run.
+- Next: add focused handler tests and continue exact Repair admin-user/production-employee view parity.
