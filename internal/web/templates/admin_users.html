@@ -8,7 +8,7 @@
 <input name="password" type="password" placeholder="رمز عبور" minlength="8" required>
 <select name="role"><option value="user">کاربر</option><option value="admin">مدیر</option></select>
 <label><input type="checkbox" name="production_access" value="1"> دسترسی تولید</label><input name="personnel_code" placeholder="کد پرسنلی (برای تولید)">
-<input name="permissions" placeholder="permission1,permission2">
+<fieldset><legend>مجوزها</legend>{{range $group,$perms := .PermissionGroups}}<details><summary>{{$group}}</summary>{{range $key,$label := $perms}}<label><input type="checkbox" name="permissions[]" value="{{$key}}"> {{$label}}</label><select name="permission_mode_{{$key}}"><option value="write">مشاهده + ثبت/ویرایش</option><option value="view">فقط مشاهده</option></select><br>{{end}}</details>{{end}}</fieldset>
 <button type="submit">ساخت کاربر</button>
 </form>
 <table border="1"><tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
