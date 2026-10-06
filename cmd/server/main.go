@@ -4,12 +4,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"net/url"
 	"strings"
 
 	"github.com/saiedrahimi252/game/internal/auth"
 	"github.com/saiedrahimi252/game/internal/config"
 	"github.com/saiedrahimi252/game/internal/database"
 	"github.com/saiedrahimi252/game/internal/tenant"
+	"github.com/saiedrahimi252/game/internal/web"
 )
 
 func main() {
@@ -45,14 +47,22 @@ func main() {
 	})
 	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions}}; h.Logout(w,r) })
 	mux.HandleFunc("/section-select",func(w http.ResponseWriter,r *http.Request){
-		s,err:=sessions.Get(r);if err!=nil{http.Redirect(w,r,"/login",302);return}
-		section:=r.URL.Query().Get("section")
-		if section!="production"&&section!="repair"{w.WriteHeader(200);_,_=w.Write([]byte("section-select"));return}
-		s.AppSection=section;_ = sessions.Set(w,s)
+		s,err:=sessions.Get(r);if err!=nil||s.UserID==0{http.Redirect(w,r,"/login",302);return}
 		next:=auth.SafeNextURL(r.URL.Query().Get("next"),"/")
-		if section=="production"&&strings.HasPrefix(next,"/production"){http.Redirect(w,r,next,302);return}
-		if section=="production"{http.Redirect(w,r,"/production/dashboard",302);return}
-		http.Redirect(w,r,next,302)
+		section:=r.URL.Query().Get("section")
+		has:=func(p string) bool { for _, v := range s.Permissions { if v==p { return true } }; return false }
+		canRepair:=s.Role=="admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials")
+		canProduction:=s.Role=="admin" || has("production.dashboard") || has("production.plans") || has("production.entries") || has("production.stops") || has("production.waste") || has("production.attendance") || has("production.control") || has("production.performance_quality") || has("production.oee") || has("production.planned_time") || has("production.work_calendar") || has("production.master_data") || has("production.import") || has("production.records")
+		if section=="production" && !canProduction { http.Error(w,"production access denied",http.StatusForbidden); return }
+		if section=="repair" && !canRepair { http.Error(w,"repair access denied",http.StatusForbidden); return }
+		if section=="production"||section=="repair" {
+			s.AppSection=section
+			if err:=sessions.Set(w,s);err!=nil{http.Error(w,"session error",500);return}
+			if section=="production"&&strings.HasPrefix(next,"/production"){http.Redirect(w,r,next,302);return}
+			if section=="production"{http.Redirect(w,r,"/production/dashboard",302);return}
+			http.Redirect(w,r,next,302);return
+		}
+		web.Render(w,"section_select.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Username":s.Username,"CanRepair":canRepair,"CanProduction":canProduction,"Next":url.QueryEscape(next)})
 	})
 
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(http.StatusNotImplemented);_,_=w.Write([]byte("Repair Go migration is in progress. See MIGRATION_STATUS.md."))})
