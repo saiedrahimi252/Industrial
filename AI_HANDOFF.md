@@ -104,3 +104,6 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Completed: handler compile fix, PermissionGroups view data, core schema type/nullability alignment, canonical permission-key filtering.
 - Do not claim CI green: latest checked commit currently has no exposed workflow run.
 - Next highest-risk parity items remain edit flow, production employee account creation, role/production-access actions, transactional user creation, and self-session refresh.
+
+
+- 2026-10-06: Admin user edit parity added transactionally, including permission replacement, production employee link/reuse/unlink logic, single-admin/self-demotion protections, session refresh for self-edit, and route wiring. CI still pending.
