@@ -18,7 +18,7 @@ type LoginLimiter struct {
 }
 
 func NewLoginLimiter() *LoginLimiter {
-	return &LoginLimiter{inner: newLoginLimiter()}
+	return &LoginLimiter{}
 }
 
 func (l *LoginLimiter) TooMany(key string) bool {
