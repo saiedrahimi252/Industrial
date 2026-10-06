@@ -20,7 +20,7 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		}
 		if strings.HasPrefix(path, "/master/") {
 			s, err := sessions.Get(r)
-			if err != nil || s.Role != "master" || s.MasterImpersonation {
+			if err != nil || (s.Role != "master" && !(path == "/master/return" && s.MasterImpersonation)) {
 				http.Redirect(w, r, "/master/login", http.StatusFound)
 				return
 			}
