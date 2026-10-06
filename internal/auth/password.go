@@ -1,13 +1,15 @@
 package auth
 
-import (\n    "crypto/rand"\n    "fmt"
-    "crypto/sha256"
-    "crypto/subtle"
-    "encoding/base64"
-    "strconv"
-    "strings"
-    "golang.org/x/crypto/pbkdf2"
-    "golang.org/x/crypto/scrypt"
+import (
+	"crypto/rand"
+	"fmt"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"strconv"
+	"strings"
+	"golang.org/x/crypto/pbkdf2"
+	"golang.org/x/crypto/scrypt"
 )
 
 func VerifyWerkzeugPasswordHash(password, encoded string) bool {
