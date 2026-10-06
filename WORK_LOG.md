@@ -214,3 +214,11 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Latest commits: `b1498ba74547d661cedce13592a169a1ede4e217`, `ab4c4225466e072df99018b72503284dd7f1823a`, `d54f01ac759717b8ba73accf06265d2110a82140`.
 - GitHub Actions has not yet exposed a completed run for the newest commit; no green/test claim is made.
 - Repair remains strictly read-only.
+
+
+## 2026-10-06 — Admin user parity continuation
+- Fixed the current admin-users handler compile issue by restoring the missing context import and request-scoped context use.
+- Exposed canonical permission groups to the admin-users view.
+- Aligned company core schema bootstrap with source for nullable users.created_at and BIGINT audit_log.user_id.
+- Hardened permission persistence to ignore non-canonical permission keys rather than storing arbitrary values.
+- CI workflow runs are not yet exposed for the latest commits; no green result is claimed.
