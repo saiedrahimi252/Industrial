@@ -167,3 +167,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Added explicit signed-session master impersonation state and enforced read-only writes.
 - Added focused CSRF/security middleware tests.
 - Tests have not been executed in this session.
+
+
+## 2026-10-06 — Server composition checkpoint
+- Re-read Repair's before_request, CSRF, security headers, and section routing behavior.
+- Added Go tenant request middleware for company selection, company active/expiry validation, session-version invalidation, and section routing guards.
+- Composed tenant, CSRF, and security-header middleware in cmd/server/main.go.
+- Wired company selection, master routes, login, logout, and section-select into the HTTP server.
+- Corrected master impersonation session identity so master/return can restore the original master session.
+- No tests executed; server composition still needs compile/test validation and exact template/flash parity.
