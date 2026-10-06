@@ -61,3 +61,20 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 ### Next
 - Finish authentication/session compatibility, then migrate app.py route-by-route.
+
+
+## 2026-10-06 — Authentication parity checkpoint
+### Inspected
+- Full Repair/auth.py.
+- Repair/app.py authentication bootstrap around before_request, CSRF, login throttling, login, section selection, company selection and master-company entry.
+- Repair/requirements.txt to determine password-hash dependency provenance (Werkzeug is transitive through Flask).
+
+### Changed in game
+- Added AUTH_MIGRATION_SPEC.md with explicit authentication parity requirements.
+- Added AUTH_WORK_LOG.md.
+- Added internal/auth/password.go as a compatibility foundation for Werkzeug PBKDF2-SHA256 and scrypt hashes.
+
+### Important limitation
+- A signed session implementation was attempted but the repository write was blocked by the tool safety layer. Therefore it must not be considered present or complete.
+- Authentication remains incomplete; do not mark session, CSRF, login, tenant/master, or authorization parity as done.
+- Repair remains read-only.
