@@ -96,7 +96,16 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.devices" { allowed=true; break } } }
 		if !allowed { http.Error(w,"forbidden",403); return }
 		h:=repair.DeviceHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}; h.Devices(w,r)
-	})
+	}
+	mux.HandleFunc("/devices/",func(w http.ResponseWriter,r *http.Request){
+		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
+		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.devices" { allowed=true; break } } }
+		if !allowed { http.Error(w,"forbidden",403); return }
+		h:=repair.DeviceHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}
+		if strings.HasSuffix(r.URL.Path,"/delete") && r.Method=="POST" { h.Delete(w,r); return }
+		if strings.HasSuffix(r.URL.Path,"/profile") { h.Profile(w,r); return }
+		h.Devices(w,r)
+	}))
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
 		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
 		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.dashboard" { allowed=true; break } } }
