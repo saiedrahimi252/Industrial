@@ -82,6 +82,71 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w,r,"/admin/users",http.StatusSeeOther)
 }
 
+func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int64) {
+	s, ok := SessionFromContext(r.Context())
+	if !ok || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", 403); return }
+	username := strings.TrimSpace(r.FormValue("username"))
+	fullName := strings.TrimSpace(r.FormValue("full_name"))
+	role := strings.TrimSpace(r.FormValue("role"))
+	if role == "" { role = "user" }
+	selected := map[string]string{}
+	for _, p := range r.Form["permissions[]"] {
+		if _, ok := PermissionLabel(p); !ok { continue }
+		mode := r.FormValue("permission_mode_"+strings.ReplaceAll(p, ".", "_"))
+		if mode != "view" { mode = "write" }
+		selected[p] = mode
+	}
+	if role == "admin" { selected = map[string]string{}; for _, p := range AllPermissions() { selected[p] = "write" } }
+	prod := role == "admin"
+	for p := range selected { if strings.HasPrefix(p, "production.") { prod = true; break } }
+	personnel := strings.TrimSpace(r.FormValue("personnel_code"))
+	if username == "" || (role != "admin" && role != "user") { http.Error(w, "invalid user data", 400); return }
+	if userID == s.UserID && role != "admin" { http.Error(w, "cannot demote yourself", 400); return }
+	if role == "admin" {
+		var n int; if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE role='admin' AND id<>@p1", userID).Scan(&n); err != nil { http.Error(w, err.Error(), 500); return }
+		if n > 0 { http.Error(w, "only one admin is allowed", 400); return }
+	}
+	var n int
+	if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE username=@p1 AND id<>@p2", username, userID).Scan(&n); err != nil { http.Error(w, err.Error(), 500); return }
+	if n > 0 { http.Error(w, "username already exists", 400); return }
+	if prod && role != "admin" {
+		if personnel == "" || personnel == username { http.Error(w, "invalid personnel code", 400); return }
+		if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL AND user_id<>@p2", personnel, userID).Scan(&n); err != nil { http.Error(w, err.Error(), 500); return }
+		if n > 0 { http.Error(w, "personnel code already linked", 400); return }
+	}
+	tx, err := h.Service.Repo.DB.BeginTx(r.Context(), nil); if err != nil { http.Error(w, err.Error(), 500); return }
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(r.Context(), "UPDATE users SET username=@p1,full_name=@p2,role=@p3,production_access=@p4,session_version=ISNULL(session_version,0)+1 WHERE id=@p5", username, fullName, role, prod, userID); err != nil { http.Error(w, err.Error(), 500); return }
+	if _, err = tx.ExecContext(r.Context(), "DELETE FROM user_permissions WHERE user_id=@p1", userID); err != nil { http.Error(w, err.Error(), 500); return }
+	if _, err = tx.ExecContext(r.Context(), "DELETE FROM user_permission_modes WHERE user_id=@p1", userID); err != nil { http.Error(w, err.Error(), 500); return }
+	for p, mode := range selected {
+		if _, err = tx.ExecContext(r.Context(), "INSERT INTO user_permissions(user_id,permission) VALUES(@p1,@p2)", userID, p); err != nil { http.Error(w, err.Error(), 500); return }
+		if _, err = tx.ExecContext(r.Context(), "INSERT INTO user_permission_modes(user_id,permission,mode) VALUES(@p1,@p2,@p3)", userID, p, mode); err != nil { http.Error(w, err.Error(), 500); return }
+	}
+	var empID sql.NullInt64
+	_ = tx.QueryRowContext(r.Context(), "SELECT TOP 1 id FROM production_employees WHERE user_id=@p1", userID).Scan(&empID)
+	if prod && role != "admin" {
+		if empID.Valid {
+			_, err = tx.ExecContext(r.Context(), "UPDATE production_employees SET personnel_code=@p1,full_name=@p2,is_active=1 WHERE id=@p3", personnel, func() string { if fullName != "" { return fullName }; return username }(), empID.Int64)
+		} else {
+			var existing int64
+			err = tx.QueryRowContext(r.Context(), "SELECT TOP 1 id FROM production_employees WHERE personnel_code=@p1 AND user_id IS NULL", personnel).Scan(&existing)
+			if err == sql.ErrNoRows { _, err = tx.ExecContext(r.Context(), "INSERT INTO production_employees(personnel_code,full_name,is_active,user_id) VALUES(@p1,@p2,1,@p3)", personnel, func() string { if fullName != "" { return fullName }; return username }(), userID) } else if err == nil { _, err = tx.ExecContext(r.Context(), "UPDATE production_employees SET full_name=@p1,is_active=1,user_id=@p2 WHERE id=@p3", func() string { if fullName != "" { return fullName }; return username }(), userID, existing) }
+		}
+	} else if empID.Valid {
+		_, err = tx.ExecContext(r.Context(), "UPDATE production_employees SET user_id=NULL,is_active=0 WHERE id=@p1", empID.Int64)
+	}
+	if err != nil { http.Error(w, err.Error(), 500); return }
+	if err = tx.Commit(); err != nil { http.Error(w, err.Error(), 500); return }
+	if userID == s.UserID {
+		s.Username, s.FullName, s.Role, s.ProductionAccess = username, fullName, role, prod
+		s.Permissions = make([]string, 0, len(selected)); s.PermissionModes = selected
+		for p := range selected { s.Permissions = append(s.Permissions, p) }
+		h.Service.Sessions.Set(w, s)
+	}
+	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+}
+
 func (h HTTPHandler) CreateUserForProductionEmployee(w http.ResponseWriter, r *http.Request, employeeID int64) {
 	s, ok := SessionFromContext(r.Context())
 	if !ok || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", http.StatusForbidden); return }
