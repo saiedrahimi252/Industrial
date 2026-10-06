@@ -61,3 +61,7 @@ Do not mark the following as fully migrated merely because scaffolding exists:
 
 ## 2026-10-06 — Latest handoff
 Auth integration now has service, middleware, audit, and tenant repository foundations in game. Repair source behavior was re-read directly before implementation. Next work must wire HTTP handlers and server composition without simplifying tenant/master semantics. In particular preserve: company selection before login, master setup/login, active/expiry checks, master impersonation as read-only, session-version invalidation, CSRF on POST, login rate limiting, safe next URLs, audit login/logout, and production/repair section routing. Do not claim tests pass; none were executed in this session. Repair remains read-only.
+
+
+## 2026-10-06 — Auth HTTP checkpoint
+The next AI should wire the auth handler into server composition only after adding company-selection and master handlers. Do not treat the current login GET response as migrated UI; it is a temporary handler foundation. Preserve Repair's exact redirects, flash semantics, CSRF-on-POST, master impersonation read-only behavior, and company DB selection.
