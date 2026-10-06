@@ -13,6 +13,7 @@
 </form>
 <table border="1"><tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
 {{range .Users}}<tr><td>{{.ID}}</td><td>{{.Username}}</td><td>{{.FullName}}</td><td>{{.Role}}</td><td>{{.IsActive}}</td><td>
+<form method="post" action="/admin/users/edit/{{.ID}}" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="username" value="{{.Username}}"><input type="hidden" name="full_name" value="{{.FullName}}"><input type="hidden" name="role" value="{{.Role}}"><button>ویرایش پایه</button></form>
 <form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{.ID}}"><button>فعال/غیرفعال</button></form>
 </td></tr>{{end}}</table>
 </body></html>
