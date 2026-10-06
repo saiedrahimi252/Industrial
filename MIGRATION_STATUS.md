@@ -163,3 +163,14 @@ The production metric foundation is based only on the documented current metric 
 
 - 2026-10-06: Repair request creation/search foundation is wired. Full parity is not claimed: duplicate detection, exact Jalali/time validation, edit/review workflow, audit/notifications and contractor/material persistence remain.
 \n## 2026-10-06 — Repair request parity continuation\n- [x] Source-derived request creation validation: work type, device code/name, operational status\n- [x] Jalali date/time enforcement for request creation\n- [x] 90-day duplicate-request detection foundation\n- [x] Transaction-safe SQL Server request-number allocation\n- [x] Device search/history request APIs\n- [x] Request search/detail foundation\n- [ ] Full request edit/review/completion workflow\n- [ ] Contractor/material persistence parity\n- [ ] Repair request audit/event/notification parity\n- [ ] Exact request template/UX parity\n- [ ] Go test/build execution and CI verification\n\nProduction remains frozen by project direction. Repair source remains read-only.\n
+## 2026-10-06 — Repair request edit/completion pass
+- [x] Request edit route foundation
+- [x] Save-progress / complete state transition foundation
+- [x] Transactional replacement of `mojry` rows
+- [x] Transactional replacement of `mvademasrafi` rows
+- [x] Request detail exposes edit action
+- [ ] Exact contractor/material validation and source-side reference checks
+- [ ] Repair event/audit/notification parity for edit/complete
+- [ ] Admin-only request deletion parity
+- [ ] Exact request edit UI parity
+- [ ] Build/test/CI verification
