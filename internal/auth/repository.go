@@ -17,7 +17,7 @@ type User struct {
 	SessionVersion int64
 }
 
-type Repository struct { DB *sql.DB }
+type Repository struct{ DB *sql.DB }
 
 func (r Repository) EnsureSchema(ctx context.Context) error {
 	statements := []string{
@@ -26,7 +26,9 @@ func (r Repository) EnsureSchema(ctx context.Context) error {
 		"IF OBJECT_ID('dbo.user_permission_modes','U') IS NULL BEGIN CREATE TABLE dbo.user_permission_modes (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, access_mode NVARCHAR(10) NOT NULL DEFAULT 'write', created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permission_modes UNIQUE(user_id, permission_key), CONSTRAINT CK_user_permission_modes_access_mode CHECK (access_mode IN ('view','write'))) END",
 	}
 	for _, stmt := range statements {
-		if _, err := r.DB.ExecContext(ctx, stmt); err != nil { return fmt.Errorf("ensure auth schema: %w", err) }
+		if _, err := r.DB.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("ensure auth schema: %w", err)
+		}
 	}
 	return nil
 }
@@ -35,30 +37,61 @@ func (r Repository) FindUser(ctx context.Context, username string) (*User, error
 	row := r.DB.QueryRowContext(ctx, "SELECT id, username, password_hash, ISNULL(full_name,''), role, ISNULL(is_active,1), ISNULL(production_access,0), ISNULL(session_version,0) FROM users WHERE username=@p1", username)
 	var u User
 	var active, production int
-	if err := row.Scan(&u.ID,&u.Username,&u.PasswordHash,&u.FullName,&u.Role,&active,&production,&u.SessionVersion); err != nil {
-		if err == sql.ErrNoRows { return nil,nil }
-		return nil,err
+	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.FullName, &u.Role, &active, &production, &u.SessionVersion); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
 	}
-	u.IsActive=active!=0
-	u.ProductionAccess=production!=0
-	return &u,nil
+	u.IsActive = active != 0
+	u.ProductionAccess = production != 0
+	return &u, nil
 }
 
-func (r Repository) Permissions(ctx context.Context, userID int64) (map[string]string,error) {
-	rows,err:=r.DB.QueryContext(ctx,"SELECT p.permission_key, ISNULL(m.access_mode,'write') FROM user_permissions p LEFT JOIN user_permission_modes m ON m.user_id=p.user_id AND m.permission_key=p.permission_key WHERE p.user_id=@p1",userID)
-	if err!=nil{return nil,err}; defer rows.Close()
-	out:=map[string]string{}
-	for rows.Next(){var key,mode string;if err:=rows.Scan(&key,&mode);err!=nil{return nil,err};if mode!="view"{mode="write"};out[key]=mode}
-	return out,rows.Err()
+func (r Repository) Permissions(ctx context.Context, userID int64) ([]string, error) {
+	rows, err := r.DB.QueryContext(ctx, "SELECT permission_key FROM user_permissions WHERE user_id=@p1", userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		out = append(out, key)
+	}
+	return out, rows.Err()
 }
 
-func (r Repository) CurrentSessionVersion(ctx context.Context,userID int64)(int64,error){
+func (r Repository) PermissionModes(ctx context.Context, userID int64) (map[string]string, error) {
+	rows, err := r.DB.QueryContext(ctx, "SELECT permission_key, access_mode FROM user_permission_modes WHERE user_id=@p1", userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var key, mode string
+		if err := rows.Scan(&key, &mode); err != nil {
+			return nil, err
+		}
+		if mode != "view" {
+			mode = "write"
+		}
+		out[key] = mode
+	}
+	return out, rows.Err()
+}
+
+func (r Repository) CurrentSessionVersion(ctx context.Context, userID int64) (int64, error) {
 	var v int64
-	err:=r.DB.QueryRowContext(ctx,"SELECT ISNULL(session_version,0) FROM users WHERE id=@p1",userID).Scan(&v)
-	return v,err
+	err := r.DB.QueryRowContext(ctx, "SELECT ISNULL(session_version,0) FROM users WHERE id=@p1", userID).Scan(&v)
+	return v, err
 }
 
-func (r Repository) IncrementSessionVersion(ctx context.Context,userID int64) error {
-	_,err:=r.DB.ExecContext(ctx,"UPDATE users SET session_version=ISNULL(session_version,0)+1 WHERE id=@p1",userID)
+func (r Repository) IncrementSessionVersion(ctx context.Context, userID int64) error {
+	_, err := r.DB.ExecContext(ctx, "UPDATE users SET session_version=ISNULL(session_version,0)+1 WHERE id=@p1", userID)
 	return err
 }
