@@ -1,5 +1,7 @@
 package auth
 
+import "sort"
+
 var PermissionGroups = map[string]map[string]string{
 	"repair": {
 		"repair.dashboard":"ورود به بخش تعمیرات","repair.request_create":"ثبت درخواست خرابی","repair.request_search":"جستجو و مشاهده درخواست‌ها","repair.request_review":"بررسی و تکمیل درخواست‌ها","repair.devices":"مدیریت دستگاه‌ها","repair.contractors":"مدیریت مجری‌ها","repair.materials":"مدیریت کالا و قطعات","repair.daily_inspection":"بازدید روزانه","repair.preventive":"بازدید پیشگیرانه / پیش‌بینانه","repair.reports":"گزارش‌های تعمیرات","repair.maintenance":"پیشنهاد زمان‌بندی و نگهداری","repair.key_equipment":"تجهیزات کلیدی و جایگزین",
@@ -17,4 +19,14 @@ var EndpointPermissions = map[string][]string{
 	"daily_inspection_new":{"repair.daily_inspection"},"daily_inspection_list":{"repair.daily_inspection"},"preventive_inspection_new":{"repair.preventive"},"preventive_inspection_detail":{"repair.preventive"},"preventive_inspection_edit":{"repair.preventive"},"preventive_inspection_export":{"repair.preventive"},"preventive_inspection_list":{"repair.preventive"},
 	"maintenance_recommendations":{"repair.maintenance"},"maintenance_recommendations_export":{"repair.maintenance"},"organizational_kpi":{"repair.reports"},"organizational_kpi_export":{"repair.reports"},"key_equipment":{"repair.key_equipment"},"key_equipment_export":{"repair.key_equipment"},"devices":{"repair.devices"},"device_delete":{"repair.devices"},"machine_passports":{"repair.devices"},"machine_passports_export":{"repair.devices"},"contractors":{"repair.contractors"},"goods":{"repair.materials"},"goods_delete":{"repair.materials"},"organizational_kpi_save_costs":{"repair.reports"},
 	"production.dashboard":{"production.dashboard"},"production.import_production_excel":{"production.import"},"production.products":{"production.master_data"},"production.stations":{"production.master_data"},"production.machines":{"production.master_data"},"production.employees":{"production.master_data"},"production.shifts":{"production.master_data"},"production.station_products":{"production.master_data"},"production.plans":{"production.plans"},"production.plan_detail":{"production.plans"},"production.stop_types":{"production.stops"},"production.production_stops":{"production.stops"},"production.defect_types":{"production.waste"},"production.production_waste_entries":{"production.waste"},"production.production_entries":{"production.entries"},"production.approve_plan":{"production.plans"},"production.delete_plan_item":{"production.plans"},"production.employee_break_types":{"production.attendance"},"production.employee_breaks":{"production.attendance"},"production.attendance":{"production.attendance"},"production.production_control":{"production.control"},"production.performance_quality_report":{"production.performance_quality"},"production.oee_report":{"production.oee"},"production.work_calendar":{"production.work_calendar"},"production.planned_time_report":{"production.planned_time"},"production.delete_all_records":{"production.records"},"production.edit_record":{"production.records"},"production.delete_record":{"production.records"},
+}
+
+
+func AllPermissions() []string {
+	keys := make([]string, 0)
+	for _, group := range PermissionGroups {
+		for key := range group { keys = append(keys, key) }
+	}
+	sort.Strings(keys)
+	return keys
 }
