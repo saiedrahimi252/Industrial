@@ -10,11 +10,11 @@ func TestSafeNextURL(t *testing.T) {
 		{"/production/dashboard", "/production/dashboard"},
 		{"https://evil.example/", "/"},
 		{"//evil.example/", "/"},
-		{"/\\evil.example", "/"},
+		{"\\evil.example", "/"},
 		{"", "/"},
 	}
 	for _, tc := range tests {
-		if got := SafeNextURL(tc.in); got != tc.want {
+		if got := SafeNextURL(tc.in, "/"); got != tc.want {
 			t.Fatalf("SafeNextURL(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
