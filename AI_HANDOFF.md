@@ -129,3 +129,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 
 - 2026-10-06: Next work area is Repair requests. Foundation exists in internal/repair/requests.go. Before extending it, port exact source validation/duplicate logic and request edit/detail semantics; do not simplify behavior.
 \n### 2026-10-06 — Repair request parity continuation\n- Source request constants/helpers and the main request create/search/detail code were re-read directly from Repair.\n- Go request creation now has source-derived work-type/status/device validation, non-admin server-side Jalali datetime enforcement, 90-day duplicate detection, and serializable SQL Server request-number allocation.\n- Added request device-search/history APIs and a request detail route/template; request form now carries the session CSRF token.\n- Important: this is still not full request parity. Edit/review/completion, contractor/material persistence, audit/repair events, notifications, and exact source UI remain to be migrated.\n- The latest implementation has not been compiled/tested in this session. Do not claim green CI/tests.\n- Production remains frozen. Repair remains strictly read-only.\n
+### 2026-10-06 — Repair request edit/completion continuation
+- Added `/requests/<id>/edit` handling with source-aligned review/search permission gates.
+- Added persistence for review fields, progress/completed state, and request-linked `mojry` / `mvademasrafi` rows inside one transaction.
+- Added a Persian edit form and edit link from request detail.
+- Important parity gaps remain: exact source validation/reference checks for contractor/material rows, event/audit/notification behavior, admin-only delete, and exact UI semantics.
+- No build/tests executed in this session. Do not claim green CI/tests. Production remains frozen; Repair remains read-only.
