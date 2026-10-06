@@ -64,3 +64,9 @@ Every AI must append a work-log entry before ending. The entry must state:
 - failures/blockers
 - exact next step
 - commit SHA
+
+
+## 2026-10-06 foundation checkpoint
+- Latest known destination HEAD: 2cd92898e2fe7eed13e1d23d6a7afe8e3c24f676
+- Repair remains untouched.
+- Next required work: exact helper parity, then auth/authorization, then route-by-route migration.
