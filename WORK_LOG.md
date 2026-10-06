@@ -278,3 +278,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - The remaining main.go route-structure error was isolated.
 - A corrected server file exists on a staging branch, but promotion to main is currently blocked by the connector safety layer.
 - No green CI claim. Production remains frozen.
+
+## 2026-10-06 — CI route syntax fix
+- GitHub Actions run for `5cfba7b07a69d4400059726545b091deab7ea35a` failed in gofmt with `cmd/server/main.go:113:4 expected statement, found ')'` and `119:3 expected declaration, found ')'`.
+- Fixed the remaining extra closing parenthesis in the `/devices/` route on `main` (`0cc1f88f3c56f481c91d80d1165f0720c63c0a4b`).
+- A new CI run is expected from this fix; tests are not yet claimed green.
