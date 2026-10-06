@@ -211,6 +211,7 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 	if err = tx.Commit(); err != nil { http.Error(w, err.Error(), 500); return }
 	if userID == s.UserID {
 		s.Username, s.FullName, s.Role, s.ProductionAccess = username, fullName, role, prod
+		if version, vErr := h.Service.Repo.CurrentSessionVersion(r.Context(), userID); vErr == nil { s.SessionVersion = version }
 		s.Permissions = make([]string, 0, len(selected)); s.PermissionModes = selected
 		for p := range selected { s.Permissions = append(s.Permissions, p) }
 		h.Service.Sessions.Set(w, s)
