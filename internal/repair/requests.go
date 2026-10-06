@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/saiedrahimi252/game/internal/auth"
 	"github.com/saiedrahimi252/game/internal/config"
