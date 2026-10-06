@@ -122,3 +122,25 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 ### Next
 - Wire Repository + SessionManager into HTTP auth handlers/middleware, preserving Repair's company selection, session-version invalidation, CSRF, audit logging and master impersonation semantics.
+
+
+## 2026-10-06 — Auth service and tenant foundation
+### Inspected
+- Re-read Repair/app.py exact authentication flow: before_request guards, CSRF, login throttling, login/logout, section selection, master impersonation/return.
+- Re-read Repair/tenant.py in full for master DB/company/plan semantics.
+
+### Changed in game
+- Added internal/auth/service.go: password authentication orchestration, signed-session validation against database session_version, and safe internal next URL validation.
+- Added internal/auth/middleware.go: RequireLogin middleware and request session context helpers.
+- Corrected internal/auth/repository.go to expose permissions and permission modes separately, matching Repair session construction.
+- Added internal/auth/audit.go: audit_log schema/recording foundation with user-agent truncation matching Repair.
+- Added internal/auth/service_test.go for safe-next validation.
+- Added internal/tenant/repository.go with Repair-compatible plan definitions, master companies/master_users schema foundation, company lookup/listing, and expiry/active checks.
+
+### Validation
+- Files were written successfully.
+- Go tests have NOT been executed in this session; no passing-test claim is made.
+- Tenant database creation and master-user/company HTTP handlers are intentionally not marked complete yet; exact SQL Server bootstrap/CREATE DATABASE behavior still needs integration.
+
+### Safety
+- Repair remained strictly read-only.
