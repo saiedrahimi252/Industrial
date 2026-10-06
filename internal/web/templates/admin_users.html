@@ -84,4 +84,20 @@
 </tr>
 {{end}}
 </table>
+<h2>پرسنل تولید بدون حساب کاربری</h2>
+{{if .ProductionEmployees}}
+<table border="1"><tr><th>کد پرسنلی</th><th>نام</th><th>وضعیت</th><th>عملیات</th></tr>
+{{range .ProductionEmployees}}
+<tr><td>{{.PersonnelCode}}</td><td>{{.FullName}}</td><td>{{if .IsActive}}فعال{{else}}غیرفعال{{end}}</td><td>
+<details><summary>ایجاد حساب</summary>
+<form method="post" action="/admin/users/production-employee/{{.ID}}/create">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+<input name="username" placeholder="نام کاربری" required>
+<input name="password" type="password" placeholder="رمز عبور" minlength="8" required>
+<button type="submit">ساخت حساب</button>
+</form>
+</details>
+</td></tr>
+{{end}}</table>
+{{else}}<p>پرسنل تولید بدون حسابی وجود ندارد.</p>{{end}}
 </body></html>
