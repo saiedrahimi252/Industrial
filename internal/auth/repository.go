@@ -106,6 +106,7 @@ func (r Repository) SetUserPermissions(ctx context.Context, userID int64, permis
 	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permissions WHERE user_id=@p1", userID); err != nil { return err }
 	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permission_modes WHERE user_id=@p1", userID); err != nil { return err }
 	for key, mode := range permissions {
+		if _, ok := PermissionLabel(key); !ok { continue }
 		if mode != "view" { mode = "write" }
 		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", userID, key); err != nil { return err }
 		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permission_modes(user_id,permission_key,access_mode) VALUES(@p1,@p2,@p3)", userID, key, mode); err != nil { return err }
