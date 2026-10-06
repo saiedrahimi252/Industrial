@@ -190,3 +190,13 @@ The production metric foundation is based only on the documented current metric 
 - [x] Delete event/audit trail before request removal
 - [ ] Exact source redirect/flash/UI parity
 - [ ] Full request-flow tests and CI verification
+
+
+### 2026-10-06 — Request parity hardening
+- Request deletion permission corrected to admin-only.
+- Request edit validates contractor/material code and name against mojryjadid / kalajadid.
+- Canonical SafeNextURL is used for request redirects.
+- /requests/<id>/complete is wired and pending requests transition to in_progress when review is opened.
+- Duplicate detection now combines edit-distance similarity with token overlap at the existing 0.72 threshold.
+- Runtime/build verification remains pending; no green CI claim.
+- Production remains frozen.
