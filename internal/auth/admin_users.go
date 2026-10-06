@@ -16,6 +16,10 @@ type AdminUserView struct {
 	PermissionModes map[string]string
 }
 
+type AdminProductionEmployeeView struct {
+	ProductionEmployee
+}
+
 func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	s, ok := SessionFromContext(r.Context())
 	if !ok || s.UserID == 0 || s.Role != "admin" { http.Error(w,"forbidden",http.StatusForbidden); return }
@@ -31,7 +35,9 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			v.PermissionModes = modes
 			views = append(views, v)
 		}
-		web.Render(w,"admin_users.html",map[string]any{"Users":views,"CSRF":s.CSRFToken,"PermissionGroups":PermissionGroups})
+		employees, err := h.Service.Repo.ListProductionEmployees(r.Context(), true)
+		if err != nil { http.Error(w, err.Error(), 500); return }
+		web.Render(w,"admin_users.html",map[string]any{"Users":views,"ProductionEmployees":employees,"CSRF":s.CSRFToken,"PermissionGroups":PermissionGroups})
 		return
 	}
 	if r.Method != http.MethodPost { http.Error(w,"method not allowed",405); return }
