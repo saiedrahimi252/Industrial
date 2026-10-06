@@ -97,3 +97,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Remaining exact parity work: edit user, create account from an existing production employee, separate role/production-access endpoints, self-session refresh after edit, exact employee unlink/reuse behavior, and exact flash/redirect semantics.
 - Latest source compile state must be verified by GitHub Actions; no tests are claimed as passing.
 - Repair remains strictly read-only.
+
+
+### 2026-10-06 handoff update
+- Continue from the admin-user parity track.
+- Completed: handler compile fix, PermissionGroups view data, core schema type/nullability alignment, canonical permission-key filtering.
+- Do not claim CI green: latest checked commit currently has no exposed workflow run.
+- Next highest-risk parity items remain edit flow, production employee account creation, role/production-access actions, transactional user creation, and self-session refresh.
