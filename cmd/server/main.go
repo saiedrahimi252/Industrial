@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"log"
 	"net/http"
 	"os"
@@ -46,7 +47,17 @@ func main() {
 		h.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
 	})
 	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions}}; h.Logout(w,r) })
-	mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
+	mux.HandleFunc("/admin/users/production-employee/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost { http.Error(w, "method not allowed", http.StatusMethodNotAllowed); return }
+		s, err := sessions.Get(r); if err != nil || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", http.StatusForbidden); return }
+		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/admin/users/production-employee/"), "/")
+		if len(parts) != 2 || parts[1] != "create" { http.NotFound(w, r); return }
+		employeeID, err := strconv.ParseInt(parts[0], 10, 64); if err != nil { http.Error(w, "invalid employee id", 400); return }
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; defer db.Close()
+		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
+		h.CreateUserForProductionEmployee(w, r, employeeID)
+	})
+mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 		s,err:=sessions.Get(r);if err!=nil||s.UserID==0||s.Role!="admin"{http.Error(w,"forbidden",http.StatusForbidden);return}
 		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
 		h:=auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions}}
