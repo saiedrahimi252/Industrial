@@ -84,9 +84,9 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		enable := r.FormValue("enabled") == "1"
 		perms, err := h.Service.Repo.Permissions(r.Context(), id)
 		if err != nil { http.Error(w, err.Error(), 500); return }
+		permMap := map[string]string{}
+		for _, p := range perms { permMap[p] = "write" }
 		if enable {
-			permMap := map[string]string{}
-			for _, p := range perms { permMap[p] = "write" }
 			permMap["production.dashboard"] = "write"
 			permMap["production.entries"] = "write"
 			permMap["production.attendance"] = "write"
