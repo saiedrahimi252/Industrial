@@ -66,3 +66,12 @@ The production metric foundation is based only on the documented current metric 
 6. Migrate production.py and import_production_excel.py.
 7. Port all existing Python tests to Go and add integration tests.
 8. Extract SQL schema/query dependencies from repair_sqlserver.sql and validate against existing data.
+
+
+### 2026-10-06 auth/tenant integration checkpoint
+- Added auth service + RequireLogin middleware foundation.
+- Added audit repository foundation.
+- Added tenant master/company repository foundation and exact Repair plan limits.
+- Repository permission loading now separates permission keys from permission modes.
+- Still pending: actual /login, /logout, /section-select, /select-company, /master/* handlers; CSRF middleware integration; master DB bootstrap/create-database behavior; company DB session switching; master impersonation read-only enforcement; end-to-end session-version invalidation.
+- Tests have not been executed in this environment/session.
