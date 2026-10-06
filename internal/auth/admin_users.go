@@ -39,6 +39,36 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	case "toggle":
 		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); if id==s.UserID { http.Error(w,"cannot disable yourself",400);return }
 		_,err:=h.Service.Repo.DB.ExecContext(r.Context(),"UPDATE users SET is_active=1-is_active WHERE id=@p1",id); if err!=nil{http.Error(w,err.Error(),500);return}
+	case "production_access":
+		id, _ := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
+		if id == s.UserID { http.Error(w, "cannot change your own production access", 400); return }
+		enable := r.FormValue("enabled") == "1"
+		perms, err := h.Service.Repo.Permissions(r.Context(), id)
+		if err != nil { http.Error(w, err.Error(), 500); return }
+		if enable {
+			perms["production.dashboard"] = "write"
+			perms["production.entries"] = "write"
+			perms["production.attendance"] = "write"
+		} else {
+			for p := range perms { if strings.HasPrefix(p, "production.") { delete(perms, p) } }
+		}
+		if err := h.Service.Repo.SetUserPermissions(r.Context(), id, perms); err != nil { http.Error(w, err.Error(), 500); return }
+		if _, err := h.Service.Repo.DB.ExecContext(r.Context(), "UPDATE users SET production_access=@p1,session_version=ISNULL(session_version,0)+1 WHERE id=@p2", enable, id); err != nil { http.Error(w, err.Error(), 500); return }
+	case "role":
+		id, _ := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
+		role := strings.TrimSpace(r.FormValue("role"))
+		if role != "admin" && role != "user" { http.Error(w, "invalid role", 400); return }
+		if id == s.UserID && role != "admin" { http.Error(w, "cannot demote yourself", 400); return }
+		if role == "admin" {
+			var n int
+			if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE role='admin' AND id<>@p1", id).Scan(&n); err != nil { http.Error(w, err.Error(), 500); return }
+			if n > 0 { http.Error(w, "only one admin is allowed", 400); return }
+			perms := map[string]string{}; for _, p := range AllPermissions() { perms[p] = "write" }
+			if err := h.Service.Repo.SetUserPermissions(r.Context(), id, perms); err != nil { http.Error(w, err.Error(), 500); return }
+			if _, err := h.Service.Repo.DB.ExecContext(r.Context(), "UPDATE users SET role='admin',production_access=1,session_version=ISNULL(session_version,0)+1 WHERE id=@p1", id); err != nil { http.Error(w, err.Error(), 500); return }
+		} else {
+			if _, err := h.Service.Repo.DB.ExecContext(r.Context(), "UPDATE users SET role='user',production_access=CASE WHEN EXISTS(SELECT 1 FROM user_permissions WHERE user_id=@p1 AND permission LIKE 'production.%') THEN 1 ELSE 0 END,session_version=ISNULL(session_version,0)+1 WHERE id=@p1", id); err != nil { http.Error(w, err.Error(), 500); return }
+		}
 	case "reset":
 		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); pw:=r.FormValue("password"); if len(pw)<8{http.Error(w,"password must be at least 8 characters",400);return}
 		hash,err:=HashPassword(pw);if err!=nil{http.Error(w,err.Error(),500);return};_,err=h.Service.Repo.DB.ExecContext(context.Background(),"UPDATE users SET password_hash=@p1,session_version=ISNULL(session_version,0)+1 WHERE id=@p2",hash,id);if err!=nil{http.Error(w,err.Error(),500);return}
