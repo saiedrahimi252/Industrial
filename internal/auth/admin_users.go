@@ -15,7 +15,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	if !ok || s.UserID == 0 || s.Role != "admin" { http.Error(w,"forbidden",http.StatusForbidden); return }
 	if r.Method == http.MethodGet {
 		users, err := h.Service.Repo.ListUsers(r.Context()); if err != nil { http.Error(w,err.Error(),500); return }
-		web.Render(w,"admin_users.html",map[string]any{"Users":users,"CSRF":s.CSRFToken})
+		web.Render(w,"admin_users.html",map[string]any{"Users":users,"CSRF":s.CSRFToken,"PermissionGroups":PermissionGroups})
 		return
 	}
 	if r.Method != http.MethodPost { http.Error(w,"method not allowed",405); return }
