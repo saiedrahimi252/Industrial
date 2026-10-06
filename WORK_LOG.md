@@ -272,3 +272,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Request complete route is now wired and opens pending requests as in-progress.
 - Latest changes are not build/test verified.
 - Production remains frozen; Repair remains read-only.
+
+## 2026-10-06 — CI diagnosis
+- Latest GitHub Actions run failed in gofmt before tests.
+- The remaining main.go route-structure error was isolated.
+- A corrected server file exists on a staging branch, but promotion to main is currently blocked by the connector safety layer.
+- No green CI claim. Production remains frozen.
