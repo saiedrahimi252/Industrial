@@ -3,9 +3,9 @@
 Last updated: 2026-10-06
 
 ## Overall
-**Phase 1 — Foundation and source inventory**
+**Phase 1 — Foundation and source inventory: IN PROGRESS**
 
-Overall completion is intentionally marked **IN PROGRESS**. The project is not yet behaviorally equivalent.
+This is not yet behaviorally equivalent to Repair.
 
 ## Source inventory
 - [x] Full recursive tree inventory
@@ -20,11 +20,13 @@ Overall completion is intentionally marked **IN PROGRESS**. The project is not y
 
 ## Go foundation
 - [x] go.mod
-- [x] configuration model
+- [x] environment configuration model
 - [x] SQL Server connection foundation
 - [x] Jalali conversion foundation
 - [x] Persian/time normalization foundation
-- [ ] authentication parity
+- [x] initial OEE/Quality/Performance/interval test foundation
+- [x] GitHub Actions test workflow
+- [ ] exact authentication parity
 - [ ] authorization parity
 - [ ] session parity
 - [ ] tenant/master company parity
@@ -33,23 +35,28 @@ Overall completion is intentionally marked **IN PROGRESS**. The project is not y
 - [ ] reports parity
 - [ ] Excel parity
 - [ ] production parity
-- [ ] UI parity
-- [ ] test parity
+- [ ] UI/template parity
+- [ ] complete test parity
+- [ ] production build/run validation against SQL Server
 
-## Rule for status
-A checkbox is only marked complete when the implementation has been compared with the source and the relevant tests pass. A scaffold does not count as completion.
+## Current files
+- GO_MIGRATION_SPEC.md
+- MIGRATION_STATUS.md
+- AI_HANDOFF.md
+- WORK_LOG.md
+- .env.example
+- Go foundation under cmd/ and internal/
 
-## Current blockers
-- The source is large and must be migrated module-by-module.
-- SQL schema and all query behavior still need a dedicated pass.
-- Some production/business rules are explicitly documented as open decisions in Repair; those must not be guessed.
+## Important correctness note
+The production metric foundation is based only on the documented current metric contract discovered in Repair. It is not being presented as a complete migration of production.py.
 
 ## Next concrete work
-1. Finish database/config foundation.
-2. Port exact Jalali/text helper behavior with tests.
-3. Port authentication, permissions and session semantics.
-4. Extract and migrate route-by-route behavior from app.py.
-5. Migrate templates/static assets without changing user-visible behavior.
-6. Migrate production.py and its tests.
-7. Migrate Excel import/export.
-8. Validate the complete Go application against the source behavior.
+1. Compare internal/jalali exactly against Repair/jalali.py and port all edge cases.
+2. Port text_utils.py tests and behavior exactly.
+3. Port auth.py semantics, including permission modes, roles, endpoint permissions, session versioning and CSRF.
+4. Extract every route and dependency from app.py and migrate route-by-route.
+5. Preserve all 65 templates and both static JS files.
+6. Migrate tenant/tasks/reports/inspections/devices/contractors/goods/consumables/notifications.
+7. Migrate production.py and import_production_excel.py.
+8. Port all existing Python tests to Go and add integration tests.
+9. Extract SQL schema/query dependencies from repair_sqlserver.sql and validate against existing data.
