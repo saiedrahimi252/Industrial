@@ -27,7 +27,7 @@ func (s Service) Authenticate(ctx context.Context, username, password string) (*
 	if u == nil || !VerifyWerkzeugPasswordHash(password, u.PasswordHash) {
 		return nil, nil, nil, ErrInvalidCredentials
 	}
-	if u.IsActive == 0 {
+	if !u.IsActive {
 		return nil, nil, nil, ErrInactiveUser
 	}
 	perms, err := s.Repo.Permissions(ctx, u.ID)
@@ -59,7 +59,7 @@ func (s Service) SessionFromRequest(ctx context.Context, r *http.Request) (*Sess
 	if version != sess.SessionVersion {
 		return nil, ErrSessionVersion
 	}
-	return sess, nil
+	return &sess, nil
 }
 
 func IsNotFound(err error) bool {
