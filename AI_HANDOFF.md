@@ -115,3 +115,4 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - UI exposes role/production/reset/toggle/delete actions.
 - Verify GitHub Actions before claiming compile/test success; latest commit currently exposes no workflow run.
 - Next: add focused handler tests and continue exact Repair admin-user/production-employee view parity.
+- 2026-10-06: Admin Users parity pass: full edit form now preserves personnel code, permissions, and access modes; create validation and legacy production-access compatibility aligned with Repair.
