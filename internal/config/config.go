@@ -1,0 +1,40 @@
+package config
+
+import "os"
+
+type Config struct {
+	HTTPAddr                 string
+	MSSQLServer              string
+	MSSQLPort                string
+	MSSQLDatabase            string
+	MSSQLUID                 string
+	MSSQLPWD                 string
+	MSSQLDriver              string
+	MSSQLTrustedConnection   string
+	MSSQLEncrypt             string
+	MSSQLTrustServerCert     string
+	SessionSecret            string
+}
+
+func env(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func FromEnv() Config {
+	return Config{
+		HTTPAddr:               env("HTTP_ADDR", ":8080"),
+		MSSQLServer:            env("MSSQL_SERVER", "localhost"),
+		MSSQLPort:              env("MSSQL_PORT", "1433"),
+		MSSQLDatabase:          env("MSSQL_DATABASE", ""),
+		MSSQLUID:               env("MSSQL_UID", ""),
+		MSSQLPWD:               os.Getenv("MSSQL_PWD"),
+		MSSQLDriver:            env("MSSQL_DRIVER", "ODBC Driver 18 for SQL Server"),
+		MSSQLTrustedConnection: env("MSSQL_TRUSTED_CONNECTION", "false"),
+		MSSQLEncrypt:           env("MSSQL_ENCRYPT", "true"),
+		MSSQLTrustServerCert:   env("MSSQL_TRUST_SERVER_CERTIFICATE", "false"),
+		SessionSecret:          os.Getenv("SESSION_SECRET"),
+	}
+}
