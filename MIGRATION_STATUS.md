@@ -132,3 +132,11 @@ The production metric foundation is based only on the documented current metric 
 - [ ] Separate production-access/role endpoints and self-session refresh parity
 - [ ] Exact flash/redirect/template parity
 - [ ] CI green verification for the newest admin-user commits
+
+
+### Latest verified progress — 2026-10-06
+- Admin user handler compile blocker fixed; no test/CI success is claimed until a workflow run is available.
+- Admin users view now receives the canonical permission groups.
+- Core company schema bootstrap corrected for source-compatible `users.created_at` nullability and `audit_log.user_id` BIGINT.
+- Permission persistence now filters keys through the canonical permission registry.
+- Remaining admin parity: edit user, production employee account creation, explicit role/production-access actions, transactional create parity, and self-session refresh.
