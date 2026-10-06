@@ -25,7 +25,14 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		username:=strings.TrimSpace(r.FormValue("username")); password:=r.FormValue("password"); fullName:=strings.TrimSpace(r.FormValue("full_name"))
 		role:=strings.TrimSpace(r.FormValue("role")); if role=="" { role="user" }
 		prod:=r.FormValue("production_access")=="1"
+		if prod && role!="admin" && strings.TrimSpace(r.FormValue("personnel_code"))=="" { http.Error(w,"personnel code is required for production users",400); return }
+		personnelCode:=strings.TrimSpace(r.FormValue("personnel_code"))
+		if prod && role!="admin" && personnelCode==username { http.Error(w,"personnel code must differ from username",400); return }
+		if prod && role!="admin" { var linked int; if err:=h.Service.Repo.DB.QueryRowContext(r.Context(),"SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL",personnelCode).Scan(&linked);err!=nil{http.Error(w,err.Error(),500);return}; if linked>0{http.Error(w,"personnel code already linked",400);return} }
 		id,err:=h.Service.Repo.CreateUser(r.Context(),username,password,fullName,role,prod)
+		if err==nil { 
+			if prod && role!="admin" { _,err=h.Service.Repo.DB.ExecContext(r.Context(),"INSERT INTO production_employees(personnel_code,full_name,is_active,user_id) VALUES(@p1,@p2,1,@p3)",personnelCode,func()string{if fullName!=""{return fullName};return username}(),id) }
+		}
 		if err==nil { perms:=map[string]string{}; for _,p:=range strings.Split(r.FormValue("permissions"),","){p=strings.TrimSpace(p);if p!=""{perms[p]="write"}}; if role=="admin"{for _,p:=range AllPermissions(){perms[p]="write"}}; err=h.Service.Repo.SetUserPermissions(r.Context(),id,perms) }
 		if err!=nil { http.Error(w,err.Error(),400); return }
 	case "toggle":
