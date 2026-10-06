@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"strconv"
 	"strings"
@@ -50,4 +49,4 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w,r,"/admin/users",http.StatusSeeOther)
 }
 
-var _ *sql.DB\n\nfunc PermissionLabel(p string) (string,bool) { for _,g:=range PermissionGroups { if label,ok:=g[p]; ok { return label,true } }; return "",false }
+func PermissionLabel(p string) (string,bool) { for _,g:=range PermissionGroups { if label,ok:=g[p]; ok { return label,true } }; return "",false }
