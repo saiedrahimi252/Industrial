@@ -1,10 +1,3 @@
-type AdminUserView struct {
-	User User
-	PersonnelCode string
-	Permissions map[string]bool
-	PermissionModes map[string]string
-}
-
 package auth
 
 import (
@@ -15,6 +8,13 @@ import (
 
 	"github.com/saiedrahimi252/game/internal/web"
 )
+
+type AdminUserView struct {
+	User User
+	PersonnelCode string
+	Permissions map[string]bool
+	PermissionModes map[string]string
+}
 
 func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	s, ok := SessionFromContext(r.Context())
