@@ -200,3 +200,5 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - User permission persistence and view/write enforcement remain available through auth Repository methods.
 - Tenant CompanyLimit now mirrors Repair company_limit for users/devices and preserves enterprise unlimited limits.
 - No CI-green claim is made for these newest commits until GitHub Actions exposes a completed run.
+
+- CI failure on the permission migration was diagnosed from GitHub Actions logs: missing `AllPermissions`; fixed in `internal/auth/permissions.go`. Awaiting new CI run.
