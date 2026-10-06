@@ -176,3 +176,19 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Wired company selection, master routes, login, logout, and section-select into the HTTP server.
 - Corrected master impersonation session identity so master/return can restore the original master session.
 - No tests executed; server composition still needs compile/test validation and exact template/flash parity.
+
+
+## 2026-10-06 — Tenant/CSRF/template integration pass
+### Changed in game
+- Fixed tenant handlers that referenced an undefined time helper; they now use the standard clock directly.
+- Tenant middleware now uses the incoming request context when opening the company database.
+- Corrected the focused CSRF test so its fixture actually represents master impersonation.
+- Added embedded HTML template rendering under internal/web.
+- Added migrated Persian RTL templates for login, company selection, section selection, master setup/login/companies, and initial setup.
+- Login, tenant, master and section handlers now render HTML templates instead of placeholder strings.
+- Section selection now enforces the Repair permission families before switching application section.
+
+### Validation
+- A GitHub Actions run is in progress; earlier CI had concrete tenant compile errors and one incorrect CSRF fixture, both addressed above.
+- Do not claim the latest CI is green until the current run completes.
+- Repair remains strictly read-only.
