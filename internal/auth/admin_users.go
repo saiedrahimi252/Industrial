@@ -29,11 +29,11 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		personnelCode:=strings.TrimSpace(r.FormValue("personnel_code"))
 		if prod && role!="admin" && personnelCode==username { http.Error(w,"personnel code must differ from username",400); return }
 		if prod && role!="admin" { var linked int; if err:=h.Service.Repo.DB.QueryRowContext(r.Context(),"SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL",personnelCode).Scan(&linked);err!=nil{http.Error(w,err.Error(),500);return}; if linked>0{http.Error(w,"personnel code already linked",400);return} }
-		id,err:=h.Service.Repo.CreateUser(r.Context(),username,password,fullName,role,prod)
+		if h.UserLimit != nil { var n int; if err:=h.Service.Repo.DB.QueryRowContext(r.Context(),"SELECT COUNT(*) FROM users").Scan(&n); err!=nil { http.Error(w,err.Error(),500); return }; if n >= *h.UserLimit { http.Error(w,"user limit reached",400); return } }\n\tid,err:=h.Service.Repo.CreateUser(r.Context(),username,password,fullName,role,prod)
 		if err==nil { 
 			if prod && role!="admin" { _,err=h.Service.Repo.DB.ExecContext(r.Context(),"INSERT INTO production_employees(personnel_code,full_name,is_active,user_id) VALUES(@p1,@p2,1,@p3)",personnelCode,func()string{if fullName!=""{return fullName};return username}(),id) }
 		}
-		if err==nil { perms:=map[string]string{}; for _,p:=range strings.Split(r.FormValue("permissions"),","){p=strings.TrimSpace(p);if p!=""{perms[p]="write"}}; if role=="admin"{for _,p:=range AllPermissions(){perms[p]="write"}}; err=h.Service.Repo.SetUserPermissions(r.Context(),id,perms) }
+		if err==nil { perms:=map[string]string{}; for _,p:=range r.Form["permissions[]"] { if _,ok:=PermissionLabel(p); !ok { continue }; mode:=r.FormValue("permission_mode_"+strings.ReplaceAll(p,".","_")); if mode!="view" { mode="write" }; perms[p]=mode }; if role=="admin"{for _,p:=range AllPermissions(){perms[p]="write"}}; err=h.Service.Repo.SetUserPermissions(r.Context(),id,perms) }
 		if err!=nil { http.Error(w,err.Error(),400); return }
 	case "toggle":
 		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); if id==s.UserID { http.Error(w,"cannot disable yourself",400);return }
@@ -50,4 +50,4 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w,r,"/admin/users",http.StatusSeeOther)
 }
 
-var _ *sql.DB
+var _ *sql.DB\n\nfunc PermissionLabel(p string) (string,bool) { for _,g:=range PermissionGroups { if label,ok:=g[p]; ok { return label,true } }; return "",false }
