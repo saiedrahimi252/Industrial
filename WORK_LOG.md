@@ -23,3 +23,16 @@ This file is append-only in spirit: do not erase previous entries. Add a new dat
 
 ### Next action
 Build and test the Go foundation, then migrate modules in dependency order.
+
+
+## 2026-10-06 — Foundation checkpoint
+### Done
+- Created Go foundation, tracking documents and CI workflow in game.
+- No changes were made to Repair.
+
+### Validation
+- Static inspection completed.
+- CI workflow added, but a successful CI run has not yet been observed; do not claim tests passed.
+
+### Next
+- Exact Jalali/text helper parity, then auth/authorization.
