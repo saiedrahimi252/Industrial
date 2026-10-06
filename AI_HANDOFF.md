@@ -81,3 +81,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Section selection now has explicit Repair/Production permission gates before mutating AppSection.
 - Current templates are a migration foundation, not yet a claim of pixel/behavioral parity; exact flash semantics, setup bootstrap, master audit/access logging, and the remaining 65-template surface are still pending.
 - Next AI should verify the latest GitHub Actions run, then continue exact tenant/master bootstrap and app.py route migration. Do not claim tests pass until the current run is green.
+
+
+## 2026-10-06 — Permission parity + plan limits
+- Exact Repair legacy permission mapping from auth.py was ported into Go migration logic, including production_access -> ALL_PERMISSIONS and one-time migration marker.
+- Authentication now runs the legacy permission migration before loading permissions/modes.
+- User permission persistence and view/write enforcement remain available through auth Repository methods.
+- Tenant CompanyLimit now mirrors Repair company_limit for users/devices and preserves enterprise unlimited limits.
+- No CI-green claim is made for these newest commits until GitHub Actions exposes a completed run.
