@@ -147,3 +147,13 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Deletion is transactional and removes `mojry`, `mvademasrafi`, then `data`; event and audit are recorded before the request row is removed.
 - Permission is aligned to the existing `repair.request_review` endpoint permission in Go; source route was admin-only, so this should be revisited against the exact migration permission model before final parity sign-off.
 - Automated build/test verification remains pending.
+
+
+### 2026-10-06 — Request parity hardening
+- Re-read current Repair source around request_edit, request_complete, and request_delete.
+- Current source request_complete transitions pending to in_progress on GET but does not enforce the older documented review_locked_by/review_locked_at ownership lock; Go follows the current source rather than inventing a lock.
+- Go request deletion is now admin-only.
+- Go request edit validates contractor/material references and uses canonical SafeNextURL.
+- /requests/<id>/complete is wired through the review handler.
+- Latest request changes have not been compiled/tested in this session; do not claim green CI/tests.
+- Production remains frozen; Repair remains strictly read-only.
