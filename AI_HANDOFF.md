@@ -141,3 +141,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Request create/edit now record events and audit entries and notify users with `repair.request_review`; contractor/material row structure and quantity validation were tightened.
 - Exact source notification deduplication and audit metadata still need parity work; request deletion and full tests remain pending.
 - No build/tests executed in this session.
+
+### 2026-10-06 — Repair request deletion parity
+- Added `RequestHandler.Delete` and wired `POST /requests/{id}/delete`.
+- Deletion is transactional and removes `mojry`, `mvademasrafi`, then `data`; event and audit are recorded before the request row is removed.
+- Permission is aligned to the existing `repair.request_review` endpoint permission in Go; source route was admin-only, so this should be revisited against the exact migration permission model before final parity sign-off.
+- Automated build/test verification remains pending.
