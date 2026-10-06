@@ -16,7 +16,7 @@ type DeviceHandler struct { Config config.Config; Tenants tenant.Repository; Ses
 
 func (h DeviceHandler) db(r *http.Request)(*sql.DB,*auth.Session,error){
  s,err:=h.Sessions.Get(r); if err!=nil||s.UserID==0||s.CompanyDB=="" {return nil,nil,http.ErrNoCookie}
- db,err:=h.Tenants.ConfiguredCompanyDB(r.Context(),s.CompanyDB); if err!=nil{return nil,nil,err}; return db,s,nil
+ db,err:=h.Tenants.ConfiguredCompanyDB(r.Context(),s.CompanyDB); if err!=nil{return nil,nil,err}; return db,&s,nil
 }
 func (h DeviceHandler) Devices(w http.ResponseWriter,r *http.Request){
  db,s,err:=h.db(r); if err!=nil {http.Error(w,"company database unavailable",500);return}; defer db.Close()
