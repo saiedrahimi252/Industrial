@@ -30,7 +30,8 @@ This is not yet behaviorally equivalent to Repair.
 - [ ] exact authentication parity
   - permission groups/endpoint map: [partial]
   - Werkzeug hash verification foundation: [partial]
-  - signed Go session: [not implemented; attempted write was blocked]
+  - signed Go session: [implemented as foundation; integration pending]
+  - CSRF token primitive: [implemented as foundation; middleware/integration pending]
 - [ ] authorization parity
 - [ ] session parity
 - [ ] tenant/master company parity
