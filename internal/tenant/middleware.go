@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/saiedrahimi252/game/internal/auth"
 )
@@ -35,13 +36,13 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		}
 
 		company, err := repo.GetCompany(r.Context(), s.CompanyID)
-		if err != nil || !repo.Allowed(company, now()) {
+		if err != nil || !repo.Allowed(company, time.Now()) {
 			sessions.Clear(w)
 			http.Redirect(w, r, "/select-company", http.StatusFound)
 			return
 		}
 
-		db, err := repo.ConfiguredCompanyDB(context.Background(), company.DBName)
+		db, err := repo.ConfiguredCompanyDB(r.Context(), company.DBName)
 		if err != nil {
 			http.Error(w, "company database unavailable", http.StatusInternalServerError)
 			return
