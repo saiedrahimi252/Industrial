@@ -19,9 +19,11 @@ func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) 
 	err=companyDB.QueryRowContext(r.Context(),"SELECT TOP 1 id,username,ISNULL(full_name,''),role,is_active FROM users WHERE role='admin' AND is_active=1 ORDER BY id").Scan(&uid,&username,&fullName,&role,&active)
 	if err!=nil{http.Error(w,"active company admin not found",400);return}
 	csrf,_:=auth.NewCSRFToken()
-	s.MasterUserID=s.UserID;s.MasterUsername=s.Username;s.MasterFullName=s.FullName;s.CompanyID=c.ID;s.CompanyDB=c.DBName;s.CompanyName=c.Name;s.UserID=uid;s.Username=username;s.FullName=fullName;s.Role=role;s.CSRFToken=csrf;s.AppSection="repair";s.MasterImpersonation=true
+	masterUserID:=s.UserID; masterUsername:=s.Username; masterFullName:=s.FullName
+	s.MasterUserID=masterUserID;s.MasterUsername=masterUsername;s.MasterFullName=masterFullName;s.CompanyID=c.ID;s.CompanyDB=c.DBName;s.CompanyName=c.Name;s.UserID=uid;s.Username=username;s.FullName=fullName;s.Role=role;s.CSRFToken=csrf;s.AppSection="repair";s.MasterImpersonation=true
 	// Master impersonation is explicitly read-only and must remain identifiable in session state.
 	s.Permissions=nil;s.PermissionModes=map[string]string{};s.ExpiresAt=time.Now().Add(auth.SessionMaxAge)
+	_ = h.Repo.RecordMasterAccess(r.Context(), masterUserID, c.ID, c.Name, r.RemoteAddr)
 	if err:=h.Sessions.Set(w,s);err!=nil{http.Error(w,"session error",500);return}
 	http.Redirect(w,r,"/",302)
 }
