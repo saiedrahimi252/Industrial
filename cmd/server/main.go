@@ -12,6 +12,7 @@ import (
 	"github.com/saiedrahimi252/game/internal/config"
 	"github.com/saiedrahimi252/game/internal/database"
 	"github.com/saiedrahimi252/game/internal/tenant"
+	"github.com/saiedrahimi252/game/internal/repair"
 	"github.com/saiedrahimi252/game/internal/web"
 )
 
@@ -90,7 +91,12 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 		web.Render(w,"section_select.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Username":s.Username,"CanRepair":canRepair,"CanProduction":canProduction,"Next":url.QueryEscape(next)})
 	})
 
-	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(http.StatusNotImplemented);_,_=w.Write([]byte("Repair Go migration is in progress. See MIGRATION_STATUS.md."))})
+	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
+		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
+		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.dashboard" { allowed=true; break } } }
+		if !allowed { http.Error(w,"forbidden",403); return }
+		h:=repair.Handler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}; h.Dashboard(w,r)
+	})
 	handler := auth.SecurityHeaders(auth.CSRFMiddleware(sessions, tenant.AppMiddleware(tenantRepo,sessions,mux)))
 	server := &http.Server{Addr:cfg.HTTPAddr,Handler:handler}
 	log.Printf("Go application listening on %s",cfg.HTTPAddr)
