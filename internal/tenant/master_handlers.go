@@ -18,7 +18,7 @@ func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) 
 	err=companyDB.QueryRowContext(r.Context(),"SELECT TOP 1 id,username,ISNULL(full_name,''),role,is_active FROM users WHERE role='admin' AND is_active=1 ORDER BY id").Scan(&uid,&username,&fullName,&role,&active)
 	if err!=nil{http.Error(w,"active company admin not found",400);return}
 	csrf,_:=auth.NewCSRFToken()
-	s.CompanyID=c.ID;s.CompanyDB=c.DBName;s.CompanyName=c.Name;s.UserID=uid;s.Username=username;s.FullName=fullName;s.Role=role;s.CSRFToken=csrf;s.AppSection="repair";s.MasterImpersonation=true
+	s.MasterUserID=s.UserID;s.MasterUsername=s.Username;s.MasterFullName=s.FullName;s.CompanyID=c.ID;s.CompanyDB=c.DBName;s.CompanyName=c.Name;s.UserID=uid;s.Username=username;s.FullName=fullName;s.Role=role;s.CSRFToken=csrf;s.AppSection="repair";s.MasterImpersonation=true
 	// Master impersonation is explicitly read-only and must remain identifiable in session state.
 	s.Permissions=nil;s.PermissionModes=map[string]string{};s.ExpiresAt=now().Add(auth.SessionMaxAge)
 	if err:=h.Sessions.Set(w,s);err!=nil{http.Error(w,"session error",500);return}
@@ -26,7 +26,7 @@ func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h HTTPHandler) MasterReturn(w http.ResponseWriter,r *http.Request){
-	s,err:=h.Sessions.Get(r);if err!=nil||s.Role!="master"{http.Redirect(w,r,"/select-company",302);return}
+	s,err:=h.Sessions.Get(r);if err!=nil||!s.MasterImpersonation||s.MasterUserID<=0{http.Redirect(w,r,"/select-company",302);return}
 	csrf,_:=auth.NewCSRFToken()
 	if err:=h.Sessions.Set(w,auth.Session{UserID:s.UserID,Username:s.Username,FullName:s.FullName,Role:"master",CSRFToken:csrf,MasterImpersonation:false});err!=nil{http.Error(w,"session error",500);return}
 	http.Redirect(w,r,"/master/companies",302)
