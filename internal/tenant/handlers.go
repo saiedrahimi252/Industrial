@@ -27,7 +27,12 @@ func (h HTTPHandler) SelectCompany(w http.ResponseWriter, r *http.Request) {
 	}
 	companies,err:=h.Repo.ListCompanies(r.Context()); if err!=nil { http.Error(w,"unable to load companies",500);return }
 	csrf := ""
-	if s, e := h.Sessions.Get(r); e == nil { csrf = s.CSRFToken }
+	if s, e := h.Sessions.Get(r); e == nil {
+		csrf = s.CSRFToken
+	} else if t, e := auth.NewCSRFToken(); e == nil {
+		csrf = t
+		_ = h.Sessions.Set(w, auth.Session{CSRFToken: csrf})
+	}
 	web.Render(w, "select_company.html", map[string]any{"Companies": companies, "CSRF": csrf})
 }
 
