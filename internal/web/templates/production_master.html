@@ -1,0 +1,20 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>اطلاعات پایه تولید</title></head><body>
+<h1>اطلاعات پایه تولید</h1>
+<nav>
+<a href="/production/master/products">محصولات</a> |
+<a href="/production/master/stations">ایستگاه‌ها</a> |
+<a href="/production/master/machines">ماشین‌ها</a> |
+<a href="/production/master/employees">پرسنل</a> |
+<a href="/production/master/shifts">شیفت‌ها</a>
+</nav>
+<hr>
+<form method="post">
+{{if eq .Kind "products"}}<input name="code" placeholder="کد" required><input name="name" placeholder="نام" required><input name="unit" placeholder="واحد"><button>ثبت محصول</button>
+{{else if eq .Kind "stations"}}<input name="code" placeholder="کد" required><input name="name" placeholder="نام" required><input name="stage_name" placeholder="مرحله"><button>ثبت ایستگاه</button>
+{{else if eq .Kind "machines"}}<input name="code" placeholder="کد" required><input name="name" placeholder="نام" required><select name="station_id" required>{{range .Stations}}<option value="{{.id}}">{{.name}}</option>{{end}}</select><input name="cmms_device_code" placeholder="کد دستگاه CMMS"><button>ثبت ماشین</button>
+{{else if eq .Kind "employees"}}<input name="personnel_code" placeholder="کد پرسنلی" required><input name="full_name" placeholder="نام" required><button>ثبت پرسنل</button>
+{{else if eq .Kind "shifts"}}<input name="code" placeholder="کد" required><input name="name" placeholder="نام" required><input name="start_time" type="time" required><input name="end_time" type="time" required><label><input type="checkbox" name="crosses_midnight" value="1"> عبور از نیمه‌شب</label><button>ثبت شیفت</button>{{end}}
+</form>
+<table border="1"><tr>{{if eq .Kind "products"}}<th>کد</th><th>نام</th><th>واحد</th>{{else if eq .Kind "stations"}}<th>کد</th><th>نام</th><th>مرحله</th>{{else if eq .Kind "machines"}}<th>کد</th><th>نام</th><th>ایستگاه</th><th>CMMS</th>{{else if eq .Kind "employees"}}<th>کد پرسنلی</th><th>نام</th><th>حساب</th>{{else}}<th>کد</th><th>نام</th><th>شروع</th><th>پایان</th><th>نیمه‌شب</th>{{end}}</tr>
+{{range .Rows}}<tr>{{if eq $.Kind "products"}}<td>{{.code}}</td><td>{{.name}}</td><td>{{.unit}}</td>{{else if eq $.Kind "stations"}}<td>{{.code}}</td><td>{{.name}}</td><td>{{.stage_name}}</td>{{else if eq $.Kind "machines"}}<td>{{.code}}</td><td>{{.name}}</td><td>{{.station_name}}</td><td>{{.cmms_device_code}}</td>{{else if eq $.Kind "employees"}}<td>{{.personnel_code}}</td><td>{{.full_name}}</td><td>{{.user_id}}</td>{{else}}<td>{{.code}}</td><td>{{.name}}</td><td>{{.start_time}}</td><td>{{.end_time}}</td><td>{{.crosses_midnight}}</td>{{end}}</tr>{{end}}</table>
+</body></html>
