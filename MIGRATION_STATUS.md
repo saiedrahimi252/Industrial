@@ -152,3 +152,5 @@ The production metric foundation is based only on the documented current metric 
 - Admin UI now exposes the remaining core user actions (role, production access, reset password, activation, deletion, edit).
 - CI remains unverified for the latest commit; do not mark this track green until a completed workflow run is observed.
 - 2026-10-06: Production Master Data foundation added: tenant-aware permission-protected routes plus verified Products/Stations/Machines/Employees/Shifts schema and initial CRUD UI.
+
+- 2026-10-06: Production is frozen for now: no active production routes or new production schema bootstrap; continue migration on Repair core only.
