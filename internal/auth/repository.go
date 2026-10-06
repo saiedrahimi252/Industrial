@@ -21,6 +21,8 @@ type Repository struct{ DB *sql.DB }
 
 func (r Repository) EnsureSchema(ctx context.Context) error {
 	statements := []string{
+		"IF COL_LENGTH('dbo.users', 'production_access') IS NULL BEGIN ALTER TABLE dbo.users ADD production_access BIT NOT NULL CONSTRAINT DF_users_production_access_auth DEFAULT 0 END",
+		"IF OBJECT_ID('dbo.permission_migration_state','U') IS NULL BEGIN CREATE TABLE dbo.permission_migration_state (migration_key NVARCHAR(100) PRIMARY KEY, applied_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()) END",
 		"IF COL_LENGTH('dbo.users', 'session_version') IS NULL BEGIN ALTER TABLE dbo.users ADD session_version INT NOT NULL CONSTRAINT DF_users_session_version DEFAULT 0 END",
 		"IF OBJECT_ID('dbo.user_permissions','U') IS NULL BEGIN CREATE TABLE dbo.user_permissions (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permissions UNIQUE(user_id, permission_key)) END",
 		"IF OBJECT_ID('dbo.user_permission_modes','U') IS NULL BEGIN CREATE TABLE dbo.user_permission_modes (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, access_mode NVARCHAR(10) NOT NULL DEFAULT 'write', created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permission_modes UNIQUE(user_id, permission_key), CONSTRAINT CK_user_permission_modes_access_mode CHECK (access_mode IN ('view','write'))) END",
