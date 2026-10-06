@@ -174,3 +174,12 @@ The production metric foundation is based only on the documented current metric 
 - [ ] Admin-only request deletion parity
 - [ ] Exact request edit UI parity
 - [ ] Build/test/CI verification
+
+## 2026-10-06 — Repair request event/audit continuation
+- [x] Request event/audit persistence foundation
+- [x] Reviewer notification persistence foundation
+- [x] Contractor/material row structure validation
+- [ ] Exact notification deduplication parity
+- [ ] Exact source audit IP/user-agent parity
+- [ ] Request delete parity
+- [ ] Build/test/CI verification
