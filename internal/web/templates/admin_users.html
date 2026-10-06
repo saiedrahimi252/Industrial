@@ -1,5 +1,9 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>مدیریت کاربران</title></head><body>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><title>مدیریت کاربران</title></head>
+<body>
 <h1>مدیریت کاربران</h1>
+
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">
 <input type="hidden" name="action" value="create">
@@ -8,37 +12,76 @@
 <input name="password" type="password" placeholder="رمز عبور" minlength="8" required>
 <select name="role"><option value="user">کاربر</option><option value="admin">مدیر</option></select>
 <input name="personnel_code" placeholder="کد پرسنلی (برای تولید)">
-<fieldset><legend>مجوزها</legend>{{range $group,$perms := .PermissionGroups}}<details><summary>{{$group}}</summary>{{range $key,$label := $perms}}<label><input type="checkbox" name="permissions[]" value="{{$key}}"> {{$label}}</label><select name="permission_mode_{{$key}}"><option value="write">مشاهده + ثبت/ویرایش</option><option value="view">فقط مشاهده</option></select><br>{{end}}</details>{{end}}</fieldset>
+<fieldset><legend>مجوزها</legend>
+{{range $group,$perms := .PermissionGroups}}
+<details><summary>{{$group}}</summary>
+{{range $key,$label := $perms}}
+<label><input type="checkbox" name="permissions[]" value="{{$key}}"> {{$label}}</label>
+<select name="permission_mode_{{$key}}"><option value="write">مشاهده + ثبت/ویرایش</option><option value="view">فقط مشاهده</option></select><br>
+{{end}}</details>
+{{end}}
+</fieldset>
 <button type="submit">ساخت کاربر</button>
 </form>
-<table border="1"><tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>کد پرسنلی</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
-{{range .Users}}<tr><td>{{.ID}}</td><td>{{.Username}}</td><td>{{.FullName}}</td><td>{{.PersonnelCode}}</td><td>{{.Role}}</td><td>{{.IsActive}}</td><td>
-<form method="post" action="/admin/users/edit/{{.ID}}" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="username" value="{{.Username}}"><input type="hidden" name="full_name" value="{{.FullName}}"><input type="hidden" name="role" value="{{.Role}}"><button>ویرایش پایه</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{.ID}}"><button>فعال/غیرفعال</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{.ID}}"><input type="hidden" name="role" value="{{if eq .Role "admin"}}user{{else}}admin{{end}}"><button>{{if eq .Role "admin"}}کاربر کردن{{else}}مدیر کردن{{end}}</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{.ID}}"><input type="hidden" name="enabled" value="{{if .ProductionAccess}}0{{else}}1{{end}}"><button>{{if .ProductionAccess}}قطع تولید{{else}}فعال‌سازی تولید{{end}}</button></form>
-<form method="post" style="display:inline" onsubmit="return confirm('حذف کاربر؟')"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{.ID}}"><button>حذف</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{.ID}}"><input name="password" type="password" minlength="8" placeholder="رمز جدید"><button>تغییر رمز</button></form>
-</td></tr>{{end}}</table>
-</body></html<h1>مدیریت کاربران</h1>
-<form method="post">
-<input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<input type="hidden" name="action" value="create">
-<input name="username" placeholder="نام کاربری" required>
-<input name="full_name" placeholder="نام کامل">
-<input name="password" type="password" placeholder="رمز عبور" minlength="8" required>
-<select name="role"><option value="user">کاربر</option><option value="admin">مدیر</option></select>
-<label><input type="checkbox" name="production_access" value="1"> دسترسی تولید</label><input name="personnel_code" placeholder="کد پرسنلی (برای تولید)">
-<fieldset><legend>مجوزها</legend>{{range $group,$perms := .PermissionGroups}}<details><summary>{{$group}}</summary>{{range $key,$label := $perms}}<label><input type="checkbox" name="permissions[]" value="{{$key}}"> {{$label}}</label><select name="permission_mode_{{$key}}"><option value="write">مشاهده + ثبت/ویرایش</option><option value="view">فقط مشاهده</option></select><br>{{end}}</details>{{end}}</fieldset>
-<button type="submit">ساخت کاربر</button>
+
+<table border="1">
+<tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>کد پرسنلی</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
+{{range .Users}}
+{{$u := .}}
+<tr>
+<td>{{$u.ID}}</td><td>{{$u.Username}}</td><td>{{$u.FullName}}</td><td>{{$u.PersonnelCode}}</td><td>{{$u.Role}}</td><td>{{$u.IsActive}}</td>
+<td>
+<details>
+<summary>ویرایش کامل</summary>
+<form method="post" action="/admin/users/edit/{{$u.ID}}">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+<input name="username" value="{{$u.Username}}" required>
+<input name="full_name" value="{{$u.FullName}}">
+<input name="personnel_code" value="{{$u.PersonnelCode}}" placeholder="کد پرسنلی">
+<select name="role">
+<option value="user"{{if eq $u.Role "user"}} selected{{end}}>کاربر</option>
+<option value="admin"{{if eq $u.Role "admin"}} selected{{end}}>مدیر</option>
+</select>
+<fieldset><legend>مجوزها</legend>
+{{range $group,$perms := $.PermissionGroups}}
+<details><summary>{{$group}}</summary>
+{{range $key,$label := $perms}}
+<label><input type="checkbox" name="permissions[]" value="{{$key}}"{{if index $u.Permissions $key}} checked{{end}}> {{$label}}</label>
+<select name="permission_mode_{{$key}}">
+<option value="write"{{if eq (index $u.PermissionModes $key) "write"}} selected{{end}}>مشاهده + ثبت/ویرایش</option>
+<option value="view"{{if eq (index $u.PermissionModes $key) "view"}} selected{{end}}>فقط مشاهده</option>
+</select><br>
+{{end}}</details>
+{{end}}
+</fieldset>
+<button type="submit">ذخیره ویرایش</button>
 </form>
-<table border="1"><tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
-{{range .Users}}<tr><td>{{.ID}}</td><td>{{.Username}}</td><td>{{.FullName}}</td><td>{{.Role}}</td><td>{{.IsActive}}</td><td>
-<form method="post" action="/admin/users/edit/{{.ID}}" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="username" value="{{.Username}}"><input type="hidden" name="full_name" value="{{.FullName}}"><input type="hidden" name="role" value="{{.Role}}"><button>ویرایش پایه</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{.ID}}"><button>فعال/غیرفعال</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{.ID}}"><input type="hidden" name="role" value="{{if eq .Role "admin"}}user{{else}}admin{{end}}"><button>{{if eq .Role "admin"}}کاربر کردن{{else}}مدیر کردن{{end}}</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{.ID}}"><input type="hidden" name="enabled" value="{{if .ProductionAccess}}0{{else}}1{{end}}"><button>{{if .ProductionAccess}}قطع تولید{{else}}فعال‌سازی تولید{{end}}</button></form>
-<form method="post" style="display:inline" onsubmit="return confirm('حذف کاربر؟')"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{.ID}}"><button>حذف</button></form>
-<form method="post" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{.ID}}"><input name="password" type="password" minlength="8" placeholder="رمز جدید"><button>تغییر رمز</button></form>
-</td></tr>{{end}}</table>
+</details>
+
+<form method="post" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<button>فعال/غیرفعال</button>
+</form>
+<form method="post" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<input type="hidden" name="role" value="{{if eq $u.Role "admin"}}user{{else}}admin{{end}}">
+<button>{{if eq $u.Role "admin"}}کاربر کردن{{else}}مدیر کردن{{end}}</button>
+</form>
+<form method="post" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<input type="hidden" name="enabled" value="{{if $u.ProductionAccess}}0{{else}}1{{end}}">
+<button>{{if $u.ProductionAccess}}قطع تولید{{else}}فعال‌سازی تولید{{end}}</button>
+</form>
+<form method="post" style="display:inline" onsubmit="return confirm('حذف کاربر؟')">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<button>حذف</button>
+</form>
+<form method="post" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<input name="password" type="password" minlength="8" placeholder="رمز جدید"><button>تغییر رمز</button>
+</form>
+</td>
+</tr>
+{{end}}
+</table>
 </body></html>
