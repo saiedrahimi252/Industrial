@@ -260,7 +260,8 @@ func (r Repository) CreateCompany(ctx context.Context, name, adminUsername, admi
 	if err=master.QueryRowContext(ctx,"SELECT COUNT(*) FROM companies WHERE name=@p1",name).Scan(&n); err!=nil{return err}
 	if n>0{return fmt.Errorf("این نام شرکت قبلاً ثبت شده است.")}
 	base:=safeDBName("repair_"+name); candidate:=base
-	for i:=2;;i++ { if err=master.QueryRowContext(ctx,"SELECT COUNT(*) FROM companies WHERE db_name=@p1",candidate).Scan(&n);err!=nil{return err}; if n==0{break}; candidate=fmt.Sprintf("%s_%d",base,i) }
+	if err=master.QueryRowContext(ctx,"SELECT COUNT(*) FROM companies WHERE db_name=@p1",candidate).Scan(&n);err!=nil{return err}
+	if n>0{return fmt.Errorf("نام دیتابیس شرکت تکراری است.")}
 	root, err := database.OpenDatabase(r.Config,"master"); if err != nil{return err}; defer root.Close()
 	if _,err=root.ExecContext(ctx,"CREATE DATABASE ["+strings.ReplaceAll(candidate,"]","]]")+"]");err!=nil{return err}
 	companyDB, err := database.OpenDatabase(r.Config,candidate); if err != nil{return err}; defer companyDB.Close()
