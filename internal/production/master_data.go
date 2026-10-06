@@ -9,7 +9,6 @@ import (
  "strings"
  "github.com/saiedrahimi252/game/internal/auth"
  "github.com/saiedrahimi252/game/internal/config"
- "github.com/saiedrahimi252/game/internal/database"
  "github.com/saiedrahimi252/game/internal/web"
  "github.com/saiedrahimi252/game/internal/tenant"
 )
