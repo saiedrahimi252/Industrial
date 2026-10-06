@@ -28,7 +28,7 @@ func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) 
 func (h HTTPHandler) MasterReturn(w http.ResponseWriter,r *http.Request){
 	s,err:=h.Sessions.Get(r);if err!=nil||!s.MasterImpersonation||s.MasterUserID<=0{http.Redirect(w,r,"/select-company",302);return}
 	csrf,_:=auth.NewCSRFToken()
-	if err:=h.Sessions.Set(w,auth.Session{UserID:s.UserID,Username:s.Username,FullName:s.FullName,Role:"master",CSRFToken:csrf,MasterImpersonation:false});err!=nil{http.Error(w,"session error",500);return}
+	if err:=h.Sessions.Set(w,auth.Session{UserID:s.MasterUserID,Username:s.MasterUsername,FullName:s.MasterFullName,Role:"master",CSRFToken:csrf,MasterImpersonation:false,MasterUserID:0,MasterUsername:"",MasterFullName:""});err!=nil{http.Error(w,"session error",500);return}
 	http.Redirect(w,r,"/master/companies",302)
 }
 
