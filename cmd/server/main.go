@@ -94,8 +94,7 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 	mux.HandleFunc("/devices",func(w http.ResponseWriter,r *http.Request){
 	mux.HandleFunc("/requests/new",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.New(w,r)})
 	mux.HandleFunc("/requests",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Search(w,r)})
-	mux.HandleFunc("/requests/",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Detail(w,r)})
-	mux.HandleFunc("/requests/edit/",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Edit(w,r)})
+	mux.HandleFunc("/requests/",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};if strings.HasSuffix(r.URL.Path,"/edit"){h.Edit(w,r);return};h.Detail(w,r)})
 	mux.HandleFunc("/api/devices-search",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.DeviceSearch(w,r)})
 	mux.HandleFunc("/api/device-history",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.DeviceHistory(w,r)})
 		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
