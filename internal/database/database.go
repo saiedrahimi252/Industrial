@@ -48,7 +48,6 @@ func EnsureCoreSchema(ctx context.Context, db *sql.DB) error {
 		"IF OBJECT_ID('dbo.permission_migration_state','U') IS NULL BEGIN CREATE TABLE dbo.permission_migration_state (migration_key NVARCHAR(100) PRIMARY KEY, applied_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()) END",
 		"IF OBJECT_ID('dbo.user_permission_modes','U') IS NULL BEGIN CREATE TABLE dbo.user_permission_modes (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, access_mode NVARCHAR(10) NOT NULL DEFAULT 'write', created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permission_modes UNIQUE(user_id, permission_key), CONSTRAINT CK_user_permission_modes_access_mode CHECK (access_mode IN ('view','write'))) END",
 		"IF OBJECT_ID('dbo.audit_log','U') IS NULL BEGIN CREATE TABLE dbo.audit_log (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT, username NVARCHAR(MAX), action NVARCHAR(MAX) NOT NULL, event_time NVARCHAR(MAX) NOT NULL, ip_address NVARCHAR(MAX), user_agent NVARCHAR(MAX)) END",
-		"IF OBJECT_ID('dbo.dastgahjadid','U') IS NULL BEGIN CREATE TABLE dbo.dastgahjadid (cod NVARCHAR(255) NOT NULL PRIMARY KEY, name NVARCHAR(MAX) NOT NULL, hadaftedadkharabi FLOAT DEFAULT 0, pazireshtedadkharabi FLOAT DEFAULT 0, hadafzamantavaghof FLOAT DEFAULT 0) END",
 	}
 	for _, stmt := range statements {
 		if _, err := db.ExecContext(ctx, stmt); err != nil { return fmt.Errorf("ensure core schema: %w", err) }
