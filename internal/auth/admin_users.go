@@ -71,7 +71,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		}
 	case "reset":
 		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); pw:=r.FormValue("password"); if len(pw)<8{http.Error(w,"password must be at least 8 characters",400);return}
-		hash,err:=HashPassword(pw);if err!=nil{http.Error(w,err.Error(),500);return};_,err=h.Service.Repo.DB.ExecContext(context.Background(),"UPDATE users SET password_hash=@p1,session_version=ISNULL(session_version,0)+1 WHERE id=@p2",hash,id);if err!=nil{http.Error(w,err.Error(),500);return}
+		hash,err:=HashPassword(pw);if err!=nil{http.Error(w,err.Error(),500);return};_,err=h.Service.Repo.DB.ExecContext(r.Context(),"UPDATE users SET password_hash=@p1,session_version=ISNULL(session_version,0)+1 WHERE id=@p2",hash,id);if err!=nil{http.Error(w,err.Error(),500);return}
 	case "delete":
 		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64);if id==s.UserID{http.Error(w,"cannot delete yourself",400);return}
 		tx,err:=h.Service.Repo.DB.BeginTx(r.Context(),nil);if err!=nil{http.Error(w,err.Error(),500);return}
