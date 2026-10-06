@@ -124,3 +124,5 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - 2026-10-06: Next session should continue Repair-only migration from the dashboard foundation. Prioritize device management and request creation/search; do not resume Production. Do not claim parity or tests without execution.
 
 - 2026-10-06: Continue Repair-only work. Device registry foundation exists at `/devices`; next inspect/implement exact source device profile/FM107 behavior and then request creation/search. Production stays frozen.
+
+- 2026-10-06: Repair-only. Device CRUD/profile foundation is wired. Next priority: exact FM107 passport persistence/editing and product usage, then request creation/search. Do not invent Excel template; source workbook must be migrated first.
