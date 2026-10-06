@@ -70,3 +70,11 @@ Every AI must append a work-log entry before ending. The entry must state:
 - Latest known destination HEAD: 2cd92898e2fe7eed13e1d23d6a7afe8e3c24f676
 - Repair remains untouched.
 - Next required work: exact helper parity, then auth/authorization, then route-by-route migration.
+
+
+## 2026-10-06 helper/auth checkpoint
+- Exact Jalali helper surface ported and tests added.
+- Exact Persian normalization/time normalization semantics ported and tests added.
+- parse_hours behavior ported with tests.
+- Repair auth permission groups and endpoint permission map recorded in internal/auth/permissions.go.
+- Full auth session/password compatibility is NOT yet complete; do not mark auth migrated.
