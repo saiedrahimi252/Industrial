@@ -91,6 +91,12 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 		web.Render(w,"section_select.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Username":s.Username,"CanRepair":canRepair,"CanProduction":canProduction,"Next":url.QueryEscape(next)})
 	})
 
+	mux.HandleFunc("/devices",func(w http.ResponseWriter,r *http.Request){
+		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
+		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.devices" { allowed=true; break } } }
+		if !allowed { http.Error(w,"forbidden",403); return }
+		h:=repair.DeviceHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}; h.Devices(w,r)
+	})
 	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
 		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
 		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.dashboard" { allowed=true; break } } }
