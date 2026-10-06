@@ -156,3 +156,5 @@ The production metric foundation is based only on the documented current metric 
 - 2026-10-06: Production is frozen for now: no active production routes or new production schema bootstrap; continue migration on Repair core only.
 
 - 2026-10-06: Repair core migration resumed: foundational CMMS tables and a permission-protected Repair dashboard are now wired. This is not full parity yet. Production remains frozen.
+
+- 2026-10-06: Repair device management is now started with device registry + passport schema foundation. Full FM107 parity/export and device profile parity are still pending; no test result claimed.
