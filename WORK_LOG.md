@@ -202,3 +202,15 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - No CI-green claim is made for these newest commits until GitHub Actions exposes a completed run.
 
 - CI failure on the permission migration was diagnosed from GitHub Actions logs: missing `AllPermissions`; fixed in `internal/auth/permissions.go`. Awaiting new CI run.
+
+
+## 2026-10-06 — Admin user management parity checkpoint
+- Continued admin user migration in `internal/auth/admin_users.go`.
+- Fixed the malformed literal newline/import residue that could break compilation.
+- Added permission-group data to the admin users template model so the permission UI is actually populated.
+- Creation now derives `production_access` from selected production permissions (admin remains full access), parses `permissions[]` with view/write modes, uses a transaction, enforces the configured user limit when supplied, and reuses an unlinked production employee record when available.
+- Added transaction rollback for user/permission/employee creation failures.
+- Existing toggle/reset/delete actions retain self-protection; reset/delete continue to invalidate or clean related state as applicable.
+- Latest commits: `b1498ba74547d661cedce13592a169a1ede4e217`, `ab4c4225466e072df99018b72503284dd7f1823a`, `d54f01ac759717b8ba73accf06265d2110a82140`.
+- GitHub Actions has not yet exposed a completed run for the newest commit; no green/test claim is made.
+- Repair remains strictly read-only.
