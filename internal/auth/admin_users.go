@@ -1,0 +1,46 @@
+package auth
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/saiedrahimi252/game/internal/web"
+)
+
+func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
+	s, ok := SessionFromContext(r.Context())
+	if !ok || s.UserID == 0 || s.Role != "admin" { http.Error(w,"forbidden",http.StatusForbidden); return }
+	if r.Method == http.MethodGet {
+		users, err := h.Service.Repo.ListUsers(r.Context()); if err != nil { http.Error(w,err.Error(),500); return }
+		web.Render(w,"admin_users.html",map[string]any{"Users":users,"CSRF":s.CSRFToken})
+		return
+	}
+	if r.Method != http.MethodPost { http.Error(w,"method not allowed",405); return }
+	action:=r.FormValue("action")
+	switch action {
+	case "create":
+		username:=strings.TrimSpace(r.FormValue("username")); password:=r.FormValue("password"); fullName:=strings.TrimSpace(r.FormValue("full_name"))
+		role:=strings.TrimSpace(r.FormValue("role")); if role=="" { role="user" }
+		prod:=r.FormValue("production_access")=="1"
+		id,err:=h.Service.Repo.CreateUser(r.Context(),username,password,fullName,role,prod)
+		if err==nil { perms:=map[string]string{}; for _,p:=range strings.Split(r.FormValue("permissions"),","){p=strings.TrimSpace(p);if p!=""{perms[p]="write"}}; if role=="admin"{for _,p:=range AllPermissions(){perms[p]="write"}}; err=h.Service.Repo.SetUserPermissions(r.Context(),id,perms) }
+		if err!=nil { http.Error(w,err.Error(),400); return }
+	case "toggle":
+		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); if id==s.UserID { http.Error(w,"cannot disable yourself",400);return }
+		_,err:=h.Service.Repo.DB.ExecContext(context.Background(),"UPDATE users SET is_active=1-is_active WHERE id=@p1",id); if err!=nil{http.Error(w,err.Error(),500);return}
+	case "reset":
+		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); pw:=r.FormValue("password"); if len(pw)<8{http.Error(w,"password must be at least 8 characters",400);return}
+		hash,err:=HashPassword(pw);if err!=nil{http.Error(w,err.Error(),500);return};_,err=h.Service.Repo.DB.ExecContext(context.Background(),"UPDATE users SET password_hash=@p1,session_version=ISNULL(session_version,0)+1 WHERE id=@p2",hash,id);if err!=nil{http.Error(w,err.Error(),500);return}
+	case "delete":
+		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64);if id==s.UserID{http.Error(w,"cannot delete yourself",400);return}
+		tx,err:=h.Service.Repo.DB.BeginTx(r.Context(),nil);if err!=nil{http.Error(w,err.Error(),500);return}
+		if _,err=tx.ExecContext(r.Context(),"DELETE FROM user_permissions WHERE user_id=@p1",id);err==nil{_,err=tx.ExecContext(r.Context(),"DELETE FROM user_permission_modes WHERE user_id=@p1",id)};if err==nil{_,err=tx.ExecContext(r.Context(),"UPDATE production_employees SET user_id=NULL,is_active=0 WHERE user_id=@p1",id)};if err==nil{_,err=tx.ExecContext(r.Context(),"DELETE FROM users WHERE id=@p1",id)};if err!=nil{_ = tx.Rollback();http.Error(w,err.Error(),500);return};if err=tx.Commit();err!=nil{http.Error(w,err.Error(),500);return}
+	default: http.Error(w,"invalid action",400); return
+	}
+	http.Redirect(w,r,"/admin/users",http.StatusSeeOther)
+}
+
+var _ *sql.DB
