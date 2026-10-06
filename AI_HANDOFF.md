@@ -69,3 +69,7 @@ The next AI should wire the auth handler into server composition only after addi
 
 ### Latest handoff — 2026-10-06
 CSRF/security middleware is now present in internal/auth/security_middleware.go. Master impersonation is explicit in the signed session and write methods are blocked. Before wiring the whole server, preserve Repair's exact session-version invalidation, company-active/expiry checks, section routing, and exception/redirect behavior. Do not claim tests pass until actually executed.
+
+
+### Latest handoff — 2026-10-06
+The Go server is now composed with tenant + CSRF + security middleware and initial Auth/Master routes. Before treating this as runnable parity, execute gofmt/go test/go build and fix any compile issues. Then migrate the real templates and exact flash/redirect behavior. Master access audit logging and full master/company bootstrap semantics remain to be completed. Repair remains read-only.
