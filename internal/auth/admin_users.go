@@ -56,7 +56,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		if err != nil { http.Error(w, err.Error(), 500); return }
 		defer tx.Rollback()
 		var id int64
-		err = tx.QueryRowContext(r.Context(), "INSERT INTO users(username,password_hash,full_name,role,production_access,created_at) OUTPUT INSERTED.id VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", username, hash, fullName, role, prod, time.Now().Format(time.RFC3339)).Scan(&id)
+		err = tx.QueryRowContext(r.Context(), "INSERT INTO users(username,password_hash,full_name,role,production_access) OUTPUT INSERTED.id VALUES(@p1,@p2,@p3,@p4,@p5)", username, hash, fullName, role, prod).Scan(&id)
 		if err != nil { http.Error(w, err.Error(), 400); return }
 		for p, mode := range selected {
 			if _, err = tx.ExecContext(r.Context(), "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", id, p); err != nil { http.Error(w, err.Error(), 500); return }
