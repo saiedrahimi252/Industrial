@@ -19,7 +19,7 @@ func CSRFMiddleware(sessions *SessionManager, next http.Handler) http.Handler {
 				}
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch || r.Method == http.MethodDelete {
-				if s.Role == "master" && s.CompanyID != 0 && s.UserID != 0 {
+				if s.MasterImpersonation {
 					http.Error(w, "master impersonation is read-only", http.StatusForbidden)
 					return
 				}
