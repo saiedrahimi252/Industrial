@@ -1,6 +1,6 @@
 package auth
 
-import (
+import (\n    "crypto/rand"\n    "fmt"
     "crypto/sha256"
     "crypto/subtle"
     "encoding/base64"
@@ -43,4 +43,14 @@ func verifyScrypt(password, encoded string) bool {
     got, err := scrypt.Key([]byte(password), []byte(parts[1]), n, r, par, len(expected))
     if err != nil { return false }
     return subtle.ConstantTimeCompare(got, expected) == 1
+}
+
+
+func HashPassword(password string) (string, error) {
+	saltBytes := make([]byte, 16)
+	if _, err := rand.Read(saltBytes); err != nil { return "", err }
+	salt := base64.RawStdEncoding.EncodeToString(saltBytes)
+	iterations := 600000
+	hash := pbkdf2.Key([]byte(password), []byte(salt), iterations, 32, sha256.New)
+	return fmt.Sprintf("pbkdf2:sha256:%d$%s$%s", iterations, salt, base64.RawStdEncoding.EncodeToString(hash)), nil
 }
