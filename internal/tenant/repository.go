@@ -4,7 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"\n\t"regexp"\n\t"strings"\n\n\t"github.com/saiedrahimi252/game/internal/auth"
+	"time"
+	"regexp"\n\t"strings"\n\n\t"github.com/saiedrahimi252/game/internal/auth"
 
 	"github.com/saiedrahimi252/game/internal/config"
 	"github.com/saiedrahimi252/game/internal/database"
