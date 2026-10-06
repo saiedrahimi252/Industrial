@@ -38,17 +38,15 @@ func JalaliToGregorian(jy, jm, jd int) (int, int, int) {
 	gDayNo := jDayNo + 79
 	gy := 1600 + 400*(gDayNo/146097)
 	gDayNo %= 146097
-	leap := true
 	if gDayNo >= 36525 {
 		gDayNo--
 		gy += 100*(gDayNo/36524)
 		gDayNo %= 36524
-		if gDayNo >= 365 { gDayNo++ } else { leap = false }
+		if gDayNo >= 365 { gDayNo++ }
 	}
 	gy += 4*(gDayNo/1461)
 	gDayNo %= 1461
 	if gDayNo >= 366 {
-		leap = false
 		gDayNo--
 		gy += gDayNo/365
 		gDayNo %= 365
@@ -96,7 +94,7 @@ func JalaliDaysInMonth(jy,jm int) int {
 	return int(t2.Sub(t1).Hours()/24)
 }
 
-func CurrentJalaliYear() int { y,_,_:=GregorianToJalali(time.Now().Date()); return y }
+func CurrentJalaliYear() int { y,_,_:=GregorianToJalali(time.Now().Year(), int(time.Now().Month()), time.Now().Day()); return y }
 
 var MonthNamesFA=[]string{"فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند"}
 
