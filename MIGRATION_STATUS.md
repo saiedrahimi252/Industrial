@@ -25,9 +25,11 @@ This is not yet behaviorally equivalent to Repair.
 - [x] Jalali conversion foundation
 - [x] Persian/time normalization foundation
 - [x] initial OEE/Quality/Performance/interval test foundation
+- [x] helper parity pass (Jalali/text/time/parse_hours)
 - [x] GitHub Actions test workflow
 - [x] GitHub Actions test workflow
 - [ ] exact authentication parity
+  - permission groups/endpoint map: [partial]
 - [ ] authorization parity
 - [ ] session parity
 - [ ] tenant/master company parity
