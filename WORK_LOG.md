@@ -252,3 +252,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Added a dedicated Persian request-edit template and exposed the edit action from request detail.
 - This remains a foundation: exact source validation of every contractor/material row, audit/event/notification parity, delete parity, and exact UI parity still require further source-derived work.
 - No tests/build were executed; no green result is claimed. Repair remained read-only.
+
+## 2026-10-06 — Repair request event/audit continuation
+- Added company-database schema for `repair_request_events` and `app_notifications`, plus `entered_by_user_id` columns on request child tables.
+- Added request creation/edit event and audit persistence and reviewer notifications in the Go request flow.
+- Added strict structural validation for contractor/material form arrays and numeric material quantities before persistence.
+- No build/tests executed; no green result claimed.
