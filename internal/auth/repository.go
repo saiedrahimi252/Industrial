@@ -19,6 +19,14 @@ type User struct {
 	SessionVersion int64
 }
 
+type ProductionEmployee struct {
+	ID int64
+	PersonnelCode string
+	FullName string
+	IsActive bool
+	UserID sql.NullInt64
+}
+
 type Repository struct{ DB *sql.DB }
 
 func (r Repository) EnsureSchema(ctx context.Context) error {
@@ -170,6 +178,24 @@ func (r Repository) MigrateLegacyPermissions(ctx context.Context) error {
 	return err
 }
 
+
+func (r Repository) ListProductionEmployees(ctx context.Context, unlinkedOnly bool) ([]ProductionEmployee, error) {
+	query := "SELECT id,personnel_code,full_name,is_active,user_id FROM production_employees"
+	if unlinkedOnly { query += " WHERE user_id IS NULL" }
+	query += " ORDER BY personnel_code"
+	rows, err := r.DB.QueryContext(ctx, query)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	var out []ProductionEmployee
+	for rows.Next() {
+		var e ProductionEmployee
+		var active int
+		if err := rows.Scan(&e.ID,&e.PersonnelCode,&e.FullName,&active,&e.UserID); err != nil { return nil, err }
+		e.IsActive = active != 0
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
 
 func (r Repository) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := r.DB.QueryContext(ctx, "SELECT id,username,password_hash,ISNULL(full_name,''),role,is_active,production_access,ISNULL(session_version,0) FROM users ORDER BY id")
