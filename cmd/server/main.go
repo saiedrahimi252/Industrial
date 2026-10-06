@@ -24,7 +24,6 @@ func main() {
 
 	tenantRepo := tenant.Repository{Config: cfg}
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
-	authHandler := auth.HTTPHandler{Throttle: auth.NewLoginLimiter()}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/select-company", tenantHandler.SelectCompany)
@@ -41,10 +40,10 @@ func main() {
 		s, _ := sessions.Get(r)
 		if s.CompanyID==0 { http.Redirect(w,r,"/select-company",302); return }
 		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
-		authHandler.Service=auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions}
-		authHandler.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
+		h := auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions},Throttle:auth.NewLoginLimiter()}
+		h.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
 	})
-	mux.HandleFunc("/logout",authHandler.Logout)
+	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions},Sessions:sessions}; h.Logout(w,r) })
 	mux.HandleFunc("/section-select",func(w http.ResponseWriter,r *http.Request){
 		s,err:=sessions.Get(r);if err!=nil{http.Redirect(w,r,"/login",302);return}
 		section:=r.URL.Query().Get("section")
