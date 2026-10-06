@@ -95,3 +95,28 @@ func (r Repository) IncrementSessionVersion(ctx context.Context, userID int64) e
 	_, err := r.DB.ExecContext(ctx, "UPDATE users SET session_version=ISNULL(session_version,0)+1 WHERE id=@p1", userID)
 	return err
 }
+
+
+func (r Repository) SetUserPermissions(ctx context.Context, userID int64, permissions map[string]string) error {
+	if err := r.EnsureSchema(ctx); err != nil { return err }
+	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permissions WHERE user_id=@p1", userID); err != nil { return err }
+	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permission_modes WHERE user_id=@p1", userID); err != nil { return err }
+	for key, mode := range permissions {
+		if mode != "view" { mode = "write" }
+		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", userID, key); err != nil { return err }
+		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permission_modes(user_id,permission_key,access_mode) VALUES(@p1,@p2,@p3)", userID, key, mode); err != nil { return err }
+	}
+	return nil
+}
+
+func (r Repository) PermissionWriteAllowed(ctx context.Context, userID int64, role, permissionKey string) (bool, error) {
+	if role == "admin" { return true, nil }
+	perms, err := r.Permissions(ctx, userID)
+	if err != nil { return false, err }
+	found := false
+	for _, p := range perms { if p == permissionKey { found = true; break } }
+	if !found { return false, nil }
+	modes, err := r.PermissionModes(ctx, userID)
+	if err != nil { return false, err }
+	return modes[permissionKey] != "view", nil
+}
