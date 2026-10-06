@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/saiedrahimi252/game/internal/auth"
 )
@@ -12,7 +13,7 @@ func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) 
 	s,err:=h.Sessions.Get(r);if err!=nil||s.Role!="master"{http.Redirect(w,r,"/master/login",302);return}
 	id,_:=strconv.ParseInt(r.PathValue("company_id"),10,64)
 	c,err:=h.Repo.GetCompany(r.Context(),id)
-	if err!=nil||!h.Repo.Allowed(c, now()) { http.Error(w,"company unavailable",400);return }
+	if err!=nil||!h.Repo.Allowed(c, time.Now()) { http.Error(w,"company unavailable",400);return }
 	companyDB,err:=h.Repo.ConfiguredCompanyDB(r.Context(),c.DBName);if err!=nil{http.Error(w,"company database unavailable",500);return};defer companyDB.Close()
 	var uid int64;var username,fullName,role string;var active int
 	err=companyDB.QueryRowContext(r.Context(),"SELECT TOP 1 id,username,ISNULL(full_name,''),role,is_active FROM users WHERE role='admin' AND is_active=1 ORDER BY id").Scan(&uid,&username,&fullName,&role,&active)
@@ -20,7 +21,7 @@ func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) 
 	csrf,_:=auth.NewCSRFToken()
 	s.MasterUserID=s.UserID;s.MasterUsername=s.Username;s.MasterFullName=s.FullName;s.CompanyID=c.ID;s.CompanyDB=c.DBName;s.CompanyName=c.Name;s.UserID=uid;s.Username=username;s.FullName=fullName;s.Role=role;s.CSRFToken=csrf;s.AppSection="repair";s.MasterImpersonation=true
 	// Master impersonation is explicitly read-only and must remain identifiable in session state.
-	s.Permissions=nil;s.PermissionModes=map[string]string{};s.ExpiresAt=now().Add(auth.SessionMaxAge)
+	s.Permissions=nil;s.PermissionModes=map[string]string{};s.ExpiresAt=time.Now().Add(auth.SessionMaxAge)
 	if err:=h.Sessions.Set(w,s);err!=nil{http.Error(w,"session error",500);return}
 	http.Redirect(w,r,"/",302)
 }
