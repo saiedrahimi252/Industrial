@@ -33,6 +33,7 @@ type Session struct {
 	CompanyDB        string            `json:"company_db,omitempty"`
 	CompanyName      string            `json:"company_name,omitempty"`
 	AppSection       string            `json:"app_section,omitempty"`
+	MasterImpersonation bool           `json:"master_impersonation,omitempty"`
 	CSRFToken        string            `json:"csrf_token,omitempty"`
 	ExpiresAt        time.Time         `json:"expires_at"`
 }
