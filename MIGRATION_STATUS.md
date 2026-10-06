@@ -200,3 +200,9 @@ The production metric foundation is based only on the documented current metric 
 - Duplicate detection now combines edit-distance similarity with token overlap at the existing 0.72 threshold.
 - Runtime/build verification remains pending; no green CI claim.
 - Production remains frozen.
+
+### 2026-10-06 — CI diagnosis
+- Latest workflow failed in gofmt before tests.
+- Root cause: malformed route block in cmd/server/main.go; request tokenization compile issue was separately corrected.
+- A corrected server version is staged, but promotion to main is currently blocked by the connector safety layer.
+- Current main must not be treated as build-green.
