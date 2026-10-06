@@ -89,3 +89,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - User permission persistence and view/write enforcement remain available through auth Repository methods.
 - Tenant CompanyLimit now mirrors Repair company_limit for users/devices and preserves enterprise unlimited limits.
 - No CI-green claim is made for these newest commits until GitHub Actions exposes a completed run.
+
+
+### Latest handoff — 2026-10-06 admin users
+- `internal/auth/admin_users.go` now has a transactional creation path with Repair-style permission/mode parsing, production-access derivation, user-limit hook, and production-employee reuse.
+- The admin users GET model now supplies `PermissionGroups`; the Persian template already renders permission checkboxes and modes.
+- Remaining exact parity work: edit user, create account from an existing production employee, separate role/production-access endpoints, self-session refresh after edit, exact employee unlink/reuse behavior, and exact flash/redirect semantics.
+- Latest source compile state must be verified by GitHub Actions; no tests are claimed as passing.
+- Repair remains strictly read-only.
