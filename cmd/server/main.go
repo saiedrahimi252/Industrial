@@ -46,6 +46,12 @@ func main() {
 		h.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
 	})
 	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions}}; h.Logout(w,r) })
+	mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
+		s,err:=sessions.Get(r);if err!=nil||s.UserID==0||s.Role!="admin"{http.Error(w,"forbidden",http.StatusForbidden);return}
+		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
+		h:=auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions}}
+		h.AdminUsers(w,r)
+	})
 	mux.HandleFunc("/section-select",func(w http.ResponseWriter,r *http.Request){
 		s,err:=sessions.Get(r);if err!=nil||s.UserID==0{http.Redirect(w,r,"/login",302);return}
 		next:=auth.SafeNextURL(r.URL.Query().Get("next"),"/")
