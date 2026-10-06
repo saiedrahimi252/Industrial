@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/saiedrahimi252/game/internal/web"
+
 	"github.com/saiedrahimi252/game/internal/auth"
 )
 
@@ -24,8 +26,9 @@ func (h HTTPHandler) SelectCompany(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w,r,"/login",302); return
 	}
 	companies,err:=h.Repo.ListCompanies(r.Context()); if err!=nil { http.Error(w,"unable to load companies",500);return }
-	_ = companies
-	w.WriteHeader(200); _,_=w.Write([]byte("select-company"))
+	csrf := ""
+	if s, e := h.Sessions.Get(r); e == nil { csrf = s.CSRFToken }
+	web.Render(w, "select_company.html", map[string]any{"Companies": companies, "CSRF": csrf})
 }
 
 func (h HTTPHandler) MasterSetup(w http.ResponseWriter,r *http.Request) {
@@ -37,7 +40,9 @@ func (h HTTPHandler) MasterSetup(w http.ResponseWriter,r *http.Request) {
 		if err:=h.Repo.CreateMasterUser(r.Context(),u,p,strings.TrimSpace(r.FormValue("full_name")));err!=nil{http.Error(w,"unable to create master user",500);return}
 		http.Redirect(w,r,"/master/login",302);return
 	}
-	w.WriteHeader(200);_,_=w.Write([]byte("master-setup"))
+	csrf := ""
+	if s, e := h.Sessions.Get(r); e == nil { csrf = s.CSRFToken }
+	web.Render(w, "master_setup.html", map[string]any{"CSRF": csrf})
 }
 
 func (h HTTPHandler) MasterLogin(w http.ResponseWriter,r *http.Request){
@@ -50,7 +55,9 @@ func (h HTTPHandler) MasterLogin(w http.ResponseWriter,r *http.Request){
 		if err:=h.Sessions.Set(w,auth.Session{UserID:id,Username:username,FullName:fullName,Role:"master",CSRFToken:csrf});err!=nil{http.Error(w,"session error",500);return}
 		http.Redirect(w,r,"/master/companies",302);return
 	}
-	w.WriteHeader(200);_,_=w.Write([]byte("master-login"))
+	csrf := ""
+	if s, e := h.Sessions.Get(r); e == nil { csrf = s.CSRFToken }
+	web.Render(w, "master_login.html", map[string]any{"CSRF": csrf})
 }
 
 func (h HTTPHandler) MasterLogout(w http.ResponseWriter,r *http.Request){h.Sessions.Clear(w);http.Redirect(w,r,"/select-company",302)}
@@ -61,6 +68,7 @@ func (h HTTPHandler) MasterCompanies(w http.ResponseWriter,r *http.Request){
 		if err:=h.Repo.CreateCompany(r.Context(),r.FormValue("name"),r.FormValue("admin_username"),r.FormValue("admin_password"),r.FormValue("admin_full_name"),r.FormValue("plan_code"));err!=nil{http.Error(w,err.Error(),400);return}
 		http.Redirect(w,r,"/master/companies",302);return
 	}
-	companies,err:=h.Repo.ListCompanies(r.Context());if err!=nil{http.Error(w,"unable to load companies",500);return};_=companies
-	w.WriteHeader(200);_,_=w.Write([]byte("master-companies"))
+	companies,err:=h.Repo.ListCompanies(r.Context());if err!=nil{http.Error(w,"unable to load companies",500);return}
+	csrf := s.CSRFToken
+	web.Render(w, "master_companies.html", map[string]any{"Companies": companies, "Plans": Plans, "CSRF": csrf, "FullName": s.FullName, "Username": s.Username})
 }
