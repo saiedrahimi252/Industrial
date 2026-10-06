@@ -47,7 +47,15 @@ func main() {
 		h.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
 	})
 	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions}}; h.Logout(w,r) })
-	mux.HandleFunc("/admin/users/production-employee/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/admin/users/edit/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost { http.Error(w, "method not allowed", 405); return }
+		s, err := sessions.Get(r); if err != nil || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", 403); return }
+		id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/admin/users/edit/"), 10, 64); if err != nil { http.Error(w, "invalid user id", 400); return }
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; defer db.Close()
+		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
+		h.EditUser(w, r, id)
+	})
+mux.HandleFunc("/admin/users/production-employee/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost { http.Error(w, "method not allowed", http.StatusMethodNotAllowed); return }
 		s, err := sessions.Get(r); if err != nil || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", http.StatusForbidden); return }
 		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/admin/users/production-employee/"), "/")
