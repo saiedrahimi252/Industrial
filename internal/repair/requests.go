@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"encoding/json"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/saiedrahimi252/game/internal/auth"
 	"github.com/saiedrahimi252/game/internal/config"
@@ -26,7 +26,16 @@ func allowed(s *auth.Session, ps ...string) bool { if s.Role=="admin"{return tru
 func nextRequestIDTx(tx *sql.Tx) (int64,error){var n sql.NullInt64; if e:=tx.QueryRow("SELECT ISNULL(MAX(shomare_darkhast),0) FROM data WITH (UPDLOCK,HOLDLOCK)").Scan(&n);e!=nil{return 0,e};return n.Int64+1,nil}
 func validStatus(v string) bool {for _,x:=range operationalStatuses{if x.Key==v{return true}};return false}
 func norm(s string) string {r:=strings.NewReplacer("ي","ی","ى","ی","ك","ک","ة","ه","ۀ","ه","ؤ","و","إ","ا","أ","ا","‌"," ");return strings.ToLower(strings.TrimSpace(r.Replace(s)))}
-var tokenRE=regexp.MustCompile("[\p{L}\p{N}_]+")
+func tokenSet(s string) map[string]bool {
+	out:=map[string]bool{}
+	var b strings.Builder
+	flush:=func(){if b.Len()>0{out[b.String()]=true;b.Reset()}}
+	for _,r:=range s {
+		if unicode.IsLetter(r)||unicode.IsDigit(r)||r=='_' {b.WriteRune(r)} else {flush()}
+	}
+	flush()
+	return out
+}
 func editSimilarity(a, b string) float64 {
 	ar, br := []rune(a), []rune(b)
 	if len(ar) == 0 && len(br) == 0 { return 1 }
