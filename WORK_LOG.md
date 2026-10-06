@@ -238,3 +238,5 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - 2026-10-06: Production phase frozen per project direction; active server routes and new production schema bootstrap are disabled. Existing migration work is retained for later phase.
 
 - 2026-10-06: Repair phase resumed with core company schema foundation (devices/requests/inspections) and the first real Go Repair dashboard wired at `/`. Production remains frozen.
+
+- 2026-10-06: Added Repair device registry foundation: CMMS device CRUD (create/edit), machine passport storage bootstrap, and permission-protected `/devices` route. Production remains frozen.
