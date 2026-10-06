@@ -82,6 +82,24 @@ func(h RequestHandler)DeviceHistory(w http.ResponseWriter,r *http.Request){d,s,e
 
 func(h RequestHandler)Search(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_search"){http.Error(w,"forbidden",403);return};q:=strings.TrimSpace(r.URL.Query().Get("q"));rows,e:=d.QueryContext(r.Context(),"SELECT TOP 100 id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,status FROM data WHERE CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR codedastgah LIKE ? OR namdastgah LIKE ? OR sharhenaghs LIKE ? ORDER BY id DESC","%"+q+"%","%"+q+"%","%"+q+"%","%"+q+"%");if e!=nil{http.Error(w,"search failed",500);return};defer rows.Close();type R struct{ID,Number int64;Code,Name,Date,Desc,Status string};rs:=[]R{};for rows.Next(){var x R;if rows.Scan(&x.ID,&x.Number,&x.Code,&x.Name,&x.Date,&x.Desc,&x.Status)==nil{rs=append(rs,x)}};web.Render(w,"request_search.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":rs,"Query":q})}
 
+func safeNext(v, fallback string) string {v=strings.TrimSpace(v);if v==""||!strings.HasPrefix(v,"/")||strings.HasPrefix(v,"//"){return fallback};return v}
+func(h RequestHandler)Delete(w http.ResponseWriter,r *http.Request){
+	d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close()
+	if !allowed(s,"repair.request_delete"){http.Error(w,"forbidden",403);return}
+	idStr:=strings.TrimPrefix(r.URL.Path,"/requests/");idStr=strings.TrimSuffix(idStr,"/delete");id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.Error(w,"invalid request id",400);return}
+	tx,e:=d.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"delete failed",500);return};defer tx.Rollback()
+	var number sql.NullInt64;var code sql.NullString
+	if e=tx.QueryRowContext(r.Context(),"SELECT shomare_darkhast,codedastgah FROM data WHERE id=?",id).Scan(&number,&code);e!=nil{if e==sql.ErrNoRows{http.Error(w,"request not found",404);return};http.Error(w,"delete failed",500);return}
+	desc:=fmt.Sprintf("درخواست شماره %d حذف شد.",number.Int64)
+	if e=recordRequestEvent(tx,id,s,"deleted",desc);e!=nil{http.Error(w,"delete event failed",500);return}
+	if e=auditRequest(tx,id,s,fmt.Sprintf("حذف درخواست شماره %d",number.Int64));e!=nil{http.Error(w,"delete audit failed",500);return}
+	if _,e=tx.ExecContext(r.Context(),"DELETE FROM mojry WHERE shomare_darkhast=?",id);e!=nil{http.Error(w,"delete failed",500);return}
+	if _,e=tx.ExecContext(r.Context(),"DELETE FROM mvademasrafi WHERE shomare_darkhast=?",id);e!=nil{http.Error(w,"delete failed",500);return}
+	if _,e=tx.ExecContext(r.Context(),"DELETE FROM data WHERE id=?",id);e!=nil{http.Error(w,"delete failed",500);return}
+	if e=tx.Commit();e!=nil{http.Error(w,"delete failed",500);return}
+	http.Redirect(w,r,safeNext(r.FormValue("next"),"/requests"),http.StatusSeeOther)
+}
+
 func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
  d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close()
  if !allowed(s,"repair.request_review","repair.request_search"){http.Error(w,"forbidden",403);return}
