@@ -85,7 +85,7 @@ func(h RequestHandler)Search(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(
 func safeNext(v, fallback string) string {v=strings.TrimSpace(v);if v==""||!strings.HasPrefix(v,"/")||strings.HasPrefix(v,"//"){return fallback};return v}
 func(h RequestHandler)Delete(w http.ResponseWriter,r *http.Request){
 	d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close()
-	if !allowed(s,"repair.request_delete"){http.Error(w,"forbidden",403);return}
+	if !allowed(s,"repair.request_review"){http.Error(w,"forbidden",403);return}
 	idStr:=strings.TrimPrefix(r.URL.Path,"/requests/");idStr=strings.TrimSuffix(idStr,"/delete");id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.Error(w,"invalid request id",400);return}
 	tx,e:=d.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"delete failed",500);return};defer tx.Rollback()
 	var number sql.NullInt64;var code sql.NullString
