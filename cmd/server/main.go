@@ -12,7 +12,6 @@ import (
 	"github.com/saiedrahimi252/game/internal/config"
 	"github.com/saiedrahimi252/game/internal/database"
 	"github.com/saiedrahimi252/game/internal/tenant"
-	"github.com/saiedrahimi252/game/internal/production"
 	"github.com/saiedrahimi252/game/internal/web"
 )
 
