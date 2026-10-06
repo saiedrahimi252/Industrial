@@ -143,3 +143,11 @@ The production metric foundation is based only on the documented current metric 
 
 
 - 2026-10-06: Added production-employee account creation parity and wired its POST route. CI not yet re-run for these latest commits.
+
+
+## 2026-10-06 — Admin users hardening
+- Admin user creation is now transactional across users, permissions/modes, and production employee linkage.
+- Canonical permission schema columns are used consistently by admin user mutation paths.
+- Production access is derived from selected production permissions for non-admin users, matching Repair semantics.
+- Admin UI now exposes the remaining core user actions (role, production access, reset password, activation, deletion, edit).
+- CI remains unverified for the latest commit; do not mark this track green until a completed workflow run is observed.
