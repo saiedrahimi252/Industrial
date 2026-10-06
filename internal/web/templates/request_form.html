@@ -1,1 +1,12 @@
-<!doctype html><html lang="fa" dir="rtl"><body><h1>ثبت درخواست خرابی</h1><p>شماره بعدی: {{.NextID}}</p><form method="post"><label>کد دستگاه <input name="codedastgah" required></label><label>نام دستگاه <input name="namdastgah" required></label><fieldset><legend>نوع کار</legend><label><input type="checkbox" name="wt_etefaghi">اتفاقی</label><label><input type="checkbox" name="wt_pishgirane">پیشگیرانه</label><label><input type="checkbox" name="wt_asasy">اساسی</label><label><input type="checkbox" name="wt_tekrary">تکراری</label><label><input type="checkbox" name="wt_sayer">سایر</label></fieldset><label>وضعیت دستگاه <input name="device_operational_status" required></label><label>شرح خرابی<textarea name="sharhenaghs" required></textarea></label><input type="hidden" name="tarikhdarkhast" value="{{.Today}}"><input type="hidden" name="timedarkhast" value="{{.Now}}"><button>ثبت درخواست</button></form></body></html>
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>ثبت درخواست خرابی</title></head><body>
+<h1>ثبت درخواست خرابی / تعمیر</h1><p>شماره درخواست بعدی: {{.NextID}}</p>
+<form method="post">
+<label>تاریخ <input name="tarikhdarkhast" value="{{.Today}}" readonly></label>
+<label>ساعت <input name="timedarkhast" value="{{.Now}}" readonly></label>
+<label>درخواست کننده <input name="darkhastkonande" value="{{.FullName}}"></label>
+<label>کد دستگاه <input name="codedastgah" id="codedastgah" required></label>
+<label>نام دستگاه <input name="namdastgah" id="namdastgah" required></label>
+<fieldset><legend>نوع کار</legend>{{range .WorkTypes}}<label><input type="checkbox" name="wt_{{.Key}}">{{.Label}}</label>{{end}}</fieldset>
+<fieldset><legend>وضعیت فعلی دستگاه</legend>{{range .Statuses}}<label><input type="radio" name="device_operational_status" value="{{.Key}}" required>{{.Label}}</label>{{end}}</fieldset>
+<label>شرح خرابی<textarea name="sharhenaghs" required></textarea></label><button type="submit">ثبت درخواست</button>
+</form></body></html>
