@@ -158,3 +158,5 @@ The production metric foundation is based only on the documented current metric 
 - 2026-10-06: Repair core migration resumed: foundational CMMS tables and a permission-protected Repair dashboard are now wired. This is not full parity yet. Production remains frozen.
 
 - 2026-10-06: Repair device management is now started with device registry + passport schema foundation. Full FM107 parity/export and device profile parity are still pending; no test result claimed.
+
+- 2026-10-06: Device management now covers core target fields, profile view, edit, and delete. Full source FM107 edit/import/export and product-usage UI are still pending.
