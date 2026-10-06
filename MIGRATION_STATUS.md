@@ -206,3 +206,9 @@ The production metric foundation is based only on the documented current metric 
 - Root cause: malformed route block in cmd/server/main.go; request tokenization compile issue was separately corrected.
 - A corrected server version is staged, but promotion to main is currently blocked by the connector safety layer.
 - Current main must not be treated as build-green.
+
+### 2026-10-06 — CI route syntax fix
+- Fixed the remaining `cmd/server/main.go` `/devices/` route syntax error identified by GitHub Actions gofmt.
+- Commit: `0cc1f88f3c56f481c91d80d1165f0720c63c0a4b`.
+- CI/test status remains pending verification; no green claim yet.
+- Production remains frozen; Repair source remains read-only.
