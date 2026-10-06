@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"net/url"
 	"strings"
 )
 
@@ -61,16 +60,6 @@ func (s Service) SessionFromRequest(ctx context.Context, r *http.Request) (*Sess
 		return nil, ErrSessionVersion
 	}
 	return sess, nil
-}
-
-func SafeNextURL(candidate string) string {
-	if candidate == "" || !strings.HasPrefix(candidate, "/") || strings.HasPrefix(candidate, "//") || strings.Contains(candidate, "\") {
-		return "/"
-	}
-	if u, err := url.Parse(candidate); err != nil || u.IsAbs() || u.Host != "" {
-		return "/"
-	}
-	return candidate
 }
 
 func IsNotFound(err error) bool {
