@@ -1,54 +1,66 @@
 # AI Handoff — Repair -> Go
 
 ## Purpose
-This file is the persistent handoff for every AI working on the Go rewrite.
+Persistent handoff for every AI working on the Go rewrite.
 
-## Read before doing any work
+## Mandatory reading order
 1. GO_MIGRATION_SPEC.md
 2. MIGRATION_STATUS.md
 3. WORK_LOG.md
 4. PROMPT_GO_REWRITE.md
-5. Then inspect the relevant source files in Repair. Repair is read-only.
+5. Relevant source files in Repair
+6. Relevant tests and SQL in Repair
 
-## Current state
-- Destination repository: game
-- Source repository: Repair
-- Source code has NOT been modified.
-- Go migration has started with a foundation only.
-- No claim of feature-complete parity has been made.
+Repair is read-only. Never commit changes there.
 
-## Completed in this phase
-- Full source tree inventory.
-- Initial source metrics collected.
-- Migration rules documented.
-- Go architecture boundary established.
-- Persistent work log established.
-- Handoff mechanism established.
-- Core Go foundation is being added.
+## Current state — 2026-10-06
+- Source inventory completed.
+- Destination foundation created.
+- The Go project is intentionally NOT feature complete.
+- Latest destination commit: 2cd92898e2fe7eed13e1d23d6a7afe8e3c24f676
+- No source file in Repair was modified.
+- No real credentials were copied.
 
-## Not complete
-- Authentication parity
-- Multi-tenant/master-company parity
-- Repair request workflows
-- Devices/equipment
-- Contractors/goods/consumables
-- Inspections
-- Tasks
-- Notifications/audit
-- Reports
-- Excel import/export
-- Production module
-- OEE/metrics integration
-- 65 HTML templates
-- JavaScript behavior
-- SQL schema/migrations
-- Full test parity
+## Implemented foundation
+- Go module
+- Environment configuration
+- SQL Server connection/pooling foundation
+- Jalali conversion foundation
+- Persian/time normalization foundation
+- Initial production metric functions and tests
+- GitHub Actions test workflow
+- Persistent migration/handoff/status logging
 
-## Next AI must
-1. Continue from MIGRATION_STATUS.md; do not restart discovery.
-2. Read the relevant source code in Repair before implementing each module.
-3. Implement one module at a time.
-4. Add/port tests before marking a module complete.
-5. Update WORK_LOG.md after every meaningful change.
-6. Update MIGRATION_STATUS.md after every module.
-7. Update this file with exact next steps, tests and commit SHA.
+## Important warning
+Do not mark the following as migrated merely because scaffolding exists:
+- authentication
+- permissions
+- sessions
+- tenants
+- Repair requests
+- production
+- reports
+- Excel
+- templates
+- SQL schema
+- business rules
+
+## Next AI task
+Start with exact helper parity:
+1. Read Repair/jalali.py in full.
+2. Compare every function with internal/jalali/jalali.go.
+3. Port missing behavior and create table-driven Go tests.
+4. Read Repair/text_utils.py and tests/test_repair_helpers.py.
+5. Port exact behavior and tests.
+6. Record every action in WORK_LOG.md.
+7. Update MIGRATION_STATUS.md and this handoff.
+8. Only then proceed to auth.py.
+
+## Session rule
+Every AI must append a work-log entry before ending. The entry must state:
+- what was inspected
+- what changed
+- tests run
+- failures/blockers
+- exact next step
+- commit SHA
