@@ -49,7 +49,7 @@ func (s Service) SessionFromRequest(ctx context.Context, r *http.Request) (*Sess
 	if err != nil {
 		return nil, err
 	}
-	if sess == nil || !sess.IsAuthenticated() {
+	if sess.UserID <= 0 {
 		return nil, ErrInvalidCredentials
 	}
 	version, err := s.Repo.CurrentSessionVersion(ctx, sess.UserID)
