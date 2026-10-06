@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"context"
 
 	"github.com/saiedrahimi252/game/internal/web"
 )
@@ -28,7 +29,8 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		personnelCode:=strings.TrimSpace(r.FormValue("personnel_code"))
 		if prod && role!="admin" && personnelCode==username { http.Error(w,"personnel code must differ from username",400); return }
 		if prod && role!="admin" { var linked int; if err:=h.Service.Repo.DB.QueryRowContext(r.Context(),"SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL",personnelCode).Scan(&linked);err!=nil{http.Error(w,err.Error(),500);return}; if linked>0{http.Error(w,"personnel code already linked",400);return} }
-		if h.UserLimit != nil { var n int; if err:=h.Service.Repo.DB.QueryRowContext(r.Context(),"SELECT COUNT(*) FROM users").Scan(&n); err!=nil { http.Error(w,err.Error(),500); return }; if n >= *h.UserLimit { http.Error(w,"user limit reached",400); return } }\n\tid,err:=h.Service.Repo.CreateUser(r.Context(),username,password,fullName,role,prod)
+		if h.UserLimit != nil { var n int; if err:=h.Service.Repo.DB.QueryRowContext(r.Context(),"SELECT COUNT(*) FROM users").Scan(&n); err!=nil { http.Error(w,err.Error(),500); return }; if n >= *h.UserLimit { http.Error(w,"user limit reached",400); return } }
+		id,err:=h.Service.Repo.CreateUser(r.Context(),username,password,fullName,role,prod)
 		if err==nil { 
 			if prod && role!="admin" { _,err=h.Service.Repo.DB.ExecContext(r.Context(),"INSERT INTO production_employees(personnel_code,full_name,is_active,user_id) VALUES(@p1,@p2,1,@p3)",personnelCode,func()string{if fullName!=""{return fullName};return username}(),id) }
 		}
@@ -36,7 +38,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		if err!=nil { http.Error(w,err.Error(),400); return }
 	case "toggle":
 		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); if id==s.UserID { http.Error(w,"cannot disable yourself",400);return }
-		_,err:=h.Service.Repo.DB.ExecContext(context.Background(),"UPDATE users SET is_active=1-is_active WHERE id=@p1",id); if err!=nil{http.Error(w,err.Error(),500);return}
+		_,err:=h.Service.Repo.DB.ExecContext(r.Context(),"UPDATE users SET is_active=1-is_active WHERE id=@p1",id); if err!=nil{http.Error(w,err.Error(),500);return}
 	case "reset":
 		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); pw:=r.FormValue("password"); if len(pw)<8{http.Error(w,"password must be at least 8 characters",400);return}
 		hash,err:=HashPassword(pw);if err!=nil{http.Error(w,err.Error(),500);return};_,err=h.Service.Repo.DB.ExecContext(context.Background(),"UPDATE users SET password_hash=@p1,session_version=ISNULL(session_version,0)+1 WHERE id=@p2",hash,id);if err!=nil{http.Error(w,err.Error(),500);return}
