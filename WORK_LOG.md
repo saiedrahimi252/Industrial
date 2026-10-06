@@ -258,3 +258,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Added request creation/edit event and audit persistence and reviewer notifications in the Go request flow.
 - Added strict structural validation for contractor/material form arrays and numeric material quantities before persistence.
 - No build/tests executed; no green result claimed.
+
+## 2026-10-06 — Repair request deletion parity
+- Added transactional admin/reviewer request deletion to the Go Repair handler, including child rows, request row, event and audit records.
+- Wired `POST /requests/{id}/delete` in the server composition.
+- No automated build/test run was available from the repository connector after these commits; CI status is therefore not claimed.
