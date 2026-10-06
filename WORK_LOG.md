@@ -24,7 +24,6 @@ This file is append-only in spirit: do not erase previous entries. Add a new dat
 ### Next action
 Build and test the Go foundation, then migrate modules in dependency order.
 
-
 ## 2026-10-06 — Foundation checkpoint
 ### Done
 - Created Go foundation, tracking documents and CI workflow in game.
@@ -36,7 +35,6 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 ### Next
 - Exact Jalali/text helper parity, then auth/authorization.
-
 
 ## 2026-10-06 — Helper and auth permission pass
 ### Inspected
@@ -62,7 +60,6 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ### Next
 - Finish authentication/session compatibility, then migrate app.py route-by-route.
 
-
 ## 2026-10-06 — Authentication parity checkpoint
 ### Inspected
 - Full Repair/auth.py.
@@ -78,3 +75,28 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - A signed session implementation was attempted but the repository write was blocked by the tool safety layer. Therefore it must not be considered present or complete.
 - Authentication remains incomplete; do not mark session, CSRF, login, tenant/master, or authorization parity as done.
 - Repair remains read-only.
+
+## 2026-10-06 — Signed session retry
+### Inspected
+- Re-checked the destination auth package before retrying session implementation.
+- Re-read Repair/auth.py session fields and authorization dependencies.
+
+### Changed in game
+- Successfully created internal/auth/session.go with:
+  - HMAC-SHA256 signed session cookie serialization.
+  - 12-hour expiry.
+  - HttpOnly, SameSite=Lax cookie attributes and configurable Secure flag.
+  - Session fields for user, role, permissions, permission modes, session version, company context, app section and CSRF token.
+  - Cryptographically random CSRF token generation and constant-time validation.
+  - Cookie clearing and authenticated-session lookup helpers.
+- Added internal/auth/session_test.go covering round-trip signing, tamper/expiry rejection, cookie security flags, and CSRF behavior.
+
+### Validation
+- Tests were added but NOT executed in this environment/session. Do not claim tests passed.
+- Repair remains strictly read-only.
+
+### Commit
+- Session implementation commit: 493de6036e0c1beb9a4c63f5aa619cc3e7938d76
+
+### Next
+- Map the exact Repair auth database/session-version/tenant schema and wire this session foundation into login/logout, CSRF middleware, and session-version invalidation.
