@@ -110,7 +110,9 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
   }
 
   if totalMonthDowntime!=0 || mttr!=nil || mtbf!=nil || repeated!=0 {monthsWithData++}
-  totalDowntime+=totalMonthDowntime
+  // Flask rounds each monthly downtime first, then the dashboard sums those monthly KPI values.
+  // Keep the aggregation order identical so SQL Server floating-point values cannot drift from Flask.
+  totalDowntime+=roundN(totalMonthDowntime,2)
   repeatedTotal+=repeated
   monthly=append(monthly,dashboardMonthKPI{downtime:roundN(totalMonthDowntime,2),mttr:mttr,mtbf:mtbf,repeated:repeated})
  }
