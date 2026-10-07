@@ -99,7 +99,7 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 	})
 	mux.HandleFunc("/requests/new",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.New(w,r)})
 	mux.HandleFunc("/requests",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Search(w,r)})
-\tmux.HandleFunc("/requests/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Export(w,r)})
+mux.HandleFunc("/requests/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Export(w,r)})
 	mux.HandleFunc("/contractor-work",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ContractorWork(w,r)})
 	mux.HandleFunc("/contractor-work/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ContractorWorkExport(w,r)})
 	mux.HandleFunc("/consumables",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Consumables(w,r)})
