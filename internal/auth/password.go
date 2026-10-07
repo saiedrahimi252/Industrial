@@ -25,13 +25,13 @@ func VerifyWerkzeugPasswordHash(password, encoded string) bool {
 }
 
 func decodeHash(s string) ([]byte, bool) {
+	if b, err := hex.DecodeString(s); err == nil {
+		return b, true
+	}
 	if b, err := base64.RawStdEncoding.DecodeString(s); err == nil {
 		return b, true
 	}
 	if b, err := base64.StdEncoding.DecodeString(s); err == nil {
-		return b, true
-	}
-	if b, err := hex.DecodeString(s); err == nil {
 		return b, true
 	}
 	return nil, false
