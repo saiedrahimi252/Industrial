@@ -320,3 +320,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - مجری‌ها و مواد مصرفی ثبت‌شده برای همان `data.id` هنگام ویرایش prefill می‌شوند تا ویرایش بدون ورود مجدد اطلاعات انجام شود.
 - ذخیره مجدد child rowهای `mojry` و `mvademasrafi` نیز با کلید داخلی `data.id` انجام می‌شود.
 - build/test هنوز از طریق CI تأیید نشده و نباید وضعیت green اعلام شود.
+
+
+## 2026-10-07 — نهایی‌سازی بازیابی فرم ویرایش درخواست
+- handler و template صفحه ویرایش به‌صورت قطعی به بازیابی نوع کار، وضعیت دستگاه، فلگ‌های واحد/تأخیر و child rowهای مجری/مواد متصل شدند.
+- ثبت مجدد child rowها با کلید داخلی `data.id` بررسی شد.
+- routeهای `/requests`, `/requests/export`, `/requests/{id}`, `/edit`, `/complete` و `/delete` بررسی ساختاری شدند.
+- CI برای commitهای اخیر هنوز run/status برنمی‌گرداند؛ تأیید build خودکار همچنان pending است.
