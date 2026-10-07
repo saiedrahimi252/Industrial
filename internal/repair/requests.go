@@ -212,14 +212,23 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
  if isCompletePath {
    if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=? AND (status='pending' OR status IS NULL)",id);e!=nil{http.Error(w,"بررسی درخواست انجام نشد.",500);return}
  }
- var row struct{ID,Number int64;Code,Name,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string}
- e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat FROM data WHERE id=?",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes);if e!=nil{http.NotFound(w,r);return}
+ var row struct{ID,Number int64;Code,Name,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string; EtE,Pi,As,Te,Sa,DepBarghi,DepMekanik,DepAbzarsazi,DepTaminghate,DepKontrol,DepTasisat,DepTolid,DepSayertakhir int}
+ e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat,etefaghi,pishgirane,asasy,tekrary,sayer,barghi,mekanik,abzarsazi,taminghate,kontrol,tasisat,tolid,sayertakhir FROM data WHERE id=?",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes,&row.EtE,&row.Pi,&row.As,&row.Te,&row.Sa,&row.DepBarghi,&row.DepMekanik,&row.DepAbzarsazi,&row.DepTaminghate,&row.DepKontrol,&row.DepTasisat,&row.DepTolid,&row.DepSayertakhir);if e!=nil{http.NotFound(w,r);return}
  if row.Status=="completed" && isCompletePath { http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return }
  contractors,ce:=d.QueryContext(r.Context(),"SELECT cod,name FROM mojryjadid ORDER BY name");if ce!=nil{http.Error(w,"contractor query failed",500);return};defer contractors.Close()
  goods,ge:=d.QueryContext(r.Context(),"SELECT cod,name,vahed FROM kalajadid ORDER BY name");if ge!=nil{http.Error(w,"material query failed",500);return};defer goods.Close()
  type Ref struct{Cod,Name,Vahed string}; var cs []Ref; for contractors.Next(){var x Ref;if contractors.Scan(&x.Cod,&x.Name)==nil{cs=append(cs,x)}}
  var gs []Ref; for goods.Next(){var x Ref;if goods.Scan(&x.Cod,&x.Name,&x.Vahed)==nil{gs=append(gs,x)}}
- web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Contractors":cs,"Goods":gs,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
+ type ExistingContractor struct{Cod,Name,Date,Hours string}
+ type ExistingMaterial struct{Cod,Name,Qty,Vahed string}
+ var existingContractors []ExistingContractor
+ cr,ecr:=d.QueryContext(r.Context(),"SELECT kod_mojri,nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=? ORDER BY id",id)
+ if ecr==nil { defer cr.Close(); for cr.Next(){var x ExistingContractor; if cr.Scan(&x.Cod,&x.Name,&x.Date,&x.Hours)==nil{existingContractors=append(existingContractors,x)}} }
+ var existingMaterials []ExistingMaterial
+ mr,emr:=d.QueryContext(r.Context(),"SELECT code,name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=? ORDER BY id",id)
+ if emr==nil { defer mr.Close(); for mr.Next(){var x ExistingMaterial; if mr.Scan(&x.Cod,&x.Name,&x.Qty,&x.Vahed)==nil{existingMaterials=append(existingMaterials,x)}} }
+ workSelected:=map[string]bool{"etefaghi":row.EtE!=0,"pishgirane":row.Pi!=0,"asasy":row.As!=0,"tekrary":row.Te!=0,"sayer":row.Sa!=0}
+ web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Contractors":cs,"Goods":gs,"ExistingContractors":existingContractors,"ExistingMaterials":existingMaterials,"WorkSelected":workSelected,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
 }
 
 func(h RequestHandler)Detail(w http.ResponseWriter,r *http.Request){
@@ -423,8 +432,8 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   depFlag:=func(k string) int { if r.FormValue("dep_"+k)!="" { return 1 }; return 0 }
   _,e=tx.ExecContext(r.Context(),`UPDATE data SET etefaghi=?,pishgirane=?,asasy=?,tekrary=?,sayer=?,barghi=?,mekanik=?,abzarsazi=?,taminghate=?,kontrol=?,tasisat=?,tolid=?,sayertakhir=?,namdastgah=?,codedastgah=?,sharhenaghs=?,device_operational_status=?,sharhekareanjamshode=?,tarikhstart=?,timestart=?,tarikhend=?,timeEnd=?,timetavaghofdastgah=?,tozihat=?,status=?,is_completed=? WHERE id=?`,workFlag("etefaghi"),workFlag("pishgirane"),workFlag("asasy"),workFlag("tekrary"),workFlag("sayer"),depFlag("barghi"),depFlag("mekanik"),depFlag("abzarsazi"),depFlag("taminghate"),depFlag("kontrol"),depFlag("tasisat"),depFlag("tolid"),depFlag("sayertakhir"),name,cod,desc,status,r.FormValue("sharhekareanjamshode"),r.FormValue("tarikhstart"),r.FormValue("timestart"),r.FormValue("tarikhend"),r.FormValue("timeEnd"),r.FormValue("timetavaghofdastgah"),r.FormValue("tozihat"),func()string{if action=="save_progress"{return "in_progress"};return "completed"}(),func()int{if action=="save_progress"{return 0};return 1}(),id)
   if e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
-  if _,e=tx.ExecContext(r.Context(),"DELETE FROM mojry WHERE shomare_darkhast=?",number);e!=nil{http.Error(w,"حذف مجری‌های قبلی انجام نشد.",500);return}
-  if _,e=tx.ExecContext(r.Context(),"DELETE FROM mvademasrafi WHERE shomare_darkhast=?",number);e!=nil{http.Error(w,"حذف مواد قبلی انجام نشد.",500);return}
+  if _,e=tx.ExecContext(r.Context(),"DELETE FROM mojry WHERE shomare_darkhast=?",id);e!=nil{http.Error(w,"حذف مجری‌های قبلی انجام نشد.",500);return}
+  if _,e=tx.ExecContext(r.Context(),"DELETE FROM mvademasrafi WHERE shomare_darkhast=?",id);e!=nil{http.Error(w,"حذف مواد قبلی انجام نشد.",500);return}
   cods,names,dates,hours=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
   for i:=0;i<len(cods);i++{if strings.TrimSpace(cods[i])==""{continue};nm:="";if i<len(names){nm=strings.TrimSpace(names[i])};dt:="";if i<len(dates){dt=strings.TrimSpace(dates[i])};hr:="";if i<len(hours){hr=strings.TrimSpace(hours[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(?,?,?,?,?,?)",strings.TrimSpace(cods[i]),nm,number,dt,hr,cod);e!=nil{http.Error(w,"ثبت مجری انجام نشد.",500);return}}
   mc,mn,mq,mv=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
