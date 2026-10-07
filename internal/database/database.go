@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"time"
+	"strings"
 
 	"github.com/saiedrahimi252/game/internal/config"
 	_ "github.com/microsoft/go-mssqldb"
@@ -26,9 +27,21 @@ func OpenDatabase(cfg config.Config, databaseName string) (*sql.DB, error) {
 	if cfg.MSSQLTrustedConnection == "true" {
 		query.Set("trusted_connection", "yes")
 	}
+	server := cfg.MSSQLServer
+	port := cfg.MSSQLPort
+	if strings.Contains(server, "\\") {
+		parts := strings.SplitN(server, "\\", 2)
+		server = parts[0]
+		query.Set("instance", parts[1])
+	}
 	connector := fmt.Sprintf("sqlserver://%s:%s@%s:%s?%s",
 		url.QueryEscape(cfg.MSSQLUID), url.QueryEscape(cfg.MSSQLPWD),
-		cfg.MSSQLServer, cfg.MSSQLPort, query.Encode())
+		server, port, query.Encode())
+	if port == "" {
+		connector = fmt.Sprintf("sqlserver://%s:%s@%s?%s",
+			url.QueryEscape(cfg.MSSQLUID), url.QueryEscape(cfg.MSSQLPWD),
+			server, query.Encode())
+	}
 	db, err := sql.Open("sqlserver", connector)
 	if err != nil { return nil, err }
 	db.SetMaxOpenConns(20); db.SetMaxIdleConns(10); db.SetConnMaxLifetime(30*time.Minute)
