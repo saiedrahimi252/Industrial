@@ -3,22 +3,22 @@
 <form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 <label>کد دستگاه <input name="codedastgah" value="{{.Request.Code}}" required></label>
 <label>نام دستگاه <input name="namdastgah" value="{{.Request.Name}}" required></label>
-<fieldset><legend>نوع کار درخواستی</legend>{{range .WorkTypes}}<label><input type="checkbox" name="wt_{{.Key}}">{{.Label}}</label>{{end}}</fieldset>
-<fieldset><legend>وضعیت فعلی دستگاه</legend>{{range .Statuses}}<label><input type="radio" name="device_operational_status" value="{{.Key}}" required>{{.Label}}</label>{{end}}</fieldset>
+<fieldset><legend>نوع کار درخواستی</legend>{{range .WorkTypes}}<label><input type="checkbox" name="wt_{{.Key}}" {{if index $.WorkSelected .Key}}checked{{end}}>{{.Label}}</label>{{end}}</fieldset>
+<fieldset><legend>وضعیت فعلی دستگاه</legend>{{range .Statuses}}<label><input type="radio" name="device_operational_status" value="{{.Key}}" {{if eq $.Request.Operational .Key}}checked{{end}} required>{{.Label}}</label>{{end}}</fieldset>
 <label>شرح خرابی<textarea name="sharhenaghs" required>{{.Request.Desc}}</textarea></label>
 <label>شرح کار انجام شده<textarea name="sharhekareanjamshode">{{.Request.Work}}</textarea></label>
 <fieldset><legend>واحد کار / علل تأخیر</legend>
-<label><input type="checkbox" name="dep_barghi">برق</label><label><input type="checkbox" name="dep_mekanik">مکانیک</label>
-<label><input type="checkbox" name="dep_abzarsazi">ابزارسازی</label><label><input type="checkbox" name="dep_taminghate">تامین قطعه</label>
-<label><input type="checkbox" name="dep_kontrol">کنترل</label><label><input type="checkbox" name="dep_tasisat">تاسیسات</label>
-<label><input type="checkbox" name="dep_tolid">تولید</label><label><input type="checkbox" name="dep_sayertakhir">سایر</label></fieldset>
+<label><input type="checkbox" name="dep_barghi" {{if .Request.DepBarghi}}checked{{end}}>برق</label><label><input type="checkbox" name="dep_mekanik" {{if .Request.DepMekanik}}checked{{end}}>مکانیک</label>
+<label><input type="checkbox" name="dep_abzarsazi" {{if .Request.DepAbzarsazi}}checked{{end}}>ابزارسازی</label><label><input type="checkbox" name="dep_taminghate" {{if .Request.DepTaminghate}}checked{{end}}>تامین قطعه</label>
+<label><input type="checkbox" name="dep_kontrol" {{if .Request.DepKontrol}}checked{{end}}>کنترل</label><label><input type="checkbox" name="dep_tasisat" {{if .Request.DepTasisat}}checked{{end}}>تاسیسات</label>
+<label><input type="checkbox" name="dep_tolid" {{if .Request.DepTolid}}checked{{end}}>تولید</label><label><input type="checkbox" name="dep_sayertakhir" {{if .Request.DepSayertakhir}}checked{{end}}>سایر</label></fieldset>
 <div><label>تاریخ شروع <input name="tarikhstart" value="{{.Request.DateStart}}"></label><label>ساعت شروع <input name="timestart" value="{{.Request.TimeStart}}"></label>
 <label>تاریخ اتمام <input name="tarikhend" value="{{.Request.DateEnd}}"></label><label>ساعت اتمام <input name="timeEnd" value="{{.Request.TimeEnd}}"></label>
 <label>ساعت توقف <input name="timetavaghofdastgah" value="{{.Request.Downtime}}"></label></div>
 <label>توضیحات<textarea name="tozihat">{{.Request.Notes}}</textarea></label>
 <h3>مجری‌ها</h3><p>برای هر مجری از فیلدهای زیر استفاده کنید.</p>
-<div id="contractors"></div><button type="button" onclick="addContractor()">افزودن مجری</button>
-<h3>مواد مصرفی</h3><div id="materials"></div><button type="button" onclick="addMaterial()">افزودن ماده</button>
+<div id="contractors">{{if not .ExistingContractors}}<div></div>{{end}}{{range .ExistingContractors}}<div><input name="contractor_cod[]" value="{{.Cod}}" placeholder="کد مجری"><input name="contractor_name[]" value="{{.Name}}" placeholder="نام مجری"><input name="contractor_date[]" value="{{.Date}}" placeholder="تاریخ"><input name="contractor_hours[]" value="{{.Hours}}" placeholder="نفر ساعت"></div>{{end}}</div><button type="button" onclick="addContractor()">افزودن مجری</button>
+<h3>مواد مصرفی</h3><div id="materials">{{if not .ExistingMaterials}}<div></div>{{end}}{{range .ExistingMaterials}}<div><input name="material_cod[]" value="{{.Cod}}" placeholder="کد کالا"><input name="material_name[]" value="{{.Name}}" placeholder="نام کالا"><input name="material_qty[]" value="{{.Qty}}" placeholder="تعداد"><input name="material_vahed[]" value="{{.Vahed}}" placeholder="واحد"></div>{{end}}</div><button type="button" onclick="addMaterial()">افزودن ماده</button>
 <div><button name="action" value="save_progress" type="submit">ذخیره و ادامه تعمیرات</button><button name="action" value="complete" type="submit">تکمیل و بستن درخواست</button></div>
 </form>
 <script>
