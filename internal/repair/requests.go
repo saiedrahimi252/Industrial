@@ -161,7 +161,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   var currentStatus string
   if e=d.QueryRowContext(r.Context(),"SELECT status FROM data WHERE id=?",id).Scan(&currentStatus);e!=nil{http.NotFound(w,r);return}
   if action=="save_progress" && currentStatus!="in_progress" { http.Error(w,"ذخیره ادامه تعمیر فقط برای درخواست‌های در حال بررسی قابل استفاده است.",400);return }
-  cods,names,dates,hours=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
+  cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
   if len(cods)!=len(names)||len(cods)!=len(dates)||len(cods)!=len(hours){http.Error(w,"ساختار اطلاعات مجری‌ها نامعتبر است.",400);return}
   for i:=range cods {
     cod:=strings.TrimSpace(cods[i]); name:=strings.TrimSpace(names[i]); datev:=strings.TrimSpace(dates[i]); hr:=strings.TrimSpace(hours[i])
@@ -170,7 +170,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
     var expected string
     if e=d.QueryRowContext(r.Context(),"SELECT name FROM mojryjadid WHERE cod=?",cod).Scan(&expected);e!=nil||strings.TrimSpace(expected)!=name {http.Error(w,"کد یا نام مجری معتبر نیست؛ اطلاعات درخواست ثبت نشد.",400);return}
   }
-  mc,mn,mq,mv=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
+  mc,mn,mq,mv:=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
   if len(mc)!=len(mn)||len(mc)!=len(mq)||len(mc)!=len(mv){http.Error(w,"ساختار اطلاعات مواد نامعتبر است.",400);return}
   for i:=range mc {
     cod:=strings.TrimSpace(mc[i]); name:=strings.TrimSpace(mn[i]); qty:=strings.TrimSpace(mq[i])
