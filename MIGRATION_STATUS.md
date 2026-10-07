@@ -222,3 +222,9 @@ The production metric foundation is based only on the documented current metric 
 - Automated build/test verification: [pending]
 
 The migration remains behaviorally incomplete. Production remains frozen; Repair remains the active migration phase.
+
+### 2026-10-07 — FM107 export continuation
+- FM107 data export: [implemented]
+- Historical FM107 visual template parity: [blocked pending reference workbook]
+- FM107 import from historical template: [blocked pending reference workbook]
+- Request search/export parity: [next]
