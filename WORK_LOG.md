@@ -292,3 +292,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Added CSRF tokens to the device create/edit/delete forms because the composed server already enforces POST CSRF.
 - Updated the device profile template with a Persian RTL FM107 edit form and product-usage JSON editor.
 - No local Go build/test execution is available through the GitHub connector; do not claim CI/tests are green.
+
+### 2026-10-07 — FM107 Excel export
+- Added a dependency-free XLSX generator using Go standard library `archive/zip`.
+- Added `/devices/{cod}/profile/export` and a link from the FM107 profile.
+- Export contains device identity, all 17 passport fields, and `product_flags` JSON.
+- The worksheet is RTL and named `FM107`.
+- The historical Repair visual template is not copied because its source workbook is not present in the repositories; import/template parity remains pending.
