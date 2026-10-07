@@ -228,3 +228,10 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - Historical FM107 visual template parity: [blocked pending reference workbook]
 - FM107 import from historical template: [blocked pending reference workbook]
 - Request search/export parity: [next]
+
+
+## 2026-10-07 — انتقال جستجو/خروجی درخواست‌های تعمیرات
+- مسیر `/requests/export` به Go app اضافه شد.
+- خروجی Excel با همان جستجوی درخواست فعلی پشتیبانی می‌شود و فیلترهای متن/تاریخ/وضعیت/وضعیت عملیاتی را به SQL منتقل می‌کند.
+- فایل XLSX بدون وابستگی خارجی و با شیت RTL تولید می‌شود و لینک خروجی در صفحه جستجوی درخواست‌ها اضافه شد.
+- خروجی شامل شماره، تاریخ، کد و نام دستگاه، درخواست‌کننده، شرح نقص، شروع/اتمام، وضعیت درخواست و وضعیت دستگاه است.
