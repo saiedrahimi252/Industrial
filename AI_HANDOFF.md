@@ -162,3 +162,12 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - The latest CI failure was confirmed from job logs: `cmd/server/main.go` had an extra `)` closing the `/devices/` route.
 - Fixed on `main` in `0cc1f88f3c56f481c91d80d1165f0720c63c0a4b`.
 - Verify the new workflow before treating the repository as build/test clean.
+
+### Latest handoff — 2026-10-07 FM107 passport continuation
+- Repair remains read-only; all changes are in `game`.
+- Added `/devices/{cod}/profile` POST persistence for the existing `machine_passport` 17-field schema and `machine_product_usage.product_flags` JSON.
+- Device deletion is now transactional across `machine_product_usage`, `machine_passport`, and `dastgahjadid`.
+- Device create/edit/delete forms now carry the signed-session CSRF token.
+- This is a migration foundation, not full FM107 parity: the source Excel template/export is still pending because the destination currently has no Excel library/reference workbook.
+- Next priority: inspect/migrate the source FM107 workbook/export safely (without inventing a template), then continue Repair request/search parity and focused tests.
+- No build/test/CI-green claim has been made.
