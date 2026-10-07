@@ -32,11 +32,11 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
   "total":"SELECT COUNT(*) FROM data WHERE tarikhdarkhast LIKE ?",
   "devices":"SELECT COUNT(*) FROM dastgahjadid",
  }
- for k,q:=range queries { var n int64; var err error; if k=="devices" { err=db.QueryRowContext(r.Context(),q).Scan(&n) } else { err=db.QueryRowContext(r.Context(),q,prefix).Scan(&n) }; if err!=nil {http.Error(w,"repair dashboard query failed",500);return};stats[k]=n }
+ for k,q:=range queries { var n int64; var err error; if k=="devices" { err=db.QueryRowContext(r.Context(),q).Scan(&n) } else { err=db.QueryRowContext(r.Context(),q,prefix).Scan(&n) }; if err!=nil {http.Error(w,"repair dashboard query failed: "+err.Error(),500);return};stats[k]=n }
  type Recent struct { ID int64; Number,Device,Name,Date,Status string }
  rows,err:=db.QueryContext(r.Context(),"SELECT TOP 8 id, shomare_darkhast, codedastgah, namdastgah, tarikhdarkhast, status FROM data WHERE tarikhdarkhast LIKE ? ORDER BY id DESC",prefix)
- if err!=nil {http.Error(w,"repair dashboard query failed",500);return};defer rows.Close()
+ if err!=nil {http.Error(w,"repair dashboard query failed: "+err.Error(),500);return};defer rows.Close()
  recent:=[]Recent{}
- for rows.Next(){var x Recent;var number sql.NullInt64;var device,name,date,status sql.NullString;if err:=rows.Scan(&x.ID,&number,&device,&name,&date,&status);err!=nil{http.Error(w,"repair dashboard query failed",500);return};if number.Valid{x.Number=strconv.FormatInt(number.Int64,10)};x.Device=device.String;x.Name=name.String;x.Date=date.String;x.Status=status.String;recent=append(recent,x)}
+ for rows.Next(){var x Recent;var number sql.NullInt64;var device,name,date,status sql.NullString;if err:=rows.Scan(&x.ID,&number,&device,&name,&date,&status);err!=nil{http.Error(w,"repair dashboard row scan failed: "+err.Error(),500);return};if number.Valid{x.Number=strconv.FormatInt(number.Int64,10)};x.Device=device.String;x.Name=name.String;x.Date=date.String;x.Status=status.String;recent=append(recent,x)}
  web.Render(w,"dashboard.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Stats":stats,"Recent":recent,"Year":year})
 }
