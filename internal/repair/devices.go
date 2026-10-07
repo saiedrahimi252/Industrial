@@ -1,68 +1,297 @@
 package repair
 
 import (
- "database/sql"
- "net/http"
- "strings"
- "strconv"
- "time"
- "github.com/saiedrahimi252/game/internal/auth"
- "github.com/saiedrahimi252/game/internal/config"
- "github.com/saiedrahimi252/game/internal/tenant"
- "github.com/saiedrahimi252/game/internal/web"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"strconv"
+	"time"
+
+	"github.com/saiedrahimi252/game/internal/auth"
+	"github.com/saiedrahimi252/game/internal/config"
+	"github.com/saiedrahimi252/game/internal/tenant"
+	"github.com/saiedrahimi252/game/internal/web"
 )
 
-type DeviceHandler struct { Config config.Config; Tenants tenant.Repository; Sessions *auth.SessionManager }
-
-func (h DeviceHandler) db(r *http.Request)(*sql.DB,*auth.Session,error){
- s,err:=h.Sessions.Get(r); if err!=nil||s.UserID==0||s.CompanyDB=="" {return nil,nil,http.ErrNoCookie}
- db,err:=h.Tenants.ConfiguredCompanyDB(r.Context(),s.CompanyDB); if err!=nil{return nil,nil,err}; return db,&s,nil
-}
-func (h DeviceHandler) Devices(w http.ResponseWriter,r *http.Request){
- db,s,err:=h.db(r); if err!=nil {http.Error(w,"company database unavailable",500);return}; defer db.Close()
- if r.Method=="POST" {
-  cod:=strings.TrimSpace(r.FormValue("cod")); name:=strings.TrimSpace(r.FormValue("name")); original:=strings.TrimSpace(r.FormValue("original_cod"))
-  parseFloat:=func(k string) any { v:=strings.TrimSpace(r.FormValue(k)); if v=="" { return nil }; x,e:=strconv.ParseFloat(v,64); if e!=nil { return nil }; return x }
-  targetFailure,targetAccepted,targetDown,targetDownAccepted:=parseFloat("hadaftedadkharabi"),parseFloat("pazireshtedadkharabi"),parseFloat("hadafzamantavaghof"),parseFloat("pazireshzamantavaghof")
-  if cod==""||name=="" {http.Error(w,"code and name are required",400);return}
-  if original!=""&&original!=cod {http.Error(w,"device code cannot be changed",400);return}
-  ctx:=r.Context()
-  if original!="" {
-   if _,err:=db.ExecContext(ctx,"UPDATE dastgahjadid SET name=?,hadaftedadkharabi=?,pazireshtedadkharabi=?,hadafzamantavaghof=?,pazireshzamantavaghof=? WHERE cod=?",name,targetFailure,targetAccepted,targetDown,targetDownAccepted,original);err!=nil{http.Error(w,"device update failed",500);return}
-  } else {
-   var exists int
-   if err:=db.QueryRowContext(ctx,"SELECT COUNT(1) FROM dastgahjadid WHERE cod=?",cod).Scan(&exists);err!=nil{http.Error(w,"device lookup failed",500);return}
-   if exists>0 {http.Error(w,"device code already exists",409);return}
-   if _,err:=db.ExecContext(ctx,"INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(?,?,?,?,?,?)",cod,name,targetFailure,targetAccepted,targetDown,targetDownAccepted);err!=nil{http.Error(w,"device creation failed",500);return}
-  }
-  if _,err:=db.ExecContext(ctx,"IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=?) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(?,?,?,?,?)",cod,cod,name,name,cod,time.Now().UTC());err!=nil{http.Error(w,"passport update failed",500);return}
-  http.Redirect(w,r,"/devices",http.StatusSeeOther); return
- }
- rows,err:=db.QueryContext(r.Context(),"SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid ORDER BY cod"); if err!=nil{http.Error(w,"device query failed",500);return};defer rows.Close()
- type Device struct{Cod,Name string; TargetFailure,AcceptedFailure,TargetDown,AcceptedDown sql.NullFloat64}; devices:=[]Device{}
- for rows.Next(){var d Device;if err:=rows.Scan(&d.Cod,&d.Name,&d.TargetFailure,&d.AcceptedFailure,&d.TargetDown,&d.AcceptedDown);err!=nil{http.Error(w,"device query failed",500);return};devices=append(devices,d)}
- edit:=strings.TrimSpace(r.URL.Query().Get("edit")); var current Device
- if edit!="" {for _,d:=range devices{if d.Cod==edit{current=d;break}}}
- web.Render(w,"devices.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Devices":devices,"Edit":current,"Editing":edit!=""&&current.Cod!=""})
+type DeviceHandler struct {
+	Config config.Config
+	Tenants tenant.Repository
+	Sessions *auth.SessionManager
 }
 
-func (h DeviceHandler) Delete(w http.ResponseWriter,r *http.Request){
- db,_,err:=h.db(r); if err!=nil {http.Error(w,"company database unavailable",500);return}; defer db.Close()
- cod:=strings.TrimSpace(strings.TrimPrefix(r.URL.Path,"/devices/")); cod=strings.TrimSuffix(cod,"/delete")
- if cod=="" {http.Error(w,"device code required",400);return}
- if _,err:=db.ExecContext(r.Context(),"DELETE FROM dastgahjadid WHERE cod=?",cod);err!=nil{http.Error(w,"device deletion failed",500);return}
- _,_=db.ExecContext(r.Context(),"DELETE FROM machine_passport WHERE device_cod=?",cod); _,_=db.ExecContext(r.Context(),"DELETE FROM machine_product_usage WHERE device_cod=?",cod)
- http.Redirect(w,r,"/devices",http.StatusSeeOther)
+func (h DeviceHandler) db(r *http.Request) (*sql.DB, *auth.Session, error) {
+	s, err := h.Sessions.Get(r)
+	if err != nil || s.UserID == 0 || s.CompanyDB == "" {
+		return nil, nil, http.ErrNoCookie
+	}
+	db, err := h.Tenants.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+	if err != nil {
+		return nil, nil, err
+	}
+	return db, &s, nil
 }
 
-func (h DeviceHandler) Profile(w http.ResponseWriter,r *http.Request){
- db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
- cod:=strings.TrimPrefix(r.URL.Path,"/devices/");cod=strings.TrimSuffix(cod,"/profile")
- var d struct{Cod,Name string;TargetFailure,AcceptedFailure,TargetDown,AcceptedDown sql.NullFloat64}
- err=db.QueryRowContext(r.Context(),"SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?",cod).Scan(&d.Cod,&d.Name,&d.TargetFailure,&d.AcceptedFailure,&d.TargetDown,&d.AcceptedDown)
- if err!=nil{http.NotFound(w,r);return}
- var p map[string]any=map[string]any{}
- rows,err:=db.QueryContext(r.Context(),"SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=?",cod)
- if err==nil {defer rows.Close();if rows.Next(){var v [17]sql.NullString;_ = rows.Scan(&v[0],&v[1],&v[2],&v[3],&v[4],&v[5],&v[6],&v[7],&v[8],&v[9],&v[10],&v[11],&v[12],&v[13],&v[14],&v[15],&v[16]);keys:=[]string{"manufacturer_country","manufacturer_company","useful_life","manufacture_date","serial_number","commissioning_date","purchase_condition","technical_info","energy_consumption","other_energy","cooling_system","dimensions_length","dimensions_width","dimensions_height","accessories","operation_description","notes"};for i,k:=range keys{p[k]=v[i].String}}}
- web.Render(w,"device_profile.html",map[string]any{"CompanyName":s.CompanyName,"Device":d,"Passport":p})
+func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	defer db.Close()
+
+	if r.Method == http.MethodPost {
+		cod := strings.TrimSpace(r.FormValue("cod"))
+		name := strings.TrimSpace(r.FormValue("name"))
+		original := strings.TrimSpace(r.FormValue("original_cod"))
+		parseFloat := func(k string) any {
+			v := strings.TrimSpace(r.FormValue(k))
+			if v == "" {
+				return nil
+			}
+			x, e := strconv.ParseFloat(v, 64)
+			if e != nil {
+				return nil
+			}
+			return x
+		}
+		targetFailure := parseFloat("hadaftedadkharabi")
+		targetAccepted := parseFloat("pazireshtedadkharabi")
+		targetDown := parseFloat("hadafzamantavaghof")
+		targetDownAccepted := parseFloat("pazireshzamantavaghof")
+		if cod == "" || name == "" {
+			http.Error(w, "code and name are required", http.StatusBadRequest)
+			return
+		}
+		if original != "" && original != cod {
+			http.Error(w, "device code cannot be changed", http.StatusBadRequest)
+			return
+		}
+		ctx := r.Context()
+		if original != "" {
+			if _, err := db.ExecContext(ctx, "UPDATE dastgahjadid SET name=?,hadaftedadkharabi=?,pazireshtedadkharabi=?,hadafzamantavaghof=?,pazireshzamantavaghof=? WHERE cod=?", name, targetFailure, targetAccepted, targetDown, targetDownAccepted, original); err != nil {
+				http.Error(w, "device update failed", http.StatusInternalServerError)
+				return
+			}
+		} else {
+			var exists int
+			if err := db.QueryRowContext(ctx, "SELECT COUNT(1) FROM dastgahjadid WHERE cod=?", cod).Scan(&exists); err != nil {
+				http.Error(w, "device lookup failed", http.StatusInternalServerError)
+				return
+			}
+			if exists > 0 {
+				http.Error(w, "device code already exists", http.StatusConflict)
+				return
+			}
+			if _, err := db.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(?,?,?,?,?,?)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
+				http.Error(w, "device creation failed", http.StatusInternalServerError)
+				return
+			}
+		}
+		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=?) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(?,?,?,?,?)", cod, name, name, cod, time.Now().UTC()); err != nil {
+			http.Error(w, "passport update failed", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/devices", http.StatusSeeOther)
+		return
+	}
+
+	rows, err := db.QueryContext(r.Context(), "SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid ORDER BY cod")
+	if err != nil {
+		http.Error(w, "device query failed", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	type Device struct {
+		Cod, Name string
+		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
+	}
+	devices := []Device{}
+	for rows.Next() {
+		var d Device
+		if err := rows.Scan(&d.Cod, &d.Name, &d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
+			http.Error(w, "device query failed", http.StatusInternalServerError)
+			return
+		}
+		devices = append(devices, d)
+	}
+	edit := strings.TrimSpace(r.URL.Query().Get("edit"))
+	var current Device
+	if edit != "" {
+		for _, d := range devices {
+			if d.Cod == edit {
+				current = d
+				break
+			}
+		}
+	}
+	web.Render(w, "devices.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Devices": devices, "Edit": current, "Editing": edit != "" && current.Cod != ""})
+}
+
+func (h DeviceHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	db, _, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	defer db.Close()
+	cod := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/devices/"))
+	cod = strings.TrimSuffix(cod, "/delete")
+	if cod == "" {
+		http.Error(w, "device code required", http.StatusBadRequest)
+		return
+	}
+	tx, err := db.BeginTx(r.Context(), nil)
+	if err != nil {
+		http.Error(w, "device deletion failed", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		"DELETE FROM machine_product_usage WHERE device_cod=?",
+		"DELETE FROM machine_passport WHERE device_cod=?",
+		"DELETE FROM dastgahjadid WHERE cod=?",
+	} {
+		if _, err := tx.ExecContext(r.Context(), q, cod); err != nil {
+			http.Error(w, "device deletion failed", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		http.Error(w, "device deletion failed", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/devices", http.StatusSeeOther)
+}
+
+func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	defer db.Close()
+	cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/devices/"), "/profile"))
+	if cod == "" {
+		http.NotFound(w, r)
+		return
+	}
+	var d struct {
+		Cod, Name string
+		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
+	}
+	err = db.QueryRowContext(r.Context(), "SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", cod).Scan(&d.Cod, &d.Name, &d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "device query failed", http.StatusInternalServerError)
+		return
+	}
+
+	passportKeys := []string{"manufacturer_country", "manufacturer_company", "useful_life", "manufacture_date", "serial_number", "commissioning_date", "purchase_condition", "technical_info", "energy_consumption", "other_energy", "cooling_system", "dimensions_length", "dimensions_width", "dimensions_height", "accessories", "operation_description", "notes"}
+	passport := map[string]string{}
+
+	if r.Method == http.MethodPost {
+		for _, key := range passportKeys {
+			passport[key] = strings.TrimSpace(r.FormValue(key))
+		}
+		productFlags := strings.TrimSpace(r.FormValue("product_flags"))
+		if productFlags != "" {
+			var normalized map[string]string
+			if err := json.Unmarshal([]byte(productFlags), &normalized); err != nil {
+				http.Error(w, "product usage must be valid JSON", http.StatusBadRequest)
+				return
+			}
+			encoded, err := json.Marshal(normalized)
+			if err != nil {
+				http.Error(w, "product usage could not be encoded", http.StatusBadRequest)
+				return
+			}
+			productFlags = string(encoded)
+		}
+
+		now := time.Now().UTC()
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			http.Error(w, "passport save failed", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		// Keep the SQL Server schema contract already used by Repair.
+		passportArgs := make([]any, 0, 22)
+		passportArgs = append(passportArgs, d.Cod, d.Name, d.Name, d.Cod)
+		for _, key := range passportKeys {
+			passportArgs = append(passportArgs, passport[key])
+		}
+		passportArgs = append(passportArgs, now)
+
+		const updateSQL = "UPDATE machine_passport SET device_name=?,source_name=?,source_cod=?,manufacturer_country=?,manufacturer_company=?,useful_life=?,manufacture_date=?,serial_number=?,commissioning_date=?,purchase_condition=?,technical_info=?,energy_consumption=?,other_energy=?,cooling_system=?,dimensions_length=?,dimensions_width=?,dimensions_height=?,accessories=?,operation_description=?,notes=?,updated_at=? WHERE device_cod=?"
+		updateArgs := append([]any{}, passportArgs[1:]...)
+		updateArgs = append(updateArgs, d.Cod)
+		res, err := tx.ExecContext(r.Context(), updateSQL, updateArgs...)
+		if err != nil {
+			http.Error(w, "passport save failed", http.StatusInternalServerError)
+			return
+		}
+		affected, _ := res.RowsAffected()
+		if affected == 0 {
+			insertSQL := "INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+			if _, err := tx.ExecContext(r.Context(), insertSQL, passportArgs...); err != nil {
+				http.Error(w, "passport save failed", http.StatusInternalServerError)
+				return
+			}
+		}
+
+		if productFlags != "" {
+			updateUsage := "UPDATE machine_product_usage SET product_flags=?,updated_at=? WHERE device_cod=?"
+			res, err := tx.ExecContext(r.Context(), updateUsage, productFlags, now, d.Cod)
+			if err != nil {
+				http.Error(w, "product usage save failed", http.StatusInternalServerError)
+				return
+			}
+			affected, _ = res.RowsAffected()
+			if affected == 0 {
+				if _, err := tx.ExecContext(r.Context(), "INSERT INTO machine_product_usage(device_cod,product_flags,updated_at) VALUES(?,?,?)", d.Cod, productFlags, now); err != nil {
+					http.Error(w, "product usage save failed", http.StatusInternalServerError)
+					return
+				}
+			}
+		} else if _, err := tx.ExecContext(r.Context(), "DELETE FROM machine_product_usage WHERE device_cod=?", d.Cod); err != nil {
+			http.Error(w, "product usage save failed", http.StatusInternalServerError)
+			return
+		}
+
+		if err := tx.Commit(); err != nil {
+			http.Error(w, "passport save failed", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/devices/"+d.Cod+"/profile", http.StatusSeeOther)
+		return
+	}
+
+	rows, err := db.QueryContext(r.Context(), "SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=?", cod)
+	if err == nil {
+		defer rows.Close()
+		if rows.Next() {
+			var values [17]sql.NullString
+			if err := rows.Scan(&values[0], &values[1], &values[2], &values[3], &values[4], &values[5], &values[6], &values[7], &values[8], &values[9], &values[10], &values[11], &values[12], &values[13], &values[14], &values[15], &values[16]); err != nil {
+				http.Error(w, "passport query failed", http.StatusInternalServerError)
+				return
+			}
+			for i, key := range passportKeys {
+				passport[key] = values[i].String
+			}
+		}
+	}
+
+	productFlags := ""
+	var rawFlags sql.NullString
+	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=?", cod).Scan(&rawFlags); err == nil {
+		productFlags = rawFlags.String
+	}
+
+	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags})
 }
