@@ -245,3 +245,5 @@ func(h RequestHandler)Detail(w http.ResponseWriter,r *http.Request){
  type Event struct{Type,Description,Username,Time string};var evs []Event
  er,e:=d.QueryContext(r.Context(),"SELECT event_type,description,username,CONVERT(nvarchar(30),event_time,126) FROM repair_request_events WHERE request_id=? ORDER BY id DESC",id);if e==nil{defer er.Close();for er.Next(){var z Event;if er.Scan(&z.Type,&z.Description,&z.Username,&z.Time)==nil{evs=append(evs,z)}}}
  web.Render(w,"request_detail.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Request":struct{ID,Number int64;Code,Name,Date,Time,Requester,Desc,Status,StatusFa,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string}{x.ID,x.Number,x.Code,x.Name,x.Date,x.Time,x.Requester,x.Desc,x.Status,sf,x.Operational,x.Work,x.DateStart,x.TimeStart,x.DateEnd,x.TimeEnd,x.Downtime,x.Notes},"Contractors":cs,"Materials":ms,"Events":evs})
+
+}
