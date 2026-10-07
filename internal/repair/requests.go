@@ -96,8 +96,8 @@ func(h RequestHandler)New(w http.ResponseWriter,r *http.Request){
 		if cod==""||name==""||desc==""{http.Error(w,"کد، نام دستگاه و شرح خرابی الزامی است.",400);return}
 		var dn string;if e=d.QueryRowContext(r.Context(),"SELECT name FROM dastgahjadid WHERE cod=?",cod).Scan(&dn);e!=nil||strings.TrimSpace(dn)!=name{http.Error(w,"کد یا نام دستگاه معتبر نیست.",400);return}
 		status:=strings.TrimSpace(r.FormValue("device_operational_status"));if !validStatus(status){http.Error(w,"وضعیت فعلی دستگاه نامعتبر است.",400);return}
-		cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"];if len(cods)!=len(names)||len(cods)!=len(dates)||len(cods)!=len(hours){http.Error(w,"ساختار اطلاعات مجری‌ها نامعتبر است.",400);return};for i:=range cods{if strings.TrimSpace(cods[i])==""&&strings.TrimSpace(names[i])==""{continue};if strings.TrimSpace(cods[i])==""||strings.TrimSpace(names[i])==""||strings.TrimSpace(dates[i])==""||strings.TrimSpace(hours[i])==""{http.Error(w,"اطلاعات مجری ناقص است.",400);return}}
-		mc,mn,mq,mv:=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"];if len(mc)!=len(mn)||len(mc)!=len(mq)||len(mc)!=len(mv){http.Error(w,"ساختار اطلاعات مواد نامعتبر است.",400);return};for i:=range mc{if strings.TrimSpace(mc[i])==""&&strings.TrimSpace(mn[i])==""{continue};if strings.TrimSpace(mc[i])==""||strings.TrimSpace(mn[i])==""||strings.TrimSpace(mq[i])==""{http.Error(w,"اطلاعات ماده مصرفی ناقص است.",400);return};if _,e:=strconv.ParseFloat(strings.TrimSpace(mq[i]),64);e!=nil{http.Error(w,"تعداد ماده مصرفی نامعتبر است.",400);return}}
+		cods,names,dates,hours=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"];if len(cods)!=len(names)||len(cods)!=len(dates)||len(cods)!=len(hours){http.Error(w,"ساختار اطلاعات مجری‌ها نامعتبر است.",400);return};for i:=range cods{if strings.TrimSpace(cods[i])==""&&strings.TrimSpace(names[i])==""{continue};if strings.TrimSpace(cods[i])==""||strings.TrimSpace(names[i])==""||strings.TrimSpace(dates[i])==""||strings.TrimSpace(hours[i])==""{http.Error(w,"اطلاعات مجری ناقص است.",400);return}}
+		mc,mn,mq,mv=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"];if len(mc)!=len(mn)||len(mc)!=len(mq)||len(mc)!=len(mv){http.Error(w,"ساختار اطلاعات مواد نامعتبر است.",400);return};for i:=range mc{if strings.TrimSpace(mc[i])==""&&strings.TrimSpace(mn[i])==""{continue};if strings.TrimSpace(mc[i])==""||strings.TrimSpace(mn[i])==""||strings.TrimSpace(mq[i])==""{http.Error(w,"اطلاعات ماده مصرفی ناقص است.",400);return};if _,e:=strconv.ParseFloat(strings.TrimSpace(mq[i]),64);e!=nil{http.Error(w,"تعداد ماده مصرفی نامعتبر است.",400);return}}
 		date,tm:=enforcedDateTime(s,r.FormValue("tarikhdarkhast"),r.FormValue("timedarkhast"))
 		dup:=duplicateRecent(d,cod,desc,date)
 		tx,e:=d.BeginTx(r.Context(),&sql.TxOptions{Isolation:sql.LevelSerializable});if e!=nil{http.Error(w,"ثبت درخواست انجام نشد.",500);return};defer tx.Rollback()
@@ -161,7 +161,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   var currentStatus string
   if e=d.QueryRowContext(r.Context(),"SELECT status FROM data WHERE id=?",id).Scan(&currentStatus);e!=nil{http.NotFound(w,r);return}
   if action=="save_progress" && currentStatus!="in_progress" { http.Error(w,"ذخیره ادامه تعمیر فقط برای درخواست‌های در حال بررسی قابل استفاده است.",400);return }
-  cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
+  cods,names,dates,hours=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
   if len(cods)!=len(names)||len(cods)!=len(dates)||len(cods)!=len(hours){http.Error(w,"ساختار اطلاعات مجری‌ها نامعتبر است.",400);return}
   for i:=range cods {
     cod:=strings.TrimSpace(cods[i]); name:=strings.TrimSpace(names[i]); datev:=strings.TrimSpace(dates[i]); hr:=strings.TrimSpace(hours[i])
@@ -170,7 +170,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
     var expected string
     if e=d.QueryRowContext(r.Context(),"SELECT name FROM mojryjadid WHERE cod=?",cod).Scan(&expected);e!=nil||strings.TrimSpace(expected)!=name {http.Error(w,"کد یا نام مجری معتبر نیست؛ اطلاعات درخواست ثبت نشد.",400);return}
   }
-  mc,mn,mq,mv:=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
+  mc,mn,mq,mv=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
   if len(mc)!=len(mn)||len(mc)!=len(mq)||len(mc)!=len(mv){http.Error(w,"ساختار اطلاعات مواد نامعتبر است.",400);return}
   for i:=range mc {
     cod:=strings.TrimSpace(mc[i]); name:=strings.TrimSpace(mn[i]); qty:=strings.TrimSpace(mq[i])
@@ -188,9 +188,9 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   if e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM mojry WHERE shomare_darkhast=?",number);e!=nil{http.Error(w,"حذف مجری‌های قبلی انجام نشد.",500);return}
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM mvademasrafi WHERE shomare_darkhast=?",number);e!=nil{http.Error(w,"حذف مواد قبلی انجام نشد.",500);return}
-  cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
+  cods,names,dates,hours=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
   for i:=0;i<len(cods);i++{if strings.TrimSpace(cods[i])==""{continue};nm:="";if i<len(names){nm=strings.TrimSpace(names[i])};dt:="";if i<len(dates){dt=strings.TrimSpace(dates[i])};hr:="";if i<len(hours){hr=strings.TrimSpace(hours[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(?,?,?,?,?,?)",strings.TrimSpace(cods[i]),nm,number,dt,hr,cod);e!=nil{http.Error(w,"ثبت مجری انجام نشد.",500);return}}
-  mc,mn,mq,mv:=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
+  mc,mn,mq,mv=r.Form["material_cod[]"],r.Form["material_name[]"],r.Form["material_qty[]"],r.Form["material_vahed[]"]
   for i:=0;i<len(mc);i++{if strings.TrimSpace(mc[i])==""{continue};nm,q,v:="", "", "";if i<len(mn){nm=strings.TrimSpace(mn[i])};if i<len(mq){q=strings.TrimSpace(mq[i])};if i<len(mv){v=strings.TrimSpace(mv[i])};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(?,?,?,?,?,?,?)",strings.TrimSpace(mc[i]),nm,q,v,number,cod,r.FormValue("tarikhend"));e!=nil{http.Error(w,"ثبت ماده مصرفی انجام نشد.",500);return}}
   if e=recordRequestEvent(tx,id,s,"edited",fmt.Sprintf("درخواست شماره %d ویرایش شد.",number));e!=nil{http.Error(w,"ثبت رویداد درخواست انجام نشد.",500);return}
   if e=auditRequest(tx,id,s,fmt.Sprintf("ویرایش درخواست شماره %d",number));e!=nil{http.Error(w,"ثبت audit درخواست انجام نشد.",500);return}
