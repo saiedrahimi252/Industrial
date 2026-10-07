@@ -447,14 +447,24 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
  if isCompletePath {
    if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=? AND (status='pending' OR status IS NULL)",id);e!=nil{http.Error(w,"بررسی درخواست انجام نشد.",500);return}
  }
- var row struct{ID,Number int64;Code,Name,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string}
- e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat FROM data WHERE id=?",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes);if e!=nil{http.NotFound(w,r);return}
+ type EditRequest struct{ID,Number int64;Code,Name,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string; EtE,Pi,As,Te,Sa,DepBarghi,DepMekanik,DepAbzarsazi,DepTaminghate,DepKontrol,DepTasisat,DepTolid,DepSayertakhir int}
+ var row EditRequest
+ e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat,etefaghi,pishgirane,asasy,tekrary,sayer,barghi,mekanik,abzarsazi,taminghate,kontrol,tasisat,tolid,sayertakhir FROM data WHERE id=?",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes,&row.EtE,&row.Pi,&row.As,&row.Te,&row.Sa,&row.DepBarghi,&row.DepMekanik,&row.DepAbzarsazi,&row.DepTaminghate,&row.DepKontrol,&row.DepTasisat,&row.DepTolid,&row.DepSayertakhir);if e!=nil{http.NotFound(w,r);return}
  if row.Status=="completed" && isCompletePath { http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return }
  contractors,ce:=d.QueryContext(r.Context(),"SELECT cod,name FROM mojryjadid ORDER BY name");if ce!=nil{http.Error(w,"contractor query failed",500);return};defer contractors.Close()
  goods,ge:=d.QueryContext(r.Context(),"SELECT cod,name,vahed FROM kalajadid ORDER BY name");if ge!=nil{http.Error(w,"material query failed",500);return};defer goods.Close()
  type Ref struct{Cod,Name,Vahed string}; var cs []Ref; for contractors.Next(){var x Ref;if contractors.Scan(&x.Cod,&x.Name)==nil{cs=append(cs,x)}}
  var gs []Ref; for goods.Next(){var x Ref;if goods.Scan(&x.Cod,&x.Name,&x.Vahed)==nil{gs=append(gs,x)}}
- web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Contractors":cs,"Goods":gs,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
+ type ExistingContractor struct{Cod,Name,Date,Hours string}
+ type ExistingMaterial struct{Cod,Name,Qty,Vahed string}
+ var existingContractors []ExistingContractor
+ cr,ecr:=d.QueryContext(r.Context(),"SELECT kod_mojri,nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=? ORDER BY id",id)
+ if ecr==nil { defer cr.Close(); for cr.Next(){var x ExistingContractor;if cr.Scan(&x.Cod,&x.Name,&x.Date,&x.Hours)==nil{existingContractors=append(existingContractors,x)}} }
+ var existingMaterials []ExistingMaterial
+ mr,emr:=d.QueryContext(r.Context(),"SELECT code,name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=? ORDER BY id",id)
+ if emr==nil { defer mr.Close(); for mr.Next(){var x ExistingMaterial;if mr.Scan(&x.Cod,&x.Name,&x.Qty,&x.Vahed)==nil{existingMaterials=append(existingMaterials,x)}} }
+ workSelected:=map[string]bool{"etefaghi":row.EtE!=0,"pishgirane":row.Pi!=0,"asasy":row.As!=0,"tekrary":row.Te!=0,"sayer":row.Sa!=0}
+ web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Contractors":cs,"Goods":gs,"ExistingContractors":existingContractors,"ExistingMaterials":existingMaterials,"WorkSelected":workSelected,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
 }
 
 func(h RequestHandler)Detail(w http.ResponseWriter,r *http.Request){d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_search"){http.Error(w,"forbidden",403);return};idStr:=strings.TrimPrefix(r.URL.Path,"/requests/");idStr=strings.TrimSuffix(idStr,"/");id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.NotFound(w,r);return};var x struct{ID,Number int64;Code,Name,Date,Time,Requester,Desc,Status,Operational,Work string};e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,timedarkhast,darkhastkonande,sharhenaghs,status,device_operational_status,sharhekareanjamshode FROM data WHERE id=?",id).Scan(&x.ID,&x.Number,&x.Code,&x.Name,&x.Date,&x.Time,&x.Requester,&x.Desc,&x.Status,&x.Operational,&x.Work);if e!=nil{http.NotFound(w,r);return};web.Render(w,"request_detail.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Request":x})}
