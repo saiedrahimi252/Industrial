@@ -171,3 +171,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - This is a migration foundation, not full FM107 parity: the source Excel template/export is still pending because the destination currently has no Excel library/reference workbook.
 - Next priority: inspect/migrate the source FM107 workbook/export safely (without inventing a template), then continue Repair request/search parity and focused tests.
 - No build/test/CI-green claim has been made.
+
+### Latest handoff — 2026-10-07 FM107 Excel export
+- FM107 export is now available at `/devices/{cod}/profile/export`.
+- Export is a valid XLSX generated with Go standard library only; no new external dependency was added.
+- Export columns cover device code/name, all 17 passport fields, and product usage JSON.
+- Exact historical FM107 template import/export parity remains pending because `لیست_ماشین_آلات_مرجع.xlsx` is referenced by Repair but is not present in its Git tree or in `game`.
+- Next priority: migrate request search/export parity and focused tests, unless the reference FM107 workbook is supplied.
