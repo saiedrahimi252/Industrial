@@ -48,15 +48,15 @@ func (r Repository) EnsureSchema(ctx context.Context) error {
 func (r Repository) FindUser(ctx context.Context, username string) (*User, error) {
 	row := r.DB.QueryRowContext(ctx, "SELECT id, username, password_hash, ISNULL(full_name,''), role, ISNULL(is_active,1), ISNULL(production_access,0), ISNULL(session_version,0) FROM users WHERE username=@p1", username)
 	var u User
-	var active, production int
+	var active, production bool
 	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.FullName, &u.Role, &active, &production, &u.SessionVersion); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
 		}
 		return nil, err
 	}
-	u.IsActive = active != 0
-	u.ProductionAccess = production != 0
+	u.IsActive = active
+	u.ProductionAccess = production
 	return &u, nil
 }
 
@@ -154,14 +154,14 @@ func (r Repository) MigrateLegacyPermissions(ctx context.Context) error {
 		"user": {},
 	}
 	for rows.Next() {
-		var id int64; var role string; var production int
+		var id int64; var role string; var production bool
 		if err := rows.Scan(&id,&role,&production); err != nil { return err }
 		if role == "admin" { continue }
 		var count int
 		if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_permissions WHERE user_id=@p1", id).Scan(&count); err != nil { return err }
 		if count == 0 {
 			keys := append([]string(nil), legacy[role]...)
-			if production != 0 { keys = append(keys, AllPermissions()...) }
+			if production { keys = append(keys, AllPermissions()...) }
 			seen := map[string]bool{}
 			for _, key := range keys {
 				if seen[key] { continue }; seen[key] = true
@@ -189,9 +189,9 @@ func (r Repository) ListProductionEmployees(ctx context.Context, unlinkedOnly bo
 	var out []ProductionEmployee
 	for rows.Next() {
 		var e ProductionEmployee
-		var active int
+		var active bool
 		if err := rows.Scan(&e.ID,&e.PersonnelCode,&e.FullName,&active,&e.UserID); err != nil { return nil, err }
-		e.IsActive = active != 0
+		e.IsActive = active
 		out = append(out, e)
 	}
 	return out, rows.Err()
@@ -203,9 +203,9 @@ func (r Repository) ListUsers(ctx context.Context) ([]User, error) {
 	defer rows.Close()
 	var out []User
 	for rows.Next() {
-		var u User; var active, prod int
+		var u User; var active, prod bool
 		if err := rows.Scan(&u.ID,&u.Username,&u.PasswordHash,&u.FullName,&u.Role,&active,&prod,&u.SessionVersion); err != nil { return nil, err }
-		u.IsActive=active!=0; u.ProductionAccess=prod!=0; out=append(out,u)
+		u.IsActive=active; u.ProductionAccess=prod; out=append(out,u)
 	}
 	return out, rows.Err()
 }
