@@ -27,7 +27,7 @@ func (h Handler) db(r *http.Request) (*sql.DB, *auth.Session, error) {
 func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
  db,s,err:=h.db(r); if err!=nil {http.Error(w,"company database unavailable",500);return}; defer db.Close()
  year:=jalali.CurrentJalaliYear(); prefix:=strconv.Itoa(year)+"%"
- stats:=map[string]int64{}
+ stats:=map[string]any{}
  queries:=map[string]string{
   "pending":"SELECT COUNT(*) FROM data WHERE tarikhdarkhast LIKE @p1 AND (status IS NULL OR status='pending')",
   "in_progress":"SELECT COUNT(*) FROM data WHERE tarikhdarkhast LIKE @p1 AND status='in_progress'",
@@ -56,7 +56,7 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
   if ok1&&ok2&&end.After(start) {downtime += end.Sub(start).Hours()}
  }
  rows.Close()
- stats["downtime_hours"]=int64(downtime*100)/100
+ stats["downtime_hours"]=float64(int64(downtime*100))/100
 
  type Recent struct { ID int64; Number,Device,Name,Date,Status string }
  rows,err=db.QueryContext(r.Context(),"SELECT TOP 8 id, shomare_darkhast, codedastgah, namdastgah, tarikhdarkhast, status FROM data WHERE tarikhdarkhast LIKE @p1 ORDER BY id DESC",prefix)
