@@ -17,6 +17,7 @@ func (h RequestHandler) Export(w http.ResponseWriter, r *http.Request) {
     query := "SELECT shomare_darkhast,tarikhdarkhast,codedastgah,namdastgah,darkhastkonande,sharhenaghs,tarikhstart,tarikhend,status,device_operational_status FROM data WHERE 1=1"
     params := []any{}
 
+    if v := strings.TrimSpace(args.Get("q")); v != "" { query += " AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR codedastgah LIKE ? OR namdastgah LIKE ? OR sharhenaghs LIKE ?)"; like := "%" + v + "%"; params = append(params, like, like, like, like) }
     if v := strings.TrimSpace(args.Get("from")); v != "" { query += " AND tarikhdarkhast >= ?"; params = append(params, v) }
     if v := strings.TrimSpace(args.Get("to")); v != "" { query += " AND tarikhdarkhast <= ?"; params = append(params, v) }
     if v := strings.TrimSpace(args.Get("device")); v != "" { query += " AND codedastgah LIKE ?"; params = append(params, "%"+v+"%") }
