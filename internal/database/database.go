@@ -35,7 +35,17 @@ func OpenDatabase(cfg config.Config, databaseName string) (*sql.DB, error) {
 		instance = parts[1]
 	}
 	var connector string
-	if instance != "" {
+	if cfg.MSSQLTrustedConnection == "true" {
+		if instance != "" {
+			connector = fmt.Sprintf("sqlserver://%s/%s?%s",
+				server, url.PathEscape(instance), query.Encode())
+		} else if cfg.MSSQLPort != "" {
+			connector = fmt.Sprintf("sqlserver://%s:%s?%s",
+				server, cfg.MSSQLPort, query.Encode())
+		} else {
+			connector = fmt.Sprintf("sqlserver://%s?%s", server, query.Encode())
+		}
+	} else if instance != "" {
 		connector = fmt.Sprintf("sqlserver://%s:%s@%s/%s?%s",
 			url.QueryEscape(cfg.MSSQLUID), url.QueryEscape(cfg.MSSQLPWD),
 			server, url.PathEscape(instance), query.Encode())
