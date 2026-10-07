@@ -129,7 +129,7 @@ func(h RequestHandler)Search(w http.ResponseWriter,r *http.Request){
  a:=r.URL.Query();q:=strings.TrimSpace(a.Get("q"));status:=strings.TrimSpace(a.Get("status"));from:=strings.TrimSpace(a.Get("from"));to:=strings.TrimSpace(a.Get("to"));device:=strings.TrimSpace(a.Get("device"));requester:=strings.TrimSpace(a.Get("requester"))
  sqlq:="SELECT TOP 100 id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,status FROM data WHERE 1=1";p:=[]any{}
  if q!=""{sqlq+=" AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR codedastgah LIKE ? OR namdastgah LIKE ? OR sharhenaghs LIKE ?)";v:="%"+q+"%";p=append(p,v,v,v,v)}
- if from!=""{sqlq+=" AND tarikhdarkhast >= ?";p=append(p,from)};if to!=""{sqlq+=" AND tarikhdarkhast <= ?";p=append(p,to)};if device!=""{sqlq+=" AND codedastgah LIKE ?";p=append(p,"%"+device+"%")};if requester!=""{sqlq+=" AND darkhastkonande LIKE ?";p=append(p,"%"+requester+"%")};if status=="pending"||status=="in_progress"||status=="completed"{sqlq+=" AND status=?";p=append(p,status)}
+ if from!=""{sqlq+=" AND tarikhdarkhast >= ?";p=append(p,from)};if to!=""{sqlq+=" AND tarikhdarkhast <= ?";p=append(p,to)};if device!=""{sqlq+=" AND codedastgah LIKE ?";p=append(p,"%"+device+"%")};if requester!=""{sqlq+=" AND darkhastkonande LIKE ?";p=append(p,"%"+requester+"%")};if status=="pending"||status=="in_progress"{sqlq+=" AND status=?";p=append(p,status)}else if status=="completed"{sqlq+=" AND (status=? OR is_completed=1)";p=append(p,status)}
  sqlq+=" ORDER BY id DESC";rows,e:=d.QueryContext(r.Context(),sqlq,p...);if e!=nil{http.Error(w,"search failed",500);return};defer rows.Close()
  type R struct{ID,Number int64;Code,Name,Date,Desc,Status string};rs:=[]R{};for rows.Next(){var x R;if rows.Scan(&x.ID,&x.Number,&x.Code,&x.Name,&x.Date,&x.Desc,&x.Status)==nil{rs=append(rs,x)}}
  web.Render(w,"request_search.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":rs,"Query":q,"Status":status,"From":from,"To":to,"Device":device,"Requester":requester})
@@ -168,7 +168,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   var dn string;if e=d.QueryRowContext(r.Context(),"SELECT name FROM dastgahjadid WHERE cod=?",cod).Scan(&dn);e!=nil||strings.TrimSpace(dn)!=name{http.Error(w,"کد یا نام دستگاه معتبر نیست.",400);return}
   status:=strings.TrimSpace(r.FormValue("device_operational_status"));if !validStatus(status){http.Error(w,"وضعیت فعلی دستگاه نامعتبر است.",400);return}
   action:=r.FormValue("action")
-  if action!="complete" && action!="save_progress" { action="complete" }
+  if action!="complete" && action!="save_progress" { http.Error(w,"عملیات درخواست نامعتبر است.",400); return }
   if isCompletePath { action="complete" }
   var currentStatus string
   if e=d.QueryRowContext(r.Context(),"SELECT status FROM data WHERE id=?",id).Scan(&currentStatus);e!=nil{http.NotFound(w,r);return}
