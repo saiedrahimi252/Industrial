@@ -108,6 +108,7 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 		if !allowed { http.Error(w,"forbidden",403); return }
 		h:=repair.DeviceHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}
 		if strings.HasSuffix(r.URL.Path,"/delete") && r.Method=="POST" { h.Delete(w,r); return }
+		if strings.HasSuffix(r.URL.Path,"/profile/export") && r.Method=="GET" { h.ExportPassport(w,r); return }
 		if strings.HasSuffix(r.URL.Path,"/profile") { h.Profile(w,r); return }
 		h.Devices(w,r)
 	})
