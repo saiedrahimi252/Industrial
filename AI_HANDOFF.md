@@ -178,3 +178,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Export columns cover device code/name, all 17 passport fields, and product usage JSON.
 - Exact historical FM107 template import/export parity remains pending because `لیست_ماشین_آلات_مرجع.xlsx` is referenced by Repair but is not present in its Git tree or in `game`.
 - Next priority: migrate request search/export parity and focused tests, unless the reference FM107 workbook is supplied.
+
+
+## 2026-10-07 — انتقال جستجو/خروجی درخواست‌های تعمیرات
+- مسیر `/requests/export` به Go app اضافه شد.
+- خروجی Excel با همان جستجوی درخواست فعلی پشتیبانی می‌شود و فیلترهای متن/تاریخ/وضعیت/وضعیت عملیاتی را به SQL منتقل می‌کند.
+- فایل XLSX بدون وابستگی خارجی و با شیت RTL تولید می‌شود و لینک خروجی در صفحه جستجوی درخواست‌ها اضافه شد.
+- خروجی شامل شماره، تاریخ، کد و نام دستگاه، درخواست‌کننده، شرح نقص، شروع/اتمام، وضعیت درخواست و وضعیت دستگاه است.
