@@ -28,16 +28,22 @@ func OpenDatabase(cfg config.Config, databaseName string) (*sql.DB, error) {
 		query.Set("trusted_connection", "yes")
 	}
 	server := cfg.MSSQLServer
-	port := cfg.MSSQLPort
+	instance := ""
 	if strings.Contains(server, "\\") {
 		parts := strings.SplitN(server, "\\", 2)
 		server = parts[0]
-		query.Set("instance", parts[1])
+		instance = parts[1]
 	}
-	connector := fmt.Sprintf("sqlserver://%s:%s@%s:%s?%s",
-		url.QueryEscape(cfg.MSSQLUID), url.QueryEscape(cfg.MSSQLPWD),
-		server, port, query.Encode())
-	if port == "" {
+	var connector string
+	if instance != "" {
+		connector = fmt.Sprintf("sqlserver://%s:%s@%s/%s?%s",
+			url.QueryEscape(cfg.MSSQLUID), url.QueryEscape(cfg.MSSQLPWD),
+			server, url.PathEscape(instance), query.Encode())
+	} else if cfg.MSSQLPort != "" {
+		connector = fmt.Sprintf("sqlserver://%s:%s@%s:%s?%s",
+			url.QueryEscape(cfg.MSSQLUID), url.QueryEscape(cfg.MSSQLPWD),
+			server, cfg.MSSQLPort, query.Encode())
+	} else {
 		connector = fmt.Sprintf("sqlserver://%s:%s@%s?%s",
 			url.QueryEscape(cfg.MSSQLUID), url.QueryEscape(cfg.MSSQLPWD),
 			server, query.Encode())
