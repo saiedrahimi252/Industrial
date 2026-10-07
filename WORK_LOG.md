@@ -283,3 +283,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - GitHub Actions run for `5cfba7b07a69d4400059726545b091deab7ea35a` failed in gofmt with `cmd/server/main.go:113:4 expected statement, found ')'` and `119:3 expected declaration, found ')'`.
 - Fixed the remaining extra closing parenthesis in the `/devices/` route on `main` (`0cc1f88f3c56f481c91d80d1165f0720c63c0a4b`).
 - A new CI run is expected from this fix; tests are not yet claimed green.
+
+## 2026-10-07 — Repair device FM107 continuation
+- Continued the Repair-only migration from the previous handoff.
+- Added tenant-aware FM107 passport editing to `internal/repair/devices.go` using the existing `machine_passport` schema and all 17 source passport fields.
+- Preserved `machine_product_usage.product_flags` as JSON and added transactional update/insert/delete handling for device product usage.
+- Hardened device deletion to remove product usage, passport, and device registry rows in one SQL transaction.
+- Added CSRF tokens to the device create/edit/delete forms because the composed server already enforces POST CSRF.
+- Updated the device profile template with a Persian RTL FM107 edit form and product-usage JSON editor.
+- No local Go build/test execution is available through the GitHub connector; do not claim CI/tests are green.
