@@ -250,3 +250,10 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - Child-row linkage uses internal request ID: [implemented]
 - Automated build/test/CI verification: [pending]
 - Manual end-to-end test: [next]
+
+
+## 2026-10-07 — نهایی‌سازی بازیابی فرم ویرایش درخواست
+- handler و template صفحه ویرایش به‌صورت قطعی به بازیابی نوع کار، وضعیت دستگاه، فلگ‌های واحد/تأخیر و child rowهای مجری/مواد متصل شدند.
+- ثبت مجدد child rowها با کلید داخلی `data.id` بررسی شد.
+- routeهای `/requests`, `/requests/export`, `/requests/{id}`, `/edit`, `/complete` و `/delete` بررسی ساختاری شدند.
+- CI برای commitهای اخیر هنوز run/status برنمی‌گرداند؛ تأیید build خودکار همچنان pending است.
