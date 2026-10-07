@@ -191,3 +191,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - جزئیات درخواست اکنون تاریخچه رویدادها، مجری‌های انجام کار و مواد/قطعات مصرفی را نمایش می‌دهد.
 - وضعیت درخواست به برچسب فارسی نمایش داده می‌شود و برای درخواست‌های در انتظار بررسی مسیر شروع بررسی در دسترس است.
 - صفحه جستجو فیلترهای وضعیت، بازه تاریخ، کد دستگاه و درخواست‌کننده را در کنار جستجوی عمومی ارائه می‌کند.
+
+
+### Latest handoff — 2026-10-07 request edit prefill
+- Request edit now restores saved work-type flags, operational status, department/delay flags, contractor rows, and material rows.
+- Existing child rows are loaded by internal `data.id`, and edit persistence replaces child rows using the same key.
+- This removes the main usability gap where editing a request required re-entering contractor/material data.
+- Next: run/verify formatting, build, tests and CI; then do an end-to-end manual request workflow test.
+- Do not claim CI/tests are green until an actual completed run is available. Repair remains read-only.
