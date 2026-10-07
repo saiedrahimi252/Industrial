@@ -96,7 +96,7 @@ func (m *SessionManager) Verify(value string) (Session, error) {
 	if err != nil || json.Unmarshal(payload, &s) != nil {
 		return s, errInvalidSession
 	}
-	if s.UserID <= 0 || s.ExpiresAt.IsZero() || !time.Now().Before(s.ExpiresAt) {
+	if s.ExpiresAt.IsZero() || !time.Now().Before(s.ExpiresAt) {
 		return Session{}, errInvalidSession
 	}
 	return s, nil
