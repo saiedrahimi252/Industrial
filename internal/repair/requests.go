@@ -107,6 +107,8 @@ func(h RequestHandler)New(w http.ResponseWriter,r *http.Request){
 		var id int64
 		e=tx.QueryRowContext(r.Context(),`INSERT INTO data(shomare_darkhast,etefaghi,pishgirane,asasy,tekrary,sayer,namdastgah,codedastgah,sharhenaghs,device_operational_status,darkhastkonande,tarikhdarkhast,timedarkhast,status,is_completed) OUTPUT INSERTED.id VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',0)`,n,flags[0],flags[1],flags[2],flags[3],flags[4],name,cod,desc,status,requester,date,tm).Scan(&id)
 		if e!=nil{http.Error(w,"ثبت درخواست انجام نشد.",500);return}
+		for i:=range cods{if strings.TrimSpace(cods[i])==""{continue};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(?,?,?,?,?,?)",strings.TrimSpace(cods[i]),strings.TrimSpace(names[i]),id,strings.TrimSpace(dates[i]),strings.TrimSpace(hours[i]),cod);e!=nil{http.Error(w,"ثبت مجری انجام نشد.",500);return}}
+		for i:=range mc{if strings.TrimSpace(mc[i])==""{continue};if _,e=tx.ExecContext(r.Context(),"INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(?,?,?,?,?,?,?)",strings.TrimSpace(mc[i]),strings.TrimSpace(mn[i]),strings.TrimSpace(mq[i]),strings.TrimSpace(mv[i]),id,cod,date);e!=nil{http.Error(w,"ثبت ماده مصرفی انجام نشد.",500);return}}
 		if e=recordRequestEvent(tx,id,s,"created",fmt.Sprintf("درخواست شماره %d ثبت شد.",n));e!=nil{http.Error(w,"ثبت رویداد درخواست انجام نشد.",500);return}
 		if e=auditRequest(tx,id,s,fmt.Sprintf("ثبت درخواست شماره %d",n));e!=nil{http.Error(w,"ثبت audit درخواست انجام نشد.",500);return}
 		notifyReviewers(tx,id,n,cod,"ثبت");
