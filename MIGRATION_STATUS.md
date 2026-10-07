@@ -241,3 +241,12 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - جزئیات درخواست اکنون تاریخچه رویدادها، مجری‌های انجام کار و مواد/قطعات مصرفی را نمایش می‌دهد.
 - وضعیت درخواست به برچسب فارسی نمایش داده می‌شود و برای درخواست‌های در انتظار بررسی مسیر شروع بررسی در دسترس است.
 - صفحه جستجو فیلترهای وضعیت، بازه تاریخ، کد دستگاه و درخواست‌کننده را در کنار جستجوی عمومی ارائه می‌کند.
+
+
+## 2026-10-07 — Request edit usability checkpoint
+- Request edit prefill: [implemented]
+- Saved work-type/status/department flags restored: [implemented]
+- Saved contractor/material rows restored: [implemented]
+- Child-row linkage uses internal request ID: [implemented]
+- Automated build/test/CI verification: [pending]
+- Manual end-to-end test: [next]
