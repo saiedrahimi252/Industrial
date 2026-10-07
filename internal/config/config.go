@@ -26,8 +26,8 @@ func env(key, fallback string) string {
 func FromEnv() Config {
 	return Config{
 		HTTPAddr:               env("HTTP_ADDR", ":8081"),
-		MSSQLServer:            env("MSSQL_SERVER", "localhost\\SQLEXPRESS"),
-		MSSQLPort:              env("MSSQL_PORT", ""),
+		MSSQLServer:            env("MSSQL_SERVER", "localhost"),
+		MSSQLPort:              env("MSSQL_PORT", "50609"),
 		MSSQLDatabase:          env("MSSQL_DATABASE", "repair"),
 		MSSQLUID:               env("MSSQL_UID", ""),
 		MSSQLPWD:               os.Getenv("MSSQL_PWD"),
