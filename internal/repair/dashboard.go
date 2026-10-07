@@ -23,7 +23,7 @@ func (h Handler) db(r *http.Request) (*sql.DB, *auth.Session, error) {
 
 func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
  db,s,err:=h.db(r); if err!=nil {http.Error(w,"company database unavailable",500);return}; defer db.Close()
- year:=jalali.CurrentJalaliYear(); prefix:=strconv.Itoa(year)+"/%"
+ year:=jalali.CurrentJalaliYear(); prefix:=strconv.Itoa(year)+"%"
  stats:=map[string]int64{}
  queries:=map[string]string{
   "pending":"SELECT COUNT(*) FROM data WHERE tarikhdarkhast LIKE ? AND (status IS NULL OR status='pending')",
