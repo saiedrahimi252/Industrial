@@ -212,3 +212,13 @@ The production metric foundation is based only on the documented current metric 
 - Commit: `0cc1f88f3c56f481c91d80d1165f0720c63c0a4b`.
 - CI/test status remains pending verification; no green claim yet.
 - Production remains frozen; Repair source remains read-only.
+
+### 2026-10-07 — Repair device/FM107 continuation
+- Device registry: [partial]
+- Device profile/passport persistence: [implemented foundation; source-compatible 17-field storage]
+- Device product usage persistence: [implemented foundation; source-compatible JSON storage]
+- FM107 Excel import/export: [not yet migrated]
+- Device/request UI parity: [partial]
+- Automated build/test verification: [pending]
+
+The migration remains behaviorally incomplete. Production remains frozen; Repair remains the active migration phase.
