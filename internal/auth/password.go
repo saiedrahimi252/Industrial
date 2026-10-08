@@ -55,8 +55,8 @@ func verifyPBKDF2SHA256(password, encoded string) bool {
 }
 
 func verifyScrypt(password, encoded string) bool {
-	parts := strings.Split(encoded, "$")
-	if len(parts) != 3 {
+	parts := strings.SplitN(encoded, "$", 3)
+	if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
 		return false
 	}
 
@@ -72,11 +72,27 @@ func verifyScrypt(password, encoded string) bool {
 		return false
 	}
 
-	for _, expected := range decodeHashes(parts[2]) {
-		got, err := scrypt.Key([]byte(password), []byte(parts[1]), n, r, p, len(expected))
-		if err == nil && subtle.ConstantTimeCompare(got, expected) == 1 { return true }
+	// Werkzeug stores its scrypt output as lowercase hexadecimal. Decode that
+	// representation first and only fall back to base64 for older/non-Werkzeug
+	// hashes.
+	var expected []byte
+	if b, err := hex.DecodeString(parts[2]); err == nil {
+		expected = b
+	} else {
+		for _, b := range decodeHashes(parts[2]) {
+			expected = b
+			break
+		}
 	}
-	return false
+	if len(expected) == 0 {
+		return false
+	}
+
+	got, err := scrypt.Key([]byte(password), []byte(parts[1]), n, r, p, len(expected))
+	if err != nil {
+		return false
+	}
+	return subtle.ConstantTimeCompare(got, expected) == 1
 }
 
 func HashPassword(password string) (string, error) {
