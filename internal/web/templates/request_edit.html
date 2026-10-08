@@ -1,4 +1,6 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>ویرایش درخواست {{.Request.Number}}</title></head><body>
+{{template "site_header" .}}
+
 <h1>ویرایش کامل درخواست تعمیر</h1><p>شماره درخواست: {{.Request.Number}}</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 <label>کد دستگاه <input name="codedastgah" value="{{.Request.Code}}" required></label>
