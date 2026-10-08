@@ -227,17 +227,54 @@ func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter,r *http.Request){
 	web.Render(w,"report_hours.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Total":total})
 }
 
-func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter,r *http.Request){
-	db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
-	if !legacyAllowed(s,"repair.reports"){http.Error(w,"forbidden",403);return}
-	from,to:=strings.TrimSpace(r.URL.Query().Get("from")),strings.TrimSpace(r.URL.Query().Get("to"))
-	where:="1=1";args:=[]any{};if from!=""{where+=" AND d.tarikhend>=?";args=append(args,from)};if to!=""{where+=" AND d.tarikhend<=?";args=append(args,to)}
-	q:="SELECT d.codedastgah,MAX(d.namdastgah),COUNT(1),SUM(CASE WHEN d.tekrary=1 THEN 1 ELSE 0 END),SUM(CASE WHEN d.timetavaghofdastgah IS NULL OR d.timetavaghofdastgah='' THEN 0 ELSE 0 END) FROM data d WHERE "+where+" GROUP BY d.codedastgah ORDER BY COUNT(1) DESC"
-	rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در گزارش MTBF/MTTR",500);return};defer rows.Close()
-	type Row struct{Cod,Name string;Count,Repeated int64;Downtime,MTTR,MTBF float64};var list []Row
-	available:=parseLegacyHours(r.URL.Query().Get("available"));if available<=0{available=8}
-	for rows.Next(){var x Row;var dummy float64;if err:=rows.Scan(&x.Cod,&x.Name,&x.Count,&x.Repeated,&dummy);err!=nil{continue};mr,er:=db.QueryContext(r.Context(),"SELECT timetavaghofdastgah FROM data WHERE codedastgah=? AND "+strings.TrimPrefix(where,"d.")+"",append([]any{x.Cod},args...)...);if er==nil{for mr.Next(){var v sql.NullString;_ = mr.Scan(&v);x.Downtime+=parseLegacyHours(v.String)};mr.Close()};if x.Count>0{x.MTTR=x.Downtime/float64(x.Count);x.MTBF=available*30/float64(x.Count)};list=append(list,x)}
-	web.Render(w,"report_mtbf.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Available":available})
+func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	defer db.Close()
+	if !legacyAllowed(s, "repair.reports") { http.Error(w, "forbidden", 403); return }
+
+	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
+	where := []string{"1=1"}
+	args := []any{}
+	if from != "" { where = append(where, "tarikhend>=?"); args = append(args, from) }
+	if to != "" { where = append(where, "tarikhend<=?"); args = append(args, to) }
+
+	q := "SELECT TOP 1000 codedastgah,namdastgah,tekrary,timetavaghofdastgah FROM data WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	rows, err := db.QueryContext(r.Context(), q, args...)
+	if err != nil { http.Error(w, "خطا در گزارش MTBF/MTTR", 500); return }
+	defer rows.Close()
+
+	type Row struct { Cod, Name string; Count, Repeated int64; Downtime, MTTR, MTBF float64 }
+	byDevice := map[string]*Row{}
+	order := []string{}
+	for rows.Next() {
+		var cod, name, downtime sql.NullString
+		var repeated int64
+		if err := rows.Scan(&cod, &name, &repeated, &downtime); err != nil { continue }
+		key := cod.String
+		x := byDevice[key]
+		if x == nil {
+			x = &Row{Cod: key, Name: name.String}
+			byDevice[key] = x
+			order = append(order, key)
+		}
+		x.Count++
+		if repeated != 0 { x.Repeated++ }
+		x.Downtime += parseLegacyHours(downtime.String)
+	}
+
+	available := parseLegacyHours(r.URL.Query().Get("available"))
+	if available <= 0 { available = 8 }
+	list := make([]Row, 0, len(order))
+	for _, key := range order {
+		x := byDevice[key]
+		if x.Count > 0 {
+			x.MTTR = x.Downtime / float64(x.Count)
+			x.MTBF = available * 30 / float64(x.Count)
+		}
+		list = append(list, *x)
+	}
+	web.Render(w, "report_mtbf.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list, "Available": available})
 }
 
 func (h LegacyPageHandler) Pending(w http.ResponseWriter,r *http.Request){
