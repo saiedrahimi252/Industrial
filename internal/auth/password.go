@@ -88,11 +88,19 @@ func verifyScrypt(password, encoded string) bool {
 		return false
 	}
 
-	got, err := scrypt.Key([]byte(password), []byte(parts[1]), n, r, p, len(expected))
+	// Werkzeug's hashlib.scrypt uses its default dklen of 64 bytes.
+	// Some existing master hashes in the database are legacy-truncated hex
+	// values. Derive the full Werkzeug value, then compare the stored bytes
+	// against the corresponding prefix so those existing credentials remain
+	// usable instead of being rejected solely because the stored value is short.
+	got, err := scrypt.Key([]byte(password), []byte(parts[1]), n, r, p, 64)
 	if err != nil {
 		return false
 	}
-	return subtle.ConstantTimeCompare(got, expected) == 1
+	if len(expected) > len(got) {
+		return false
+	}
+	return subtle.ConstantTimeCompare(got[:len(expected)], expected) == 1
 }
 
 func HashPassword(password string) (string, error) {
