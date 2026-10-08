@@ -1,12 +1,115 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>ثبت درخواست خرابی</title></head><body>
-<h1>ثبت درخواست خرابی / تعمیر</h1><p>شماره درخواست بعدی: {{.NextID}}</p>
-<form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-<label>تاریخ <input name="tarikhdarkhast" value="{{.Today}}" readonly></label>
-<label>ساعت <input name="timedarkhast" value="{{.Now}}" readonly></label>
-<label>درخواست کننده <input name="darkhastkonande" value="{{.FullName}}"></label>
-<label>کد دستگاه <input name="codedastgah" id="codedastgah" required></label>
-<label>نام دستگاه <input name="namdastgah" id="namdastgah" required></label>
-<fieldset><legend>نوع کار</legend>{{range .WorkTypes}}<label><input type="checkbox" name="wt_{{.Key}}">{{.Label}}</label>{{end}}</fieldset>
-<fieldset><legend>وضعیت فعلی دستگاه</legend>{{range .Statuses}}<label><input type="radio" name="device_operational_status" value="{{.Key}}" required>{{.Label}}</label>{{end}}</fieldset>
-<label>شرح خرابی<textarea name="sharhenaghs" required></textarea></label><button type="submit">ثبت درخواست</button>
-</form></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ثبت درخواست خرابی</title>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;background:#f5f7fa;margin:0;color:#263238}
+.container{max-width:980px;margin:30px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #e1e5ea;border-radius:12px;margin-bottom:18px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.header{padding:18px 22px;border-bottom:1px solid #e8ebef;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.body{padding:22px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.full{grid-column:1/-1}label{display:block;font-weight:600;margin-bottom:7px}
+input,textarea{width:100%;box-sizing:border-box;border:1px solid #cfd6dd;border-radius:8px;padding:10px;font:inherit;background:#fff}
+input[readonly]{background:#f0f2f4}.help{font-size:12px;color:#6c757d;margin-top:5px}
+fieldset{border:1px solid #dfe4e8;border-radius:8px;padding:14px}.checks{display:flex;flex-wrap:wrap;gap:12px}.check{font-weight:400;display:flex;align-items:center;gap:6px;margin:0}.check input{width:auto}
+button{border:0;border-radius:8px;padding:11px 22px;font:inherit;cursor:pointer}.primary{background:#1769aa;color:#fff;width:100%}
+.suggest{position:absolute;top:100%;right:0;left:0;background:#fff;border:1px solid #ccd3da;border-top:0;z-index:20;max-height:230px;overflow:auto}
+.suggest button{display:block;width:100%;text-align:right;background:#fff;border-radius:0;padding:10px;border-bottom:1px solid #eee}.suggest button:hover{background:#f1f5f8}
+.relative{position:relative}.history{display:none}.history table{width:100%;border-collapse:collapse}.history th,.history td{border:1px solid #ddd;padding:8px;text-align:right}.muted{color:#777}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.header{display:block}}
+</style>
+</head>
+<body>
+<div class="container">
+<form method="post" id="requestForm">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+<div class="card">
+<div class="header"><strong>ثبت درخواست خرابی / تعمیر</strong><span>شماره درخواست بعدی: {{.NextID}}</span></div>
+<div class="body">
+<div class="grid">
+<div>
+<label>تاریخ درخواست</label>
+{{if eq .Role "admin"}}<input name="tarikhdarkhast" value="{{.Today}}" required>{{else}}<input value="{{.Today}}" readonly><input type="hidden" name="tarikhdarkhast" value="{{.Today}}">{{end}}
+</div>
+<div>
+<label>ساعت درخواست</label>
+{{if eq .Role "admin"}}<input name="timedarkhast" type="time" step="60" value="{{.Now}}" required>{{else}}<input value="{{.Now}}" readonly><input type="hidden" name="timedarkhast" value="{{.Now}}">{{end}}
+</div>
+<div>
+<label>درخواست کننده</label>
+{{if eq .Role "admin"}}<input name="darkhastkonande" value="{{.FullName}}">{{else}}<input value="{{.FullName}}" readonly><input type="hidden" name="darkhastkonande" value="{{.FullName}}">{{end}}
+</div>
+<div class="relative">
+<label>کد دستگاه *</label>
+<input name="codedastgah" id="codedastgah" required autocomplete="off">
+<div id="codeSuggestions" class="suggest" style="display:none"></div>
+</div>
+<div class="relative">
+<label>نام دستگاه *</label>
+<input name="namdastgah" id="namdastgah" required autocomplete="off">
+<div id="nameSuggestions" class="suggest" style="display:none"></div>
+</div>
+<div class="full">
+<label>نوع کار درخواستی *</label>
+<fieldset><div class="checks">{{range .WorkTypes}}<label class="check"><input type="checkbox" name="wt_{{.Key}}"> {{.Label}}</label>{{end}}</div></fieldset>
+</div>
+<div class="full">
+<label>وضعیت فعلی دستگاه *</label>
+<fieldset><div class="checks">{{range .Statuses}}<label class="check"><input type="radio" name="device_operational_status" value="{{.Key}}" required> {{.Label}}</label>{{end}}</div></fieldset>
+</div>
+<div class="full">
+<label>شرح خرابی / نقص *</label>
+<textarea name="sharhenaghs" rows="5" required></textarea>
+<div class="help">شرح را تا حد ممکن دقیق بنویسید تا تشخیص خرابی و بررسی درخواست بعدی درست انجام شود.</div>
+</div>
+</div>
+</div>
+</div>
+<div class="card history" id="historyCard">
+<div class="header"><strong>تعمیرات قبلی این دستگاه</strong></div>
+<div class="body">
+<div id="historyContent"></div>
+</div>
+</div>
+<button class="primary" type="submit">ثبت درخواست</button>
+</form>
+</div>
+<script>
+(function(){
+var code=document.getElementById('codedastgah'), name=document.getElementById('namdastgah');
+var codeBox=document.getElementById('codeSuggestions'), nameBox=document.getElementById('nameSuggestions');
+var historyCard=document.getElementById('historyCard'), historyContent=document.getElementById('historyContent');
+var timer=null;
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
+function hide(box){box.style.display='none';box.innerHTML='';}
+function show(box,items){
+ box.innerHTML='';
+ if(!items.length){hide(box);return}
+ items.forEach(function(x){
+  var b=document.createElement('button');b.type='button';b.textContent=x.cod+' | '+x.name;
+  b.onclick=function(){code.value=x.cod;name.value=x.name;hide(codeBox);hide(nameBox);loadHistory(x.cod);};
+  box.appendChild(b);
+ });
+ box.style.display='block';
+}
+function search(q,target){
+ fetch('/api/devices-search?q='+encodeURIComponent(q||'')).then(function(r){return r.json()}).then(function(data){show(target,data||[])}).catch(function(){hide(target)});
+}
+code.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,codeBox)},180);});
+name.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,nameBox)},180);});
+document.addEventListener('click',function(e){if(!e.target.closest('.relative')){hide(codeBox);hide(nameBox)}});
+function loadHistory(cod){
+ cod=(cod||'').trim(); if(!cod){historyCard.style.display='none';return}
+ fetch('/api/device-history?cod='+encodeURIComponent(cod)).then(function(r){return r.json()}).then(function(rows){
+  rows=rows||[]; if(!rows.length){historyCard.style.display='none';return}
+  var h='<div style="overflow:auto"><table><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>تاریخ</th><th>شرح خرابی</th><th>کار انجام‌شده</th></tr></thead><tbody>';
+  rows.forEach(function(x){h+='<tr><td>'+esc(x.codedastgah)+'</td><td>'+esc(x.namdastgah)+'</td><td>'+esc(x.tarikhdarkhast)+'</td><td>'+esc(x.sharhenaghs)+'</td><td>'+esc(x.sharhekareanjamshode)+'</td></tr>';});
+  h+='</tbody></table></div>';historyContent.innerHTML=h;historyCard.style.display='block';
+ }).catch(function(){historyCard.style.display='none'});
+}
+code.addEventListener('change',function(){loadHistory(code.value)});
+})();
+</script>
+</body></html>
