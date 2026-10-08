@@ -123,11 +123,11 @@ func nextRequestIDDirect(d *sql.DB)int64{var n sql.NullInt64;if d.QueryRow("SELE
 
 func(h RequestHandler)DeviceSearch(w http.ResponseWriter,r *http.Request){
  d,s,e:=h.db(r)
- if e!=nil { w.Header().Set("Content-Type","application/json; charset=utf-8"); w.WriteHeader(http.StatusUnauthorized); _=json.NewEncoder(w).Encode(map[string]any{"devices":[],"error":"unauthorized"}); return }
+ if e!=nil { w.Header().Set("Content-Type","application/json; charset=utf-8"); w.WriteHeader(http.StatusUnauthorized); _=json.NewEncoder(w).Encode(map[string]any{"devices":[]any{},"error":"unauthorized"}); return }
  defer d.Close()
- if !allowed(s,"repair.request_create","repair.request_search"){ w.Header().Set("Content-Type","application/json; charset=utf-8"); w.WriteHeader(http.StatusForbidden); _=json.NewEncoder(w).Encode(map[string]any{"devices":[],"error":"forbidden"}); return }
+ if !allowed(s,"repair.request_create","repair.request_search"){ w.Header().Set("Content-Type","application/json; charset=utf-8"); w.WriteHeader(http.StatusForbidden); _=json.NewEncoder(w).Encode(map[string]any{"devices":[]any{},"error":"forbidden"}); return }
  q:=norm(r.URL.Query().Get("q"))
- type D struct{Cod string `json:"cod"`; Name string `json:"name"`}
+ type D struct { Cod string `json:"cod"`; Name string `json:"name"` }
  rows,e:=d.QueryContext(r.Context(),"SELECT cod,name FROM dastgahjadid ORDER BY name")
  if e!=nil {http.Error(w,"search failed",500);return}
  defer rows.Close()
