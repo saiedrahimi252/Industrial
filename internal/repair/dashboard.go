@@ -65,7 +65,7 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
  for month:=1; month<=12; month++ {
   monthPrefix:=strconv.Itoa(year)+"/"+fmt2(month)+"/%"
   rows,err:=db.QueryContext(r.Context(),
-   "SELECT codedastgah,timetavaghofdastgah FROM data WHERE etefaghi=1 AND tarikhdarkhast LIKE @p1",
+   "SELECT codedastgah,CONVERT(varchar(100),timetavaghofdastgah) FROM data WHERE etefaghi=1 AND tarikhdarkhast LIKE @p1",
    monthPrefix)
   if err!=nil {http.Error(w,"repair dashboard KPI query failed: "+err.Error(),500);return}
 
