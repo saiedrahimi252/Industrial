@@ -54,6 +54,7 @@ function norm(v){
 }
 function attach(code,name){
  if(!code||!name) return;
+ if(code.closest('form') && code.closest('form').classList.contains('filters')) return;
  if(code.id==='codedastgah'&&name.id==='namdastgah') return;
  var wrap=code.parentElement;
  if(!wrap) return;
