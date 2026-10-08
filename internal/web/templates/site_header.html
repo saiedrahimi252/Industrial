@@ -1,0 +1,15 @@
+{{define "site_header"}}
+<style>
+.site-header{font-family:Tahoma,Arial,sans-serif;direction:rtl;background:#17324d;color:#fff;margin:-30px -16px 24px;padding:0 18px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.site-nav{max-width:1180px;margin:auto;min-height:58px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.site-brand{font-weight:700;font-size:17px;padding:15px 12px;margin-left:auto}.site-nav a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:7px}.site-nav a:hover{background:rgba(255,255,255,.12)}
+.site-menu{position:relative}.site-menu>span{display:block;padding:10px 12px}.site-menu-items{display:none;position:absolute;right:0;top:100%;min-width:190px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 5px 16px rgba(0,0,0,.15);z-index:100}.site-menu:hover .site-menu-items{display:block}.site-menu-items a{display:block;color:#263238;white-space:nowrap}.site-menu-items a:hover{background:#f1f4f6}.site-disabled{opacity:.55;cursor:default!important}
+@media(max-width:700px){.site-brand{width:100%;margin:0}.site-nav{padding:5px 0}.site-menu-items{position:static}.site-menu:hover .site-menu-items{display:block}}
+</style>
+<header class="site-header"><nav class="site-nav">
+<a class="site-brand" href="/">سامانه نگهداری و تعمیرات</a>
+<a href="/">داشبورد</a>
+<div class="site-menu"><span>ثبت ▾</span><div class="site-menu-items"><a href="/requests/new">ثبت درخواست خرابی</a><a class="site-disabled">ثبت بازدید روزانه</a><a class="site-disabled">ثبت بازدید پیشگیرانه/پیش‌بینانه</a></div></div>
+<a href="/requests">جستجو</a><a class="site-disabled">گزارش‌ها</a><a href="/devices">دستگاه‌ها</a><a href="/contractor-work">پیمانکاران</a><a href="/consumables">کالا و قطعات</a><a href="/admin/users">مدیریت کاربران</a><a href="/section-select">تغییر بخش</a><a href="/logout">خروج</a>
+</nav></header>
+{{end}}
