@@ -4,6 +4,8 @@
 <style>body{font-family:Tahoma,Arial,sans-serif;max-width:1100px;margin:25px auto;padding:0 16px;background:#f6f7f9}.panel{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;margin-bottom:18px}input,button{padding:10px;margin:4px;border:1px solid #ccc;border-radius:7px}button{cursor:pointer}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #eee;text-align:right}a{color:#1557a6;text-decoration:none}</style>
 </head>
 <body>
+{{template "site_header" .}}
+
 <div class="panel"><h1>مدیریت دستگاه‌ها</h1><div>{{.CompanyName}} — {{.FullName}}</div></div>
 <div class="panel">
 <h2>{{if .Editing}}ویرایش دستگاه{{else}}ثبت دستگاه جدید{{end}}</h2>
