@@ -127,7 +127,7 @@ func(h RequestHandler)DeviceSearch(w http.ResponseWriter,r *http.Request){
  defer d.Close()
  if !allowed(s,"repair.request_create","repair.request_search"){ w.Header().Set("Content-Type","application/json; charset=utf-8"); w.WriteHeader(http.StatusForbidden); _=json.NewEncoder(w).Encode(map[string]any{"devices":[],"error":"forbidden"}); return }
  q:=norm(r.URL.Query().Get("q"))
- type D struct{Cod string `json:"cod"`; Name string `json:"name"`}
+ type D struct { Cod string `json:"cod"`; Name string `json:"name"` }
  rows,e:=d.QueryContext(r.Context(),"SELECT cod,name FROM dastgahjadid ORDER BY name")
  if e!=nil {http.Error(w,"search failed",500);return}
  defer rows.Close()
@@ -247,21 +247,3 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
  mr,emr:=d.QueryContext(r.Context(),"SELECT code,name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=? ORDER BY id",id)
  if emr==nil { defer mr.Close(); for mr.Next(){var x ExistingMaterial; if mr.Scan(&x.Cod,&x.Name,&x.Qty,&x.Vahed)==nil{existingMaterials=append(existingMaterials,x)}} }
  workSelected:=map[string]bool{"etefaghi":row.EtE!=0,"pishgirane":row.Pi!=0,"asasy":row.As!=0,"tekrary":row.Te!=0,"sayer":row.Sa!=0}
- web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Contractors":cs,"Goods":gs,"ExistingContractors":existingContractors,"ExistingMaterials":existingMaterials,"WorkSelected":workSelected,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
-}
-
-func(h RequestHandler)Detail(w http.ResponseWriter,r *http.Request){
- d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close();if !allowed(s,"repair.request_search"){http.Error(w,"forbidden",403);return}
- idStr:=strings.TrimPrefix(r.URL.Path,"/requests/");idStr=strings.TrimSuffix(idStr,"/");id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.NotFound(w,r);return}
- var x struct{ID,Number int64;Code,Name,Date,Time,Requester,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string}
- e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,timedarkhast,darkhastkonande,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat FROM data WHERE id=?",id).Scan(&x.ID,&x.Number,&x.Code,&x.Name,&x.Date,&x.Time,&x.Requester,&x.Desc,&x.Status,&x.Operational,&x.Work,&x.DateStart,&x.TimeStart,&x.DateEnd,&x.TimeEnd,&x.Downtime,&x.Notes);if e!=nil{http.NotFound(w,r);return}
- statusFa:=map[string]string{"pending":"در انتظار بررسی","in_progress":"در حال بررسی","completed":"تکمیل شده"}; sf:=statusFa[x.Status];if sf==""{sf=x.Status}
- type Contractor struct{Name,Date,Hours string};var cs []Contractor
- rows,e:=d.QueryContext(r.Context(),"SELECT nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=? ORDER BY id",id);if e==nil{defer rows.Close();for rows.Next(){var z Contractor;if rows.Scan(&z.Name,&z.Date,&z.Hours)==nil{cs=append(cs,z)}}}
- type Material struct{Name,Qty,Unit string};var ms []Material
- rows2,e:=d.QueryContext(r.Context(),"SELECT name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=? ORDER BY id",id);if e==nil{defer rows2.Close();for rows2.Next(){var z Material;if rows2.Scan(&z.Name,&z.Qty,&z.Unit)==nil{ms=append(ms,z)}}}
- type Event struct{Type,Description,Username,Time string};var evs []Event
- er,e:=d.QueryContext(r.Context(),"SELECT event_type,description,username,CONVERT(nvarchar(30),event_time,126) FROM repair_request_events WHERE request_id=? ORDER BY id DESC",id);if e==nil{defer er.Close();for er.Next(){var z Event;if er.Scan(&z.Type,&z.Description,&z.Username,&z.Time)==nil{evs=append(evs,z)}}}
- web.Render(w,"request_detail.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Request":struct{ID,Number int64;Code,Name,Date,Time,Requester,Desc,Status,StatusFa,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string}{x.ID,x.Number,x.Code,x.Name,x.Date,x.Time,x.Requester,x.Desc,x.Status,sf,x.Operational,x.Work,x.DateStart,x.TimeStart,x.DateEnd,x.TimeEnd,x.Downtime,x.Notes},"Contractors":cs,"Materials":ms,"Events":evs})
-
-}
