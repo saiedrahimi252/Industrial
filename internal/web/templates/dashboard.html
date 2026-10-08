@@ -10,6 +10,8 @@ body{font-family:Tahoma,Arial,sans-serif;max-width:1100px;margin:30px auto;paddi
 table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #eee;text-align:right}a{color:inherit;text-decoration:none}
 </style>
 </head><body>
+{{template "site_header" .}}
+
 <div class="top"><div><h1>داشبورد تعمیرات</h1><div>شرکت: {{.CompanyName}} — سال {{.Year}}</div></div><div>{{.FullName}}</div></div>
 <div class="cards">
 <div class="card"><a href="/requests"><div>کل درخواست‌ها</div><div class="num">{{index .Stats "total"}}</div><div class="detail">جزئیات</div></a></div>
