@@ -211,7 +211,7 @@ func (r Repository) VerifyMasterUser(ctx context.Context, username, password str
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return 0, "", "", false, err }
 	db, err := r.MasterDB(ctx); if err != nil { return 0,"","",false,err }; defer db.Close()
 	var id int64; var hash, fullName string; var active int
-	err = db.QueryRowContext(ctx, "SELECT id,password_hash,ISNULL(full_name,''),is_active FROM master_users WHERE username=@p1", username).Scan(&id,&hash,&fullName,&active)
+	err = db.QueryRowContext(ctx, "SELECT id,password_hash,ISNULL(full_name,''),is_active FROM master_users WHERE LOWER(LTRIM(RTRIM(username)))=LOWER(LTRIM(RTRIM(@p1)))", username).Scan(&id,&hash,&fullName,&active)
 	if err == sql.ErrNoRows { return 0,"","",false,nil }
 	if err != nil { return 0,"","",false,err }
 	if active == 0 || !auth.VerifyWerkzeugPasswordHash(password, hash) { return 0,"","",false,nil }
