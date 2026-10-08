@@ -1,4 +1,6 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>جزئیات درخواست {{.Request.Number}}</title><style>body{font-family:sans-serif;margin:24px;direction:rtl}.table{border-collapse:collapse;width:100%;margin-bottom:24px}.table th,.table td{border:1px solid #ccc;padding:8px;text-align:right}.muted{color:#777}.actions a,.actions button{margin-left:8px}</style></head><body>
+{{template "site_header" .}}
+
 <h1>جزئیات درخواست شماره {{.Request.Number}}</h1>
 <div class="actions"><a href="/requests/{{.Request.ID}}/edit">ویرایش / بررسی</a> <a href="/requests">بازگشت به جستجو</a>{{if eq .Request.Status "pending"}} <a href="/requests/{{.Request.ID}}/complete">شروع بررسی</a>{{end}}</div>
 <table class="table"><tbody>
