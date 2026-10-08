@@ -1,15 +1,37 @@
 {{define "site_header"}}
 <style>
-.site-header{font-family:Tahoma,Arial,sans-serif;direction:rtl;background:#17324d;color:#fff;margin:0 0 24px;padding:0 18px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.site-nav{max-width:1180px;margin:auto;min-height:58px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.site-brand{font-weight:700;font-size:17px;padding:15px 12px;margin-left:auto}.site-nav a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:7px}.site-nav a:hover{background:rgba(255,255,255,.12)}
-.site-menu{position:relative}.site-menu>span{display:block;padding:10px 12px}.site-menu-items{display:none;position:absolute;right:0;top:100%;min-width:190px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 5px 16px rgba(0,0,0,.15);z-index:100}.site-menu:hover .site-menu-items{display:block}.site-menu-items a{display:block;color:#263238;white-space:nowrap}.site-menu-items a:hover{background:#f1f4f6}.site-disabled{opacity:.55;cursor:default!important}
-@media(max-width:700px){.site-brand{width:100%;margin:0}.site-nav{padding:5px 0}.site-menu-items{position:static}.site-menu:hover .site-menu-items{display:block}}
+:root{--brand-1:#0f766e;--brand-2:#155e75;--brand-soft:#ecfeff}
+.site-header{font-family:Tahoma,Arial,sans-serif;direction:rtl;position:sticky;top:0;z-index:1030;background:linear-gradient(90deg,var(--brand-2),var(--brand-1));box-shadow:0 2px 12px rgba(15,23,42,.12);margin:0 0 24px;color:#fff}
+.site-nav{max-width:1400px;margin:auto;min-height:62px;display:flex;align-items:center;gap:4px;padding:0 14px}
+.site-brand{font-weight:800;font-size:17px;color:#fff!important;text-decoration:none;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
+.site-brand-icon{font-size:21px}.site-nav a,.site-menu>span{color:#fff;text-decoration:none;padding:9px 11px;border-radius:8px;font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer}
+.site-nav a:hover,.site-menu:hover>span{background:rgba(255,255,255,.14)}
+.site-menu{position:relative}.site-menu-items{display:none;position:absolute;right:0;top:calc(100% + 6px);min-width:225px;background:#fff;border:0;border-radius:14px;box-shadow:0 12px 28px rgba(15,23,42,.18);padding:6px;z-index:10000}
+.site-menu:hover .site-menu-items{display:block}.site-menu-items a{display:block;color:#263238!important;padding:9px 12px;font-weight:500}.site-menu-items a:hover{background:var(--brand-soft);color:var(--brand-2)!important}
+.site-user{background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap;margin-right:8px}
+.site-disabled{opacity:.55;cursor:default!important}
+@media(max-width:900px){.site-nav{overflow-x:auto;flex-wrap:nowrap}.site-brand{margin-left:0}.site-user{display:none}}
 </style>
 <header class="site-header"><nav class="site-nav">
-<a class="site-brand" href="/">سامانه نگهداری و تعمیرات</a>
+<a class="site-brand" href="/"><span class="site-brand-icon">🛠</span>سامانه نگهداری و تعمیرات</a>
 <a href="/">داشبورد</a>
-<div class="site-menu"><span>ثبت ▾</span><div class="site-menu-items"><a href="/requests/new">ثبت درخواست خرابی</a><a class="site-disabled">ثبت بازدید روزانه</a><a class="site-disabled">ثبت بازدید پیشگیرانه/پیش‌بینانه</a></div></div>
-<a href="/requests">جستجو</a><a class="site-disabled">گزارش‌ها</a><a href="/devices">دستگاه‌ها</a><a href="/contractor-work">پیمانکاران</a><a href="/consumables">کالا و قطعات</a><a href="/admin/users">مدیریت کاربران</a><a href="/section-select">تغییر بخش</a><a href="/logout">خروج</a>
+<div class="site-menu"><span>✎ ثبت ▾</span><div class="site-menu-items">
+<a href="/requests/new">⚠ ثبت درخواست خرابی</a>
+<a class="site-disabled">☑ ثبت بازدید روزانه</a>
+<a class="site-disabled">⚙ ثبت بازدید پیشگیرانه/پیش‌بینانه</a>
+</div></div>
+<div class="site-menu"><span>⌕ جستجو ▾</span><div class="site-menu-items">
+<a href="/requests">▤ جستجوی درخواست‌ها</a>
+<a href="/requests/pending">◷ بررسی و انجام</a>
+<a href="/contractor-work">♙ کارهای انجام شده مجری‌ها</a>
+<a href="/consumables">▣ مواد و قطعات مصرفی</a>
+</div></div>
+<a class="site-disabled">▥ گزارش‌ها</a>
+<a href="/devices">▤ دستگاه‌ها</a>
+<a href="/contractor-work">♙ پیمانکاران</a>
+<a href="/consumables">▣ کالا و قطعات</a>
+<a href="/admin/users">♟ مدیریت کاربران</a>
+<a href="/section-select">⇄ تغییر بخش</a>
+<a href="/logout">⇥ خروج</a>
 </nav></header>
 {{end}}
