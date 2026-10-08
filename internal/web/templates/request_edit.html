@@ -24,6 +24,19 @@
 <div><button name="action" value="save_progress" type="submit">ذخیره و ادامه تعمیرات</button><button name="action" value="complete" type="submit">تکمیل و بستن درخواست</button></div>
 </form>
 <script>
+(function(){
+var code=document.getElementById('editCodedastgah'),name=document.getElementById('editNamdastgah'),codeBox=document.getElementById('editCodeSuggestions'),nameBox=document.getElementById('editNameSuggestions'),timer=null;
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
+function norm(v){return String(v==null?'':v).normalize('NFKC').trim().toLowerCase().replace(/ي/g,'ی').replace(/ى/g,'ی').replace(/ك/g,'ک').replace(/ة/g,'ه').replace(/[أإآ]/g,'ا').replace(/ۀ/g,'ه').replace(/\s+/g,' ');}
+function hide(box){box.style.display='none';box.innerHTML='';}
+function show(box,items){box.innerHTML='';if(!items.length){hide(box);return;}items.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x.cod+' | '+x.name;b.onclick=function(){code.value=x.cod;name.value=x.name;hide(codeBox);hide(nameBox);};box.appendChild(b);});box.style.display='block';}
+function search(q,target){fetch('/api/devices-search?q='+encodeURIComponent(q||''),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json();}).then(function(data){data=Array.isArray(data)?data:(data&&Array.isArray(data.devices)?data.devices:[]);var nq=norm(q);show(target,data.filter(function(x){return !nq||norm(x.name).indexOf(nq)!==-1||norm(x.cod).indexOf(nq)!==-1;}));}).catch(function(){hide(target);});}
+code.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,codeBox)},80);});
+name.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,nameBox)},80);});
+document.addEventListener('click',function(e){if(!e.target.closest('.relative')){hide(codeBox);hide(nameBox);}});
+})();
+</script>
+<script>
 function addContractor(){let d=document.createElement('div');d.innerHTML='<input name="contractor_cod[]" placeholder="کد مجری"><input name="contractor_name[]" placeholder="نام مجری"><input name="contractor_date[]" placeholder="تاریخ"><input name="contractor_hours[]" placeholder="نفر ساعت">';document.getElementById('contractors').appendChild(d)}
 function addMaterial(){let d=document.createElement('div');d.innerHTML='<input name="material_cod[]" placeholder="کد کالا"><input name="material_name[]" placeholder="نام کالا"><input name="material_qty[]" placeholder="تعداد"><input name="material_vahed[]" placeholder="واحد">';document.getElementById('materials').appendChild(d)}
 </script></body></html>
