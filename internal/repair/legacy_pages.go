@@ -190,7 +190,15 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter,r *http.Request){
 	db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
 	if !legacyAllowed(s,"repair.materials"){http.Error(w,"forbidden",403);return}
 	editCode:=strings.TrimSpace(r.URL.Query().Get("edit"))
-	if r.Method==http.MethodPost{
+	if strings.HasSuffix(r.URL.Path, "/delete") && r.Method == http.MethodPost {
+		cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/goods/"), "/delete"))
+		if cod != "" {
+			if _, err := db.ExecContext(r.Context(), "DELETE FROM kalajadid WHERE cod=?", cod); err != nil { http.Error(w, "حذف کالا ناموفق بود", 500); return }
+		}
+		http.Redirect(w, r, "/goods", http.StatusSeeOther)
+		return
+	}
+	if r.Method == http.MethodPost {
 		cod,name,unit:=strings.TrimSpace(r.FormValue("cod")),strings.TrimSpace(r.FormValue("name")),strings.TrimSpace(r.FormValue("vahed"))
 		orig:=strings.TrimSpace(r.FormValue("original_cod"));if cod==""||name==""{http.Error(w,"کد و نام کالا الزامی است",400);return}
 		if orig!=""{
@@ -200,10 +208,6 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter,r *http.Request){
 			if _,err=db.ExecContext(r.Context(),"INSERT INTO kalajadid(cod,name,vahed) VALUES(?,?,?)",cod,name,unit);err!=nil{http.Error(w,"ثبت کالا ناموفق بود",500);return}
 		}
 		http.Redirect(w,r,"/goods",http.StatusSeeOther);return
-	}
-	if r.Method==http.MethodDelete || (r.Method==http.MethodPost && strings.HasSuffix(r.URL.Path,"/delete")) {
-		cod:=strings.TrimSpace(strings.TrimPrefix(r.URL.Path,"/goods/"));cod=strings.TrimSuffix(cod,"/delete")
-		if cod!=""{_,_ = db.ExecContext(r.Context(),"DELETE FROM kalajadid WHERE cod=?",cod)};http.Redirect(w,r,"/goods",http.StatusSeeOther);return
 	}
 	rows,err:=db.QueryContext(r.Context(),"SELECT cod,name,vahed FROM kalajadid ORDER BY cod");if err!=nil{http.Error(w,"خطا در خواندن کالاها",500);return};defer rows.Close()
 	type G struct{Cod,Name,Unit string};var gs []G
