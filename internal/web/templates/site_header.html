@@ -39,4 +39,83 @@
 <a href="/section-select">⇄ تغییر بخش</a>
 <a href="/logout">⇥ خروج</a>
 </nav></header>
+<style>
+.device-autocomplete{position:absolute;z-index:10050;right:0;left:0;top:100%;background:#fff;border:1px solid #ccd3da;border-radius:0 0 8px 8px;box-shadow:0 8px 18px rgba(15,23,42,.14);max-height:220px;overflow:auto;display:none}
+.device-autocomplete button{display:block;width:100%;box-sizing:border-box;text-align:right;background:#fff;color:#263238;border:0;border-bottom:1px solid #eee;border-radius:0;padding:9px 10px;font:inherit;cursor:pointer}
+.device-autocomplete button:hover{background:#f1f5f8}
+.device-autocomplete-wrap{position:relative!important}
+</style>
+<script>
+(function(){
+function norm(v){
+ return String(v==null?'':v).normalize('NFKC').trim().toLowerCase()
+  .replace(/ي/g,'ی').replace(/ى/g,'ی').replace(/ك/g,'ک').replace(/ة/g,'ه')
+  .replace(/[أإآ]/g,'ا').replace(/ۀ/g,'ه').replace(/\s+/g,' ');
+}
+function attach(code,name){
+ if(!code||!name) return;
+ if(code.id==='codedastgah'&&name.id==='namdastgah') return;
+ var wrap=code.parentElement;
+ if(!wrap) return;
+ wrap.classList.add('device-autocomplete-wrap');
+ var box=document.createElement('div');
+ box.className='device-autocomplete';
+ wrap.appendChild(box);
+ var timer=null;
+ function hide(){box.style.display='none';box.innerHTML='';}
+ function show(items){
+  box.innerHTML='';
+  if(!items.length){hide();return;}
+  items.slice(0,30).forEach(function(x){
+   var b=document.createElement('button');
+   b.type='button'; b.textContent=x.cod+' | '+x.name;
+   b.onclick=function(){
+    code.value=x.cod; name.value=x.name; hide();
+    code.dispatchEvent(new Event('change',{bubbles:true}));
+    name.dispatchEvent(new Event('change',{bubbles:true}));
+   };
+   box.appendChild(b);
+  });
+  box.style.display='block';
+ }
+ function search(q){
+  fetch('/api/devices-search?q='+encodeURIComponent(q||''),{credentials:'same-origin',cache:'no-store'})
+   .then(function(r){if(!r.ok) throw new Error('search failed');return r.json();})
+   .then(function(data){
+    data=Array.isArray(data)?data:(data&&Array.isArray(data.devices)?data.devices:[]);
+    var nq=norm(q);
+    data=data.filter(function(x){return !nq||norm(x.name).indexOf(nq)!==-1||norm(x.cod).indexOf(nq)!==-1;});
+    show(data);
+   }).catch(hide);
+ }
+ function input(){
+  clearTimeout(timer);
+  var q=this.value;
+  timer=setTimeout(function(){search(q);},100);
+ }
+ code.addEventListener('input',input);
+ name.addEventListener('input',input);
+ code.addEventListener('focus',function(){if(code.value)search(code.value);});
+ name.addEventListener('focus',function(){if(name.value)search(name.value);});
+ document.addEventListener('click',function(e){if(!wrap.contains(e.target))hide();});
+}
+function scan(){
+ var pairs=[
+  ['codedastgah','namdastgah'],
+  ['kod_dastgah','nam_dastgah'],
+  ['device','device_name']
+ ];
+ pairs.forEach(function(pair){
+  var codes=document.querySelectorAll('[name="'+pair[0]+'"]');
+  codes.forEach(function(code){
+   var form=code.closest('form')||document;
+   var name=form.querySelector('[name="'+pair[1]+'"]');
+   if(name) attach(code,name);
+  });
+ });
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',scan); else scan();
+})();
+</script>
+
 {{end}}
