@@ -211,3 +211,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Removed the shared `site_header` navigation bar from `internal/web/templates/select_company.html` so the initial company-selection screen opens without the application navbar. The company-selection form and master-login link remain unchanged.
 - Change commit: 8742089b25967a0e876dc4ba78df5327b00788d1.
 - Template change has not yet been verified by a browser/manual runtime check.
+
+
+### UI adjustment — section selection — 2026-10-09
+- Removed the shared `site_header` include from `internal/web/templates/section_select.html`, so the repair/production selection screen no longer displays the app navbar. Company name, greeting, section cards, and logout link remain.
+- Commit: 72186176fa5f7ef9ff5d7e2e2aab59936f195743.
+- Browser/manual verification pending.
