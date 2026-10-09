@@ -426,3 +426,7 @@ Updated `internal/web/templates/dashboard.html` to override shared legacy `max-w
 
 ## 2026-10-09 — Full-width layout across application sections
 Reviewed shared layout CSS and found common legacy selectors constraining pages to fixed maximum widths. Added high-priority shared overrides in `internal/web/templates/site_header.html` for `.page`, `.page-content`, common content containers, panels, forms, tables, and dashboard sections, with smaller side padding on mobile. This complements the dashboard-specific full-width fix. Commit: `7632a805ecfe57589fa685ab89e670972bb35b0d`. Runtime verification on Windows Server remains outstanding.
+
+
+## 2026-10-09 — Allow editing all requests from search
+The request search table now shows the Edit action for every result, not only admins. The `/requests/{id}/edit` route no longer imposes a separate admin-only restriction; it still requires the existing `repair.request_review` or `repair.request_search` permission (admins remain allowed through `allowed`). Delete remains admin-only. Code commits: template `7e42466e9f87ec1baf615f813cddea13d322be39`; handler `fb32ac957fa0285b91e2d3fed978e4f94fb36b7d`. Runtime verification not performed.
