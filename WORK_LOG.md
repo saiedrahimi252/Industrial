@@ -464,3 +464,14 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Source change committed. The Windows server/database are not accessible here; do not consider the live 404 resolved until the user updates/restarts the running code and retries.
 ### Next step
 - Stop the running process with Ctrl+C, update the source to the latest `main`, restart `go run .\\cmd\\server`, and open `/requests/1822/complete` again. If 404 persists, share the new CMD log line (without credentials).
+
+
+## 2026-10-09 — Handle NULL values in request edit form
+### Change
+- Runtime log for request 1822 showed `sharhekareanjamshode` was NULL, causing `database/sql` Scan to fail and the handler to return 404.
+- Updated the edit form SELECT to use SQL Server `ISNULL` defaults for nullable text and integer columns, without changing stored database data.
+- Commit: `ac078a7b9c841e6c72bd93d6c97d479fcfa72150`.
+### Validation
+- Source committed; live Windows SQL Server/browser validation remains pending.
+### Next step
+- Update source, restart the application, and retry `/requests/1822/complete`. Share the new CMD error if another nullable field or issue appears.
