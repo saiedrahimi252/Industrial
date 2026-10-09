@@ -430,3 +430,7 @@ Reviewed shared layout CSS and found common legacy selectors constraining pages 
 
 ## 2026-10-09 — Allow editing all requests from search
 The request search table now shows the Edit action for every result, not only admins. The `/requests/{id}/edit` route no longer imposes a separate admin-only restriction; it still requires the existing `repair.request_review` or `repair.request_search` permission (admins remain allowed through `allowed`). Delete remains admin-only. Code commits: template `7e42466e9f87ec1baf615f813cddea13d322be39`; handler `fb32ac957fa0285b91e2d3fed978e4f94fb36b7d`. Runtime verification not performed.
+
+
+## 2026-10-09 — Make all request fields editable
+Expanded `internal/web/templates/request_edit.html` so the original request date/time, requester, device code/name, device operational status, requested work types, and fault description are editable alongside the existing repair details, contractor rows, and material rows. Updated `RequestHandler.Edit` to validate required request fields and at least one requested work type, and to persist the edited request date/time and requester in `data`. Code commits: template `8ca32d40ceaf92b0bd8c5c4e1149b4d47b1571d3`; handler `f73dbefdf6e2cd0e03135066fbaeb293a2050180`. Runtime verification not performed.
