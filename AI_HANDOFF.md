@@ -357,3 +357,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Go syntax fix
 - Fixed a missing statement separator between the request detail `.Scan(...)` call and its `if e != nil` check in `internal/repair/requests.go`.
 - Commit: `dca17b1a08536ef4a4b994a86c075b9ecab218d1`. A local Windows build has not been run from this session.
+
+
+## 2026-10-09 — Request operational status badge
+- Styled the “وضعیت دستگاه هنگام ثبت درخواست” summary value as a colored Persian status badge: red for stopped states, green for known running/active states, amber for other/unrecognized values or missing status.
+- Template commit: `7b7c670b970278bf8d3021f75740dbe98faea8a9`. Runtime rendering has not been verified on the Windows Server.
