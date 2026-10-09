@@ -389,3 +389,10 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - Code commit: `097c1d5b9e8577fcce2f97bf55ba3836fd2fae2d`.
 
 - Follow-up: request work-type checkboxes were preserved in commit `154adbe10eb139b26d5187758f93fc8364df6e54`.
+
+
+## 2026-10-09 — Request information summary layout
+- [x] Show request date/time, requester, device code/name, requested work type, fault description, and device operational state as labeled summary cards.
+- [x] Extend the review query to load request date/time and requester safely when values are NULL.
+- [ ] Verify the updated template and form submission on the Windows runtime.
+- Commits: `98c7d07c2a4e7861ff267225e88e9373770e4079`, `e65a4b0a28185a3df535578548bd92fe2472f398`.
