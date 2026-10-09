@@ -380,3 +380,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Split device-list identity and target-metric reads; optional metric failures are logged but do not block the list. Added safe server-side logs for the underlying identity-query/scan errors to diagnose any remaining failure.
 - Commit: 269fd9a5fcdba08c2b96285ac3694bbb7349a307.
 - No live site/database test was available; do not claim the error is conclusively resolved. Repair remains read-only; Production remains frozen.
+
+## 2026-10-09 — Root-cause correction for device query failure
+- Compared the failing device handler with the repository's SQL Server driver setup and tenant queries. Device handler SQL used `?` placeholders despite using `github.com/microsoft/go-mssqldb`; existing SQL Server code uses `@p1`, `@p2`, etc. This mismatch can cause the repeated query failure regardless of optional-column compatibility.
+- Converted device CRUD, passport, target metric, and product usage statements to positional SQL Server parameter markers in argument order.
+- Commit: 607a5ef5f66a707aca880b5f75a02f94dd521f44.
+- Source-level cause identified and corrected; live DB/browser test still needed. Repair remains read-only; Production remains frozen.
