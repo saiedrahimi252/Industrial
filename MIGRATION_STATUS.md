@@ -354,3 +354,9 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - The review action now links to `/requests/{id}/complete`, which marks a pending request in progress and then renders the existing edit/review form.
 - Commit: `f110b7d047099ef00cfe9e72d41fea2c3edc67ee`.
 - Live 404 reproduction and deployment validation are still pending.
+
+
+## Request review error diagnostics (2026-10-09)
+- [x] Log the underlying SQL error when the status update for `/requests/{id}/complete` fails.
+- [ ] Pull the latest code on the Windows server, restart the app, reproduce the issue, and capture the CMD error output.
+- [ ] Verify the deployed database schema and runtime after the actual error is available.
