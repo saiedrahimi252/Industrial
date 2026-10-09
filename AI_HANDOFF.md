@@ -297,3 +297,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - The template uses red/yellow/green labels for stopped / likely to stop / running, respectively; unknown status is neutral.
 - Commits: `02e0fa10024f2ee109ec365c34195fc58d7d9d89` (handler), `8c52659986a4733dd21f4eee490daf1388bc1c82` (template).
 - SQL Server/browser runtime validation has not been performed; do not claim deployment or live verification.
+
+
+### Review queue action follow-up — 2026-10-09
+- Changed the «بررسی / ادامه تعمیر» link in `requests_pending.html` from `/requests/{id}/edit` to `/requests/{id}/complete`, which is the existing handler path that transitions a pending request to in-progress before rendering the review form.
+- Commit: `f110b7d047099ef00cfe9e72d41fea2c3edc67ee`.
+- This route is present in current `cmd/server/main.go` via the `/requests/` handler. The live 404 has not been reproduced; browser/runtime validation and deployment verification remain pending. If the 404 persists, capture the exact URL and whether the deployed build matches current `main`.
