@@ -3,6 +3,7 @@ package repair
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 	"strconv"
@@ -96,8 +97,9 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := db.QueryContext(r.Context(), "SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid ORDER BY cod")
+	rows, err := db.QueryContext(r.Context(), "SELECT cod,name FROM dastgahjadid ORDER BY cod")
 	if err != nil {
+		log.Printf("device list identity query failed: %v", err)
 		http.Error(w, "device query failed", http.StatusInternalServerError)
 		return
 	}
@@ -109,9 +111,13 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 	devices := []Device{}
 	for rows.Next() {
 		var d Device
-		if err := rows.Scan(&d.Cod, &d.Name, &d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
+		if err := rows.Scan(&d.Cod, &d.Name); err != nil {
+			log.Printf("device list scan failed: %v", err)
 			http.Error(w, "device query failed", http.StatusInternalServerError)
 			return
+		}
+		if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", d.Cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
+			log.Printf("device target metrics unavailable for cod %q: %v", d.Cod, err)
 		}
 		devices = append(devices, d)
 	}
@@ -184,6 +190,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 	// target columns can still open and edit the machine passport.
 	err = db.QueryRowContext(r.Context(), "SELECT cod,name FROM dastgahjadid WHERE cod=?", cod).Scan(&d.Cod, &d.Name)
 	if err != nil {
+		log.Printf("device passport identity query failed for cod %q: %v", cod, err)
 		if err == sql.ErrNoRows {
 			http.NotFound(w, r)
 			return
@@ -193,7 +200,9 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 	}
 	// Target metrics are supplementary to the passport form. Keep the profile
 	// usable if an older tenant schema does not yet contain these columns.
-	_ = db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown)
+	if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
+		log.Printf("device passport target metrics unavailable for cod %q: %v", cod, err)
+	}
 
 	passportKeys := []string{"manufacturer_country", "manufacturer_company", "useful_life", "manufacture_date", "serial_number", "commissioning_date", "purchase_condition", "technical_info", "energy_consumption", "other_energy", "cooling_system", "dimensions_length", "dimensions_width", "dimensions_height", "accessories", "operation_description", "notes"}
 	passport := map[string]string{}
