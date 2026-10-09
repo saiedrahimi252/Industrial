@@ -327,3 +327,17 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - ثبت مجدد child rowها با کلید داخلی `data.id` بررسی شد.
 - routeهای `/requests`, `/requests/export`, `/requests/{id}`, `/edit`, `/complete` و `/delete` بررسی ساختاری شدند.
 - CI برای commitهای اخیر هنوز run/status برنمی‌گرداند؛ تأیید build خودکار همچنان pending است.
+
+
+## 2026-10-09 — CI verification and request search parity review
+### Verified
+- Inspected the latest GitHub Actions run for main commit b2bb8c31ea8ac534e0ef240c34bdd9942dd0c6d5: https://github.com/saiedrahimi252/Industrial/actions/runs/37908794138
+- The workflow completed successfully, including gofmt, go mod download, and go test ./.... This does not cover go vet, a separate go build invocation, SQL Server integration, or manual end-to-end behavior.
+
+### Source comparison finding
+- Read Repair/app.py request search and export routes and compared the request search handler/template in Industrial.
+- Confirmed gap: Repair computes total count and supports page/per_page (default 25; per_page clamped to 10–100), including redirecting pages beyond the last page. Industrial currently uses TOP 100 and has no page/count controls.
+
+### Next
+- Implement pagination/count parity in Industrial while retaining current query filters and export behavior; add focused tests if the handler/query can be isolated.
+- Repair remains read-only. Production remains frozen.
