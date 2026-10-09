@@ -392,3 +392,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Date/time mask digit normalization
 - Fixed date/time input masking to normalize Persian (`۰۱۲۳...`) and Arabic-Indic (`٠١٢٣...`) numerals to ASCII digits before filtering and adding `YYYY/MM/DD` or `HH:MM` separators. Previously `/\D/g` removed these numerals, which could make dates and times appear blank or malformed when typed with a Persian keyboard.
 - Template commit: `07f33e6d0eccab79bf421a84b016f9418ebd71f5`. Windows runtime verification pending.
+
+
+## 2026-10-09 — Persian device status label
+- The request summary now displays common English operational values (`stopped` / `running`, including capitalization variants) as `متوقف` / `در حال کار`; existing Persian and other values remain unchanged.
+- Template commit: `6a6d89aa1d4b6b07c250754b853ee1e5f16b930d`. Windows runtime verification pending.
