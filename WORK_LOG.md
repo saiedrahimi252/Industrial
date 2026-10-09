@@ -488,3 +488,6 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - The template change is committed, but no Go template render/build or live Windows browser submission has been verified in this session.
 ### Next step
 - Download the latest `main` ZIP, replace source files while preserving `.env`, restart the server, and check `/requests/1822/complete`; report any template/runtime error from CMD.
+
+### Follow-up
+- Preserved editable request work-type checkbox values in the refreshed template. Commit: `154adbe10eb139b26d5187758f93fc8364df6e54`.
