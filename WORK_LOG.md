@@ -374,3 +374,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Separated the required device identity query from optional target-metric fields in `DeviceHandler.Profile`, allowing passport editing on older tenant schemas where those metrics are missing.
 - Commit: 5a964b1e2b0cf81b1c5a4a9651db4c39fc4514b1.
 - No live SQL Server/browser test was available; do not claim runtime verification. Repair remains strictly read-only and Production remains frozen.
+
+## 2026-10-09 — Persistent device query error follow-up
+- Further traced the shared `device query failed` response to both the passport identity lookup and the device-list query. The list query had still selected all optional metric columns, so it could fail before the user reached the passport form.
+- Split device-list identity and target-metric reads; optional metric failures are logged but do not block the list. Added safe server-side logs for the underlying identity-query/scan errors to diagnose any remaining failure.
+- Commit: 269fd9a5fcdba08c2b96285ac3694bbb7349a307.
+- No live site/database test was available; do not claim the error is conclusively resolved. Repair remains read-only; Production remains frozen.
