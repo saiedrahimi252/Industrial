@@ -480,3 +480,7 @@ Shared header CSS now removes restrictive max-width rules from common applicatio
 
 ## 2026-10-09 — Request editing permissions
 All requests in request search now show an Edit link. Authorized users with `repair.request_review` or `repair.request_search` can open the edit route; delete remains admin-only. Commits: `7e42466e9f87ec1baf615f813cddea13d322be39`, `fb32ac957fa0285b91e2d3fed978e4f94fb36b7d`. Not runtime-verified on Windows Server.
+
+
+## 2026-10-09 — Full request editing
+The edit form now exposes the original request fields for editing (request date/time, requester, device code/name, device operational status, requested work types, and fault description). The edit handler validates and saves the request date/time and requester as well as the fields it already handled. Commits: template `8ca32d40ceaf92b0bd8c5c4e1149b4d47b1571d3`; handler `f73dbefdf6e2cd0e03135066fbaeb293a2050180`. Runtime verification remains pending.
