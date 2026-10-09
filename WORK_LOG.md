@@ -444,3 +444,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Source edit committed to GitHub; live Windows server and database are not accessible from this session, so no runtime fix is claimed.
 ### Next step
 - Pull latest `main` on the Windows server, restart from CMD, reproduce the issue, and share the new error line from CMD (redact credentials/connection strings).
+
+
+## 2026-10-09 — Fix request review SQL parameter syntax
+### Change
+- Replaced `?` with `@p1` in the SQL Server status update query that runs when opening `/requests/{id}/complete`.
+### Validation
+- Committed source and documentation changes. The live Windows application/database could not be exercised from this session; runtime verification remains pending.
+### Next step
+- Pull `main` on the Windows host, stop the prior process, restart with `go run .\\cmd\\server`, and retry request 1823.
