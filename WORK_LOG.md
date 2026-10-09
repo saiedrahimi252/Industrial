@@ -475,3 +475,16 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Source committed; live Windows SQL Server/browser validation remains pending.
 ### Next step
 - Update source, restart the application, and retry `/requests/1822/complete`. Share the new CMD error if another nullable field or issue appears.
+
+
+## 2026-10-09 — Improve request review/completion form UI
+### Reference
+- Read the retired `Repair` templates `templates/request_complete.html` and `templates/request_edit.html`. Reused their section order and workflow concept without changing the retired repository.
+### Change
+- Restyled `internal/web/templates/request_edit.html` with a cleaner Persian RTL responsive layout: numbered sections, a request summary header/status, distinct repair/contractor/material sections, improved table/input styles, and sticky save/continue and complete/close actions.
+- Preserved the existing Go template data fields and expected POST names for contractor/material arrays and repair fields.
+- Code commit: `097c1d5b9e8577fcce2f97bf55ba3836fd2fae2d`.
+### Validation
+- The template change is committed, but no Go template render/build or live Windows browser submission has been verified in this session.
+### Next step
+- Download the latest `main` ZIP, replace source files while preserving `.env`, restart the server, and check `/requests/1822/complete`; report any template/runtime error from CMD.
