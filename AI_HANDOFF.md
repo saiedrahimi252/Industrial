@@ -217,3 +217,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Removed the shared `site_header` include from `internal/web/templates/section_select.html`, so the repair/production selection screen no longer displays the app navbar. Company name, greeting, section cards, and logout link remain.
 - Commit: 72186176fa5f7ef9ff5d7e2e2aab59936f195743.
 - Browser/manual verification pending.
+
+
+### UI fix — Repair section navbar — 2026-10-09
+- Adjusted `internal/web/templates/site_header.html` so the repair navbar wraps instead of forcing all navigation items into one non-wrapping horizontal row. At narrower widths, navigation moves to its own row; mobile dropdowns are constrained to the viewport and can scroll vertically.
+- Implementation commit: dfb16882754663cb51a9f715c48383db215d8075.
+- Browser/manual verification is still pending; do not claim visual validation until performed.
