@@ -508,3 +508,10 @@ The edit handler now checks the device catalog only when the device code/name pa
 - The `/requests/` router now normalizes one trailing slash before deciding whether a path is an edit/complete/delete endpoint. A URL ending in `/complete/` previously fell through to the detail handler and could return 404.
 - Code commit: `f51b884afbbfa6d9538689353cb249d4ea53bcaa`.
 - Runtime verification on the user's Windows Server has not been performed.
+
+
+### 2026-10-10 — Diagnose and harden request edit 404 resolution
+- Reworked edit URL lookup to try the internal `data.id` first, then separately look up the displayed `shomare_darkhast` as text. This avoids SQL Server implicit-conversion edge cases in the previous combined predicate.
+- Added server logs that distinguish an actual missing request from an identifier-resolution SQL error; if the issue persists, the server console should show which case occurred.
+- Code commit: 79cec65cc4e5e551673c17fdecb7b2e29b17d8a2.
+- Runtime verification on the user's Windows Server/database has not been performed.
