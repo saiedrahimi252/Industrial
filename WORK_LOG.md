@@ -577,3 +577,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Persian request status in search results
 - Changed only `internal/web/templates/request_search.html` to render known request status codes as Persian labels in the results table; unknown values are preserved as-is.
 - Template commit: `bf0712b7734dd8542fe2c05968828bee3c5d6867`. Windows runtime not tested.
+
+
+## 2026-10-09 — Dashboard request status labels
+- Changed only `internal/web/templates/dashboard.html` so recent-request statuses render as Persian labels across common English casing/spacing and Persian variants; unknown values remain unchanged.
+- Template commit: `fdef9f7d511dbb736434dac416ce9c92ba15cec1`. Windows runtime not tested.
