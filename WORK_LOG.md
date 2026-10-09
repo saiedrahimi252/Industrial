@@ -348,3 +348,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Kept the company selection form, CSRF field, continue button, and master-login link unchanged.
 - Commit: 8742089b25967a0e876dc4ba78df5327b00788d1.
 - Browser/manual verification has not been performed.
+
+
+## 2026-10-09 — Remove navbar from repair/production selection
+- Updated `internal/web/templates/section_select.html` to omit the shared `site_header` header on the screen for choosing Repair or Production.
+- Left company name, user greeting, available section links, and logout link unchanged.
+- Commit: 72186176fa5f7ef9ff5d7e2e2aab59936f195743.
+- Browser/manual verification pending.
