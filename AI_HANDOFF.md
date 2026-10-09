@@ -303,3 +303,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Changed the «بررسی / ادامه تعمیر» link in `requests_pending.html` from `/requests/{id}/edit` to `/requests/{id}/complete`, which is the existing handler path that transitions a pending request to in-progress before rendering the review form.
 - Commit: `f110b7d047099ef00cfe9e72d41fea2c3edc67ee`.
 - This route is present in current `cmd/server/main.go` via the `/requests/` handler. The live 404 has not been reproduced; browser/runtime validation and deployment verification remain pending. If the 404 persists, capture the exact URL and whether the deployed build matches current `main`.
+
+
+## 2026-10-09 — Request review failure diagnostics
+- Added server-side logging for the SQL error that triggers the user-facing “بررسی درخواست انجام نشد” response when opening `/requests/{id}/complete`.
+- On the Windows host, keep the CMD window open while reproducing the issue; the detailed database error should be written to the process console. Do not expose raw database errors in the browser response.
+- This change improves diagnosis; it does not by itself confirm or fix the underlying database/schema/runtime issue.
