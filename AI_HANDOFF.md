@@ -241,3 +241,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - The same generic `device query failed` message could also originate from the `/devices` list query, which still selected optional target-metric columns. Changed the list to load required identity fields first and read target metrics separately, so missing legacy metric columns no longer block the device list/profile flow.
 - Added server-side diagnostic logging for identity-query/scan failures and optional metric-query failures. The browser still receives a generic error; logs are needed to diagnose any remaining identity/database failure without exposing SQL details to users.
 - Commit: 269fd9a5fcdba08c2b96285ac3694bbb7349a307. Live database/browser verification is still pending.
+
+## 2026-10-09 — Root cause fix for device passport SQL errors
+- Identified a concrete SQL Server compatibility bug: `internal/repair/devices.go` used `?` parameter markers, while this project’s `github.com/microsoft/go-mssqldb` queries use named/ordinal markers such as `@p1` (as already used in `internal/tenant/repository.go`). Converted device registry, passport, target-metric, and product-usage statements to `@p1`…`@p22` in argument order.
+- Commit: 607a5ef5f66a707aca880b5f75a02f94dd521f44.
+- This is a source-level root-cause correction; live SQL Server/browser verification has not been performed.
