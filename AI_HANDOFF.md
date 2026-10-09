@@ -229,3 +229,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - In `internal/web/templates/devices.html`, made the passport action a prominent `ویرایش شناسنامه` link and renamed the separate device-master-data action to `ویرایش اطلاعات دستگاه` to distinguish the two destinations.
 - Commit: 62b2673f9f7c59c10a23a6600d14cd34b7f9339f.
 - Verified the updated template content through GitHub; live browser navigation and database-backed profile loading have not been tested.
+
+
+## 2026-10-09 — Device passport query compatibility
+- Follow-up to the reported `device query failed` on the machine passport page.
+- In `DeviceHandler.Profile`, load required device identity (`cod`, `name`) independently from optional target metrics. A tenant with a legacy `dastgahjadid` schema can now open the passport form even if target metric columns are unavailable; missing metrics remain empty.
+- Commit: 5a964b1e2b0cf81b1c5a4a9651db4c39fc4514b1.
+- Runtime SQL Server/browser verification is still pending. Repair remains read-only; Production remains frozen.
