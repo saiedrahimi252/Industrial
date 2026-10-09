@@ -416,3 +416,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Reworked `requests_pending.html` to explain the default list, retain the search box, provide a clear-search link, and use a responsive table layout.
 - Commits: `7bce91b1c0fdb4486992336fd408152498257395` (handler), `faee1c7b582d29ac4818f96b62fd6187d98b0776` (template).
 - Not yet verified against a live SQL Server or browser; no deployment or test success is claimed.
+
+
+## 2026-10-09 — Request search device filters
+- Split the combined device filter into separate `کد دستگاه` and `نام دستگاه` inputs, positioned together in the responsive filter grid.
+- Added live device suggestions from `/api/devices-search` while typing; selecting a suggestion fills both fields and runs the request search.
+- Request search and Excel export now accept separate `device_code` and `device_name` filters. Existing `device` query compatibility is retained.
+- Validation note: changes were committed to `main`; no live browser/database test was run.
