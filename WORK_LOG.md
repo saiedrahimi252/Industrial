@@ -435,3 +435,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Changed the pending queue action URL from `/requests/{id}/edit` to `/requests/{id}/complete` to invoke the existing transition-to-in-progress behavior before displaying the form.
 - Commit: `f110b7d047099ef00cfe9e72d41fea2c3edc67ee`.
 - The live 404 was not reproduced through the GitHub source connector; browser and deployment verification remain pending.
+
+
+## 2026-10-09 — Diagnose request review error
+### Change
+- Added a `log.Printf` with request ID and underlying SQL error to the failure path that returns “بررسی درخواست انجام نشد”. Kept the browser-facing message generic.
+### Validation
+- Source edit committed to GitHub; live Windows server and database are not accessible from this session, so no runtime fix is claimed.
+### Next step
+- Pull latest `main` on the Windows server, restart from CMD, reproduce the issue, and share the new error line from CMD (redact credentials/connection strings).
