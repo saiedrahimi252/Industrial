@@ -582,3 +582,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Dashboard request status labels
 - Changed only `internal/web/templates/dashboard.html` so recent-request statuses render as Persian labels across common English casing/spacing and Persian variants; unknown values remain unchanged.
 - Template commit: `fdef9f7d511dbb736434dac416ce9c92ba15cec1`. Windows runtime not tested.
+
+
+## 2026-10-09 — Dashboard full-width fix
+- Updated `internal/web/templates/dashboard.html` to use full available width instead of inherited 980px/1100px maximum widths.
+- Added responsive statistic cards and horizontal scrolling for the recent-request table on narrow screens.
+- Code commit: `ceaf40a33e6514e9b2f3848b0dcc6c4029d2e16a`.
+- Windows runtime verification: not performed.
