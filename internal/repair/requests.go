@@ -230,7 +230,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
  }
  if isCompletePath {
-   if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=? AND (status='pending' OR status IS NULL)",id);e!=nil{http.Error(w,"بررسی درخواست انجام نشد.",500);return}
+   if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=? AND (status='pending' OR status IS NULL)",id);e!=nil{log.Printf("request review status update failed: request_id=%d err=%v",id,e);http.Error(w,"بررسی درخواست انجام نشد.",http.StatusInternalServerError);return}
  }
  var row struct{ID,Number int64;Code,Name,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string; EtE,Pi,As,Te,Sa,DepBarghi,DepMekanik,DepAbzarsazi,DepTaminghate,DepKontrol,DepTasisat,DepTolid,DepSayertakhir int}
  e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat,etefaghi,pishgirane,asasy,tekrary,sayer,barghi,mekanik,abzarsazi,taminghate,kontrol,tasisat,tolid,sayertakhir FROM data WHERE id=?",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes,&row.EtE,&row.Pi,&row.As,&row.Te,&row.Sa,&row.DepBarghi,&row.DepMekanik,&row.DepAbzarsazi,&row.DepTaminghate,&row.DepKontrol,&row.DepTasisat,&row.DepTolid,&row.DepSayertakhir);if e!=nil{http.NotFound(w,r);return}
