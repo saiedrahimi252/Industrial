@@ -180,7 +180,9 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		Cod, Name string
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 	}
-	err = db.QueryRowContext(r.Context(), "SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", cod).Scan(&d.Cod, &d.Name, &d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown)
+	// Load the identity separately so a legacy company database missing optional
+	// target columns can still open and edit the machine passport.
+	err = db.QueryRowContext(r.Context(), "SELECT cod,name FROM dastgahjadid WHERE cod=?", cod).Scan(&d.Cod, &d.Name)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			http.NotFound(w, r)
@@ -189,6 +191,9 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "device query failed", http.StatusInternalServerError)
 		return
 	}
+	// Target metrics are supplementary to the passport form. Keep the profile
+	// usable if an older tenant schema does not yet contain these columns.
+	_ = db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown)
 
 	passportKeys := []string{"manufacturer_country", "manufacturer_company", "useful_life", "manufacture_date", "serial_number", "commissioning_date", "purchase_condition", "technical_info", "energy_consumption", "other_energy", "cooling_system", "dimensions_length", "dimensions_width", "dimensions_height", "accessories", "operation_description", "notes"}
 	passport := map[string]string{}
