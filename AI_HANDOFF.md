@@ -339,3 +339,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Code commit: `097c1d5b9e8577fcce2f97bf55ba3836fd2fae2d`.
 
 - Follow-up commit `154adbe10eb139b26d5187758f93fc8364df6e54` retains the request work-type checkbox fields in the refreshed form.
+
+
+## 2026-10-09 — Compact request information summary
+- The review form's first section now presents request data as labeled summary cards in the requested order: request date/time, requester, device code/name, requested work type, fault description, and device state at submission.
+- Added date/time/requester fields to the review handler SELECT with SQL Server `ISNULL` defaults; selected work-type flags are retained through hidden inputs when the summary is submitted.
+- Commits: handler `98c7d07c2a4e7861ff267225e88e9373770e4079`; template `e65a4b0a28185a3df535578548bd92fe2472f398`.
+- Runtime rendering and form submission on Windows still require verification.
