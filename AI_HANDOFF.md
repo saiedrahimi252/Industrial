@@ -387,3 +387,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Follow-up date mask fix
 - The previous mask still had an incorrectly escaped JavaScript digit-filter regex (`/\\D/g`), so it did not reliably strip non-digits. Corrected it to `/\D/g` before applying the Jalali `YYYY/MM/DD` separators.
 - Template commit: `36084b380a7a4670f22dc9c06eb0b676b2d6e52d`. Windows runtime verification pending.
+
+
+## 2026-10-09 — Date/time mask digit normalization
+- Fixed date/time input masking to normalize Persian (`۰۱۲۳...`) and Arabic-Indic (`٠١٢٣...`) numerals to ASCII digits before filtering and adding `YYYY/MM/DD` or `HH:MM` separators. Previously `/\D/g` removed these numerals, which could make dates and times appear blank or malformed when typed with a Persian keyboard.
+- Template commit: `07f33e6d0eccab79bf421a84b016f9418ebd71f5`. Windows runtime verification pending.
