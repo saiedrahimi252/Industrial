@@ -488,3 +488,10 @@ The edit form now exposes the original request fields for editing (request date/
 
 ## 2026-10-09 — Existing device values during request edits
 The edit handler now checks the device catalog only when the device code/name pair is changed. Unchanged existing values are allowed through so legacy requests can be edited and continued; changed device values still require a valid catalog match. Commit: `a310d0c6ba0d06ab9fb3de76564fec2b49f5ef81`. Runtime verification pending.
+
+
+### 2026-10-09 — Request edit 404 compatibility
+- Updated the request edit handler to resolve the URL identifier against either `data.id` or `data.shomare_darkhast`, preferring the internal row ID when both match.
+- This prevents a direct/legacy `/requests/{number}/edit` URL from returning 404 solely because the displayed request number differs from the internal row ID.
+- Code commit: ff9dc65f1f588d734db986dd4ec374e89f7b9a52.
+- Runtime verification against the user's Windows Server/database has not been performed.
