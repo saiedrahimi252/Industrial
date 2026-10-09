@@ -330,3 +330,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Updated the main request-edit SELECT to use SQL Server `ISNULL(column,'')` for nullable text fields and `ISNULL(column,0)` for nullable flags, preserving the database values while presenting safe defaults to the Go form model.
 - Commit: `ac078a7b9c841e6c72bd93d6c97d479fcfa72150`.
 - Windows runtime verification remains pending.
+
+
+## 2026-10-09 — Request review UI refresh
+- Inspected the read-only `Repair` templates `request_complete.html` and `request_edit.html` for the established workflow: request summary, repair work, contractor rows, materials rows, and distinct save/complete actions.
+- Restyled `internal/web/templates/request_edit.html` in `Industrial` with responsive RTL layout, clear section hierarchy, compact status/number header, improved inputs/tables, and persistent action buttons while keeping the existing Go template data and form field names.
+- `Repair` remains read-only. UI behavior and Go template rendering still need runtime verification on Windows.
+- Code commit: `097c1d5b9e8577fcce2f97bf55ba3836fd2fae2d`.
