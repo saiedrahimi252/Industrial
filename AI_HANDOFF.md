@@ -382,3 +382,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Fix date auto-formatting
 - Corrected the date mask so it inserts separators based on digit count (`YYYY/MM/DD`) rather than formatted-string length; this fixes malformed dates while typing. Existing contractor date/hour row inputs now also receive the date/time masks and numeric input limits.
 - Template commit: `9ba1a2f3f3a89c44c80aac37a711da85ec8d563b`. Windows runtime verification pending.
+
+
+## 2026-10-09 — Follow-up date mask fix
+- The previous mask still had an incorrectly escaped JavaScript digit-filter regex (`/\\D/g`), so it did not reliably strip non-digits. Corrected it to `/\D/g` before applying the Jalali `YYYY/MM/DD` separators.
+- Template commit: `36084b380a7a4670f22dc9c06eb0b676b2d6e52d`. Windows runtime verification pending.
