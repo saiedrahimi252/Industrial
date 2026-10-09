@@ -567,3 +567,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Added row-level Persian edit/delete controls visible only to admin sessions, a confirmation prompt before delete, and a redirect back to `/requests` afterward.
 - The backend now passes the role to the template and rejects direct access to the request edit route for non-admin users; delete already checks admin role.
 - Commits: template `1e4d8edece4fa2e4af20efd5e9e3ad694e02c123`, role `b62cd74f8f4ca122950c6eb1ed99e4b6439333e3`, redirect `9b50f1ca1f174b9f8379644af5d1d561bfbefd11`, authorization `a9b137b8ea44d141a2c7d89bbe8110fb82ecb0da`. Windows runtime not tested.
+
+
+## 2026-10-09 — Request review full-width layout
+- Changed the review/completion page wrapper from a fixed maximum width to 100% width with responsive side padding, matching the broad layout of request search.
+- Template commit: `059cde7f4de01a3f6cc43a841df6dd8644943430`. Windows runtime not tested.
