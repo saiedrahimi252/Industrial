@@ -407,3 +407,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Build syntax correction
 - [x] Fixed missing newline/statement separator after the request detail Scan call in `internal/repair/requests.go`.
 - Commit: `dca17b1a08536ef4a4b994a86c075b9ecab218d1`; Windows build verification is still pending.
+
+
+## 2026-10-09 — Operational status presentation
+- [x] Added a colored badge for the request-time machine status in the request edit summary: red for stopped, green for running/active, amber for other or missing values.
+- Template commit: `7b7c670b970278bf8d3021f75740dbe98faea8a9`; runtime verification pending.
