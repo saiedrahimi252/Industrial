@@ -447,3 +447,9 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Persian device status label
 - [x] Map common English `stopped` and `running` operational values to Persian labels in the request summary.
 - Template commit: `6a6d89aa1d4b6b07c250754b853ee1e5f16b930d`; runtime verification pending.
+
+
+## 2026-10-09 — Admin-only request search actions
+- [x] Added admin-only edit and delete controls per request row; delete requires confirmation.
+- [x] Passed session role into search template and enforced admin role on direct `/requests/{id}/edit` access. Existing delete handler remains admin-only.
+- Commits: `1e4d8edece4fa2e4af20efd5e9e3ad694e02c123`, `b62cd74f8f4ca122950c6eb1ed99e4b6439333e3`, `9b50f1ca1f174b9f8379644af5d1d561bfbefd11`, `a9b137b8ea44d141a2c7d89bbe8110fb82ecb0da`. Runtime verification pending.
