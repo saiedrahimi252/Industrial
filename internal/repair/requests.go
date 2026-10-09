@@ -180,6 +180,10 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   path=strings.TrimSuffix(path,"/complete")
   idStr:=strings.TrimSuffix(path,"/")
   id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.NotFound(w,r);return}
+ // Accept either the internal row ID or displayed request number for direct/legacy URLs.
+ var resolvedID int64
+ if e=d.QueryRowContext(r.Context(),"SELECT TOP 1 id FROM data WHERE id=? OR shomare_darkhast=? ORDER BY CASE WHEN id=? THEN 0 ELSE 1 END",id,id,id).Scan(&resolvedID);e!=nil{http.NotFound(w,r);return}
+ id=resolvedID
  if r.Method=="POST"{
   if e=r.ParseForm();e!=nil{http.Error(w,"invalid form",400);return}
   cod,name,desc:=strings.TrimSpace(r.FormValue("codedastgah")),strings.TrimSpace(r.FormValue("namdastgah")),strings.TrimSpace(r.FormValue("sharhenaghs"))
