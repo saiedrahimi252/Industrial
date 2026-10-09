@@ -422,3 +422,7 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 
 ## 2026-10-09 — Dashboard full-width layout
 Updated `internal/web/templates/dashboard.html` to override shared legacy `max-width` rules so the dashboard heading, statistic cards, and recent-requests section use the available viewport width. Added responsive card sizing and horizontal scrolling for the recent-requests table on narrow screens. Commit: `ceaf40a33e6514e9b2f3848b0dcc6c4029d2e16a`.
+
+
+## 2026-10-09 — Full-width layout across application sections
+Reviewed shared layout CSS and found common legacy selectors constraining pages to fixed maximum widths. Added high-priority shared overrides in `internal/web/templates/site_header.html` for `.page`, `.page-content`, common content containers, panels, forms, tables, and dashboard sections, with smaller side padding on mobile. This complements the dashboard-specific full-width fix. Commit: `7632a805ecfe57589fa685ab89e670972bb35b0d`. Runtime verification on Windows Server remains outstanding.
