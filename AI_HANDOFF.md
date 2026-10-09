@@ -309,3 +309,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Added server-side logging for the SQL error that triggers the user-facing “بررسی درخواست انجام نشد” response when opening `/requests/{id}/complete`.
 - On the Windows host, keep the CMD window open while reproducing the issue; the detailed database error should be written to the process console. Do not expose raw database errors in the browser response.
 - This change improves diagnosis; it does not by itself confirm or fix the underlying database/schema/runtime issue.
+
+
+## 2026-10-09 — SQL Server request review parameter fix
+- Changed the request-review status update predicate from `?` to `@p1`, matching the SQL Server driver’s parameter syntax used by this code path.
+- The Windows server must pull `main`, stop the existing process, and restart `go run .\\cmd\\server` before the fix is active.
+- Confirm by opening the same request again and checking whether the SQL syntax error disappears; live runtime has not been tested from this session.
