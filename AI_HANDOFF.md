@@ -465,3 +465,9 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Added server logs that distinguish an actual missing request from an identifier-resolution SQL error; if the issue persists, the server console should show which case occurred.
 - Code commit: 79cec65cc4e5e551673c17fdecb7b2e29b17d8a2.
 - Runtime verification on the user's Windows Server/database has not been performed.
+
+
+### 2026-10-10 — Fix 404 after saving a request
+- The save handler redirects to the request detail page. Updated the detail handler to resolve the URL identifier using the internal row ID first and the displayed request number as fallback, consistent with the edit handler; added clearer server logs for lookup failures.
+- Code commit: 80266bfee1e7c02fe54f0ec9b99b629c017fbfa3.
+- Runtime verification on the user's Windows Server/database has not been performed.
