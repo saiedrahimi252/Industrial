@@ -286,3 +286,6 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Device passport entry
 - [x] Clarified and visually emphasized the device passport link separately from editing the device's basic information.
 - [ ] Verify the full passport page loads and saves against a running app/database.
+
+
+- 2026-10-09: Compatibility fix for device passport `device query failed`: profile lookup now requires only `cod` and `name`; target metrics are loaded separately so legacy company schemas missing metric columns do not block passport editing. Commit `5a964b1e2b0cf81b1c5a4a9651db4c39fc4514b1`. Runtime verification pending.
