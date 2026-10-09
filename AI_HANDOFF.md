@@ -60,7 +60,7 @@ Do not mark the following as fully migrated merely because scaffolding exists:
 
 
 ## 2026-10-06 — Latest handoff
-Auth integration now has service, middleware, audit, and tenant repository foundations in game. Repair source behavior was re-read directly before implementation. Next work must wire HTTP handlers and server composition without simplifying tenant/master semantics. In particular preserve: company selection before login, master setup/login, active/expiry checks, master impersonation as read-only, session-version invalidation, CSRF on POST, login rate limiting, safe next URLs, audit login/logout, and production/repair section routing. Do not claim tests pass; none were executed in this session. Repair remains read-only.
+Auth integration now has service, middleware, audit, and tenant repository foundations in Industrial. Repair source behavior was re-read directly before implementation. Next work must wire HTTP handlers and server composition without simplifying tenant/master semantics. In particular preserve: company selection before login, master setup/login, active/expiry checks, master impersonation as read-only, session-version invalidation, CSRF on POST, login rate limiting, safe next URLs, audit login/logout, and production/repair section routing. Do not claim tests pass; none were executed in this session. Repair remains read-only.
 
 
 ## 2026-10-06 — Auth HTTP checkpoint
@@ -164,7 +164,7 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Verify the new workflow before treating the repository as build/test clean.
 
 ### Latest handoff — 2026-10-07 FM107 passport continuation
-- Repair remains read-only; all changes are in `game`.
+- Repair remains read-only; all changes are in `Industrial`.
 - Added `/devices/{cod}/profile` POST persistence for the existing `machine_passport` 17-field schema and `machine_product_usage.product_flags` JSON.
 - Device deletion is now transactional across `machine_product_usage`, `machine_passport`, and `dastgahjadid`.
 - Device create/edit/delete forms now carry the signed-session CSRF token.
@@ -176,7 +176,7 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - FM107 export is now available at `/devices/{cod}/profile/export`.
 - Export is a valid XLSX generated with Go standard library only; no new external dependency was added.
 - Export columns cover device code/name, all 17 passport fields, and product usage JSON.
-- Exact historical FM107 template import/export parity remains pending because `لیست_ماشین_آلات_مرجع.xlsx` is referenced by Repair but is not present in its Git tree or in `game`.
+- Exact historical FM107 template import/export parity remains pending because `لیست_ماشین_آلات_مرجع.xlsx` is referenced by Repair but is not present in its Git tree or in `Industrial`.
 - Next priority: migrate request search/export parity and focused tests, unless the reference FM107 workbook is supplied.
 
 
