@@ -458,3 +458,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Full-width request review page
 - [x] Updated the request review/completion layout to use the full available page width instead of a centered 1180px container.
 - Template commit: `059cde7f4de01a3f6cc43a841df6dd8644943430`; runtime verification pending.
+
+
+## 2026-10-09 — Persian request status in search results
+- [x] Translated known request status codes in the request search results table at template level only; no database values or workflow logic changed.
+- Template commit: `bf0712b7734dd8542fe2c05968828bee3c5d6867`. Runtime verification pending.
