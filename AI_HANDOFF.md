@@ -337,3 +337,5 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Restyled `internal/web/templates/request_edit.html` in `Industrial` with responsive RTL layout, clear section hierarchy, compact status/number header, improved inputs/tables, and persistent action buttons while keeping the existing Go template data and form field names.
 - `Repair` remains read-only. UI behavior and Go template rendering still need runtime verification on Windows.
 - Code commit: `097c1d5b9e8577fcce2f97bf55ba3836fd2fae2d`.
+
+- Follow-up commit `154adbe10eb139b26d5187758f93fc8364df6e54` retains the request work-type checkbox fields in the refreshed form.
