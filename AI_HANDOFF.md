@@ -377,3 +377,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Reject unlisted consumable parts
 - Consumable rows in the request completion UI require choosing an exact datalist suggestion. Added server-side validation on new request submission to confirm each posted item code exists in `kalajadid` and its name matches the catalog; invalid/non-catalog items are rejected before creating the request. The edit/complete handler already performed equivalent code/name validation.
 - Backend commit: `9318a806ce5ed85080d31982bb34388140593d5b`. Runtime verification pending.
+
+
+## 2026-10-09 — Fix date auto-formatting
+- Corrected the date mask so it inserts separators based on digit count (`YYYY/MM/DD`) rather than formatted-string length; this fixes malformed dates while typing. Existing contractor date/hour row inputs now also receive the date/time masks and numeric input limits.
+- Template commit: `9ba1a2f3f3a89c44c80aac37a711da85ec8d563b`. Windows runtime verification pending.
