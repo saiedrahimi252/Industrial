@@ -276,3 +276,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Section selection UI
 - [x] Removed shared application navbar from repair/production section selection screen.
 - [ ] Browser/manual runtime verification pending.
+
+
+## 2026-10-09 — Repair navbar layout
+- [x] Updated shared header CSS to wrap navigation items and improve narrow/mobile layout.
+- [ ] Browser/manual verification pending.
