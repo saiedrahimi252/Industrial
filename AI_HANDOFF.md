@@ -315,3 +315,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Changed the request-review status update predicate from `?` to `@p1`, matching the SQL Server driver’s parameter syntax used by this code path.
 - The Windows server must pull `main`, stop the existing process, and restart `go run .\\cmd\\server` before the fix is active.
 - Confirm by opening the same request again and checking whether the SQL syntax error disappears; live runtime has not been tested from this session.
+
+
+## 2026-10-09 — Request review 404 follow-up
+- The user confirmed request 1822 appears in the list and the review link is being opened, but the page returns 404.
+- Updated the request detail SELECT in `RequestHandler.Edit` to use SQL Server parameter syntax `@p1`; this query previously used `?` and converted any query error to `http.NotFound`, hiding the database error as a 404.
+- Added a server log for this detail-query failure and changed the GET-side existing contractor/material lookups to `@p1` as well.
+- Commit: `15d0ce4768a95199048d2270921fa4bc779ccda9`.
+- Runtime verification on the Windows host is still required; if it remains 404, capture the CMD output and confirm the running source is updated.
