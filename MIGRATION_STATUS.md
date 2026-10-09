@@ -442,3 +442,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Persian/Arabic date and time digits
 - [x] Date/time masks now convert Persian and Arabic-Indic digits before applying separators.
 - Commit: `07f33e6d0eccab79bf421a84b016f9418ebd71f5`; runtime verification pending.
+
+
+## 2026-10-09 — Persian device status label
+- [x] Map common English `stopped` and `running` operational values to Persian labels in the request summary.
+- Template commit: `6a6d89aa1d4b6b07c250754b853ee1e5f16b930d`; runtime verification pending.
