@@ -412,3 +412,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Operational status presentation
 - [x] Added a colored badge for the request-time machine status in the request edit summary: red for stopped, green for running/active, amber for other or missing values.
 - Template commit: `7b7c670b970278bf8d3021f75740dbe98faea8a9`; runtime verification pending.
+
+
+## 2026-10-09 — Related unit options refined
+- [x] Related-work units now contain only برق and مکانیک; ابزارسازی، تأمین قطعه، کنترل، تأسیسات، تولید and سایر علل تأخیر are grouped under delay causes.
+- Commit: `b1254ad4725409c9872b04f0afa99a5a8af13c66`; runtime verification pending.
