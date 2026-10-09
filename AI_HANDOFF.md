@@ -199,3 +199,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - This removes the main usability gap where editing a request required re-entering contractor/material data.
 - Next: run/verify formatting, build, tests and CI; then do an end-to-end manual request workflow test.
 - Do not claim CI/tests are green until an actual completed run is available. Repair remains read-only.
+
+
+### Latest handoff — 2026-10-09 CI verification and request search parity
+- Verified GitHub Actions run [37908794138](https://github.com/saiedrahimi252/Industrial/actions/runs/37908794138) for main commit b2bb8c31ea8ac534e0ef240c34bdd9942dd0c6d5: completed successfully. The workflow ran gofmt, go mod download, and go test ./.... This is CI evidence for that exact commit only; go vet, go build as a separate command, SQL Server integration, and manual runtime parity were not verified.
+- Compared Repair's current app.py request search/export behavior with Industrial's internal/repair/requests.go and request_search.html. Repair search supports total count, page/per_page (default 25, bounded 10–100), and redirecting out-of-range pages; Go search currently returns TOP 100 with no pagination/count. This is a confirmed parity gap.
+- Next: implement source-compatible request search pagination/count and preserve all existing filters in pagination links. Add focused tests where practical; then update status/work log. Repair remains read-only and Production remains frozen.
