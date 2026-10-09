@@ -551,3 +551,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Date mask regex correction
 - Corrected the JavaScript regex escaping that prevented the mask from stripping non-digits before formatting dates and times.
 - Commit: `36084b380a7a4670f22dc9c06eb0b676b2d6e52d`. Windows runtime not tested.
+
+
+## 2026-10-09 — Date and time mask numeral fix
+- Normalized Persian and Arabic-Indic numerals to ASCII digits before the date/time masks filter digits and insert separators.
+- Commit: `07f33e6d0eccab79bf421a84b016f9418ebd71f5`. Windows runtime not tested.
