@@ -8,7 +8,7 @@ This file is append-only in spirit: do not erase previous entries. Add a new dat
 - Confirmed 109 tree entries / 105 files.
 - Confirmed major source sizes and route/function counts.
 - Inspected the AI_CONTEXT project instructions and production metric/OEE/ERD specifications.
-- Created the persistent migration specification, status and handoff documents in game.
+- Created the persistent migration specification, status and handoff documents in Industrial.
 
 ### Important findings
 - Repair contains 15 Python files, 65 HTML templates, 2 JavaScript files, a large SQL Server schema/script and an XLSX source.
@@ -19,14 +19,14 @@ This file is append-only in spirit: do not erase previous entries. Add a new dat
 
 ### Safety
 - No file in Repair was modified.
-- No real .env/credentials were copied to game.
+- No real .env/credentials were copied to Industrial.
 
 ### Next action
 Build and test the Go foundation, then migrate modules in dependency order.
 
 ## 2026-10-06 — Foundation checkpoint
 ### Done
-- Created Go foundation, tracking documents and CI workflow in game.
+- Created Go foundation, tracking documents and CI workflow in Industrial.
 - No changes were made to Repair.
 
 ### Validation
@@ -44,7 +44,7 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Repair/app.py parse_hours
 - Repair/auth.py permission definitions and endpoint map
 
-### Changed in game
+### Changed in Industrial
 - Ported Jalali conversion/date helpers and Persian date formatting behavior.
 - Ported Persian normalization and time normalization semantics.
 - Ported parse_hours behavior and tests.
@@ -66,7 +66,7 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Repair/app.py authentication bootstrap around before_request, CSRF, login throttling, login, section selection, company selection and master-company entry.
 - Repair/requirements.txt to determine password-hash dependency provenance (Werkzeug is transitive through Flask).
 
-### Changed in game
+### Changed in Industrial
 - Added AUTH_MIGRATION_SPEC.md with explicit authentication parity requirements.
 - Added AUTH_WORK_LOG.md.
 - Added internal/auth/password.go as a compatibility foundation for Werkzeug PBKDF2-SHA256 and scrypt hashes.
@@ -81,7 +81,7 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Re-checked the destination auth package before retrying session implementation.
 - Re-read Repair/auth.py session fields and authorization dependencies.
 
-### Changed in game
+### Changed in Industrial
 - Successfully created internal/auth/session.go with:
   - HMAC-SHA256 signed session cookie serialization.
   - 12-hour expiry.
@@ -108,7 +108,7 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Repair/app.py login, CSRF, safe-next, session-version invalidation, admin password reset, and tenant/session bootstrap.
 - Repair/tenant.py master database, companies, master users, and company database selection.
 
-### Changed in game
+### Changed in Industrial
 - Added internal/auth/repository.go with SQL Server auth schema initialization, user lookup, permission/mode loading, session-version lookup and invalidation primitive.
 - Added internal/auth/login_security.go with the Repair-equivalent 5-attempt/5-minute in-memory login throttle and internal safe-next URL validation.
 - Added internal/auth/login_security_test.go.
@@ -129,7 +129,7 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Re-read Repair/app.py exact authentication flow: before_request guards, CSRF, login throttling, login/logout, section selection, master impersonation/return.
 - Re-read Repair/tenant.py in full for master DB/company/plan semantics.
 
-### Changed in game
+### Changed in Industrial
 - Added internal/auth/service.go: password authentication orchestration, signed-session validation against database session_version, and safe internal next URL validation.
 - Added internal/auth/middleware.go: RequireLogin middleware and request session context helpers.
 - Corrected internal/auth/repository.go to expose permissions and permission modes separately, matching Repair session construction.
@@ -147,7 +147,7 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 
 ## 2026-10-06 — HTTP auth handler foundation
-### Changed in game
+### Changed in Industrial
 - Added login/logout HTTP handler foundation using the existing password compatibility, signed session, login throttle, audit, and safe-next primitives.
 - Added authenticated-session middleware/context helpers.
 - Corrected repository permission loading to preserve separate permission keys and view/write modes.
@@ -179,7 +179,7 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 
 ## 2026-10-06 — Tenant/CSRF/template integration pass
-### Changed in game
+### Changed in Industrial
 - Fixed tenant handlers that referenced an undefined time helper; they now use the standard clock directly.
 - Tenant middleware now uses the incoming request context when opening the company database.
 - Corrected the focused CSRF test so its fixture actually represents master impersonation.
