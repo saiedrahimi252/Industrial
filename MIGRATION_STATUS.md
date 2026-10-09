@@ -266,3 +266,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - [ ] SQL Server integration and manual runtime verification
 - [ ] Request search pagination parity: Repair uses count + page/per_page (default 25, bounds 10–100) and out-of-range page redirect; Go currently limits to TOP 100 and omits count/pagination.
 - Overall migration remains incomplete; CI success does not establish behavioral parity.
+
+
+## 2026-10-09 — Company selection screen
+- [x] Removed shared application navbar from the initial company-selection template; the company selector and master-login link remain.
+- [ ] Browser/manual runtime verification pending.
