@@ -546,3 +546,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Repair date input masks
 - Fixed the date-mask logic that could insert the second slash too early, and applied numeric/date/time input masks to existing contractor table rows too.
 - Commit: `9ba1a2f3f3a89c44c80aac37a711da85ec8d563b`. Windows runtime not tested.
+
+
+## 2026-10-09 — Date mask regex correction
+- Corrected the JavaScript regex escaping that prevented the mask from stripping non-digits before formatting dates and times.
+- Commit: `36084b380a7a4670f22dc9c06eb0b676b2d6e52d`. Windows runtime not tested.
