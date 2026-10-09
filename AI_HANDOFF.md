@@ -205,3 +205,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Verified GitHub Actions run [37908794138](https://github.com/saiedrahimi252/Industrial/actions/runs/37908794138) for main commit b2bb8c31ea8ac534e0ef240c34bdd9942dd0c6d5: completed successfully. The workflow ran gofmt, go mod download, and go test ./.... This is CI evidence for that exact commit only; go vet, go build as a separate command, SQL Server integration, and manual runtime parity were not verified.
 - Compared Repair's current app.py request search/export behavior with Industrial's internal/repair/requests.go and request_search.html. Repair search supports total count, page/per_page (default 25, bounded 10–100), and redirecting out-of-range pages; Go search currently returns TOP 100 with no pagination/count. This is a confirmed parity gap.
 - Next: implement source-compatible request search pagination/count and preserve all existing filters in pagination links. Add focused tests where practical; then update status/work log. Repair remains read-only and Production remains frozen.
+
+
+### UI adjustment — 2026-10-09
+- Removed the shared `site_header` navigation bar from `internal/web/templates/select_company.html` so the initial company-selection screen opens without the application navbar. The company-selection form and master-login link remain unchanged.
+- Change commit: 8742089b25967a0e876dc4ba78df5327b00788d1.
+- Template change has not yet been verified by a browser/manual runtime check.
