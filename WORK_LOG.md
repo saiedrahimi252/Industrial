@@ -556,3 +556,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Date and time mask numeral fix
 - Normalized Persian and Arabic-Indic numerals to ASCII digits before the date/time masks filter digits and insert separators.
 - Commit: `07f33e6d0eccab79bf421a84b016f9418ebd71f5`. Windows runtime not tested.
+
+
+## 2026-10-09 — Device status localization
+- Updated the request summary badge to show English `stopped` / `running` values in Persian while preserving other values.
+- Template commit: `6a6d89aa1d4b6b07c250754b853ee1e5f16b930d`. Windows runtime not tested.
