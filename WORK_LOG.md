@@ -604,3 +604,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Kept deletion restricted to admins.
 - Commits: `7e42466e9f87ec1baf615f813cddea13d322be39`, `fb32ac957fa0285b91e2d3fed978e4f94fb36b7d`.
 - Runtime verification: not performed.
+
+
+## 2026-10-09 — Allow editing all request fields
+- Replaced read-only display blocks in the request edit form with editable fields for request date/time, requester, device code/name, operational status, requested work types, and fault description.
+- Updated the edit POST handler to validate the newly editable fields and persist request date, request time, and requester to the database.
+- Code commits: `8ca32d40ceaf92b0bd8c5c4e1149b4d47b1571d3`, `f73dbefdf6e2cd0e03135066fbaeb293a2050180`.
+- Runtime verification on Windows Server: not performed.
