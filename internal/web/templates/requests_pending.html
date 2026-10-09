@@ -1,1 +1,28 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>بررسی و انجام</title>{{template "site_header" .}}<main class="page"><h1>بررسی و انجام درخواست‌ها</h1><form method="get"><input name="q" placeholder="شماره، کد/نام دستگاه، درخواست‌کننده یا شرح خرابی" value="{{.Query}}"><button>جستجو</button></form>{{if not .Searched}}<p>برای نمایش درخواست‌ها ابتدا جستجو کنید.</p>{{else}}<table><tr><th>شماره</th><th>دستگاه</th><th>درخواست‌کننده</th><th>شرح خرابی</th><th>وضعیت</th><th>عملیات</th></tr>{{range .Rows}}<tr><td>{{.Number}}</td><td>{{.Cod}} - {{.Name}}</td><td>{{.Requester}}</td><td>{{.Description}}</td><td>{{.Status}}</td><td><a href="/requests/{{.ID}}/edit">بررسی / ادامه تعمیر</a></td></tr>{{else}}<tr><td colspan="6">نتیجه‌ای پیدا نشد.</td></tr>{{end}}</table>{{end}}</main><style>.page{max-width:1200px;margin:20px auto;font-family:Tahoma;padding:16px}form{background:#fff;padding:14px;margin-bottom:15px}input,button{padding:9px;border:1px solid #ccc;border-radius:7px;margin:3px}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:9px;border-bottom:1px solid #eee;text-align:right}</style></html>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بررسی و انجام</title>
+<style>
+body{margin:0;background:#f5f7fa;color:#263238;font-family:Tahoma,Arial,sans-serif}
+.page{max-width:1200px;margin:26px auto;padding:0 16px}
+.panel{background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input{flex:1 1 300px;min-width:0;padding:10px;border:1px solid #cfd6dd;border-radius:8px;font:inherit}
+button{padding:10px 18px;border:0;border-radius:8px;background:#1769aa;color:white;font:inherit;cursor:pointer}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:10px;border-bottom:1px solid #e8ebef;text-align:right;vertical-align:top}
+th{background:#f0f5f7;white-space:nowrap}
+td a{color:#155e75;font-weight:600;white-space:nowrap}
+.empty{padding:22px;text-align:center;color:#64748b}
+@media(max-width:700px){.page{margin:16px auto;padding:0 10px}.panel{padding:12px}}
+</style></head>
+<body>
+{{template "site_header" .}}
+<main class="page">
+<section class="panel"><h1>بررسی و انجام درخواست‌ها</h1>
+<p>درخواست‌های تکمیل‌نشده به‌صورت خودکار نمایش داده می‌شوند؛ برای محدود کردن فهرست می‌توانید جستجو کنید.</p>
+<form class="filters" method="get"><input name="q" placeholder="شماره، کد/نام دستگاه، درخواست‌کننده یا شرح خرابی" value="{{.Query}}"><button type="submit">جستجو</button>{{if .Query}} <a href="/requests/pending">پاک کردن جستجو</a>{{end}}</form>
+</section>
+<section class="panel"><div class="table-wrap">
+<table><thead><tr><th>شماره</th><th>دستگاه</th><th>درخواست‌کننده</th><th>شرح خرابی</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+<tbody>{{range .Rows}}<tr><td>{{.Number}}</td><td>{{.Cod}} - {{.Name}}</td><td>{{.Requester}}</td><td>{{.Description}}</td><td>{{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "in_progress"}}در حال انجام{{else}}{{.Status}}{{end}}</td><td><a href="/requests/{{.ID}}/edit">بررسی / ادامه تعمیر</a></td></tr>{{else}}<tr><td class="empty" colspan="6">درخواست تکمیل‌نشده‌ای پیدا نشد.</td></tr>{{end}}</tbody></table>
+</div></section></main></body></html>
