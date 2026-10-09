@@ -430,3 +430,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - The shared header now sits in a full-width page shell; device management content remains centered in a responsive `.page-content` container and uses the common palette.
 - Not browser-verified in the live environment.
 \n\n## 2026-10-09 — Review queue registration date and device status\n- Added request registration date/time (`tarikhdarkhast`, `timedarkhast`) to the «بررسی و انجام» query and table.\n- Added operational status badges: red for stopped, yellow for likely to stop, green for running, and neutral for unknown values.\n- Sorted the queue by operational status priority first, then registration date/time descending and request ID descending.\n- Commits: `02e0fa10024f2ee109ec365c34195fc58d7d9d89` (handler), `8c52659986a4733dd21f4eee490daf1388bc1c82` (template).\n- SQL Server/browser validation and deployment were not performed.\n
+
+## 2026-10-09 — Review queue action route follow-up
+- Changed the pending queue action URL from `/requests/{id}/edit` to `/requests/{id}/complete` to invoke the existing transition-to-in-progress behavior before displaying the form.
+- Commit: `f110b7d047099ef00cfe9e72d41fea2c3edc67ee`.
+- The live 404 was not reproduced through the GitHub source connector; browser and deployment verification remain pending.
