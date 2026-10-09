@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 	"strconv"
 	"time"
@@ -15,7 +16,12 @@ import (
 	"github.com/saiedrahimi252/game/internal/web"
 )
 
-type ProductUsageItem struct {\n\tName string\n\tUsage string\n}\n\ntype DeviceHandler struct {
+type ProductUsageItem struct {
+	Name string
+	Usage string
+}
+
+type DeviceHandler struct {
 	Config config.Config
 	Tenants tenant.Repository
 	Sessions *auth.SessionManager
