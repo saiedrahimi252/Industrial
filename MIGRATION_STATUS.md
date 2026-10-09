@@ -366,3 +366,11 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - [x] Change the review status update query parameter from `?` to SQL Server-compatible `@p1`.
 - [ ] Pull latest `main` and restart the application on Windows.
 - [ ] Verify request 1823 can be opened for review and inspect any subsequent error.
+
+
+## 2026-10-09 — Request review 404 follow-up
+- [x] Fix SQL Server parameter syntax in the request detail query used by the review/edit form (`WHERE id=@p1`).
+- [x] Log the detail-query error instead of silently converting it to a 404 without diagnostics.
+- [x] Use `@p1` for the review form's existing contractor/material lookups.
+- Commit: `15d0ce4768a95199048d2270921fa4bc779ccda9`.
+- [ ] Update/restart the Windows instance and verify `/requests/1822/complete` in the browser; live verification remains pending.
