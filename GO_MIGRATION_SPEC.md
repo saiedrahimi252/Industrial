@@ -2,10 +2,10 @@
 
 ## Source of Truth
 - Source repository: saiedrahimi252/Repair
-- Destination repository: saiedrahimi252/game
+- Destination repository: saiedrahimi252/Industrial
 - Source branch: main
 - Rule: Repair is READ-ONLY. No file in Repair may be changed by this migration.
-- All implementation, documentation, tests, and migration logs belong in game.
+- All implementation, documentation, tests, and migration logs belong in Industrial.
 
 ## Source Inventory (initial complete tree scan)
 - Total tree entries: 109
