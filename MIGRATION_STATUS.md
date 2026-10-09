@@ -468,3 +468,7 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Dashboard request status labels
 - [x] Updated only the dashboard template to normalize known request status variants to Persian labels in the recent requests table.
 - Template commit: `fdef9f7d511dbb736434dac416ce9c92ba15cec1`. Runtime verification pending.
+
+
+## 2026-10-09 — Dashboard layout correction
+The dashboard template now overrides shared page-width constraints for the dashboard body, heading, cards, and recent-requests panel, with responsive handling for small screens. Code commit: `ceaf40a33e6514e9b2f3848b0dcc6c4029d2e16a`. Runtime behavior has not been verified on the Windows server.
