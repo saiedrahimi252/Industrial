@@ -355,3 +355,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Left company name, user greeting, available section links, and logout link unchanged.
 - Commit: 72186176fa5f7ef9ff5d7e2e2aab59936f195743.
 - Browser/manual verification pending.
+
+
+## 2026-10-09 — Fix repair navbar layout
+- Changed `internal/web/templates/site_header.html` to avoid a single overflowing non-wrapping navbar row; navigation can wrap, mobile dropdown menus fit within the viewport, and the user/logout area remains available on narrow screens.
+- Implementation commit: dfb16882754663cb51a9f715c48383db215d8075.
+- No changes made to source repository Repair. Browser/manual verification pending.
