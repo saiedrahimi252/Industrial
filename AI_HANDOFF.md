@@ -367,3 +367,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Related units and delay causes refined
 - Restricted “واحدهای مرتبط با انجام کار” to برق and مکانیک only. Moved ابزارسازی، تأمین قطعه، کنترل، تأسیسات، تولید، and سایر علل تأخیر into “علل تأخیر”. Existing checkbox field names remain unchanged.
 - Template commit: `b1254ad4725409c9872b04f0afa99a5a8af13c66`. Runtime verification pending.
+
+
+## 2026-10-09 — Searchable consumable parts
+- In the request completion form, replaced the consumable part native select with a text input backed by a datalist. Typing part names now shows matching suggestions labeled with part code; selecting an exact suggestion fills the unit and add-row uses the matching code/name/unit. Quantity and submitted field names are preserved.
+- Template commit: `9e20cb700102255e971312cba82537d492c8a7c7`. Windows runtime verification pending.
