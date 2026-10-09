@@ -294,3 +294,7 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - `/devices` now queries `cod,name` independently from optional target metrics, matching the compatibility handling in the passport profile.
 - Diagnostic logs now record the underlying identity query/scan error or optional metric query error server-side. If the generic error persists, inspect deployment logs for `device list identity query failed` or `device passport identity query failed`.
 - Commit: 269fd9a5fcdba08c2b96285ac3694bbb7349a307. No live SQL Server validation performed.
+
+## 2026-10-09 — Device passport SQL parameter correction
+- Converted SQL parameter placeholders in `internal/repair/devices.go` from `?` to SQL Server `@pN` markers, including device identity lookup, passport insert/update, target metrics, and product usage.
+- Commit: 607a5ef5f66a707aca880b5f75a02f94dd521f44. Runtime verification remains pending.
