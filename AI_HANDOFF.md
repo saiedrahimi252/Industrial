@@ -362,3 +362,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Request operational status badge
 - Styled the “وضعیت دستگاه هنگام ثبت درخواست” summary value as a colored Persian status badge: red for stopped states, green for known running/active states, amber for other/unrecognized values or missing status.
 - Template commit: `7b7c670b970278bf8d3021f75740dbe98faea8a9`. Runtime rendering has not been verified on the Windows Server.
+
+
+## 2026-10-09 — Related units and delay causes refined
+- Restricted “واحدهای مرتبط با انجام کار” to برق and مکانیک only. Moved ابزارسازی، تأمین قطعه، کنترل، تأسیسات، تولید، and سایر علل تأخیر into “علل تأخیر”. Existing checkbox field names remain unchanged.
+- Template commit: `b1254ad4725409c9872b04f0afa99a5a8af13c66`. Runtime verification pending.
