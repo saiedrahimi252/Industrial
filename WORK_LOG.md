@@ -572,3 +572,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Request review full-width layout
 - Changed the review/completion page wrapper from a fixed maximum width to 100% width with responsive side padding, matching the broad layout of request search.
 - Template commit: `059cde7f4de01a3f6cc43a841df6dd8644943430`. Windows runtime not tested.
+
+
+## 2026-10-09 — Persian request status in search results
+- Changed only `internal/web/templates/request_search.html` to render known request status codes as Persian labels in the results table; unknown values are preserved as-is.
+- Template commit: `bf0712b7734dd8542fe2c05968828bee3c5d6867`. Windows runtime not tested.
