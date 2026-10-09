@@ -288,23 +288,23 @@ func (h LegacyPageHandler) Pending(w http.ResponseWriter, r *http.Request) {
 	if !legacyAllowed(s, "repair.request_review") { http.Error(w, "forbidden", 403); return }
 
 	qtxt := strings.TrimSpace(r.URL.Query().Get("q"))
-	query := "SELECT TOP 500 id,shomare_darkhast,codedastgah,namdastgah,darkhastkonande,sharhenaghs,status FROM data WHERE ISNULL(is_completed,0)=0 AND (status IS NULL OR status<>'completed')"
+	query := "SELECT TOP 500 id,shomare_darkhast,codedastgah,namdastgah,darkhastkonande,sharhenaghs,status,tarikhdarkhast,timedarkhast,device_operational_status FROM data WHERE ISNULL(is_completed,0)=0 AND (status IS NULL OR status<>'completed')"
 	args := []any{}
 	if qtxt != "" {
 		query += " AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE @p1 OR CAST(codedastgah AS NVARCHAR(255)) LIKE @p2 OR CAST(namdastgah AS NVARCHAR(255)) LIKE @p3 OR CAST(darkhastkonande AS NVARCHAR(255)) LIKE @p4 OR CAST(sharhenaghs AS NVARCHAR(MAX)) LIKE @p5)"
 		p := "%" + qtxt + "%"
 		args = append(args, p, p, p, p, p)
 	}
-	query += " ORDER BY id DESC"
+	query += " ORDER BY CASE device_operational_status WHEN 'stopped' THEN 0 WHEN 'will_stop' THEN 1 WHEN 'running' THEN 2 ELSE 3 END, tarikhdarkhast DESC, timedarkhast DESC, id DESC"
 	rs, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil { http.Error(w, "request list query failed", 500); return }
 	defer rs.Close()
 	rowsData := []map[string]any{}
 	for rs.Next() {
 		var id, num int64
-		var cod, name, user, desc, status sql.NullString
-		if err := rs.Scan(&id, &num, &cod, &name, &user, &desc, &status); err != nil { http.Error(w, "request list query failed", 500); return }
-		rowsData = append(rowsData, map[string]any{"ID": id, "Number": num, "Cod": cod.String, "Name": name.String, "Requester": user.String, "Description": desc.String, "Status": status.String})
+		var cod, name, user, desc, status, requestDate, requestTime, deviceStatus sql.NullString
+		if err := rs.Scan(&id, &num, &cod, &name, &user, &desc, &status, &requestDate, &requestTime, &deviceStatus); err != nil { http.Error(w, "request list query failed", 500); return }
+		rowsData = append(rowsData, map[string]any{"ID": id, "Number": num, "Cod": cod.String, "Name": name.String, "Requester": user.String, "Description": desc.String, "Status": status.String, "RequestDate": requestDate.String, "RequestTime": requestTime.String, "DeviceStatus": deviceStatus.String})
 	}
 	if err := rs.Err(); err != nil { http.Error(w, "request list query failed", 500); return }
 	web.Render(w, "requests_pending.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": rowsData, "Query": qtxt, "Searched": qtxt != ""})
