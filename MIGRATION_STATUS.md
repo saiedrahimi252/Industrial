@@ -335,3 +335,9 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - Added live device suggestions from `/api/devices-search` while typing; selecting a suggestion fills both fields and runs the request search.
 - Request search and Excel export now accept separate `device_code` and `device_name` filters. Existing `device` query compatibility is retained.
 - Validation note: changes were committed to `main`; no live browser/database test was run.
+
+
+## 2026-10-09 — Device management header layout
+- Fixed `devices.html` page-level body sizing that constrained the shared navigation header to a centered 1100px body with a top margin.
+- The shared header now sits in a full-width page shell; device management content remains centered in a responsive `.page-content` container and uses the common palette.
+- Not browser-verified in the live environment.
