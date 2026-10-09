@@ -223,3 +223,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Adjusted `internal/web/templates/site_header.html` so the repair navbar wraps instead of forcing all navigation items into one non-wrapping horizontal row. At narrower widths, navigation moves to its own row; mobile dropdowns are constrained to the viewport and can scroll vertically.
 - Implementation commit: dfb16882754663cb51a9f715c48383db215d8075.
 - Browser/manual verification is still pending; do not claim visual validation until performed.
+
+
+### Device passport entry UX — 2026-10-09
+- In `internal/web/templates/devices.html`, made the passport action a prominent `ویرایش شناسنامه` link and renamed the separate device-master-data action to `ویرایش اطلاعات دستگاه` to distinguish the two destinations.
+- Commit: 62b2673f9f7c59c10a23a6600d14cd34b7f9339f.
+- Verified the updated template content through GitHub; live browser navigation and database-backed profile loading have not been tested.
