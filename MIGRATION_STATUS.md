@@ -257,3 +257,12 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - ثبت مجدد child rowها با کلید داخلی `data.id` بررسی شد.
 - routeهای `/requests`, `/requests/export`, `/requests/{id}`, `/edit`, `/complete` و `/delete` بررسی ساختاری شدند.
 - CI برای commitهای اخیر هنوز run/status برنمی‌گرداند؛ تأیید build خودکار همچنان pending است.
+
+
+## 2026-10-09 — CI and request-search parity review
+- [x] Verified latest main workflow run 37908794138: gofmt, go mod download, and go test ./... completed successfully for commit b2bb8c31ea8ac534e0ef240c34bdd9942dd0c6d5.
+- [ ] go vet ./... verification
+- [ ] Explicit go build ./... verification
+- [ ] SQL Server integration and manual runtime verification
+- [ ] Request search pagination parity: Repair uses count + page/per_page (default 25, bounds 10–100) and out-of-range page redirect; Go currently limits to TOP 100 and omits count/pagination.
+- Overall migration remains incomplete; CI success does not establish behavioral parity.
