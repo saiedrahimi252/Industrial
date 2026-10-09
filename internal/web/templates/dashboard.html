@@ -12,6 +12,16 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px s
 </head><body>
 {{template "site_header" .}}
 
+<style>
+/* Dashboard uses the full viewport width; override shared legacy page max-width rules. */
+body{max-width:none!important;width:100%!important;margin:0!important;padding:0 20px 28px!important;box-sizing:border-box!important}
+body>.top,body>.cards,body>.recent{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box!important}
+body>.cards .card{box-sizing:border-box;flex:1 1 220px;min-width:0}
+body>.recent{overflow-x:auto}
+body>.recent table{min-width:720px}
+@media(max-width:700px){body{padding:0 10px 20px!important}body>.cards .card{flex:1 1 100%}}
+</style>
+
 <div class="top"><div><h1>داشبورد تعمیرات</h1><div>شرکت: {{.CompanyName}} — سال {{.Year}}</div></div><div>{{.FullName}}</div></div>
 <div class="cards">
 <div class="card"><a href="/requests"><div>کل درخواست‌ها</div><div class="num">{{index .Stats "total"}}</div><div class="detail">جزئیات</div></a></div>
