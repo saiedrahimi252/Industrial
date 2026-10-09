@@ -413,3 +413,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Persian request status in search results
 - Updated only `internal/web/templates/request_search.html` so known request status codes (`pending`, `in_progress`, `completed`, `cancelled`) display as Persian labels in the request search results table. Unknown values remain visible unchanged.
 - No other application source files were changed for this task. Template commit: `bf0712b7734dd8542fe2c05968828bee3c5d6867`. Runtime verification pending.
+
+
+## 2026-10-09 — Dashboard request status labels
+- Updated only `internal/web/templates/dashboard.html` so recent-request statuses are displayed in Persian for common lowercase/uppercase English variants and existing Persian variants. `in_progress` variants now consistently display as «در حال بررسی»; cancelled variants display as «لغو شده». Unknown values remain visible unchanged.
+- No other application source files were changed. Template commit: `fdef9f7d511dbb736434dac416ce9c92ba15cec1`. Runtime verification pending.
