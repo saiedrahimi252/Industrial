@@ -269,3 +269,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Rebuilt `internal/web/templates/consumables.html` with the shared header, responsive filter form, panel layout, and scrollable results table; this screen previously had no shared header and minimal standalone markup.
 - Commits: `8eea8e176ef6b372e4322d03e006f09a87325ed6` (shared styles), `875fb5ec2078e6d120a641bb30ea747ccdf29820` (consumables page).
 - This is a first consistency pass, not a guarantee that every legacy template is pixel-identical. Browser/manual verification and Go tests have not been run in this pass; no live deployment is claimed.
+
+
+## 2026-10-09 — Review queue shows incomplete requests by default
+- Updated `/requests/pending` so opening «بررسی و انجام» loads incomplete requests immediately without requiring a search. The list excludes rows marked completed by either `is_completed=1` or `status='completed'`, and orders newest first; the optional search filters this same incomplete-only set.
+- Reworked `requests_pending.html` to explain the default list, retain the search box, provide a clear-search link, and use a responsive table layout.
+- Commits: `7bce91b1c0fdb4486992336fd408152498257395` (handler), `faee1c7b582d29ac4818f96b62fd6187d98b0776` (template).
+- Not yet verified against a live SQL Server or browser; no deployment or test success is claimed.
