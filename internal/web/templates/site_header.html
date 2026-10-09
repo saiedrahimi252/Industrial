@@ -186,4 +186,17 @@ body>.cards .card{flex:1 1 180px;border:1px solid #e1e5ea;border-radius:12px;box
 @media(max-width:700px){.page{margin:18px auto!important;padding:0 12px!important}body>.panel,body>.recent{margin:12px!important;padding:14px!important}.page form,body>form{padding:14px}}
 </style>
 
+
+<style>
+/* Global width normalization: prevent individual legacy screens from being boxed into narrow centered columns. */
+body{max-width:none!important;width:auto!important;margin:0!important;box-sizing:border-box!important}
+.page,.page-content,.container,.content,.main-content{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box!important;padding-left:20px!important;padding-right:20px!important}
+body>.panel,body>.recent,body>.top,body>.cards,body>form,body>table,body>h1,body>h2{max-width:none!important;box-sizing:border-box!important}
+body>.panel,body>.recent,body>.top,body>.cards,body>form,body>table{width:100%!important}
+.page table,.page-content table,.container table,.content table,.main-content table{width:100%!important}
+@media(max-width:700px){
+ .page,.page-content,.container,.content,.main-content{padding-left:10px!important;padding-right:10px!important}
+ body>.panel,body>.recent{margin-left:0!important;margin-right:0!important}
+}
+</style>
 {{end}}
