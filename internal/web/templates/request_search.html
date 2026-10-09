@@ -1,5 +1,52 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>جستجوی درخواست‌ها</title><style>body{font-family:sans-serif;margin:24px;direction:rtl}.table{border-collapse:collapse;width:100%}.table th,.table td{border:1px solid #ccc;padding:8px}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.filters input,.filters select{padding:6px}</style></head><body>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جستجوی درخواست‌ها</title>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;background:#f5f7fa;margin:0;color:#263238;padding:20px}
+h1{font-size:1.45rem}.filters{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:12px;align-items:end;background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:16px;margin-bottom:18px}
+.field{position:relative;min-width:0}label{display:block;font-weight:600;margin-bottom:6px;font-size:14px}input,select{box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #cfd6dd;border-radius:8px;background:white;font:inherit}
+.suggest{position:absolute;top:100%;right:0;left:0;background:#fff;border:1px solid #ccd3da;border-top:0;border-radius:0 0 8px 8px;z-index:20;max-height:230px;overflow:auto;box-shadow:0 5px 12px #0001}
+.suggest button{display:block;width:100%;text-align:right;background:#fff;border:0;border-bottom:1px solid #eee;border-radius:0;padding:10px;font:inherit;cursor:pointer}.suggest button:hover{background:#f1f5f8}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.actions button{border:0;border-radius:8px;padding:10px 18px;background:#1769aa;color:#fff;font:inherit;cursor:pointer}.actions a{color:#1769aa}
+.table-wrap{overflow:auto;background:#fff;border:1px solid #e1e5ea;border-radius:10px}.table{border-collapse:collapse;width:100%;min-width:700px}.table th,.table td{border-bottom:1px solid #e8ebef;padding:10px;text-align:right}.table th{background:#f4f7fa}.table a{color:#1769aa}
+@media(max-width:760px){body{padding:12px}.filters{grid-template-columns:1fr}h1{font-size:1.2rem}}
+</style>
+</head>
+<body>
 {{template "site_header" .}}
 <h1>جستجوی درخواست‌ها</h1>
-<form class="filters" method="get"><input name="q" value="{{.Query}}" placeholder="شماره، کد، نام دستگاه یا شرح"><select name="status"><option value="">همه وضعیت‌ها</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>در انتظار بررسی</option><option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>در حال بررسی</option><option value="completed" {{if eq .Status "completed"}}selected{{end}}>تکمیل شده</option></select><input name="from" value="{{.From}}" placeholder="از تاریخ"><input name="to" value="{{.To}}" placeholder="تا تاریخ"><input name="device" value="{{.Device}}" placeholder="کد یا نام دستگاه"><input name="requester" value="{{.Requester}}" placeholder="درخواست کننده"><button>جستجو</button> <a href="/requests/export?q={{.Query}}&status={{.Status}}&from={{.From}}&to={{.To}}&device={{.Device}}&requester={{.Requester}}" target="_blank">خروجی Excel</a></form>
-<table class="table"><tr><th>شماره</th><th>دستگاه</th><th>تاریخ</th><th>شرح</th><th>وضعیت</th></tr>{{range .Rows}}<tr><td><a href="/requests/{{.ID}}">{{.Number}}</a></td><td>{{.Code}} - {{.Name}}</td><td>{{.Date}}</td><td>{{.Desc}}</td><td>{{.Status}}</td></tr>{{else}}<tr><td colspan="5">موردی پیدا نشد.</td></tr>{{end}}</table></body></html>
+<form class="filters" method="get" id="requestSearch">
+<div class="field"><label for="q">شماره درخواست یا شرح</label><input id="q" name="q" value="{{.Query}}" placeholder="شماره درخواست یا شرح خرابی"></div>
+<div class="field"><label for="device_code">کد دستگاه</label><input id="device_code" name="device_code" value="{{.DeviceCode}}" autocomplete="off" placeholder="کد دستگاه را وارد کنید"><div class="suggest" id="codeSuggestions" style="display:none"></div></div>
+<div class="field"><label for="device_name">نام دستگاه</label><input id="device_name" name="device_name" value="{{.DeviceName}}" autocomplete="off" placeholder="نام دستگاه را وارد کنید"><div class="suggest" id="nameSuggestions" style="display:none"></div></div>
+<div class="field"><label for="status">وضعیت</label><select id="status" name="status"><option value="">همه وضعیت‌ها</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>در انتظار بررسی</option><option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>در حال بررسی</option><option value="completed" {{if eq .Status "completed"}}selected{{end}}>تکمیل شده</option></select></div>
+<div class="field"><label for="from">از تاریخ</label><input id="from" name="from" value="{{.From}}" placeholder="از تاریخ"></div>
+<div class="field"><label for="to">تا تاریخ</label><input id="to" name="to" value="{{.To}}" placeholder="تا تاریخ"></div>
+<div class="field"><label for="requester">درخواست‌کننده</label><input id="requester" name="requester" value="{{.Requester}}" placeholder="نام درخواست‌کننده"></div>
+<div class="actions"><button type="submit">جستجوی درخواست‌ها</button><a href="/requests/search">پاک کردن فیلترها</a><a href="/requests/export?q={{.Query}}&status={{.Status}}&from={{.From}}&to={{.To}}&device_code={{.DeviceCode}}&device_name={{.DeviceName}}&requester={{.Requester}}" target="_blank">خروجی Excel</a></div>
+</form>
+<div class="table-wrap"><table class="table"><thead><tr><th>شماره</th><th>کد دستگاه</th><th>نام دستگاه</th><th>تاریخ</th><th>شرح</th><th>وضعیت</th></tr></thead><tbody>{{range .Rows}}<tr><td><a href="/requests/{{.ID}}">{{.Number}}</a></td><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Date}}</td><td>{{.Desc}}</td><td>{{.Status}}</td></tr>{{else}}<tr><td colspan="6">موردی پیدا نشد.</td></tr>{{end}}</tbody></table></div>
+<script>
+(function(){
+var form=document.getElementById('requestSearch'),code=document.getElementById('device_code'),name=document.getElementById('device_name'),codeBox=document.getElementById('codeSuggestions'),nameBox=document.getElementById('nameSuggestions'),timer=null;
+function norm(v){return String(v==null?'':v).normalize('NFKC').trim().toLowerCase().replace(/ي/g,'ی').replace(/ى/g,'ی').replace(/ك/g,'ک').replace(/ة/g,'ه').replace(/[أإآ]/g,'ا').replace(/ۀ/g,'ه').replace(/\s+/g,' ')}
+function hide(box){box.style.display='none';box.innerHTML=''}
+function search(q,box){
+if(!q.trim()){hide(box);return}
+fetch('/api/devices-search?q='+encodeURIComponent(q),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json()}).then(function(data){
+data=Array.isArray(data)?data:(data&&Array.isArray(data.devices)?data.devices:[]);var nq=norm(q);
+data=data.filter(function(x){return norm(x.cod).indexOf(nq)!==-1||norm(x.name).indexOf(nq)!==-1}).slice(0,20);
+box.innerHTML='';if(!data.length){hide(box);return}
+data.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x.cod+' — '+x.name;b.addEventListener('click',function(){code.value=x.cod;name.value=x.name;hide(codeBox);hide(nameBox);form.submit()});box.appendChild(b)});
+box.style.display='block';
+}).catch(function(){hide(box)})
+}
+code.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,codeBox)},100)});
+name.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,nameBox)},100)});
+document.addEventListener('click',function(e){if(!e.target.closest('.field')){hide(codeBox);hide(nameBox)}});
+})();
+</script>
+</body></html>
