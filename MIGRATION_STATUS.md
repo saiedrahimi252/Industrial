@@ -437,3 +437,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Date mask regex follow-up
 - [x] Corrected the escaped digit-filter regex in the date/time input mask so non-digit characters are removed before formatting.
 - Commit: `36084b380a7a4670f22dc9c06eb0b676b2d6e52d`; runtime verification pending.
+
+
+## 2026-10-09 — Persian/Arabic date and time digits
+- [x] Date/time masks now convert Persian and Arabic-Indic digits before applying separators.
+- Commit: `07f33e6d0eccab79bf421a84b016f9418ebd71f5`; runtime verification pending.
