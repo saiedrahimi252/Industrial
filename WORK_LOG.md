@@ -510,3 +510,11 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Updated `internal/web/templates/request_edit.html`; commit: `7904c83bb1b9ec0950bc3c5acea21ec07575caad`.
 ### Validation
 - Source update was committed to `main`. Runtime behavior on the Windows Server has not been tested in this session.
+
+
+## 2026-10-09 — Fix compile-time syntax error
+### Action
+- Corrected the missing separator before `if e != nil` after the request-detail query Scan in `internal/repair/requests.go`.
+- Commit: `dca17b1a08536ef4a4b994a86c075b9ecab218d1`.
+### Validation
+- Confirmed the offending source sequence was corrected in the committed file. Did not run the Windows Server build in this session.
