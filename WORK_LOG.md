@@ -367,3 +367,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Updated `internal/web/templates/devices.html`: the passport destination is now labeled and styled as `ویرایش شناسنامه`; the separate basic device edit action is labeled `ویرایش اطلاعات دستگاه`.
 - Commit: 62b2673f9f7c59c10a23a6600d14cd34b7f9339f.
 - Confirmed template text/style changes via GitHub fetch. No live browser or database validation performed. Repair remains read-only.
+
+
+## 2026-10-09 — Fix device passport query compatibility
+- Responded to the exact `device query failed` message on passport entry.
+- Separated the required device identity query from optional target-metric fields in `DeviceHandler.Profile`, allowing passport editing on older tenant schemas where those metrics are missing.
+- Commit: 5a964b1e2b0cf81b1c5a4a9651db4c39fc4514b1.
+- No live SQL Server/browser test was available; do not claim runtime verification. Repair remains strictly read-only and Production remains frozen.
