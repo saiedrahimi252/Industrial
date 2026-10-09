@@ -380,3 +380,10 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - [x] Apply `ISNULL` defaults in the edit form SELECT for nullable text and integer fields after request 1822 produced a NULL-to-string Scan error.
 - Commit: `ac078a7b9c841e6c72bd93d6c97d479fcfa72150`.
 - [ ] Restart updated Windows application and verify the review form opens.
+
+
+## 2026-10-09 — Request review UI refresh
+- [x] Inspect the retired `Repair` request completion/edit template as the visual/flow reference.
+- [x] Restyle `internal/web/templates/request_edit.html` with responsive RTL cards, clearer sections, improved contractor/material tables, and visible save/continue vs complete/close actions.
+- [ ] Verify template rendering and form submission against the live Windows SQL Server instance.
+- Code commit: `097c1d5b9e8577fcce2f97bf55ba3836fd2fae2d`.
