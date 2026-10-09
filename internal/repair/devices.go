@@ -70,13 +70,13 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx := r.Context()
 		if original != "" {
-			if _, err := db.ExecContext(ctx, "UPDATE dastgahjadid SET name=?,hadaftedadkharabi=?,pazireshtedadkharabi=?,hadafzamantavaghof=?,pazireshzamantavaghof=? WHERE cod=?", name, targetFailure, targetAccepted, targetDown, targetDownAccepted, original); err != nil {
+			if _, err := db.ExecContext(ctx, "UPDATE dastgahjadid SET name=@p1,hadaftedadkharabi=@p2,pazireshtedadkharabi=@p3,hadafzamantavaghof=@p4,pazireshzamantavaghof=@p5 WHERE cod=@p6", name, targetFailure, targetAccepted, targetDown, targetDownAccepted, original); err != nil {
 				http.Error(w, "device update failed", http.StatusInternalServerError)
 				return
 			}
 		} else {
 			var exists int
-			if err := db.QueryRowContext(ctx, "SELECT COUNT(1) FROM dastgahjadid WHERE cod=?", cod).Scan(&exists); err != nil {
+			if err := db.QueryRowContext(ctx, "SELECT COUNT(1) FROM dastgahjadid WHERE cod=@p1", cod).Scan(&exists); err != nil {
 				http.Error(w, "device lookup failed", http.StatusInternalServerError)
 				return
 			}
@@ -84,12 +84,12 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "device code already exists", http.StatusConflict)
 				return
 			}
-			if _, err := db.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(?,?,?,?,?,?)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
+			if _, err := db.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
 				http.Error(w, "device creation failed", http.StatusInternalServerError)
 				return
 			}
 		}
-		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=?) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(?,?,?,?,?)", cod, name, name, cod, time.Now().UTC()); err != nil {
+		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p2,@p3,@p4,@p5,@p6)", cod, name, name, cod, time.Now().UTC()); err != nil {
 			http.Error(w, "passport update failed", http.StatusInternalServerError)
 			return
 		}
@@ -116,7 +116,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "device query failed", http.StatusInternalServerError)
 			return
 		}
-		if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", d.Cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
+		if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=@p1", d.Cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
 			log.Printf("device target metrics unavailable for cod %q: %v", d.Cod, err)
 		}
 		devices = append(devices, d)
@@ -154,9 +154,9 @@ func (h DeviceHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	for _, q := range []string{
-		"DELETE FROM machine_product_usage WHERE device_cod=?",
-		"DELETE FROM machine_passport WHERE device_cod=?",
-		"DELETE FROM dastgahjadid WHERE cod=?",
+		"DELETE FROM machine_product_usage WHERE device_cod=@p1",
+		"DELETE FROM machine_passport WHERE device_cod=@p1",
+		"DELETE FROM dastgahjadid WHERE cod=@p1",
 	} {
 		if _, err := tx.ExecContext(r.Context(), q, cod); err != nil {
 			http.Error(w, "device deletion failed", http.StatusInternalServerError)
@@ -188,7 +188,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 	}
 	// Load the identity separately so a legacy company database missing optional
 	// target columns can still open and edit the machine passport.
-	err = db.QueryRowContext(r.Context(), "SELECT cod,name FROM dastgahjadid WHERE cod=?", cod).Scan(&d.Cod, &d.Name)
+	err = db.QueryRowContext(r.Context(), "SELECT cod,name FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.Cod, &d.Name)
 	if err != nil {
 		log.Printf("device passport identity query failed for cod %q: %v", cod, err)
 		if err == sql.ErrNoRows {
@@ -200,7 +200,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 	}
 	// Target metrics are supplementary to the passport form. Keep the profile
 	// usable if an older tenant schema does not yet contain these columns.
-	if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=?", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
+	if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
 		log.Printf("device passport target metrics unavailable for cod %q: %v", cod, err)
 	}
 
@@ -242,7 +242,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		}
 		passportArgs = append(passportArgs, now)
 
-		const updateSQL = "UPDATE machine_passport SET device_name=?,source_name=?,source_cod=?,manufacturer_country=?,manufacturer_company=?,useful_life=?,manufacture_date=?,serial_number=?,commissioning_date=?,purchase_condition=?,technical_info=?,energy_consumption=?,other_energy=?,cooling_system=?,dimensions_length=?,dimensions_width=?,dimensions_height=?,accessories=?,operation_description=?,notes=?,updated_at=? WHERE device_cod=?"
+		const updateSQL = "UPDATE machine_passport SET device_name=@p1,source_name=@p2,source_cod=@p3,manufacturer_country=@p4,manufacturer_company=@p5,useful_life=@p6,manufacture_date=@p7,serial_number=@p8,commissioning_date=@p9,purchase_condition=@p10,technical_info=@p11,energy_consumption=@p12,other_energy=@p13,cooling_system=@p14,dimensions_length=@p15,dimensions_width=@p16,dimensions_height=@p17,accessories=@p18,operation_description=@p19,notes=@p20,updated_at=@p21 WHERE device_cod=@p22"
 		updateArgs := append([]any{}, passportArgs[1:]...)
 		updateArgs = append(updateArgs, d.Cod)
 		res, err := tx.ExecContext(r.Context(), updateSQL, updateArgs...)
@@ -252,7 +252,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		}
 		affected, _ := res.RowsAffected()
 		if affected == 0 {
-			insertSQL := "INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+			insertSQL := "INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22)"
 			if _, err := tx.ExecContext(r.Context(), insertSQL, passportArgs...); err != nil {
 				http.Error(w, "passport save failed", http.StatusInternalServerError)
 				return
@@ -260,7 +260,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if productFlags != "" {
-			updateUsage := "UPDATE machine_product_usage SET product_flags=?,updated_at=? WHERE device_cod=?"
+			updateUsage := "UPDATE machine_product_usage SET product_flags=@p1,updated_at=@p2 WHERE device_cod=@p3"
 			res, err := tx.ExecContext(r.Context(), updateUsage, productFlags, now, d.Cod)
 			if err != nil {
 				http.Error(w, "product usage save failed", http.StatusInternalServerError)
@@ -268,12 +268,12 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 			}
 			affected, _ = res.RowsAffected()
 			if affected == 0 {
-				if _, err := tx.ExecContext(r.Context(), "INSERT INTO machine_product_usage(device_cod,product_flags,updated_at) VALUES(?,?,?)", d.Cod, productFlags, now); err != nil {
+				if _, err := tx.ExecContext(r.Context(), "INSERT INTO machine_product_usage(device_cod,product_flags,updated_at) VALUES(@p1,@p2,@p3)", d.Cod, productFlags, now); err != nil {
 					http.Error(w, "product usage save failed", http.StatusInternalServerError)
 					return
 				}
 			}
-		} else if _, err := tx.ExecContext(r.Context(), "DELETE FROM machine_product_usage WHERE device_cod=?", d.Cod); err != nil {
+		} else if _, err := tx.ExecContext(r.Context(), "DELETE FROM machine_product_usage WHERE device_cod=@p1", d.Cod); err != nil {
 			http.Error(w, "product usage save failed", http.StatusInternalServerError)
 			return
 		}
@@ -286,7 +286,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := db.QueryContext(r.Context(), "SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=?", cod)
+	rows, err := db.QueryContext(r.Context(), "SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=@p1", cod)
 	if err == nil {
 		defer rows.Close()
 		if rows.Next() {
@@ -303,7 +303,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 
 	productFlags := ""
 	var rawFlags sql.NullString
-	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=?", cod).Scan(&rawFlags); err == nil {
+	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=@p1", cod).Scan(&rawFlags); err == nil {
 		productFlags = rawFlags.String
 	}
 
