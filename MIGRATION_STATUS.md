@@ -463,3 +463,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Persian request status in search results
 - [x] Translated known request status codes in the request search results table at template level only; no database values or workflow logic changed.
 - Template commit: `bf0712b7734dd8542fe2c05968828bee3c5d6867`. Runtime verification pending.
+
+
+## 2026-10-09 — Dashboard request status labels
+- [x] Updated only the dashboard template to normalize known request status variants to Persian labels in the recent requests table.
+- Template commit: `fdef9f7d511dbb736434dac416ce9c92ba15cec1`. Runtime verification pending.
