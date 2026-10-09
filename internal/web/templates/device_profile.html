@@ -64,11 +64,45 @@ a{color:#1557a6;text-decoration:none}
     <label>توضیحات<textarea name="notes">{{index .Passport "notes"}}</textarea></label>
 
     <h3>کاربرد دستگاه در محصولات</h3>
-    <p class="help">داده این بخش مطابق ساختار Repair در ستون product_flags به صورت JSON نگهداری می‌شود. در صورت نیاز می‌توانید همان JSON واردشده از FM107 را ویرایش کنید.</p>
-    <textarea name="product_flags" dir="ltr" spellcheck="false">{{.ProductFlags}}</textarea>
+    <p class="help">برای هر محصول یک ردیف اضافه کنید؛ نام محصول و کاربرد دستگاه در همان محصول را جداگانه بنویسید. ردیف‌های خالی ذخیره نمی‌شوند.</p>
+    <div style="overflow-x:auto">
+      <table id="product-usage-table" style="width:100%;border-collapse:collapse">
+        <thead><tr><th style="text-align:right;padding:8px">نام محصول</th><th style="text-align:right;padding:8px">کاربرد دستگاه</th><th style="padding:8px">عملیات</th></tr></thead>
+        <tbody>
+          {{range .ProductUsage}}
+          <tr>
+            <td style="padding:4px"><input name="product_name" aria-label="نام محصول" value="{{.Name}}" placeholder="مثلاً محصول A"></td>
+            <td style="padding:4px"><input name="product_usage" aria-label="کاربرد دستگاه" value="{{.Usage}}" placeholder="مثلاً برش‌کاری قطعه"></td>
+            <td style="padding:4px"><button type="button" class="remove-product-row">حذف ردیف</button></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <button type="button" id="add-product-row">+ افزودن کاربرد برای محصول دیگر</button>
+    <textarea name="product_flags" dir="ltr" spellcheck="false" hidden>{{.ProductFlags}}</textarea>
 
     <button type="submit">ذخیره شناسنامه</button>
   </form>
 </div>
+<script>
+(function () {
+  const tableBody = document.querySelector('#product-usage-table tbody');
+  document.getElementById('add-product-row').addEventListener('click', function () {
+    const row = document.createElement('tr');
+    row.innerHTML = '<td style="padding:4px"><input name="product_name" aria-label="نام محصول" placeholder="مثلاً محصول A"></td><td style="padding:4px"><input name="product_usage" aria-label="کاربرد دستگاه" placeholder="مثلاً برش‌کاری قطعه"></td><td style="padding:4px"><button type="button" class="remove-product-row">حذف ردیف</button></td>';
+    tableBody.appendChild(row);
+    row.querySelector('input').focus();
+  });
+  tableBody.addEventListener('click', function (event) {
+    if (event.target.classList.contains('remove-product-row')) {
+      event.target.closest('tr').remove();
+      if (!tableBody.querySelector('tr')) {
+        document.getElementById('add-product-row').click();
+      }
+    }
+  });
+})();
+</script>
 </body>
 </html>
