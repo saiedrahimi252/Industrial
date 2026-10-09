@@ -596,3 +596,11 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Kept responsive side padding for mobile devices.
 - Commit: `7632a805ecfe57589fa685ab89e670972bb35b0d`.
 - Runtime verification on Windows Server: not performed.
+
+
+## 2026-10-09 — Enable editing all requests
+- Made the Edit link visible for every row in request search.
+- Removed the separate admin-only edit-route check while retaining the existing request-review/search permission guard.
+- Kept deletion restricted to admins.
+- Commits: `7e42466e9f87ec1baf615f813cddea13d322be39`, `fb32ac957fa0285b91e2d3fed978e4f94fb36b7d`.
+- Runtime verification: not performed.
