@@ -281,3 +281,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Repair navbar layout
 - [x] Updated shared header CSS to wrap navigation items and improve narrow/mobile layout.
 - [ ] Browser/manual verification pending.
+
+
+## 2026-10-09 — Device passport entry
+- [x] Clarified and visually emphasized the device passport link separately from editing the device's basic information.
+- [ ] Verify the full passport page loads and saves against a running app/database.
