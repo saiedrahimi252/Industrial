@@ -422,3 +422,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Consumable part autocomplete
 - [x] Added searchable name suggestions for consumable parts on the request completion form, displaying each item with its code and filling the unit after selection.
 - Commit: `9e20cb700102255e971312cba82537d492c8a7c7`; runtime verification pending.
+
+
+## 2026-10-09 — Enforce consumable catalog membership
+- [x] New request submission now checks every consumable part against `kalajadid` by code and matching name; non-listed or mismatched items are rejected. The form also requires an exact autocomplete suggestion.
+- Commit: `9318a806ce5ed85080d31982bb34388140593d5b`; runtime verification pending.
