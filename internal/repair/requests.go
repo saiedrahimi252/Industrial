@@ -173,7 +173,6 @@ func(h RequestHandler)Delete(w http.ResponseWriter,r *http.Request){
 
 func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
  d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close()
- if strings.HasSuffix(r.URL.Path,"/edit") && s.Role!="admin" { http.Error(w,"forbidden",403); return }
  if !allowed(s,"repair.request_review","repair.request_search"){http.Error(w,"forbidden",403);return}
  path:=strings.TrimPrefix(r.URL.Path,"/requests/")
   isCompletePath:=strings.HasSuffix(path,"/complete")
