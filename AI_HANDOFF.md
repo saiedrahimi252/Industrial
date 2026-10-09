@@ -289,3 +289,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Fixed `devices.html` page-level body sizing that constrained the shared navigation header to a centered 1100px body with a top margin.
 - The shared header now sits in a full-width page shell; device management content remains centered in a responsive `.page-content` container and uses the common palette.
 - Not browser-verified in the live environment.
+
+
+### Latest handoff — 2026-10-09 review queue dates and device status
+- `/requests/pending` now selects and displays `tarikhdarkhast` and `timedarkhast` as the request registration date/time.
+- The queue is sorted by operational device status first (`stopped`, `will_stop`, `running`, then unknown), and within each group by newest registration date/time and request ID.
+- The template uses red/yellow/green labels for stopped / likely to stop / running, respectively; unknown status is neutral.
+- Commits: `02e0fa10024f2ee109ec365c34195fc58d7d9d89` (handler), `8c52659986a4733dd21f4eee490daf1388bc1c82` (template).
+- SQL Server/browser runtime validation has not been performed; do not claim deployment or live verification.
