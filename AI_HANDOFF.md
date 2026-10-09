@@ -352,3 +352,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Separated the repair form's related-work units from delay causes into distinct labeled groups.
 - Added client-side date formatting (YYYY/MM/DD) and time formatting (HH:MM) for start/end dates and times, contractor dates, and contractor labor-hours fields; downtime duration remains untouched.
 - Changes are committed in `7904c83bb1b9ec0950bc3c5acea21ec07575caad`. Runtime behavior has not been verified on the Windows Server deployment.
+
+
+## 2026-10-09 — Go syntax fix
+- Fixed a missing statement separator between the request detail `.Scan(...)` call and its `if e != nil` check in `internal/repair/requests.go`.
+- Commit: `dca17b1a08536ef4a4b994a86c075b9ecab218d1`. A local Windows build has not been run from this session.
