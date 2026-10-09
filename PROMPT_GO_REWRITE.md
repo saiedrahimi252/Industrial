@@ -11,7 +11,7 @@ Source of Truth:
 https://github.com/saiedrahimi252/Repair
 
 Repository مقصد:
-https://github.com/saiedrahimi252/game
+https://github.com/saiedrahimi252/Industrial
 
 تمام رفتار و قابلیت‌های نسخه اصلی باید از Repository Repair استخراج شود.
 
