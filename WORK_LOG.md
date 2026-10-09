@@ -394,3 +394,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Therefore this live error does not match the current source at `main`. Most likely the running service is using an older/different build or deployment artifact, though a different runtime code path cannot be excluded from this log alone. Do not keep changing the already-correct query blindly.
 - Next diagnostic: verify the deployed image/binary build SHA or release version equals the source commit containing `607a5ef5f66a707aca880b5f75a02f94dd521f44`; rebuild and restart/redeploy from current `main`. If it already matches, capture the exact SQL statement sent at runtime and trace the actual deployed handler. Do not log credentials or sensitive parameter values.
 - No production deploy, live SQL test, or end-to-end verification was performed in this session.
+
+
+## 2026-10-09 — Row-by-row product usage in machine passport
+- Replaced the visible raw JSON editor under “کاربرد دستگاه در محصولات” with repeatable rows for product name and machine usage, including add/remove row controls.
+- The profile handler converts those rows to the existing `machine_product_usage.product_flags` JSON map, preserving the current database contract and legacy JSON submission fallback. Existing map entries are loaded into editable rows in stable name order.
+- Code/template commits: `40324601de06ae0d81483436e90b53658672089f`, `911919716efacd21716bd3554d7b8b3ad5e78786` (handler implementation started at `3a7826eb350569ef1ac77d287174d9a6b92f79c1`).
+- Not yet verified by Go build/tests or live browser/database interaction; do not claim runtime validation. Repair remains read-only; Production remains frozen.
