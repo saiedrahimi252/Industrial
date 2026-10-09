@@ -611,3 +611,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Updated the edit POST handler to validate the newly editable fields and persist request date, request time, and requester to the database.
 - Code commits: `8ca32d40ceaf92b0bd8c5c4e1149b4d47b1571d3`, `f73dbefdf6e2cd0e03135066fbaeb293a2050180`.
 - Runtime verification on Windows Server: not performed.
+
+
+## 2026-10-09 — Fix device validation blocking request continuation
+- Changed edit POST validation to read the saved device code/name and status first.
+- Existing device values are accepted when unchanged; edited device code/name values must match the device catalog.
+- Commit: `a310d0c6ba0d06ab9fb3de76564fec2b49f5ef81`.
+- Runtime verification on Windows Server: not performed.
