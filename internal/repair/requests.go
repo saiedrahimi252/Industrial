@@ -233,7 +233,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
    if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=@p1 AND (status='pending' OR status IS NULL)",id);e!=nil{log.Printf("request review status update failed: request_id=%d err=%v",id,e);http.Error(w,"بررسی درخواست انجام نشد.",http.StatusInternalServerError);return}
  }
  var row struct{ID,Number int64;Code,Name,Desc,Status,Operational,Work,DateStart,TimeStart,DateEnd,TimeEnd,Downtime,Notes string; EtE,Pi,As,Te,Sa,DepBarghi,DepMekanik,DepAbzarsazi,DepTaminghate,DepKontrol,DepTasisat,DepTolid,DepSayertakhir int}
- e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat,etefaghi,pishgirane,asasy,tekrary,sayer,barghi,mekanik,abzarsazi,taminghate,kontrol,tasisat,tolid,sayertakhir FROM data WHERE id=?",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes,&row.EtE,&row.Pi,&row.As,&row.Te,&row.Sa,&row.DepBarghi,&row.DepMekanik,&row.DepAbzarsazi,&row.DepTaminghate,&row.DepKontrol,&row.DepTasisat,&row.DepTolid,&row.DepSayertakhir);if e!=nil{http.NotFound(w,r);return}
+ e=d.QueryRowContext(r.Context(),"SELECT id,shomare_darkhast,codedastgah,namdastgah,sharhenaghs,status,device_operational_status,sharhekareanjamshode,tarikhstart,timestart,tarikhend,timeEnd,timetavaghofdastgah,tozihat,etefaghi,pishgirane,asasy,tekrary,sayer,barghi,mekanik,abzarsazi,taminghate,kontrol,tasisat,tolid,sayertakhir FROM data WHERE id=@p1",id).Scan(&row.ID,&row.Number,&row.Code,&row.Name,&row.Desc,&row.Status,&row.Operational,&row.Work,&row.DateStart,&row.TimeStart,&row.DateEnd,&row.TimeEnd,&row.Downtime,&row.Notes,&row.EtE,&row.Pi,&row.As,&row.Te,&row.Sa,&row.DepBarghi,&row.DepMekanik,&row.DepAbzarsazi,&row.DepTaminghate,&row.DepKontrol,&row.DepTasisat,&row.DepTolid,&row.DepSayertakhir);if e!=nil{log.Printf("request edit detail query failed: request_id=%d err=%v",id,e);http.NotFound(w,r);return}
  if row.Status=="completed" && isCompletePath { http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return }
  contractors,ce:=d.QueryContext(r.Context(),"SELECT cod,name FROM mojryjadid ORDER BY name");if ce!=nil{http.Error(w,"contractor query failed",500);return};defer contractors.Close()
  goods,ge:=d.QueryContext(r.Context(),"SELECT cod,name,vahed FROM kalajadid ORDER BY name");if ge!=nil{http.Error(w,"material query failed",500);return};defer goods.Close()
@@ -242,10 +242,10 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
  type ExistingContractor struct{Cod,Name,Date,Hours string}
  type ExistingMaterial struct{Cod,Name,Qty,Vahed string}
  var existingContractors []ExistingContractor
- cr,ecr:=d.QueryContext(r.Context(),"SELECT kod_mojri,nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=? ORDER BY id",id)
+ cr,ecr:=d.QueryContext(r.Context(),"SELECT kod_mojri,nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=@p1 ORDER BY id",id)
  if ecr==nil { defer cr.Close(); for cr.Next(){var x ExistingContractor; if cr.Scan(&x.Cod,&x.Name,&x.Date,&x.Hours)==nil{existingContractors=append(existingContractors,x)}} }
  var existingMaterials []ExistingMaterial
- mr,emr:=d.QueryContext(r.Context(),"SELECT code,name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=? ORDER BY id",id)
+ mr,emr:=d.QueryContext(r.Context(),"SELECT code,name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=@p1 ORDER BY id",id)
  if emr==nil { defer mr.Close(); for mr.Next(){var x ExistingMaterial; if mr.Scan(&x.Cod,&x.Name,&x.Qty,&x.Vahed)==nil{existingMaterials=append(existingMaterials,x)}} }
  workSelected:=map[string]bool{"etefaghi":row.EtE!=0,"pishgirane":row.Pi!=0,"asasy":row.As!=0,"tekrary":row.Te!=0,"sayer":row.Sa!=0}
  web.Render(w,"request_edit.html",map[string]any{"CSRFToken":s.CSRFToken,"Request":row,"WorkTypes":workTypes,"Statuses":operationalStatuses,"Contractors":cs,"Goods":gs,"ExistingContractors":existingContractors,"ExistingMaterials":existingMaterials,"WorkSelected":workSelected,"Today":jalali.TodayString(),"Now":jalali.NowTimeString()})
