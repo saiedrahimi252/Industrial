@@ -15,7 +15,7 @@ import (
 	"github.com/saiedrahimi252/game/internal/web"
 )
 
-type DeviceHandler struct {
+type ProductUsageItem struct {\n\tName string\n\tUsage string\n}\n\ntype DeviceHandler struct {
 	Config config.Config
 	Tenants tenant.Repository
 	Sessions *auth.SessionManager
@@ -211,19 +211,45 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		for _, key := range passportKeys {
 			passport[key] = strings.TrimSpace(r.FormValue(key))
 		}
-		productFlags := strings.TrimSpace(r.FormValue("product_flags"))
-		if productFlags != "" {
-			var normalized map[string]string
-			if err := json.Unmarshal([]byte(productFlags), &normalized); err != nil {
-				http.Error(w, "product usage must be valid JSON", http.StatusBadRequest)
-				return
+		productFlags := ""
+		productNames := r.Form["product_name"]
+		productUsages := r.Form["product_usage"]
+		if len(productNames) > 0 || len(productUsages) > 0 {
+			normalized := make(map[string]string)
+			for i, name := range productNames {
+				name = strings.TrimSpace(name)
+				usage := ""
+				if i < len(productUsages) {
+					usage = strings.TrimSpace(productUsages[i])
+				}
+				if name != "" {
+					normalized[name] = usage
+				}
 			}
-			encoded, err := json.Marshal(normalized)
-			if err != nil {
-				http.Error(w, "product usage could not be encoded", http.StatusBadRequest)
-				return
+			if len(normalized) > 0 {
+				encoded, err := json.Marshal(normalized)
+				if err != nil {
+					http.Error(w, "product usage could not be encoded", http.StatusBadRequest)
+					return
+				}
+				productFlags = string(encoded)
 			}
-			productFlags = string(encoded)
+		} else {
+			// Keep accepting legacy FM107 JSON submissions for backward compatibility.
+			productFlags = strings.TrimSpace(r.FormValue("product_flags"))
+			if productFlags != "" {
+				var normalized map[string]string
+				if err := json.Unmarshal([]byte(productFlags), &normalized); err != nil {
+					http.Error(w, "product usage must be valid JSON", http.StatusBadRequest)
+					return
+				}
+				encoded, err := json.Marshal(normalized)
+				if err != nil {
+					http.Error(w, "product usage could not be encoded", http.StatusBadRequest)
+					return
+				}
+				productFlags = string(encoded)
+			}
 		}
 
 		now := time.Now().UTC()
@@ -302,10 +328,22 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	productFlags := ""
+	productUsage := []ProductUsageItem{}
 	var rawFlags sql.NullString
 	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=@p1", cod).Scan(&rawFlags); err == nil {
 		productFlags = rawFlags.String
+		var normalized map[string]string
+		if json.Unmarshal([]byte(productFlags), &normalized) == nil {
+			for name, usage := range normalized {
+				productUsage = append(productUsage, ProductUsageItem{Name: name, Usage: usage})
+			}
+			// Stable order makes existing rows easier to scan and edit.
+			sort.Slice(productUsage, func(i, j int) bool { return productUsage[i].Name < productUsage[j].Name })
+		}
+	}
+	if len(productUsage) == 0 {
+		productUsage = append(productUsage, ProductUsageItem{})
 	}
 
-	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags})
+	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags, "ProductUsage": productUsage})
 }
