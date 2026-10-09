@@ -501,3 +501,12 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Commits: `98c7d07c2a4e7861ff267225e88e9373770e4079` (handler), `e65a4b0a28185a3df535578548bd92fe2472f398` (template).
 ### Validation
 - Source committed; Windows runtime/browser form submission not yet verified.
+
+
+## 2026-10-09 — Request completion form input improvements
+### Action
+- Split the combined checkbox area into separate “واحدهای مرتبط با انجام کار” and “علل تأخیر” groups.
+- Added digit-only input masks that insert `/` into date values and `:` into time values for start/end dates and times, contractor dates, and contractor labor-hours. Deliberately excluded machine downtime duration.
+- Updated `internal/web/templates/request_edit.html`; commit: `7904c83bb1b9ec0950bc3c5acea21ec07575caad`.
+### Validation
+- Source update was committed to `main`. Runtime behavior on the Windows Server has not been tested in this session.
