@@ -476,3 +476,7 @@ The dashboard template now overrides shared page-width constraints for the dashb
 
 ## 2026-10-09 — Shared page width normalization
 Shared header CSS now removes restrictive max-width rules from common application content containers and expands panels/forms/tables to the available viewport width, including responsive padding. Commit: `7632a805ecfe57589fa685ab89e670972bb35b0d`. Not runtime-verified on the Windows Server.
+
+
+## 2026-10-09 — Request editing permissions
+All requests in request search now show an Edit link. Authorized users with `repair.request_review` or `repair.request_search` can open the edit route; delete remains admin-only. Commits: `7e42466e9f87ec1baf615f813cddea13d322be39`, `fb32ac957fa0285b91e2d3fed978e4f94fb36b7d`. Not runtime-verified on Windows Server.
