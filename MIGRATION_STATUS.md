@@ -396,3 +396,9 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - [x] Extend the review query to load request date/time and requester safely when values are NULL.
 - [ ] Verify the updated template and form submission on the Windows runtime.
 - Commits: `98c7d07c2a4e7861ff267225e88e9373770e4079`, `e65a4b0a28185a3df535578548bd92fe2472f398`.
+
+
+## 2026-10-09 — Request edit form usability
+- [x] Separate related-work units and delay causes visually in the request completion form.
+- [x] Auto-insert `/` in date inputs and `:` in time inputs while typing digits; exclude machine downtime duration from time masking.
+- Note: UI changes are committed in `7904c83bb1b9ec0950bc3c5acea21ec07575caad`; Windows Server runtime verification remains pending.
