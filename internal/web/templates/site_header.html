@@ -167,4 +167,23 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 })();
 </script>
 
+<style>
+/* Shared page styling: bring legacy screens closer to the request-registration form. */
+body{font-family:Tahoma,Arial,sans-serif!important;background:#f5f7fa!important;color:#263238!important}
+body>h1,body>h2,body>p,body>form,body>table,body>.page,body>.panel,body>.top,body>.cards,body>.recent{box-sizing:border-box}
+.page{max-width:980px!important;margin:30px auto!important;padding:0 16px!important;color:#263238}
+body>.panel,body>.recent{max-width:980px;margin:18px auto!important;padding:18px!important;background:#fff!important;border:1px solid #e1e5ea!important;border-radius:12px!important;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+body>h1,body>h2{max-width:980px;margin:24px auto 14px;padding:0 16px}
+.page form,body>form{background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:22px;margin:18px 0;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.page table,body>table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
+.page th,.page td,body>table th,body>table td{padding:10px;border-bottom:1px solid #e8ebef;text-align:right}
+.page th,body>table th{background:#f0f5f7;font-weight:700}
+.page input:not([type=checkbox]):not([type=radio]),.page select,.page textarea,body>form input:not([type=checkbox]):not([type=radio]),body>form select,body>form textarea{box-sizing:border-box;border:1px solid #cfd6dd;border-radius:8px;padding:10px;font:inherit;max-width:100%}
+.page button,body>form button{border:0;border-radius:8px;padding:10px 18px;font:inherit;cursor:pointer;background:#1769aa;color:#fff}
+.page a,body>p a{color:#155e75}
+body>.top,body>.cards{max-width:980px;margin:24px auto!important;padding:0 16px}
+body>.cards .card{flex:1 1 180px;border:1px solid #e1e5ea;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+@media(max-width:700px){.page{margin:18px auto!important;padding:0 12px!important}body>.panel,body>.recent{margin:12px!important;padding:14px!important}.page form,body>form{padding:14px}}
+</style>
+
 {{end}}
