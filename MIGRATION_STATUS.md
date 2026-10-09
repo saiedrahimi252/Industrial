@@ -402,3 +402,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - [x] Separate related-work units and delay causes visually in the request completion form.
 - [x] Auto-insert `/` in date inputs and `:` in time inputs while typing digits; exclude machine downtime duration from time masking.
 - Note: UI changes are committed in `7904c83bb1b9ec0950bc3c5acea21ec07575caad`; Windows Server runtime verification remains pending.
+
+
+## 2026-10-09 — Build syntax correction
+- [x] Fixed missing newline/statement separator after the request detail Scan call in `internal/repair/requests.go`.
+- Commit: `dca17b1a08536ef4a4b994a86c075b9ecab218d1`; Windows build verification is still pending.
