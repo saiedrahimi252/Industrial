@@ -531,3 +531,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Refine related unit options
 - Kept only برق and مکانیک in “واحدهای مرتبط با انجام کار”; moved ابزارسازی، تأمین قطعه، کنترل، تأسیسات، تولید and سایر علل تأخیر into “علل تأخیر”. Field names were preserved to avoid changing form submission behavior.
 - Commit: `b1254ad4725409c9872b04f0afa99a5a8af13c66`. Windows runtime not tested.
+
+
+## 2026-10-09 — Search consumable parts by name
+- Replaced the consumable part dropdown in request completion with a searchable text input and suggestion list, similar to device-name autocomplete. Suggestions include the item code; selecting one fills the unit and adding it preserves the existing posted form fields.
+- Commit: `9e20cb700102255e971312cba82537d492c8a7c7`. Windows runtime not tested.
