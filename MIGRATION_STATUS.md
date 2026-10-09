@@ -360,3 +360,9 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - [x] Log the underlying SQL error when the status update for `/requests/{id}/complete` fails.
 - [ ] Pull the latest code on the Windows server, restart the app, reproduce the issue, and capture the CMD error output.
 - [ ] Verify the deployed database schema and runtime after the actual error is available.
+
+
+## Request review SQL Server parameter fix (2026-10-09)
+- [x] Change the review status update query parameter from `?` to SQL Server-compatible `@p1`.
+- [ ] Pull latest `main` and restart the application on Windows.
+- [ ] Verify request 1823 can be opened for review and inspect any subsequent error.
