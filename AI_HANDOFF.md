@@ -408,3 +408,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Full-width request review page
 - Removed the fixed 1180px maximum width from the request review/completion page wrapper. It now spans the available viewport width with consistent side padding, closer to the request search page.
 - Template commit: `059cde7f4de01a3f6cc43a841df6dd8644943430`. Windows runtime verification pending.
+
+
+## 2026-10-09 — Persian request status in search results
+- Updated only `internal/web/templates/request_search.html` so known request status codes (`pending`, `in_progress`, `completed`, `cancelled`) display as Persian labels in the request search results table. Unknown values remain visible unchanged.
+- No other application source files were changed for this task. Template commit: `bf0712b7734dd8542fe2c05968828bee3c5d6867`. Runtime verification pending.
