@@ -323,3 +323,10 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Added a server log for this detail-query failure and changed the GET-side existing contractor/material lookups to `@p1` as well.
 - Commit: `15d0ce4768a95199048d2270921fa4bc779ccda9`.
 - Runtime verification on the Windows host is still required; if it remains 404, capture the CMD output and confirm the running source is updated.
+
+
+## 2026-10-09 — Nullable request fields in review form
+- The Windows runtime reported a Scan error for NULL `sharhekareanjamshode` while opening request 1822, which was being returned as 404.
+- Updated the main request-edit SELECT to use SQL Server `ISNULL(column,'')` for nullable text fields and `ISNULL(column,0)` for nullable flags, preserving the database values while presenting safe defaults to the Go form model.
+- Commit: `ac078a7b9c841e6c72bd93d6c97d479fcfa72150`.
+- Windows runtime verification remains pending.
