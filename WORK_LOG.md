@@ -589,3 +589,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Added responsive statistic cards and horizontal scrolling for the recent-request table on narrow screens.
 - Code commit: `ceaf40a33e6514e9b2f3848b0dcc6c4029d2e16a`.
 - Windows runtime verification: not performed.
+
+
+## 2026-10-09 — Full-width layout sweep
+- Updated shared `site_header.html` CSS to override fixed maximum widths across common content wrappers and full-width panels/forms/tables in sections that include the shared header.
+- Kept responsive side padding for mobile devices.
+- Commit: `7632a805ecfe57589fa685ab89e670972bb35b0d`.
+- Runtime verification on Windows Server: not performed.
