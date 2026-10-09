@@ -541,3 +541,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Block unlisted consumable parts
 - Added server-side catalog validation for consumables when submitting a new request: item code must exist in `kalajadid` and the submitted name must match the catalog. The form's autocomplete also rejects free text that is not an exact suggestion; edit flow already validates the catalog entry.
 - Commit: `9318a806ce5ed85080d31982bb34388140593d5b`. Windows runtime not tested.
+
+
+## 2026-10-09 — Repair date input masks
+- Fixed the date-mask logic that could insert the second slash too early, and applied numeric/date/time input masks to existing contractor table rows too.
+- Commit: `9ba1a2f3f3a89c44c80aac37a711da85ec8d563b`. Windows runtime not tested.
