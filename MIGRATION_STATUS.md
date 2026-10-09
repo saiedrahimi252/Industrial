@@ -271,3 +271,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Company selection screen
 - [x] Removed shared application navbar from the initial company-selection template; the company selector and master-login link remain.
 - [ ] Browser/manual runtime verification pending.
+
+
+## 2026-10-09 — Section selection UI
+- [x] Removed shared application navbar from repair/production section selection screen.
+- [ ] Browser/manual runtime verification pending.
