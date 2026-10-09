@@ -281,14 +281,31 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "report_mtbf.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list, "Available": available})
 }
 
-func (h LegacyPageHandler) Pending(w http.ResponseWriter,r *http.Request){
-	db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
-	if !legacyAllowed(s,"repair.request_review"){http.Error(w,"forbidden",403);return}
-	qtxt:=strings.TrimSpace(r.URL.Query().Get("q"));var rowsData []map[string]any
-	if qtxt!=""{
-		q:="SELECT TOP 200 id,shomare_darkhast,codedastgah,namdastgah,darkhastkonande,sharhenaghs,tarikhdarkhast,status FROM data WHERE ISNULL(is_completed,0)=0 AND (status IS NULL OR status<>'completed') AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR codedastgah LIKE ? OR namdastgah LIKE ? OR darkhastkonande LIKE ? OR sharhenaghs LIKE ?) ORDER BY id DESC"
-		p:="%"+qtxt+"%"
-		rs,e:=db.QueryContext(r.Context(),q,p,p,p,p,p);if e==nil{defer rs.Close();for rs.Next(){var id,num int64;var cod,name,user,desc,status sql.NullString;if rs.Scan(&id,&num,&cod,&name,&user,&desc,&status)==nil{rowsData=append(rowsData,map[string]any{"ID":id,"Number":num,"Cod":cod.String,"Name":name.String,"Requester":user.String,"Description":desc.String,"Status":status.String})}}}
+func (h LegacyPageHandler) Pending(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	defer db.Close()
+	if !legacyAllowed(s, "repair.request_review") { http.Error(w, "forbidden", 403); return }
+
+	qtxt := strings.TrimSpace(r.URL.Query().Get("q"))
+	query := "SELECT TOP 500 id,shomare_darkhast,codedastgah,namdastgah,darkhastkonande,sharhenaghs,status FROM data WHERE ISNULL(is_completed,0)=0 AND (status IS NULL OR status<>'completed')"
+	args := []any{}
+	if qtxt != "" {
+		query += " AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE @p1 OR CAST(codedastgah AS NVARCHAR(255)) LIKE @p2 OR CAST(namdastgah AS NVARCHAR(255)) LIKE @p3 OR CAST(darkhastkonande AS NVARCHAR(255)) LIKE @p4 OR CAST(sharhenaghs AS NVARCHAR(MAX)) LIKE @p5)"
+		p := "%" + qtxt + "%"
+		args = append(args, p, p, p, p, p)
 	}
-	web.Render(w,"requests_pending.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":rowsData,"Searched":qtxt!=""})
+	query += " ORDER BY id DESC"
+	rs, err := db.QueryContext(r.Context(), query, args...)
+	if err != nil { http.Error(w, "request list query failed", 500); return }
+	defer rs.Close()
+	rowsData := []map[string]any{}
+	for rs.Next() {
+		var id, num int64
+		var cod, name, user, desc, status sql.NullString
+		if err := rs.Scan(&id, &num, &cod, &name, &user, &desc, &status); err != nil { http.Error(w, "request list query failed", 500); return }
+		rowsData = append(rowsData, map[string]any{"ID": id, "Number": num, "Cod": cod.String, "Name": name.String, "Requester": user.String, "Description": desc.String, "Status": status.String})
+	}
+	if err := rs.Err(); err != nil { http.Error(w, "request list query failed", 500); return }
+	web.Render(w, "requests_pending.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": rowsData, "Query": qtxt, "Searched": qtxt != ""})
 }
