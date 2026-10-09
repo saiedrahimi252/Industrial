@@ -289,3 +289,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 
 
 - 2026-10-09: Compatibility fix for device passport `device query failed`: profile lookup now requires only `cod` and `name`; target metrics are loaded separately so legacy company schemas missing metric columns do not block passport editing. Commit `5a964b1e2b0cf81b1c5a4a9651db4c39fc4514b1`. Runtime verification pending.
+
+## 2026-10-09 — Device query error follow-up
+- `/devices` now queries `cod,name` independently from optional target metrics, matching the compatibility handling in the passport profile.
+- Diagnostic logs now record the underlying identity query/scan error or optional metric query error server-side. If the generic error persists, inspect deployment logs for `device list identity query failed` or `device passport identity query failed`.
+- Commit: 269fd9a5fcdba08c2b96285ac3694bbb7349a307. No live SQL Server validation performed.
