@@ -418,3 +418,7 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Dashboard request status labels
 - Updated only `internal/web/templates/dashboard.html` so recent-request statuses are displayed in Persian for common lowercase/uppercase English variants and existing Persian variants. `in_progress` variants now consistently display as «در حال بررسی»; cancelled variants display as «لغو شده». Unknown values remain visible unchanged.
 - No other application source files were changed. Template commit: `fdef9f7d511dbb736434dac416ce9c92ba15cec1`. Runtime verification pending.
+
+
+## 2026-10-09 — Dashboard full-width layout
+Updated `internal/web/templates/dashboard.html` to override shared legacy `max-width` rules so the dashboard heading, statistic cards, and recent-requests section use the available viewport width. Added responsive card sizing and horizontal scrolling for the recent-requests table on narrow screens. Commit: `ceaf40a33e6514e9b2f3848b0dcc6c4029d2e16a`.
