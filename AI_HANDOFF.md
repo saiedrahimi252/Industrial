@@ -434,3 +434,7 @@ The request search table now shows the Edit action for every result, not only ad
 
 ## 2026-10-09 — Make all request fields editable
 Expanded `internal/web/templates/request_edit.html` so the original request date/time, requester, device code/name, device operational status, requested work types, and fault description are editable alongside the existing repair details, contractor rows, and material rows. Updated `RequestHandler.Edit` to validate required request fields and at least one requested work type, and to persist the edited request date/time and requester in `data`. Code commits: template `8ca32d40ceaf92b0bd8c5c4e1149b4d47b1571d3`; handler `f73dbefdf6e2cd0e03135066fbaeb293a2050180`. Runtime verification not performed.
+
+
+## 2026-10-09 — Fix edit validation for existing device records
+Fixed the request-edit POST validation so a request can be continued when its existing device code/name pair is unchanged, even if that legacy pair no longer matches the current device catalog. If the user changes the device code or name, the new pair must still match `dastgahjadid`. Commit: `a310d0c6ba0d06ab9fb3de76564fec2b49f5ef81`. Runtime verification not performed.
