@@ -491,3 +491,13 @@ Build and test the Go foundation, then migrate modules in dependency order.
 
 ### Follow-up
 - Preserved editable request work-type checkbox values in the refreshed template. Commit: `154adbe10eb139b26d5187758f93fc8364df6e54`.
+
+
+## 2026-10-09 — Reshape request information summary
+### Change
+- Replaced the first edit/review form section's input-like presentation with compact information cards matching the user's example: date/time, requester, code/name, work type, fault description, and device state at request time.
+- Extended the request review SELECT/row model with `tarikhdarkhast`, `timedarkhast`, and `darkhastkonande`; nullable values use `ISNULL` defaults.
+- Kept selected work types in hidden POST inputs so the summary-only display does not accidentally clear the request's work type when saving.
+- Commits: `98c7d07c2a4e7861ff267225e88e9373770e4079` (handler), `e65a4b0a28185a3df535578548bd92fe2472f398` (template).
+### Validation
+- Source committed; Windows runtime/browser form submission not yet verified.
