@@ -472,3 +472,7 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 
 ## 2026-10-09 — Dashboard layout correction
 The dashboard template now overrides shared page-width constraints for the dashboard body, heading, cards, and recent-requests panel, with responsive handling for small screens. Code commit: `ceaf40a33e6514e9b2f3848b0dcc6c4029d2e16a`. Runtime behavior has not been verified on the Windows server.
+
+
+## 2026-10-09 — Shared page width normalization
+Shared header CSS now removes restrictive max-width rules from common application content containers and expands panels/forms/tables to the available viewport width, including responsive padding. Commit: `7632a805ecfe57589fa685ab89e670972bb35b0d`. Not runtime-verified on the Windows Server.
