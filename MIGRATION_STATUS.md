@@ -427,3 +427,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Enforce consumable catalog membership
 - [x] New request submission now checks every consumable part against `kalajadid` by code and matching name; non-listed or mismatched items are rejected. The form also requires an exact autocomplete suggestion.
 - Commit: `9318a806ce5ed85080d31982bb34388140593d5b`; runtime verification pending.
+
+
+## 2026-10-09 — Date mask correction
+- [x] Fixed date auto-formatting to produce `YYYY/MM/DD` from up to eight digits and enabled masks on existing contractor rows.
+- Commit: `9ba1a2f3f3a89c44c80aac37a711da85ec8d563b`; runtime verification pending.
