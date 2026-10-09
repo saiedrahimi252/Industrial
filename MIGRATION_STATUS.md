@@ -502,3 +502,9 @@ The edit handler now checks the device catalog only when the device code/name pa
 - Wrapped nullable detail fields with `ISNULL(...,'')` and added server-side logging for detail-query failures so empty optional fields no longer trigger the not-found response.
 - Code commit: `44735789ac3cce57357585ed5b73a68295509a3c`.
 - Runtime verification on the user's Windows Server/database has not been performed.
+
+
+### 2026-10-09 — Fix 404 from request review/continue links with trailing slash
+- The `/requests/` router now normalizes one trailing slash before deciding whether a path is an edit/complete/delete endpoint. A URL ending in `/complete/` previously fell through to the detail handler and could return 404.
+- Code commit: `f51b884afbbfa6d9538689353cb249d4ea53bcaa`.
+- Runtime verification on the user's Windows Server has not been performed.
