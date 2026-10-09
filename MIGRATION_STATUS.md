@@ -341,3 +341,10 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - Fixed `devices.html` page-level body sizing that constrained the shared navigation header to a centered 1100px body with a top margin.
 - The shared header now sits in a full-width page shell; device management content remains centered in a responsive `.page-content` container and uses the common palette.
 - Not browser-verified in the live environment.
+
+
+## 2026-10-09 — Review queue registration date and device status
+- Added request registration date/time columns to «بررسی و انجام» using `tarikhdarkhast` and `timedarkhast`.
+- Added red/yellow/green operational status labels and stable status-priority sorting: stopped, likely to stop, running, then unknown; newest requests appear first within each status group.
+- Commits: `02e0fa10024f2ee109ec365c34195fc58d7d9d89`, `8c52659986a4733dd21f4eee490daf1388bc1c82`.
+- Live SQL Server and browser verification pending.
