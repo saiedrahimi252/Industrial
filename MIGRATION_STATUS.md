@@ -484,3 +484,7 @@ All requests in request search now show an Edit link. Authorized users with `rep
 
 ## 2026-10-09 — Full request editing
 The edit form now exposes the original request fields for editing (request date/time, requester, device code/name, device operational status, requested work types, and fault description). The edit handler validates and saves the request date/time and requester as well as the fields it already handled. Commits: template `8ca32d40ceaf92b0bd8c5c4e1149b4d47b1571d3`; handler `f73dbefdf6e2cd0e03135066fbaeb293a2050180`. Runtime verification remains pending.
+
+
+## 2026-10-09 — Existing device values during request edits
+The edit handler now checks the device catalog only when the device code/name pair is changed. Unchanged existing values are allowed through so legacy requests can be edited and continued; changed device values still require a valid catalog match. Commit: `a310d0c6ba0d06ab9fb3de76564fec2b49f5ef81`. Runtime verification pending.
