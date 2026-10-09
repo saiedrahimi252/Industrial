@@ -438,3 +438,10 @@ Expanded `internal/web/templates/request_edit.html` so the original request date
 
 ## 2026-10-09 — Fix edit validation for existing device records
 Fixed the request-edit POST validation so a request can be continued when its existing device code/name pair is unchanged, even if that legacy pair no longer matches the current device catalog. If the user changes the device code or name, the new pair must still match `dastgahjadid`. Commit: `a310d0c6ba0d06ab9fb3de76564fec2b49f5ef81`. Runtime verification not performed.
+
+
+### 2026-10-09 — Request edit 404 compatibility
+- Updated the request edit handler to resolve the URL identifier against either `data.id` or `data.shomare_darkhast`, preferring the internal row ID when both match.
+- This prevents a direct/legacy `/requests/{number}/edit` URL from returning 404 solely because the displayed request number differs from the internal row ID.
+- Code commit: ff9dc65f1f588d734db986dd4ec374e89f7b9a52.
+- Runtime verification against the user's Windows Server/database has not been performed.
