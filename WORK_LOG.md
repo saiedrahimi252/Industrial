@@ -518,3 +518,11 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Commit: `dca17b1a08536ef4a4b994a86c075b9ecab218d1`.
 ### Validation
 - Confirmed the offending source sequence was corrected in the committed file. Did not run the Windows Server build in this session.
+
+
+## 2026-10-09 — Color-coded request-time machine status
+### Action
+- Made the request-time operational status display as a Persian text badge with distinct colors (red=stopped, green=running/active, amber=other/unset) in `internal/web/templates/request_edit.html`.
+- Commit: `7b7c670b970278bf8d3021f75740dbe98faea8a9`.
+### Validation
+- Change committed; Windows Server rendering was not tested in this session.
