@@ -186,13 +186,17 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   requestDate,requestTime,requester:=strings.TrimSpace(r.FormValue("tarikhdarkhast")),strings.TrimSpace(r.FormValue("timedarkhast")),strings.TrimSpace(r.FormValue("darkhastkonande"))
   if cod==""||name==""||desc==""||requestDate==""||requestTime==""||requester==""{http.Error(w,"تاریخ، ساعت، درخواست‌کننده، کد و نام دستگاه و شرح خرابی الزامی است.",400);return}
   hasWorkType:=false;for _,x:=range workTypes{if r.FormValue("wt_"+x.Key)!=""{hasWorkType=true;break}};if !hasWorkType{http.Error(w,"حداقل یک نوع کار درخواستی را انتخاب کنید.",400);return}
-  var dn string;if e=d.QueryRowContext(r.Context(),"SELECT name FROM dastgahjadid WHERE cod=?",cod).Scan(&dn);e!=nil||strings.TrimSpace(dn)!=name{http.Error(w,"کد یا نام دستگاه معتبر نیست.",400);return}
+  var currentStatus,originalCode,originalName string
+  if e=d.QueryRowContext(r.Context(),"SELECT ISNULL(status,''),ISNULL(codedastgah,''),ISNULL(namdastgah,'') FROM data WHERE id=?",id).Scan(&currentStatus,&originalCode,&originalName);e!=nil{http.NotFound(w,r);return}
+  // Preserve existing legacy device details when unchanged; validate the catalog pair only when the device is edited.
+  if cod!=strings.TrimSpace(originalCode)||name!=strings.TrimSpace(originalName) {
+    var dn string
+    if e=d.QueryRowContext(r.Context(),"SELECT name FROM dastgahjadid WHERE cod=?",cod).Scan(&dn);e!=nil||strings.TrimSpace(dn)!=name{http.Error(w,"کد یا نام دستگاه جدید در فهرست دستگاه‌ها معتبر نیست؛ دستگاه را از فهرست معتبر انتخاب کنید.",400);return}
+  }
   status:=strings.TrimSpace(r.FormValue("device_operational_status"));if !validStatus(status){http.Error(w,"وضعیت فعلی دستگاه نامعتبر است.",400);return}
   action:=r.FormValue("action")
   if action!="complete" && action!="save_progress" { http.Error(w,"عملیات درخواست نامعتبر است.",400); return }
   if isCompletePath { action="complete" }
-  var currentStatus string
-  if e=d.QueryRowContext(r.Context(),"SELECT status FROM data WHERE id=?",id).Scan(&currentStatus);e!=nil{http.NotFound(w,r);return}
   if action=="save_progress" && currentStatus!="in_progress" { http.Error(w,"ذخیره ادامه تعمیر فقط برای درخواست‌های در حال بررسی قابل استفاده است.",400);return }
   cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
   if len(cods)!=len(names)||len(cods)!=len(dates)||len(cods)!=len(hours){http.Error(w,"ساختار اطلاعات مجری‌ها نامعتبر است.",400);return}
