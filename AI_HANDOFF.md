@@ -372,3 +372,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 ## 2026-10-09 — Searchable consumable parts
 - In the request completion form, replaced the consumable part native select with a text input backed by a datalist. Typing part names now shows matching suggestions labeled with part code; selecting an exact suggestion fills the unit and add-row uses the matching code/name/unit. Quantity and submitted field names are preserved.
 - Template commit: `9e20cb700102255e971312cba82537d492c8a7c7`. Windows runtime verification pending.
+
+
+## 2026-10-09 — Reject unlisted consumable parts
+- Consumable rows in the request completion UI require choosing an exact datalist suggestion. Added server-side validation on new request submission to confirm each posted item code exists in `kalajadid` and its name matches the catalog; invalid/non-catalog items are rejected before creating the request. The edit/complete handler already performed equivalent code/name validation.
+- Backend commit: `9318a806ce5ed85080d31982bb34388140593d5b`. Runtime verification pending.
