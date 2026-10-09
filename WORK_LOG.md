@@ -341,3 +341,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ### Next
 - Implement pagination/count parity in Industrial while retaining current query filters and export behavior; add focused tests if the handler/query can be isolated.
 - Repair remains read-only. Production remains frozen.
+
+
+## 2026-10-09 — Remove navbar from initial company selection
+- Updated `internal/web/templates/select_company.html` to omit the shared `site_header` navbar on the first screen where a company is selected.
+- Kept the company selection form, CSRF field, continue button, and master-login link unchanged.
+- Commit: 8742089b25967a0e876dc4ba78df5327b00788d1.
+- Browser/manual verification has not been performed.
