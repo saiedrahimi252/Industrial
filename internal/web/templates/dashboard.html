@@ -24,6 +24,6 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px s
 <div class="card"><div>ماه‌های دارای داده</div><div class="num">{{index .Stats "months"}}</div><div class="detail">تعداد ماه‌های دارای درخواست در سال جاری</div></div>
 </div>
 <div class="recent"><h2>آخرین درخواست‌ها</h2><table><thead><tr><th>شماره</th><th>دستگاه</th><th>نام دستگاه</th><th>تاریخ</th><th>وضعیت</th></tr></thead><tbody>
-{{range .Recent}}<tr><td>{{.Number}}</td><td>{{.Device}}</td><td>{{.Name}}</td><td>{{.Date}}</td><td>{{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "in_progress"}}در حال انجام{{else if eq .Status "completed"}}تکمیل شده{{else}}{{.Status}}{{end}}</td></tr>{{else}}<tr><td colspan="5">درخواستی ثبت نشده است.</td></tr>{{end}}
+{{range .Recent}}<tr><td>{{.Number}}</td><td>{{.Device}}</td><td>{{.Name}}</td><td>{{.Date}}</td><td>{{if or (eq .Status "pending") (eq .Status "Pending") (eq .Status "PENDING") (eq .Status "در انتظار بررسی")}}در انتظار بررسی{{else if or (eq .Status "in_progress") (eq .Status "in progress") (eq .Status "In Progress") (eq .Status "IN_PROGRESS") (eq .Status "در حال بررسی") (eq .Status "در حال انجام")}}در حال بررسی{{else if or (eq .Status "completed") (eq .Status "Completed") (eq .Status "COMPLETED") (eq .Status "تکمیل شده") (eq .Status "تکمیل‌شده")}}تکمیل شده{{else if or (eq .Status "cancelled") (eq .Status "Canceled") (eq .Status "cancelled")}}لغو شده{{else}}{{.Status}}{{end}}</td></tr>{{else}}<tr><td colspan="5">درخواستی ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div>
 </body></html>
