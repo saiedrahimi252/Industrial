@@ -348,3 +348,9 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - Added red/yellow/green operational status labels and stable status-priority sorting: stopped, likely to stop, running, then unknown; newest requests appear first within each status group.
 - Commits: `02e0fa10024f2ee109ec365c34195fc58d7d9d89`, `8c52659986a4733dd21f4eee490daf1388bc1c82`.
 - Live SQL Server and browser verification pending.
+
+
+## 2026-10-09 — Review queue action route follow-up
+- The review action now links to `/requests/{id}/complete`, which marks a pending request in progress and then renders the existing edit/review form.
+- Commit: `f110b7d047099ef00cfe9e72d41fea2c3edc67ee`.
+- Live 404 reproduction and deployment validation are still pending.
