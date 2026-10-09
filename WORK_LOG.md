@@ -625,3 +625,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - This prevents a direct/legacy `/requests/{number}/edit` URL from returning 404 solely because the displayed request number differs from the internal row ID.
 - Code commit: ff9dc65f1f588d734db986dd4ec374e89f7b9a52.
 - Runtime verification against the user's Windows Server/database has not been performed.
+
+
+### 2026-10-09 — Fix 404 after completing a repair request
+- The post-completion redirect opens the request detail page. That page scanned nullable SQL Server text columns directly into Go strings, and a NULL value could cause scanning to fail and be incorrectly shown as 404.
+- Wrapped nullable detail fields with `ISNULL(...,'')` and added server-side logging for detail-query failures so empty optional fields no longer trigger the not-found response.
+- Code commit: `44735789ac3cce57357585ed5b73a68295509a3c`.
+- Runtime verification on the user's Windows Server/database has not been performed.
