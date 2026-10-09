@@ -618,3 +618,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Existing device values are accepted when unchanged; edited device code/name values must match the device catalog.
 - Commit: `a310d0c6ba0d06ab9fb3de76564fec2b49f5ef81`.
 - Runtime verification on Windows Server: not performed.
+
+
+### 2026-10-09 — Request edit 404 compatibility
+- Updated the request edit handler to resolve the URL identifier against either `data.id` or `data.shomare_darkhast`, preferring the internal row ID when both match.
+- This prevents a direct/legacy `/requests/{number}/edit` URL from returning 404 solely because the displayed request number differs from the internal row ID.
+- Code commit: ff9dc65f1f588d734db986dd4ec374e89f7b9a52.
+- Runtime verification against the user's Windows Server/database has not been performed.
