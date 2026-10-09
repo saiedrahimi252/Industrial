@@ -403,3 +403,8 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Added per-row «ویرایش» and «حذف» actions to the request search results, rendered only when the session role is `admin`.
 - The search handler now passes the role to the template; direct GET/POST access to `/requests/{id}/edit` is also restricted to admins, and delete remains server-side admin-only. Deletion prompts for confirmation and returns to `/requests`.
 - Commits: template `1e4d8edece4fa2e4af20efd5e9e3ad694e02c123`, role data `b62cd74f8f4ca122950c6eb1ed99e4b6439333e3`, redirect `9b50f1ca1f174b9f8379644af5d1d561bfbefd11`, edit authorization `a9b137b8ea44d141a2c7d89bbe8110fb82ecb0da`. Windows runtime verification pending.
+
+
+## 2026-10-09 — Full-width request review page
+- Removed the fixed 1180px maximum width from the request review/completion page wrapper. It now spans the available viewport width with consistent side padding, closer to the request search page.
+- Template commit: `059cde7f4de01a3f6cc43a841df6dd8644943430`. Windows runtime verification pending.
