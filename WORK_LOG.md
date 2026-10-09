@@ -561,3 +561,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Device status localization
 - Updated the request summary badge to show English `stopped` / `running` values in Persian while preserving other values.
 - Template commit: `6a6d89aa1d4b6b07c250754b853ee1e5f16b930d`. Windows runtime not tested.
+
+
+## 2026-10-09 — Admin-only edit/delete in request search
+- Added row-level Persian edit/delete controls visible only to admin sessions, a confirmation prompt before delete, and a redirect back to `/requests` afterward.
+- The backend now passes the role to the template and rejects direct access to the request edit route for non-admin users; delete already checks admin role.
+- Commits: template `1e4d8edece4fa2e4af20efd5e9e3ad694e02c123`, role `b62cd74f8f4ca122950c6eb1ed99e4b6439333e3`, redirect `9b50f1ca1f174b9f8379644af5d1d561bfbefd11`, authorization `a9b137b8ea44d141a2c7d89bbe8110fb82ecb0da`. Windows runtime not tested.
