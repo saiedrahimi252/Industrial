@@ -180,9 +180,17 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   path=strings.TrimSuffix(path,"/complete")
   idStr:=strings.TrimSuffix(path,"/")
   id,e:=strconv.ParseInt(idStr,10,64);if e!=nil{http.NotFound(w,r);return}
- // Accept either the internal row ID or displayed request number for direct/legacy URLs.
+ // Resolve internal row ID first, then fall back to the displayed request number.
+ // Separate queries avoid implicit SQL Server type conversions on legacy data.
  var resolvedID int64
- if e=d.QueryRowContext(r.Context(),"SELECT TOP 1 id FROM data WHERE id=? OR shomare_darkhast=? ORDER BY CASE WHEN id=? THEN 0 ELSE 1 END",id,id,id).Scan(&resolvedID);e!=nil{http.NotFound(w,r);return}
+ e=d.QueryRowContext(r.Context(),"SELECT id FROM data WHERE id=@p1",id).Scan(&resolvedID)
+ if e==sql.ErrNoRows {
+   e=d.QueryRowContext(r.Context(),"SELECT TOP 1 id FROM data WHERE CAST(shomare_darkhast AS NVARCHAR(50))=@p1 ORDER BY id DESC",strconv.FormatInt(id,10)).Scan(&resolvedID)
+ }
+ if e!=nil {
+   if e!=sql.ErrNoRows { log.Printf("request edit identifier resolution failed: url_id=%d err=%v",id,e) } else { log.Printf("request edit request not found: url_id=%d (checked data.id and data.shomare_darkhast)",id) }
+   http.NotFound(w,r);return
+ }
  id=resolvedID
  if r.Method=="POST"{
   if e=r.ParseForm();e!=nil{http.Error(w,"invalid form",400);return}
