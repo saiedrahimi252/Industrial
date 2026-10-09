@@ -374,3 +374,9 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 - [x] Use `@p1` for the review form's existing contractor/material lookups.
 - Commit: `15d0ce4768a95199048d2270921fa4bc779ccda9`.
 - [ ] Update/restart the Windows instance and verify `/requests/1822/complete` in the browser; live verification remains pending.
+
+
+## 2026-10-09 — Nullable values in request review
+- [x] Apply `ISNULL` defaults in the edit form SELECT for nullable text and integer fields after request 1822 produced a NULL-to-string Scan error.
+- Commit: `ac078a7b9c841e6c72bd93d6c97d479fcfa72150`.
+- [ ] Restart updated Windows application and verify the review form opens.
