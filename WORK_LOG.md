@@ -453,3 +453,14 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Committed source and documentation changes. The live Windows application/database could not be exercised from this session; runtime verification remains pending.
 ### Next step
 - Pull `main` on the Windows host, stop the prior process, restart with `go run .\\cmd\\server`, and retry request 1823.
+
+
+## 2026-10-09 — Fix hidden SQL error behind request review 404
+### Change
+- After the user confirmed request 1822 is listed but the review route returns 404, inspected `RequestHandler.Edit` and found the form's main detail SELECT still used `?`, and any SQL error was converted to `http.NotFound`.
+- Switched that SELECT and the existing contractor/material lookups on the GET path to SQL Server `@p1` syntax; logged the main detail query error for diagnosis.
+- Commit: `15d0ce4768a95199048d2270921fa4bc779ccda9`.
+### Validation
+- Source change committed. The Windows server/database are not accessible here; do not consider the live 404 resolved until the user updates/restarts the running code and retries.
+### Next step
+- Stop the running process with Ctrl+C, update the source to the latest `main`, restart `go run .\\cmd\\server`, and open `/requests/1822/complete` again. If 404 persists, share the new CMD log line (without credentials).
