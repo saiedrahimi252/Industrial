@@ -536,3 +536,8 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-09 — Search consumable parts by name
 - Replaced the consumable part dropdown in request completion with a searchable text input and suggestion list, similar to device-name autocomplete. Suggestions include the item code; selecting one fills the unit and adding it preserves the existing posted form fields.
 - Commit: `9e20cb700102255e971312cba82537d492c8a7c7`. Windows runtime not tested.
+
+
+## 2026-10-09 — Block unlisted consumable parts
+- Added server-side catalog validation for consumables when submitting a new request: item code must exist in `kalajadid` and the submitted name must match the catalog. The form's autocomplete also rejects free text that is not an exact suggestion; edit flow already validates the catalog entry.
+- Commit: `9318a806ce5ed85080d31982bb34388140593d5b`. Windows runtime not tested.
