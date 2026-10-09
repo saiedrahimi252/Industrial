@@ -20,7 +20,7 @@ func (h RequestHandler) Export(w http.ResponseWriter, r *http.Request) {
     if v := strings.TrimSpace(args.Get("q")); v != "" { query += " AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR codedastgah LIKE ? OR namdastgah LIKE ? OR sharhenaghs LIKE ?)"; like := "%" + v + "%"; params = append(params, like, like, like, like) }
     if v := strings.TrimSpace(args.Get("from")); v != "" { query += " AND tarikhdarkhast >= ?"; params = append(params, v) }
     if v := strings.TrimSpace(args.Get("to")); v != "" { query += " AND tarikhdarkhast <= ?"; params = append(params, v) }
-    if v := strings.TrimSpace(args.Get("device")); v != "" { query += " AND codedastgah LIKE ?"; params = append(params, "%"+v+"%") }
+    if v := strings.TrimSpace(args.Get("device_code")); v != "" { query += " AND codedastgah LIKE ?"; params = append(params, "%"+v+"%") } else if v := strings.TrimSpace(args.Get("device")); v != "" { query += " AND codedastgah LIKE ?"; params = append(params, "%"+v+"%") }
     if v := strings.TrimSpace(args.Get("device_name")); v != "" { query += " AND namdastgah LIKE ?"; params = append(params, "%"+v+"%") }
     if v := strings.TrimSpace(args.Get("requester")); v != "" { query += " AND darkhastkonande LIKE ?"; params = append(params, "%"+v+"%") }
     if v := strings.TrimSpace(args.Get("status")); v == "pending" || v == "in_progress" || v == "completed" { query += " AND status = ?"; params = append(params, v) }
