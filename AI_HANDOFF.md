@@ -261,3 +261,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - The profile handler converts those rows to the existing `machine_product_usage.product_flags` JSON map, preserving the current database contract and legacy JSON submission fallback. Existing map entries are loaded into editable rows in stable name order.
 - Code/template commits: `40324601de06ae0d81483436e90b53658672089f`, `911919716efacd21716bd3554d7b8b3ad5e78786` (handler implementation started at `3a7826eb350569ef1ac77d287174d9a6b92f79c1`).
 - Not yet verified by Go build/tests or live browser/database interaction; do not claim runtime validation. Repair remains read-only; Production remains frozen.
+
+
+## 2026-10-09 — Align page styling with request registration
+- User confirmed the goal is to make other screens visually consistent with the request-registration page.
+- Added shared RTL typography, background, spacing, panels, form controls, tables, and responsive layout rules to `internal/web/templates/site_header.html` so screens that include the shared header inherit a common baseline.
+- Rebuilt `internal/web/templates/consumables.html` with the shared header, responsive filter form, panel layout, and scrollable results table; this screen previously had no shared header and minimal standalone markup.
+- Commits: `8eea8e176ef6b372e4322d03e006f09a87325ed6` (shared styles), `875fb5ec2078e6d120a641bb30ea747ccdf29820` (consumables page).
+- This is a first consistency pass, not a guarantee that every legacy template is pixel-identical. Browser/manual verification and Go tests have not been run in this pass; no live deployment is claimed.
