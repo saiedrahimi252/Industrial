@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مدیریت دستگاه‌ها</title>
-<style>body{font-family:Tahoma,Arial,sans-serif;max-width:1100px;margin:25px auto;padding:0 16px;background:#f6f7f9}.panel{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;margin-bottom:18px}input,button{padding:10px;margin:4px;border:1px solid #ccc;border-radius:7px}button{cursor:pointer}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #eee;text-align:right}a{color:#1557a6;text-decoration:none}.action-link{display:inline-block;padding:7px 10px;margin:2px;border:1px solid #1557a6;border-radius:7px;background:#fff;font:inherit}.passport-link{background:#155e75;color:#fff!important;border-color:#155e75}.action-link:hover{filter:brightness(.94)}</style>
+<style>body{font-family:Tahoma,Arial,sans-serif;margin:0;padding:0;background:#f5f7fa;color:#263238;max-width:none}.page-content{max-width:1100px;margin:24px auto;padding:0 16px;box-sizing:border-box}.panel{background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 2px 8px rgba(0,0,0,.04)}input,button{padding:10px;margin:4px;border:1px solid #cfd6dd;border-radius:8px;font:inherit;box-sizing:border-box}button{cursor:pointer;background:#1769aa;color:#fff;border:0}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #e8ebef;text-align:right}th{background:#f0f5f7}a{color:#155e75;text-decoration:none}.action-link{display:inline-block;padding:7px 10px;margin:2px;border:1px solid #155e75;border-radius:7px;background:#fff;font:inherit}.passport-link{background:#155e75;color:#fff!important;border-color:#155e75}.action-link:hover{filter:brightness(.94)}@media(max-width:700px){.page-content{margin:14px auto;padding:0 10px}.panel{padding:12px}.panel table{display:block;overflow-x:auto;white-space:nowrap}label{display:inline-block;margin:4px 0}}</style>
 </head>
 <body>
 {{template "site_header" .}}
 
+<main class="page-content">
 <div class="panel"><h1>مدیریت دستگاه‌ها</h1><div>{{.CompanyName}} — {{.FullName}}</div></div>
 <div class="panel">
 <h2>{{if .Editing}}ویرایش دستگاه{{else}}ثبت دستگاه جدید{{end}}</h2>
@@ -32,4 +33,5 @@
 <button type="submit">حذف</button></form></td>
 </tr>{{else}}<tr><td colspan="7">دستگاهی ثبت نشده است.</td></tr>{{end}}</tbody></table>
 </div>
+</main>
 </body></html>
