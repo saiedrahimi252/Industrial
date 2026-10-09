@@ -10,6 +10,7 @@
 <section class="card"><div class="head"><span class="step">۱</span> اطلاعات درخواست</div><div class="body"><div class="grid">
 <div class="field"><label>کد دستگاه</label><input readonly value="{{.Request.Code}}"></div><div class="field span2"><label>نام دستگاه</label><input readonly value="{{.Request.Name}}"></div><div class="field"><label>وضعیت دستگاه</label><input readonly value="{{.Request.Operational}}"></div>
 <div class="field full"><label>شرح خرابی / نقص</label><textarea rows="3" readonly>{{.Request.Desc}}</textarea></div>
+<div class="field full"><label>نوع کار درخواستی</label><div class="choices">{{range .WorkTypes}}<label class="choice"><input type="checkbox" name="wt_{{.Key}}" {{if index $.WorkSelected .Key}}checked{{end}}>{{.Label}}</label>{{end}}</div></div>
 </div></div></section>
 <section class="card"><div class="head"><span class="step">۲</span> عملیات تعمیر و بررسی</div><div class="body"><div class="grid">
 <div class="field full"><label>شرح کار انجام‌شده</label><textarea name="sharhekareanjamshode" rows="4" placeholder="اقدامات انجام‌شده و نتیجه تعمیر را شرح دهید...">{{.Request.Work}}</textarea></div>
