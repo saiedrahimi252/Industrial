@@ -432,3 +432,8 @@ The migration remains behaviorally incomplete. Production remains frozen; Repair
 ## 2026-10-09 — Date mask correction
 - [x] Fixed date auto-formatting to produce `YYYY/MM/DD` from up to eight digits and enabled masks on existing contractor rows.
 - Commit: `9ba1a2f3f3a89c44c80aac37a711da85ec8d563b`; runtime verification pending.
+
+
+## 2026-10-09 — Date mask regex follow-up
+- [x] Corrected the escaped digit-filter regex in the date/time input mask so non-digit characters are removed before formatting.
+- Commit: `36084b380a7a4670f22dc9c06eb0b676b2d6e52d`; runtime verification pending.
