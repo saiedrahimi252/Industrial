@@ -246,3 +246,11 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Identified a concrete SQL Server compatibility bug: `internal/repair/devices.go` used `?` parameter markers, while this project’s `github.com/microsoft/go-mssqldb` queries use named/ordinal markers such as `@p1` (as already used in `internal/tenant/repository.go`). Converted device registry, passport, target-metric, and product-usage statements to `@p1`…`@p22` in argument order.
 - Commit: 607a5ef5f66a707aca880b5f75a02f94dd521f44.
 - This is a source-level root-cause correction; live SQL Server/browser verification has not been performed.
+
+
+## 2026-10-09 — Follow-up on live `Incorrect syntax near '?'` log
+- The user supplied a live log: `device passport identity query failed for cod "CNC010": mssql: Incorrect syntax near '?'`.
+- Re-fetched `main` from GitHub and verified `internal/repair/devices.go` currently executes the identity lookup as `SELECT cod,name FROM dastgahjadid WHERE cod=@p1` (not `?`); the same file's passport and metrics queries also use `@p1`-style parameters. `cmd/server/main.go` routes `/devices/{cod}/profile` to this handler.
+- Therefore this live error does not match the current source at `main`. Most likely the running service is using an older/different build or deployment artifact, though a different runtime code path cannot be excluded from this log alone. Do not keep changing the already-correct query blindly.
+- Next diagnostic: verify the deployed image/binary build SHA or release version equals the source commit containing `607a5ef5f66a707aca880b5f75a02f94dd521f44`; rebuild and restart/redeploy from current `main`. If it already matches, capture the exact SQL statement sent at runtime and trace the actual deployed handler. Do not log credentials or sensitive parameter values.
+- No production deploy, live SQL test, or end-to-end verification was performed in this session.
