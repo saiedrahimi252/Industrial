@@ -346,3 +346,9 @@ The Go server is now composed with tenant + CSRF + security middleware and initi
 - Added date/time/requester fields to the review handler SELECT with SQL Server `ISNULL` defaults; selected work-type flags are retained through hidden inputs when the summary is submitted.
 - Commits: handler `98c7d07c2a4e7861ff267225e88e9373770e4079`; template `e65a4b0a28185a3df535578548bd92fe2472f398`.
 - Runtime rendering and form submission on Windows still require verification.
+
+
+## 2026-10-09 — Request edit form input usability
+- Separated the repair form's related-work units from delay causes into distinct labeled groups.
+- Added client-side date formatting (YYYY/MM/DD) and time formatting (HH:MM) for start/end dates and times, contractor dates, and contractor labor-hours fields; downtime duration remains untouched.
+- Changes are committed in `7904c83bb1b9ec0950bc3c5acea21ec07575caad`. Runtime behavior has not been verified on the Windows Server deployment.
