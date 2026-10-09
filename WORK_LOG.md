@@ -361,3 +361,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Changed `internal/web/templates/site_header.html` to avoid a single overflowing non-wrapping navbar row; navigation can wrap, mobile dropdown menus fit within the viewport, and the user/logout area remains available on narrow screens.
 - Implementation commit: dfb16882754663cb51a9f715c48383db215d8075.
 - No changes made to source repository Repair. Browser/manual verification pending.
+
+
+## 2026-10-09 — Clarify device passport editing link
+- Updated `internal/web/templates/devices.html`: the passport destination is now labeled and styled as `ویرایش شناسنامه`; the separate basic device edit action is labeled `ویرایش اطلاعات دستگاه`.
+- Commit: 62b2673f9f7c59c10a23a6600d14cd34b7f9339f.
+- Confirmed template text/style changes via GitHub fetch. No live browser or database validation performed. Repair remains read-only.
