@@ -49,8 +49,8 @@ tbody tr:last-child td{border-bottom:0}
 <div class="filters">
 <label>کد دستگاه<input name="device" value="{{.Device}}" placeholder="کد دستگاه"></label>
 <label>نام دستگاه<input name="device_name" value="{{.DeviceName}}" placeholder="نام یا بخشی از نام دستگاه"></label>
-<label>از تاریخ<input name="from" value="{{.From}}" placeholder="مثلاً 1405/07/01"></label>
-<label>تا تاریخ<input name="to" value="{{.To}}" placeholder="مثلاً 1405/07/30"></label>
+<label>از تاریخ<input name="from" class="jalali-date" value="{{.From}}" placeholder="مثلاً 1405/07/01"></label>
+<label>تا تاریخ<input name="to" class="jalali-date" value="{{.To}}" placeholder="مثلاً 1405/07/30"></label>
 </div>
 <div class="actions"><button type="submit">جستجو</button><a class="button secondary" href="/contractor-work">پاک‌کردن فیلترها</a><a class="button" href="/contractor-work/export?device={{.Device}}&device_name={{.DeviceName}}&from={{.From}}&to={{.To}}">خروجی اکسل</a></div>
 </form>
