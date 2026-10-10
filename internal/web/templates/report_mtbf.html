@@ -1,1 +1,26 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>MTBF / MTTR</title>{{template "site_header" .}}<main class="page"><h1>گزارش MTBF / MTTR</h1><form method="get"><input name="from" placeholder="از تاریخ"><input name="to" placeholder="تا تاریخ"><input name="available" placeholder="ساعت کارکرد روزانه" value="{{.Available}}"><button>محاسبه</button></form><table><tr><th>کد</th><th>نام</th><th>تعداد خرابی</th><th>تکراری</th><th>توقف (ساعت)</th><th>MTTR</th><th>MTBF تقریبی</th></tr>{{range .Rows}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Count}}</td><td>{{.Repeated}}</td><td>{{.Downtime}}</td><td>{{.MTTR}}</td><td>{{.MTBF}}</td></tr>{{else}}<tr><td colspan="7">دستگاهی در بازه انتخابی خرابی ثبت نکرده است.</td></tr>{{end}}</table></main><style>.page{max-width:1200px;margin:20px auto;font-family:Tahoma;padding:16px}form{background:#fff;padding:14px;margin-bottom:15px}input,button{padding:9px;border:1px solid #ccc;border-radius:7px;margin:3px}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:9px;border-bottom:1px solid #eee;text-align:right}</style></html>
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>گزارش MTBF / MTTR</title>{{template "site_header" .}}
+<main class="page">
+<h1>محاسبه MTBF و MTTR</h1>
+<form method="get" class="filters">
+<label>از تاریخ <input name="from" value="{{.From}}" placeholder="1405/01/01"></label>
+<label>تا تاریخ <input name="to" value="{{.To}}" placeholder="1405/12/29"></label>
+<label>ساعت کارکرد روزانه دستگاه <input name="available" value="{{.Available}}" placeholder="مثلاً 8"></label>
+<label>ماه مبنای تاریخی <select name="historical_month">{{range $i := (seq 1 12)}}<option value="{{$i}}" {{if eq $.HistoricalMonth $i}}selected{{end}}>{{$i}}</option>{{end}}</select></label>
+<label>مرتب‌سازی <select name="sort_by"><option value="mttr" {{if eq .SortBy "mttr"}}selected{{end}}>MTTR</option><option value="mtbf" {{if eq .SortBy "mtbf"}}selected{{end}}>MTBF</option></select></label>
+<button type="submit">محاسبه</button><a class="export" href="/reports/mtbf/export">خروجی اکسل</a>
+</form>
+<p class="hint">خرابی‌ها بر اساس تعمیرات اتفاقی و خرابی تکراری محاسبه می‌شوند. هدف MTTR برابر ۷۵٪ و حد پذیرش ۱۲۵٪ میانگین تاریخی است؛ برای MTBF، هدف ۱۲۵٪ و حد پذیرش ۷۵٪ میانگین تاریخی است. ساعت کارکرد روزانه را وارد کنید تا MTBF محاسبه شود.</p>
+<div class="table-wrap"><table><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>تعداد خرابی</th><th>خرابی تکراری</th><th>مجموع توقف (ساعت)</th><th>MTTR</th><th>هدف MTTR</th><th>پذیرش MTTR</th><th>وضعیت MTTR</th><th>MTBF</th><th>هدف MTBF</th><th>پذیرش MTBF</th><th>وضعیت MTBF</th><th>هدف تعداد خرابی</th><th>هدف توقف</th><th>سال‌های مبنا</th></tr></thead><tbody>
+{{range .Rows}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Count}}</td><td>{{.Repeated}}</td><td>{{printf "%.2f" .Downtime}}</td>
+<td>{{.MTTR}}</td><td>{{.TargetMTTR}}</td><td>{{.AcceptMTTR}}</td><td>{{.MTTRStatus}}</td>
+<td>{{.MTBF}}</td><td>{{.TargetMTBF}}</td><td>{{.AcceptMTBF}}</td><td>{{.MTBFStatus}}</td><td>{{.TargetFailures}}</td><td>{{.TargetDowntime}}</td><td>{{.HistoricalYears}}</td></tr>
+{{else}}<tr><td colspan="16">دستگاهی در فهرست دستگاه‌ها ثبت نشده است.</td></tr>{{end}}
+</tbody></table></div></main>
+<style>
+.page{max-width:1600px;margin:20px auto;padding:16px;font-family:Tahoma,Arial,sans-serif;color:#243044}
+.filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;background:#fff;border:1px solid #dce3ec;border-radius:12px;padding:16px;margin:18px 0}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px}input,select,button,.export{font:inherit;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;background:white}button{background:#1769aa;color:white;cursor:pointer}.export{color:#167044;text-decoration:none}
+.hint{font-size:13px;line-height:2;color:#5d6b7c}.table-wrap{overflow:auto;border:1px solid #dce3ec;border-radius:10px;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #e8edf3;text-align:right}th{background:#f1f5f9}tbody tr:hover{background:#f8fafc}
+</style></html>
