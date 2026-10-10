@@ -67,7 +67,7 @@
  function isTime(el){
   if(!el||el.tagName!=='INPUT'||['hidden','checkbox','radio','password','number','file','date'].indexOf(el.type)>=0)return false;
   var key=keyOf(el), label=labelText(el);
-  return el.type==='time'||/data-mask=["']time|timestart|timedarkhast|timeend|time_end|time_start|time_end|contractor_hours|timetavaghofdastgah|start_time|end_time/.test(key)||/ساعت/.test(label);
+  return el.type==='time'||/(^|\\s)time(\\s|$)|timestart|timedarkhast|timeend|time_end|time_start|contractor_hours|contractorhours|timetavaghofdastgah|start_time|end_time/.test(key)||/ساعت/.test(label);
  }
  function formatDate(el){
   var raw=digits(el.value), ds=raw.replace(/[^0-9]/g,'').slice(0,8);
