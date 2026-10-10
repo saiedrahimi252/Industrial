@@ -665,3 +665,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Updated `ReportsMTBF`: when `dastgahjadid` has no rows, derive a fallback list of devices from distinct non-empty request-history codes in `data`. Added diagnostic logging and corrected current-period SQL parameter markers in the updated path.
 - Code commit: `3108a4324c33b3025a83f205f4e1dac501b84ab6`.
 - No build/runtime test was executed. This fallback cannot invent devices if both source tables have no device data.
+
+
+## 2026-10-10 — MTTR/MTBF numeric descending sort
+- Corrected report sorting to compare MTTR/MTBF values numerically in descending order, rather than lexicographically comparing formatted strings.
+- Non-numeric placeholders such as «بدون خرابی» and «—» are placed after numeric results.
+- Build/runtime verification was not performed in this session.
