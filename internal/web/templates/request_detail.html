@@ -1,7 +1,41 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>جزئیات درخواست {{.Request.Number}}</title><style>body{font-family:sans-serif;margin:24px;direction:rtl}.table{border-collapse:collapse;width:100%;margin-bottom:24px}.table th,.table td{border:1px solid #ccc;padding:8px;text-align:right}.muted{color:#777}.actions a,.actions button{margin-left:8px}</style></head><body>
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>جزئیات درخواست {{.Request.Number}}</title><style>
+:root{--success:#15803d;--success-border:#bbf7d0;--ink:#172033;--muted:#64748b;--line:#e2e8f0;--brand:#0f766e}
+body{font-family:Tahoma,Arial,sans-serif;margin:24px;direction:rtl;color:var(--ink);background:#f8fafc}
+h1{font-size:24px;margin:20px 0 14px}
+.table{border-collapse:separate;border-spacing:0;width:100%;margin-bottom:24px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.table th,.table td{border-bottom:1px solid var(--line);padding:11px 12px;text-align:right;vertical-align:top}
+.table th{background:#f8fafc;width:24%;font-weight:700}.table tr:last-child th,.table tr:last-child td{border-bottom:0}
+.muted{color:var(--muted)}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
+.actions a,.success-actions a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:9px;padding:10px 14px;font-size:14px;font-weight:700;border:1px solid var(--line);color:#334155;background:#fff}
+.actions a:hover,.success-actions a:hover{filter:brightness(.97)}
+.success-panel{display:flex;gap:16px;align-items:flex-start;background:linear-gradient(135deg,#f0fdf4,#fff);border:1px solid var(--success-border);border-radius:18px;padding:22px;margin:18px 0 24px;box-shadow:0 8px 24px rgba(21,128,61,.07)}
+.success-icon{width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#dcfce7;color:var(--success);font-size:32px;font-weight:800}
+.success-content{min-width:0;flex:1}.success-content h2{font-size:20px;color:#166534;margin:1px 0 7px}.success-content p{margin:0;color:#475569;line-height:1.9}
+.success-number{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:8px 12px;background:#fff;border:1px solid var(--success-border);border-radius:10px;color:#166534}
+.success-number strong{font-size:20px;letter-spacing:.5px}
+.success-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.success-actions .primary{background:var(--brand);border-color:var(--brand);color:#fff}
+@media(max-width:600px){body{margin:12px}.success-panel{padding:16px;gap:11px}.success-icon{width:42px;height:42px;flex-basis:42px;font-size:26px}.success-content h2{font-size:17px}.table th{width:35%}.table th,.table td{padding:9px 8px;font-size:13px}}
+</style></head><body>
 {{template "site_header" .}}
 
-<h1>جزئیات درخواست شماره {{.Request.Number}}</h1>
+{{if .Created}}
+<section class="success-panel" role="status" aria-live="polite">
+ <div class="success-icon" aria-hidden="true">✓</div>
+ <div class="success-content">
+  <h2>درخواست با موفقیت ثبت شد</h2>
+  <p>درخواست تعمیر ثبت شد و برای بررسی در دسترس است. شماره درخواست را برای پیگیری نگه دارید.</p>
+  <div class="success-number"><span>شماره درخواست</span><strong>{{.Request.Number}}</strong></div>
+  <p style="margin-top:10px">دستگاه: <strong>{{.Request.Name}}</strong> <span style="color:#64748b">({{.Request.Code}})</span></p>
+  <p>تاریخ ثبت: {{.Request.Date}} {{.Request.Time}}</p>
+  <div class="success-actions">
+   <a class="primary" href="#request-details">مشاهده جزئیات درخواست</a>
+   <a href="/requests/new">ثبت درخواست جدید</a>
+   <a href="/requests">بازگشت به فهرست درخواست‌ها</a>
+  </div>
+ </div>
+</section>
+{{end}}
+<h1 id="request-details">جزئیات درخواست شماره {{.Request.Number}}</h1>
 <div class="actions"><a href="/requests/{{.Request.ID}}/edit">ویرایش / بررسی</a> <a href="/requests">بازگشت به جستجو</a>{{if eq .Request.Status "pending"}} <a href="/requests/{{.Request.ID}}/complete">شروع بررسی</a>{{end}}</div>
 <table class="table"><tbody>
 <tr><th>شماره درخواست</th><td>{{.Request.Number}}</td></tr><tr><th>وضعیت</th><td>{{.Request.StatusFa}}</td></tr><tr><th>تاریخ درخواست</th><td>{{.Request.Date}} {{.Request.Time}}</td></tr><tr><th>درخواست کننده</th><td>{{.Request.Requester}}</td></tr><tr><th>کد دستگاه</th><td>{{.Request.Code}}</td></tr><tr><th>نام دستگاه</th><td>{{.Request.Name}}</td></tr><tr><th>شرح نقص</th><td>{{.Request.Desc}}</td></tr><tr><th>وضعیت دستگاه هنگام ثبت درخواست</th><td>{{.Request.Operational}}</td></tr><tr><th>شرح کار انجام شده</th><td>{{.Request.Work}}</td></tr><tr><th>تاریخ شروع</th><td>{{.Request.DateStart}} {{.Request.TimeStart}}</td></tr><tr><th>تاریخ اتمام</th><td>{{.Request.DateEnd}} {{.Request.TimeEnd}}</td></tr><tr><th>میزان ساعت توقف دستگاه</th><td>{{.Request.Downtime}}</td></tr><tr><th>توضیحات</th><td>{{.Request.Notes}}</td></tr>
