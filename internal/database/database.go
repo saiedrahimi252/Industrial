@@ -5,14 +5,13 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
-	"time"
 	"strings"
 	"sync"
+	"time"
 
-	"github.com/saiedrahimi252/industrial/internal/config"
 	_ "github.com/microsoft/go-mssqldb"
+	"github.com/saiedrahimi252/industrial/internal/config"
 )
-
 
 // Pool caches *sql.DB per database name so request handlers do not open/close
 // a connection pool on every HTTP request.
@@ -54,7 +53,6 @@ func (p *Pool) Close() {
 		delete(p.dbs, name)
 	}
 }
-
 
 func Open(cfg config.Config) (*sql.DB, error) {
 	return OpenDatabase(cfg, cfg.MSSQLDatabase)
@@ -103,12 +101,23 @@ func OpenDatabase(cfg config.Config, databaseName string) (*sql.DB, error) {
 			server, query.Encode())
 	}
 	db, err := sql.Open("sqlserver", connector)
-	if err != nil { return nil, err }
-	db.SetMaxOpenConns(20); db.SetMaxIdleConns(10); db.SetConnMaxLifetime(30*time.Minute)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second); defer cancel()
-	if err := db.PingContext(ctx); err != nil { db.Close(); return nil, err }
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(20)
+	db.SetMaxIdleConns(10)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := db.PingContext(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if databaseName != "master" && databaseName != "repair_master" {
-		if err := EnsureCoreSchema(context.Background(), db); err != nil { db.Close(); return nil, err }
+		if err := EnsureCoreSchema(context.Background(), db); err != nil {
+			db.Close()
+			return nil, err
+		}
 	}
 	return db, nil
 }
@@ -121,7 +130,7 @@ func EnsureCoreSchema(ctx context.Context, db *sql.DB) error {
 		"IF COL_LENGTH('dbo.dastgahjadid','hadaftedadkharabi') IS NULL ALTER TABLE dbo.dastgahjadid ADD hadaftedadkharabi FLOAT NULL",
 		"IF COL_LENGTH('dbo.dastgahjadid','pazireshtedadkharabi') IS NULL ALTER TABLE dbo.dastgahjadid ADD pazireshtedadkharabi FLOAT NULL",
 		"IF COL_LENGTH('dbo.dastgahjadid','hadafzamantavaghof') IS NULL ALTER TABLE dbo.dastgahjadid ADD hadafzamantavaghof FLOAT NULL",
-		"IF COL_LENGTH('dbo.dastgahjadid','pazireshzamantavaghof') IS NULL ALTER TABLE dbo.dastgahjadid ADD pazireshzamantavaghof FLOAT NULL",		"IF OBJECT_ID('dbo.mojryjadid','U') IS NULL BEGIN CREATE TABLE dbo.mojryjadid (cod BIGINT NOT NULL PRIMARY KEY, name NVARCHAR(MAX) NOT NULL) END",
+		"IF COL_LENGTH('dbo.dastgahjadid','pazireshzamantavaghof') IS NULL ALTER TABLE dbo.dastgahjadid ADD pazireshzamantavaghof FLOAT NULL", "IF OBJECT_ID('dbo.mojryjadid','U') IS NULL BEGIN CREATE TABLE dbo.mojryjadid (cod BIGINT NOT NULL PRIMARY KEY, name NVARCHAR(MAX) NOT NULL) END",
 		"IF OBJECT_ID('dbo.kalajadid','U') IS NULL BEGIN CREATE TABLE dbo.kalajadid (cod NVARCHAR(255) NOT NULL PRIMARY KEY, name NVARCHAR(MAX) NOT NULL, vahed NVARCHAR(MAX)) END",
 		"IF OBJECT_ID('dbo.data','U') IS NULL BEGIN CREATE TABLE dbo.data (id INT IDENTITY(1,1) PRIMARY KEY, shomare_darkhast BIGINT, etefaghi BIGINT DEFAULT 0, pishgirane BIGINT DEFAULT 0, asasy BIGINT DEFAULT 0, tekrary BIGINT DEFAULT 0, sayer BIGINT DEFAULT 0, namdastgah NVARCHAR(MAX), codedastgah NVARCHAR(MAX), sharhenaghs NVARCHAR(MAX), barghi BIGINT DEFAULT 0, mekanik BIGINT DEFAULT 0, abzarsazi BIGINT DEFAULT 0, taminghate BIGINT DEFAULT 0, kontrol BIGINT DEFAULT 0, tasisat BIGINT DEFAULT 0, tolid BIGINT DEFAULT 0, sayertakhir BIGINT DEFAULT 0, darkhastkonande NVARCHAR(MAX), sharhekareanjamshode NVARCHAR(MAX), tarikhdarkhast NVARCHAR(MAX), timedarkhast NVARCHAR(MAX), tarikhstart NVARCHAR(MAX), timestart NVARCHAR(MAX), tarikhend NVARCHAR(MAX), timeEnd NVARCHAR(MAX), timetavaghofdastgah NVARCHAR(MAX), tozihat NVARCHAR(MAX), status NVARCHAR(50), is_completed BIT DEFAULT 0, device_operational_status NVARCHAR(50), review_locked_at DATETIME2 NULL) END",
 
@@ -135,7 +144,7 @@ func EnsureCoreSchema(ctx context.Context, db *sql.DB) error {
 		"IF COL_LENGTH('dbo.data','tarikhend') IS NULL ALTER TABLE dbo.data ADD tarikhend NVARCHAR(50) NULL",
 		"IF COL_LENGTH('dbo.data','timeEnd') IS NULL ALTER TABLE dbo.data ADD timeEnd NVARCHAR(50) NULL",
 		"IF COL_LENGTH('dbo.data','timetavaghofdastgah') IS NULL ALTER TABLE dbo.data ADD timetavaghofdastgah NVARCHAR(50) NULL",
-		"IF COL_LENGTH('dbo.data','tozihat') IS NULL ALTER TABLE dbo.data ADD tozihat NVARCHAR(MAX) NULL",		"IF OBJECT_ID('dbo.mojry','U') IS NULL BEGIN CREATE TABLE dbo.mojry (id INT IDENTITY(1,1) PRIMARY KEY, kod_mojri BIGINT, nam_mojri NVARCHAR(MAX), shomare_darkhast BIGINT, tarikh NVARCHAR(MAX), saat NVARCHAR(MAX), kod_dastgah NVARCHAR(MAX), entered_by_user_id INT NULL) END",
+		"IF COL_LENGTH('dbo.data','tozihat') IS NULL ALTER TABLE dbo.data ADD tozihat NVARCHAR(MAX) NULL", "IF OBJECT_ID('dbo.mojry','U') IS NULL BEGIN CREATE TABLE dbo.mojry (id INT IDENTITY(1,1) PRIMARY KEY, kod_mojri BIGINT, nam_mojri NVARCHAR(MAX), shomare_darkhast BIGINT, tarikh NVARCHAR(MAX), saat NVARCHAR(MAX), kod_dastgah NVARCHAR(MAX), entered_by_user_id INT NULL) END",
 		"IF OBJECT_ID('dbo.mvademasrafi','U') IS NULL BEGIN CREATE TABLE dbo.mvademasrafi (id INT IDENTITY(1,1) PRIMARY KEY, code NVARCHAR(MAX), name NVARCHAR(MAX), qty FLOAT, vahed NVARCHAR(MAX), shomare_darkhast BIGINT, kod_dastgah NVARCHAR(MAX), tarikh NVARCHAR(MAX)) END",
 		"IF OBJECT_ID('dbo.bazdid_rozane','U') IS NULL BEGIN CREATE TABLE dbo.bazdid_rozane (id INT IDENTITY(1,1) PRIMARY KEY, kod_dastgah NVARCHAR(MAX), nam_dastgah NVARCHAR(MAX), tarikh NVARCHAR(MAX), ravankari BIGINT DEFAULT 0, seday_ghyrmoadi BIGINT DEFAULT 0, nashti BIGINT DEFAULT 0, hefazha_imeni BIGINT DEFAULT 0, sim_keshi_bargh BIGINT DEFAULT 0, tamizi_mohit BIGINT DEFAULT 0, feshar_hava_roghan BIGINT DEFAULT 0, stop_ezterari BIGINT DEFAULT 0, abzar_janebi BIGINT DEFAULT 0, damaye_dastgah BIGINT DEFAULT 0, bazresh_konande NVARCHAR(MAX), tozihat NVARCHAR(MAX), created_at NVARCHAR(MAX)) END",
 		"IF OBJECT_ID('dbo.machine_passport','U') IS NULL BEGIN CREATE TABLE dbo.machine_passport (device_cod NVARCHAR(255) NOT NULL PRIMARY KEY, device_name NVARCHAR(MAX), source_name NVARCHAR(MAX), source_cod NVARCHAR(MAX), manufacturer_country NVARCHAR(MAX), manufacturer_company NVARCHAR(MAX), useful_life NVARCHAR(MAX), manufacture_date NVARCHAR(MAX), serial_number NVARCHAR(MAX), commissioning_date NVARCHAR(MAX), purchase_condition NVARCHAR(MAX), technical_info NVARCHAR(MAX), energy_consumption NVARCHAR(MAX), other_energy NVARCHAR(MAX), cooling_system NVARCHAR(MAX), dimensions_length NVARCHAR(MAX), dimensions_width NVARCHAR(MAX), dimensions_height NVARCHAR(MAX), accessories NVARCHAR(MAX), operation_description NVARCHAR(MAX), notes NVARCHAR(MAX), updated_at NVARCHAR(MAX)) END",
@@ -158,7 +167,9 @@ func EnsureCoreSchema(ctx context.Context, db *sql.DB) error {
 		"IF OBJECT_ID('dbo.production_employees','U') IS NULL BEGIN CREATE TABLE dbo.production_employees (id INT IDENTITY(1,1) PRIMARY KEY, personnel_code NVARCHAR(100) NOT NULL UNIQUE, full_name NVARCHAR(255) NOT NULL, is_active BIT NOT NULL DEFAULT 1, user_id INT NULL) END",
 	}
 	for _, stmt := range statements {
-		if _, err := db.ExecContext(ctx, stmt); err != nil { return fmt.Errorf("ensure core schema: %w", err) }
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("ensure core schema: %w", err)
+		}
 	}
 	return nil
 }

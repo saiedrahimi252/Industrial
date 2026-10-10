@@ -10,9 +10,9 @@ import (
 )
 
 type HTTPHandler struct {
-	Service  Service
-	Audit    AuditRepository
-	Throttle *LoginLimiter
+	Service   Service
+	Audit     AuditRepository
+	Throttle  *LoginLimiter
 	UserLimit *int
 }
 
@@ -39,7 +39,9 @@ func (l *LoginLimiter) Clear(key string) {
 func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int64, companyDB, companyName string) {
 	if r.Method == http.MethodGet {
 		csrf := ""
-		if s, err := h.Service.Sessions.Get(r); err == nil { csrf = s.CSRFToken }
+		if s, err := h.Service.Sessions.Get(r); err == nil {
+			csrf = s.CSRFToken
+		}
 		web.Render(w, "login.html", map[string]any{"CompanyName": companyName, "CSRF": csrf})
 		return
 	}
@@ -52,7 +54,9 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 	password := r.FormValue("password")
 	key := r.RemoteAddr
 	csrf := ""
-	if sess, err := h.Service.Sessions.Get(r); err == nil { csrf = sess.CSRFToken }
+	if sess, err := h.Service.Sessions.Get(r); err == nil {
+		csrf = sess.CSRFToken
+	}
 	renderError := func(status int, message string) {
 		w.WriteHeader(status)
 		web.Render(w, "login.html", map[string]any{"CompanyName": companyName, "CSRF": csrf, "Error": message})
@@ -82,7 +86,9 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 	user, perms, modes, err := h.Service.Authenticate(r.Context(), username, password)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
-			if h.Throttle != nil { h.Throttle.Record(key) }
+			if h.Throttle != nil {
+				h.Throttle.Record(key)
+			}
 			status, lockErr := h.Service.Repo.RecordLoginFailure(r.Context(), username)
 			if lockErr != nil {
 				renderError(http.StatusInternalServerError, "ثبت تلاش ورود انجام نشد؛ لطفاً دوباره تلاش کنید.")
@@ -111,7 +117,9 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 		renderError(http.StatusInternalServerError, "ورود انجام شد اما وضعیت تلاش‌ها ذخیره نشد؛ با مدیر سیستم تماس بگیرید.")
 		return
 	}
-	if h.Throttle != nil { h.Throttle.Clear(key) }
+	if h.Throttle != nil {
+		h.Throttle.Clear(key)
+	}
 	csrf, err = NewCSRFToken()
 	if err != nil {
 		http.Error(w, "unable to create session", http.StatusInternalServerError)

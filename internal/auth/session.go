@@ -21,24 +21,24 @@ var errInvalidSession = errors.New("invalid session")
 
 // Session is the authenticated session state carried by the signed cookie.
 type Session struct {
-	UserID           int64             `json:"user_id"`
-	Username         string            `json:"username,omitempty"`
-	FullName         string            `json:"full_name,omitempty"`
-	Role             string            `json:"role,omitempty"`
-	ProductionAccess bool              `json:"production_access,omitempty"`
-	Permissions      []string          `json:"permissions,omitempty"`
-	PermissionModes  map[string]string `json:"permission_modes,omitempty"`
-	SessionVersion   int64             `json:"session_version,omitempty"`
-	CompanyID        int64             `json:"company_id,omitempty"`
-	CompanyDB        string            `json:"company_db,omitempty"`
-	CompanyName      string            `json:"company_name,omitempty"`
-	AppSection       string            `json:"app_section,omitempty"`
-	MasterImpersonation bool           `json:"master_impersonation,omitempty"`
-	MasterUserID       int64            `json:"master_user_id,omitempty"`
-	MasterUsername     string           `json:"master_username,omitempty"`
-	MasterFullName     string           `json:"master_full_name,omitempty"`
-	CSRFToken        string            `json:"csrf_token,omitempty"`
-	ExpiresAt        time.Time         `json:"expires_at"`
+	UserID              int64             `json:"user_id"`
+	Username            string            `json:"username,omitempty"`
+	FullName            string            `json:"full_name,omitempty"`
+	Role                string            `json:"role,omitempty"`
+	ProductionAccess    bool              `json:"production_access,omitempty"`
+	Permissions         []string          `json:"permissions,omitempty"`
+	PermissionModes     map[string]string `json:"permission_modes,omitempty"`
+	SessionVersion      int64             `json:"session_version,omitempty"`
+	CompanyID           int64             `json:"company_id,omitempty"`
+	CompanyDB           string            `json:"company_db,omitempty"`
+	CompanyName         string            `json:"company_name,omitempty"`
+	AppSection          string            `json:"app_section,omitempty"`
+	MasterImpersonation bool              `json:"master_impersonation,omitempty"`
+	MasterUserID        int64             `json:"master_user_id,omitempty"`
+	MasterUsername      string            `json:"master_username,omitempty"`
+	MasterFullName      string            `json:"master_full_name,omitempty"`
+	CSRFToken           string            `json:"csrf_token,omitempty"`
+	ExpiresAt           time.Time         `json:"expires_at"`
 }
 
 // SessionManager signs and verifies the session cookie with HMAC-SHA256.

@@ -9,22 +9,22 @@ import (
 )
 
 type User struct {
-	ID int64
-	Username string
-	PasswordHash string
-	FullName string
-	Role string
-	IsActive bool
+	ID               int64
+	Username         string
+	PasswordHash     string
+	FullName         string
+	Role             string
+	IsActive         bool
 	ProductionAccess bool
-	SessionVersion int64
+	SessionVersion   int64
 }
 
 type ProductionEmployee struct {
-	ID int64
+	ID            int64
 	PersonnelCode string
-	FullName string
-	IsActive bool
-	UserID sql.NullInt64
+	FullName      string
+	IsActive      bool
+	UserID        sql.NullInt64
 }
 
 type Repository struct{ DB *sql.DB }
@@ -108,89 +108,146 @@ func (r Repository) IncrementSessionVersion(ctx context.Context, userID int64) e
 	return err
 }
 
-
 func (r Repository) SetUserPermissions(ctx context.Context, userID int64, permissions map[string]string) error {
-	if err := r.EnsureSchema(ctx); err != nil { return err }
-	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permissions WHERE user_id=@p1", userID); err != nil { return err }
-	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permission_modes WHERE user_id=@p1", userID); err != nil { return err }
+	if err := r.EnsureSchema(ctx); err != nil {
+		return err
+	}
+	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permissions WHERE user_id=@p1", userID); err != nil {
+		return err
+	}
+	if _, err := r.DB.ExecContext(ctx, "DELETE FROM user_permission_modes WHERE user_id=@p1", userID); err != nil {
+		return err
+	}
 	for key, mode := range permissions {
-		if _, ok := PermissionLabel(key); !ok { continue }
-		if mode != "view" { mode = "write" }
-		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", userID, key); err != nil { return err }
-		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permission_modes(user_id,permission_key,access_mode) VALUES(@p1,@p2,@p3)", userID, key, mode); err != nil { return err }
+		if _, ok := PermissionLabel(key); !ok {
+			continue
+		}
+		if mode != "view" {
+			mode = "write"
+		}
+		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", userID, key); err != nil {
+			return err
+		}
+		if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permission_modes(user_id,permission_key,access_mode) VALUES(@p1,@p2,@p3)", userID, key, mode); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func (r Repository) PermissionWriteAllowed(ctx context.Context, userID int64, role, permissionKey string) (bool, error) {
-	if role == "admin" { return true, nil }
+	if role == "admin" {
+		return true, nil
+	}
 	perms, err := r.Permissions(ctx, userID)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	found := false
-	for _, p := range perms { if p == permissionKey { found = true; break } }
-	if !found { return false, nil }
+	for _, p := range perms {
+		if p == permissionKey {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return false, nil
+	}
 	modes, err := r.PermissionModes(ctx, userID)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	return modes[permissionKey] != "view", nil
 }
 
-
-
-
 func (r Repository) MigrateLegacyPermissions(ctx context.Context) error {
-	if err := r.EnsureSchema(ctx); err != nil { return err }
+	if err := r.EnsureSchema(ctx); err != nil {
+		return err
+	}
 	var applied int
-	if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM permission_migration_state WHERE migration_key=@p1", "legacy_roles_to_permissions_v1").Scan(&applied); err != nil { return err }
-	if applied > 0 { return nil }
+	if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM permission_migration_state WHERE migration_key=@p1", "legacy_roles_to_permissions_v1").Scan(&applied); err != nil {
+		return err
+	}
+	if applied > 0 {
+		return nil
+	}
 	rows, err := r.DB.QueryContext(ctx, "SELECT id, role, ISNULL(production_access,0) FROM users")
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer rows.Close()
 	legacy := map[string][]string{
-		"viewer": {"repair.dashboard","repair.request_search","repair.reports","repair.maintenance","repair.key_equipment","repair.daily_inspection","repair.preventive"},
-		"requester": {"repair.dashboard","repair.request_create","repair.request_search","repair.reports","repair.daily_inspection"},
-		"reviewer": {"repair.dashboard","repair.request_search","repair.request_review","repair.reports","repair.preventive","repair.daily_inspection","repair.maintenance","repair.key_equipment"},
-		"operator": {"repair.dashboard","repair.daily_inspection"},
+		"viewer":     {"repair.dashboard", "repair.request_search", "repair.reports", "repair.maintenance", "repair.key_equipment", "repair.daily_inspection", "repair.preventive"},
+		"requester":  {"repair.dashboard", "repair.request_create", "repair.request_search", "repair.reports", "repair.daily_inspection"},
+		"reviewer":   {"repair.dashboard", "repair.request_search", "repair.request_review", "repair.reports", "repair.preventive", "repair.daily_inspection", "repair.maintenance", "repair.key_equipment"},
+		"operator":   {"repair.dashboard", "repair.daily_inspection"},
 		"production": AllPermissions(),
-		"user": {},
+		"user":       {},
 	}
 	for rows.Next() {
-		var id int64; var role string; var production bool
-		if err := rows.Scan(&id,&role,&production); err != nil { return err }
-		if role == "admin" { continue }
+		var id int64
+		var role string
+		var production bool
+		if err := rows.Scan(&id, &role, &production); err != nil {
+			return err
+		}
+		if role == "admin" {
+			continue
+		}
 		var count int
-		if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_permissions WHERE user_id=@p1", id).Scan(&count); err != nil { return err }
+		if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_permissions WHERE user_id=@p1", id).Scan(&count); err != nil {
+			return err
+		}
 		if count == 0 {
 			keys := append([]string(nil), legacy[role]...)
-			if production { keys = append(keys, AllPermissions()...) }
+			if production {
+				keys = append(keys, AllPermissions()...)
+			}
 			seen := map[string]bool{}
 			for _, key := range keys {
-				if seen[key] { continue }; seen[key] = true
-				if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", id,key); err != nil { return err }
-				if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permission_modes(user_id,permission_key,access_mode) VALUES(@p1,@p2,'write')", id,key); err != nil { return err }
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permissions(user_id,permission_key) VALUES(@p1,@p2)", id, key); err != nil {
+					return err
+				}
+				if _, err := r.DB.ExecContext(ctx, "INSERT INTO user_permission_modes(user_id,permission_key,access_mode) VALUES(@p1,@p2,'write')", id, key); err != nil {
+					return err
+				}
 			}
 		}
 		if role != "user" {
-			if _, err := r.DB.ExecContext(ctx, "UPDATE users SET role='user' WHERE id=@p1", id); err != nil { return err }
+			if _, err := r.DB.ExecContext(ctx, "UPDATE users SET role='user' WHERE id=@p1", id); err != nil {
+				return err
+			}
 		}
 	}
-	if err := rows.Err(); err != nil { return err }
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	_, err = r.DB.ExecContext(ctx, "INSERT INTO permission_migration_state(migration_key) VALUES(@p1)", "legacy_roles_to_permissions_v1")
 	return err
 }
 
-
 func (r Repository) ListProductionEmployees(ctx context.Context, unlinkedOnly bool) ([]ProductionEmployee, error) {
 	query := "SELECT id,personnel_code,full_name,is_active,user_id FROM production_employees"
-	if unlinkedOnly { query += " WHERE user_id IS NULL" }
+	if unlinkedOnly {
+		query += " WHERE user_id IS NULL"
+	}
 	query += " ORDER BY personnel_code"
 	rows, err := r.DB.QueryContext(ctx, query)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	var out []ProductionEmployee
 	for rows.Next() {
 		var e ProductionEmployee
 		var active bool
-		if err := rows.Scan(&e.ID,&e.PersonnelCode,&e.FullName,&active,&e.UserID); err != nil { return nil, err }
+		if err := rows.Scan(&e.ID, &e.PersonnelCode, &e.FullName, &active, &e.UserID); err != nil {
+			return nil, err
+		}
 		e.IsActive = active
 		out = append(out, e)
 	}
@@ -199,24 +256,65 @@ func (r Repository) ListProductionEmployees(ctx context.Context, unlinkedOnly bo
 
 func (r Repository) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := r.DB.QueryContext(ctx, "SELECT id,username,password_hash,ISNULL(full_name,''),role,is_active,production_access,ISNULL(session_version,0) FROM users ORDER BY id")
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	var out []User
 	for rows.Next() {
-		var u User; var active, prod bool
-		if err := rows.Scan(&u.ID,&u.Username,&u.PasswordHash,&u.FullName,&u.Role,&active,&prod,&u.SessionVersion); err != nil { return nil, err }
-		u.IsActive=active; u.ProductionAccess=prod; out=append(out,u)
+		var u User
+		var active, prod bool
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.FullName, &u.Role, &active, &prod, &u.SessionVersion); err != nil {
+			return nil, err
+		}
+		u.IsActive = active
+		u.ProductionAccess = prod
+		out = append(out, u)
 	}
 	return out, rows.Err()
 }
 
-func (r Repository) CreateUser(ctx context.Context, username, password, fullName, role string, productionAccess bool) (int64,error) {
-	username=strings.TrimSpace(username); fullName=strings.TrimSpace(fullName)
-	if role!="admin" && role!="user" { return 0, fmt.Errorf("invalid role") }
-	if username=="" || len(password)<8 { return 0, fmt.Errorf("username is required and password must be at least 8 characters") }
-	if role=="admin" { var n int; if err:=r.DB.QueryRowContext(ctx,"SELECT COUNT(*) FROM users WHERE role='admin'").Scan(&n);err!=nil{return 0,err}; if n>0{return 0,fmt.Errorf("only one admin is allowed")} }
-	var exists int; if err:=r.DB.QueryRowContext(ctx,"SELECT COUNT(*) FROM users WHERE username=@p1",username).Scan(&exists);err!=nil{return 0,err}; if exists>0{return 0,fmt.Errorf("username already exists")}
-	hash,err:=HashPassword(password);if err!=nil{return 0,err}
-	_,err=r.DB.ExecContext(ctx,"INSERT INTO users(username,password_hash,full_name,role,production_access,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)",username,hash,fullName,role,func() int {if productionAccess{return 1};return 0}(),time.Now().Format(time.RFC3339));if err!=nil{return 0,err}
-	var id int64; if err:=r.DB.QueryRowContext(ctx,"SELECT id FROM users WHERE username=@p1",username).Scan(&id);err!=nil{return 0,err}; return id,nil
+func (r Repository) CreateUser(ctx context.Context, username, password, fullName, role string, productionAccess bool) (int64, error) {
+	username = strings.TrimSpace(username)
+	fullName = strings.TrimSpace(fullName)
+	if role != "admin" && role != "user" {
+		return 0, fmt.Errorf("invalid role")
+	}
+	if username == "" || len(password) < 8 {
+		return 0, fmt.Errorf("username is required and password must be at least 8 characters")
+	}
+	if role == "admin" {
+		var n int
+		if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE role='admin'").Scan(&n); err != nil {
+			return 0, err
+		}
+		if n > 0 {
+			return 0, fmt.Errorf("only one admin is allowed")
+		}
+	}
+	var exists int
+	if err := r.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE username=@p1", username).Scan(&exists); err != nil {
+		return 0, err
+	}
+	if exists > 0 {
+		return 0, fmt.Errorf("username already exists")
+	}
+	hash, err := HashPassword(password)
+	if err != nil {
+		return 0, err
+	}
+	_, err = r.DB.ExecContext(ctx, "INSERT INTO users(username,password_hash,full_name,role,production_access,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", username, hash, fullName, role, func() int {
+		if productionAccess {
+			return 1
+		}
+		return 0
+	}(), time.Now().Format(time.RFC3339))
+	if err != nil {
+		return 0, err
+	}
+	var id int64
+	if err := r.DB.QueryRowContext(ctx, "SELECT id FROM users WHERE username=@p1", username).Scan(&id); err != nil {
+		return 0, err
+	}
+	return id, nil
 }

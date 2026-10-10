@@ -30,7 +30,9 @@ func (s Service) Authenticate(ctx context.Context, username, password string) (*
 	if !u.IsActive {
 		return nil, nil, nil, ErrInactiveUser
 	}
-	if err := s.Repo.MigrateLegacyPermissions(ctx); err != nil { return nil, nil, nil, err }
+	if err := s.Repo.MigrateLegacyPermissions(ctx); err != nil {
+		return nil, nil, nil, err
+	}
 	perms, err := s.Repo.Permissions(ctx, u.ID)
 	if err != nil {
 		return nil, nil, nil, err

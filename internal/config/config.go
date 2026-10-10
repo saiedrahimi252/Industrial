@@ -3,17 +3,17 @@ package config
 import "os"
 
 type Config struct {
-	HTTPAddr                 string
-	MSSQLServer              string
-	MSSQLPort                string
-	MSSQLDatabase            string
-	MSSQLUID                 string
-	MSSQLPWD                 string
-	MSSQLDriver              string
-	MSSQLTrustedConnection   string
-	MSSQLEncrypt             string
-	MSSQLTrustServerCert     string
-	SessionSecret            string
+	HTTPAddr               string
+	MSSQLServer            string
+	MSSQLPort              string
+	MSSQLDatabase          string
+	MSSQLUID               string
+	MSSQLPWD               string
+	MSSQLDriver            string
+	MSSQLTrustedConnection string
+	MSSQLEncrypt           string
+	MSSQLTrustServerCert   string
+	SessionSecret          string
 }
 
 func env(key, fallback string) string {

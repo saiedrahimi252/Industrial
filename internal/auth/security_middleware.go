@@ -10,7 +10,10 @@ func CSRFMiddleware(sessions *SessionManager, next http.Handler) http.Handler {
 		if err == nil {
 			if s.CSRFToken == "" {
 				if tokenErr := func() error {
-					t, e := NewCSRFToken(); if e != nil { return e }
+					t, e := NewCSRFToken()
+					if e != nil {
+						return e
+					}
 					s.CSRFToken = t
 					return sessions.Set(w, s)
 				}(); tokenErr != nil {

@@ -6,8 +6,8 @@ import (
 	"log"
 	"net/http"
 	"sort"
-	"strings"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
@@ -17,13 +17,13 @@ import (
 )
 
 type ProductUsageItem struct {
-	Name string
+	Name  string
 	Usage string
 }
 
 type DeviceHandler struct {
-	Config config.Config
-	Tenants tenant.Repository
+	Config   config.Config
+	Tenants  tenant.Repository
 	Sessions *auth.SessionManager
 }
 
@@ -111,7 +111,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	type Device struct {
-		Cod, Name string
+		Cod, Name                                                string
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 	}
 	devices := []Device{}
@@ -189,7 +189,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var d struct {
-		Cod, Name string
+		Cod, Name                                                string
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 	}
 	// Load the identity separately so a legacy company database missing optional

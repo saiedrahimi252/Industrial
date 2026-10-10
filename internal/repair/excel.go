@@ -50,37 +50,56 @@ func buildPassportXLSX(headers []string, rows [][]string) ([]byte, error) {
 		sheet.WriteString(`</row>`)
 	}
 	writeRow(1, headers)
-	for i, row := range rows { writeRow(i+2, row) }
+	for i, row := range rows {
+		writeRow(i+2, row)
+	}
 	sheet.WriteString(`</sheetData></worksheet>`)
 
 	files := map[string]string{
-		"[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
-		"_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-		"xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="FM107" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+		"[Content_Types].xml":        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+		"_rels/.rels":                `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+		"xl/workbook.xml":            `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="FM107" sheetId="1" r:id="rId1"/></sheets></workbook>`,
 		"xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-		"xl/worksheets/sheet1.xml": sheet.String(),
+		"xl/worksheets/sheet1.xml":   sheet.String(),
 	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for name, body := range files {
-		w, err := zw.Create(name); if err != nil { return nil, err }
-		if _, err := w.Write([]byte(body)); err != nil { return nil, err }
+		w, err := zw.Create(name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			return nil, err
+		}
 	}
-	if err := zw.Close(); err != nil { return nil, err }
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
 	return buf.Bytes(), nil
 }
 
 func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 	db, _, err := h.db(r)
-	if err != nil { http.Error(w, "company database unavailable", http.StatusInternalServerError); return }
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
 	// pooled: do not close company DB
 	cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/devices/"), "/profile/export"))
-	if cod == "" { http.NotFound(w, r); return }
+	if cod == "" {
+		http.NotFound(w, r)
+		return
+	}
 
 	var name string
 	if err := db.QueryRowContext(r.Context(), "SELECT name FROM dastgahjadid WHERE cod=@p1", cod).Scan(&name); err != nil {
-		if err == sql.ErrNoRows { http.NotFound(w, r); return }
-		http.Error(w, "device query failed", http.StatusInternalServerError); return
+		if err == sql.ErrNoRows {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "device query failed", http.StatusInternalServerError)
+		return
 	}
 
 	values := make([]string, 17)
@@ -91,15 +110,27 @@ func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 		"SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=@p1",
 		cod,
 	).Scan(&cols[0], &cols[1], &cols[2], &cols[3], &cols[4], &cols[5], &cols[6], &cols[7], &cols[8], &cols[9], &cols[10], &cols[11], &cols[12], &cols[13], &cols[14], &cols[15], &cols[16])
-	if err != nil && err != sql.ErrNoRows { http.Error(w, "passport query failed", http.StatusInternalServerError); return }
-	for i := range cols { values[i] = cols[i].String }
+	if err != nil && err != sql.ErrNoRows {
+		http.Error(w, "passport query failed", http.StatusInternalServerError)
+		return
+	}
+	for i := range cols {
+		values[i] = cols[i].String
+	}
 	row = append(row, values...)
 
 	var product sql.NullString
-	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=@p1", cod).Scan(&product); err == nil { row = append(row, product.String) } else { row = append(row, "") }
+	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=@p1", cod).Scan(&product); err == nil {
+		row = append(row, product.String)
+	} else {
+		row = append(row, "")
+	}
 
 	xlsx, err := buildPassportXLSX(passportExportHeaders, [][]string{row})
-	if err != nil { http.Error(w, "excel generation failed", http.StatusInternalServerError); return }
+	if err != nil {
+		http.Error(w, "excel generation failed", http.StatusInternalServerError)
+		return
+	}
 	filename := "FM107_" + cod + ".xlsx"
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	w.Header().Set("Content-Disposition", `attachment; filename="FM107_device.xlsx"; filename*=UTF-8''`+url.PathEscape(filename))

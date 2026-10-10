@@ -2,24 +2,26 @@ package main
 
 import (
 	"context"
-	"strconv"
 	"log"
 	"net/http"
-	"os"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/config"
 	"github.com/saiedrahimi252/industrial/internal/database"
-	"github.com/saiedrahimi252/industrial/internal/tenant"
 	"github.com/saiedrahimi252/industrial/internal/repair"
+	"github.com/saiedrahimi252/industrial/internal/tenant"
 	"github.com/saiedrahimi252/industrial/internal/web"
 )
 
 func main() {
 	cfg := config.FromEnv()
-	if cfg.SessionSecret == "" { log.Fatal("SESSION_SECRET is required") }
+	if cfg.SessionSecret == "" {
+		log.Fatal("SESSION_SECRET is required")
+	}
 	pool := database.NewPool(cfg)
 	defer pool.Close()
 	// Optional warm-up of default database (non-fatal)
@@ -27,9 +29,11 @@ func main() {
 		log.Printf("database is not available at startup: %v", err)
 	}
 
-	secure := strings.EqualFold(getenv("SESSION_COOKIE_SECURE","0"), "1")
+	secure := strings.EqualFold(getenv("SESSION_COOKIE_SECURE", "0"), "1")
 	sessions, err := auth.NewSessionManager(cfg.SessionSecret, secure)
-	if err != nil { log.Fatal(err) }
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	tenantRepo := tenant.Repository{Config: cfg, Pool: pool}
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
@@ -45,104 +49,287 @@ func main() {
 	mux.HandleFunc("/master/companies/{company_id}/update", tenantHandler.MasterCompanyUpdate)
 	mux.HandleFunc("/master/return", tenantHandler.MasterReturn)
 
-	mux.HandleFunc("/login", func(w http.ResponseWriter,r *http.Request){
+	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) {
 		s, _ := sessions.Get(r)
-		if s.CompanyID==0 { http.Redirect(w,r,"/select-company",302); return }
-		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return}
-		h := auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions},Throttle:auth.NewLoginLimiter()}
-		h.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
+		if s.CompanyID == 0 {
+			http.Redirect(w, r, "/select-company", 302)
+			return
+		}
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+		if err != nil {
+			http.Error(w, "company database unavailable", 500)
+			return
+		}
+		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}, Throttle: auth.NewLoginLimiter()}
+		h.Login(w, r, s.CompanyID, s.CompanyDB, s.CompanyName)
 	})
-	mux.HandleFunc("/logout",func(w http.ResponseWriter,r *http.Request){ h:=auth.HTTPHandler{Service:auth.Service{Sessions:sessions}}; h.Logout(w,r) })
+	mux.HandleFunc("/logout", func(w http.ResponseWriter, r *http.Request) {
+		h := auth.HTTPHandler{Service: auth.Service{Sessions: sessions}}
+		h.Logout(w, r)
+	})
 	mux.HandleFunc("/admin/users/edit/", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost { http.Error(w, "method not allowed", 405); return }
-		s, err := sessions.Get(r); if err != nil || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", 403); return }
-		id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/admin/users/edit/"), 10, 64); if err != nil { http.Error(w, "invalid user id", 400); return }
-		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; // pooled: do not close
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", 405)
+			return
+		}
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 || s.Role != "admin" {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/admin/users/edit/"), 10, 64)
+		if err != nil {
+			http.Error(w, "invalid user id", 400)
+			return
+		}
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+		if err != nil {
+			http.Error(w, "company database unavailable", 500)
+			return
+		} // pooled: do not close
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
 		h.EditUser(w, r, id)
 	})
-mux.HandleFunc("/admin/users/production-employee/", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost { http.Error(w, "method not allowed", http.StatusMethodNotAllowed); return }
-		s, err := sessions.Get(r); if err != nil || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", http.StatusForbidden); return }
+	mux.HandleFunc("/admin/users/production-employee/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 || s.Role != "admin" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/admin/users/production-employee/"), "/")
-		if len(parts) != 2 || parts[1] != "create" { http.NotFound(w, r); return }
-		employeeID, err := strconv.ParseInt(parts[0], 10, 64); if err != nil { http.Error(w, "invalid employee id", 400); return }
-		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; // pooled: do not close
+		if len(parts) != 2 || parts[1] != "create" {
+			http.NotFound(w, r)
+			return
+		}
+		employeeID, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil {
+			http.Error(w, "invalid employee id", 400)
+			return
+		}
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+		if err != nil {
+			http.Error(w, "company database unavailable", 500)
+			return
+		} // pooled: do not close
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
 		h.CreateUserForProductionEmployee(w, r, employeeID)
 	})
-mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
-		s,err:=sessions.Get(r);if err!=nil||s.UserID==0||s.Role!="admin"{http.Error(w,"forbidden",http.StatusForbidden);return}
-		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return}
-		h:=auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions}}
-		h.AdminUsers(w,r)
-	})
-	mux.HandleFunc("/section-select",func(w http.ResponseWriter,r *http.Request){
-		s,err:=sessions.Get(r);if err!=nil||s.UserID==0{http.Redirect(w,r,"/login",302);return}
-		next:=auth.SafeNextURL(r.URL.Query().Get("next"),"/")
-		section:=r.URL.Query().Get("section")
-		has:=func(p string) bool { for _, v := range s.Permissions { if v==p { return true } }; return false }
-		canRepair:=s.Role=="admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials")
-		canProduction:=s.Role=="admin" || has("production.dashboard") || has("production.plans") || has("production.entries") || has("production.stops") || has("production.waste") || has("production.attendance") || has("production.control") || has("production.performance_quality") || has("production.oee") || has("production.planned_time") || has("production.work_calendar") || has("production.master_data") || has("production.import") || has("production.records")
-		if section=="production" && !canProduction { http.Error(w,"production access denied",http.StatusForbidden); return }
-		if section=="repair" && !canRepair { http.Error(w,"repair access denied",http.StatusForbidden); return }
-		if section=="production"||section=="repair" {
-			s.AppSection=section
-			if err:=sessions.Set(w,s);err!=nil{http.Error(w,"session error",500);return}
-			if section=="production"&&strings.HasPrefix(next,"/production"){http.Redirect(w,r,next,302);return}
-			if section=="production"{http.Redirect(w,r,"/production/dashboard",302);return}
-			http.Redirect(w,r,next,302);return
+	mux.HandleFunc("/admin/users", func(w http.ResponseWriter, r *http.Request) {
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 || s.Role != "admin" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
 		}
-		web.Render(w,"section_select.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Username":s.Username,"CanRepair":canRepair,"CanProduction":canProduction,"Next":url.QueryEscape(next)})
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+		if err != nil {
+			http.Error(w, "company database unavailable", 500)
+			return
+		}
+		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
+		h.AdminUsers(w, r)
+	})
+	mux.HandleFunc("/section-select", func(w http.ResponseWriter, r *http.Request) {
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 {
+			http.Redirect(w, r, "/login", 302)
+			return
+		}
+		next := auth.SafeNextURL(r.URL.Query().Get("next"), "/")
+		section := r.URL.Query().Get("section")
+		has := func(p string) bool {
+			for _, v := range s.Permissions {
+				if v == p {
+					return true
+				}
+			}
+			return false
+		}
+		canRepair := s.Role == "admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials")
+		canProduction := s.Role == "admin" || has("production.dashboard") || has("production.plans") || has("production.entries") || has("production.stops") || has("production.waste") || has("production.attendance") || has("production.control") || has("production.performance_quality") || has("production.oee") || has("production.planned_time") || has("production.work_calendar") || has("production.master_data") || has("production.import") || has("production.records")
+		if section == "production" && !canProduction {
+			http.Error(w, "production access denied", http.StatusForbidden)
+			return
+		}
+		if section == "repair" && !canRepair {
+			http.Error(w, "repair access denied", http.StatusForbidden)
+			return
+		}
+		if section == "production" || section == "repair" {
+			s.AppSection = section
+			if err := sessions.Set(w, s); err != nil {
+				http.Error(w, "session error", 500)
+				return
+			}
+			if section == "production" && strings.HasPrefix(next, "/production") {
+				http.Redirect(w, r, next, 302)
+				return
+			}
+			if section == "production" {
+				http.Redirect(w, r, "/production/dashboard", 302)
+				return
+			}
+			http.Redirect(w, r, next, 302)
+			return
+		}
+		web.Render(w, "section_select.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Username": s.Username, "CanRepair": canRepair, "CanProduction": canProduction, "Next": url.QueryEscape(next)})
 	})
 
-	mux.HandleFunc("/devices",func(w http.ResponseWriter,r *http.Request){
-		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
-		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.devices" { allowed=true; break } } }
-		if !allowed { http.Error(w,"forbidden",403); return }
-		h:=repair.DeviceHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}; h.Devices(w,r)
+	mux.HandleFunc("/devices", func(w http.ResponseWriter, r *http.Request) {
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 {
+			http.Redirect(w, r, "/login", 302)
+			return
+		}
+		allowed := s.Role == "admin"
+		if !allowed {
+			for _, p := range s.Permissions {
+				if p == "repair.devices" {
+					allowed = true
+					break
+				}
+			}
+		}
+		if !allowed {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		h := repair.DeviceHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.Devices(w, r)
 	})
-	mux.HandleFunc("/requests/new",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.New(w,r)})
-	legacy := repair.LegacyPageHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}
+	mux.HandleFunc("/requests/new", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.New(w, r)
+	})
+	legacy := repair.LegacyPageHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/requests/pending", legacy.Pending)
 	mux.HandleFunc("/inspections/daily/new", legacy.DailyNew)
 	mux.HandleFunc("/inspections/daily", legacy.DailyList)
 	mux.HandleFunc("/inspections/preventive/new", legacy.PreventiveNew)
 	mux.HandleFunc("/inspections/preventive", legacy.PreventiveList)
-	mux.HandleFunc("/reports/hours",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ContractorWork(w,r)})
+	mux.HandleFunc("/reports/hours", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.ContractorWork(w, r)
+	})
 	mux.HandleFunc("/reports/mtbf", legacy.ReportsMTBF)
 	mux.HandleFunc("/contractors", legacy.Contractors)
 	mux.HandleFunc("/goods", legacy.Goods)
 	mux.HandleFunc("/goods/", legacy.Goods)
-	mux.HandleFunc("/requests",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Search(w,r)})
-mux.HandleFunc("/requests/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Export(w,r)})
-	mux.HandleFunc("/contractor-work",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ContractorWork(w,r)})
-	mux.HandleFunc("/contractor-work/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ContractorWorkExport(w,r)})
-	mux.HandleFunc("/consumables",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Consumables(w,r)})
-	mux.HandleFunc("/consumables/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ConsumablesExport(w,r)})
-	mux.HandleFunc("/requests/",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};path:=strings.TrimSuffix(r.URL.Path,"/");if strings.HasSuffix(path,"/edit")||strings.HasSuffix(path,"/complete"){h.Edit(w,r);return};if strings.HasSuffix(path,"/delete")&&r.Method=="POST"{h.Delete(w,r);return};h.Detail(w,r)})
-	mux.HandleFunc("/api/devices-search",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.DeviceSearch(w,r)})
-	mux.HandleFunc("/api/device-history",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.DeviceHistory(w,r)})
-	mux.HandleFunc("/devices/",func(w http.ResponseWriter,r *http.Request){
-		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
-		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.devices" { allowed=true; break } } }
-		if !allowed { http.Error(w,"forbidden",403); return }
-		h:=repair.DeviceHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}
-		if strings.HasSuffix(r.URL.Path,"/delete") && r.Method=="POST" { h.Delete(w,r); return }
-		if strings.HasSuffix(r.URL.Path,"/profile/export") && r.Method=="GET" { h.ExportPassport(w,r); return }
-		if strings.HasSuffix(r.URL.Path,"/profile") { h.Profile(w,r); return }
-		h.Devices(w,r)
+	mux.HandleFunc("/requests", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.Search(w, r)
 	})
-	mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){
-		s,err:=sessions.Get(r); if err!=nil || s.UserID==0 { http.Redirect(w,r,"/login",302); return }
-		allowed:=s.Role=="admin"; if !allowed { for _,p:=range s.Permissions { if p=="repair.dashboard" { allowed=true; break } } }
-		if !allowed { http.Error(w,"forbidden",403); return }
-		h:=repair.Handler{Config:cfg,Tenants:tenantRepo,Sessions:sessions}; h.Dashboard(w,r)
+	mux.HandleFunc("/requests/export", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.Export(w, r)
 	})
-	handler := auth.SecurityHeaders(auth.CSRFMiddleware(sessions, tenant.AppMiddleware(tenantRepo,sessions,mux)))
-	server := &http.Server{Addr:cfg.HTTPAddr,Handler:handler}
-	log.Printf("Go application listening on %s",cfg.HTTPAddr)
-	if err:=server.ListenAndServe();err!=nil&&err!=http.ErrServerClosed{log.Fatal(err)}
+	mux.HandleFunc("/contractor-work", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.ContractorWork(w, r)
+	})
+	mux.HandleFunc("/contractor-work/export", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.ContractorWorkExport(w, r)
+	})
+	mux.HandleFunc("/consumables", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.Consumables(w, r)
+	})
+	mux.HandleFunc("/consumables/export", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.ConsumablesExport(w, r)
+	})
+	mux.HandleFunc("/requests/", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		path := strings.TrimSuffix(r.URL.Path, "/")
+		if strings.HasSuffix(path, "/edit") || strings.HasSuffix(path, "/complete") {
+			h.Edit(w, r)
+			return
+		}
+		if strings.HasSuffix(path, "/delete") && r.Method == "POST" {
+			h.Delete(w, r)
+			return
+		}
+		h.Detail(w, r)
+	})
+	mux.HandleFunc("/api/devices-search", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.DeviceSearch(w, r)
+	})
+	mux.HandleFunc("/api/device-history", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.DeviceHistory(w, r)
+	})
+	mux.HandleFunc("/devices/", func(w http.ResponseWriter, r *http.Request) {
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 {
+			http.Redirect(w, r, "/login", 302)
+			return
+		}
+		allowed := s.Role == "admin"
+		if !allowed {
+			for _, p := range s.Permissions {
+				if p == "repair.devices" {
+					allowed = true
+					break
+				}
+			}
+		}
+		if !allowed {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		h := repair.DeviceHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		if strings.HasSuffix(r.URL.Path, "/delete") && r.Method == "POST" {
+			h.Delete(w, r)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/profile/export") && r.Method == "GET" {
+			h.ExportPassport(w, r)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/profile") {
+			h.Profile(w, r)
+			return
+		}
+		h.Devices(w, r)
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 {
+			http.Redirect(w, r, "/login", 302)
+			return
+		}
+		allowed := s.Role == "admin"
+		if !allowed {
+			for _, p := range s.Permissions {
+				if p == "repair.dashboard" {
+					allowed = true
+					break
+				}
+			}
+		}
+		if !allowed {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		h := repair.Handler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.Dashboard(w, r)
+	})
+	handler := auth.SecurityHeaders(auth.CSRFMiddleware(sessions, tenant.AppMiddleware(tenantRepo, sessions, mux)))
+	server := &http.Server{Addr: cfg.HTTPAddr, Handler: handler}
+	log.Printf("Go application listening on %s", cfg.HTTPAddr)
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
 }
 
-func getenv(k, fallback string) string { if v:=strings.TrimSpace(os.Getenv(k));v!=""{return v};return fallback }
+func getenv(k, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+		return v
+	}
+	return fallback
+}

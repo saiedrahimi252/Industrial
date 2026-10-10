@@ -28,13 +28,24 @@ func decodeHashes(s string) [][]byte {
 	var out [][]byte
 	seen := map[string]bool{}
 	add := func(b []byte) {
-		if len(b) == 0 { return }
+		if len(b) == 0 {
+			return
+		}
 		k := string(b)
-		if !seen[k] { seen[k] = true; out = append(out, b) }
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, b)
+		}
 	}
-	if b, err := hex.DecodeString(s); err == nil { add(b) }
-	if b, err := base64.RawStdEncoding.DecodeString(s); err == nil { add(b) }
-	if b, err := base64.StdEncoding.DecodeString(s); err == nil { add(b) }
+	if b, err := hex.DecodeString(s); err == nil {
+		add(b)
+	}
+	if b, err := base64.RawStdEncoding.DecodeString(s); err == nil {
+		add(b)
+	}
+	if b, err := base64.StdEncoding.DecodeString(s); err == nil {
+		add(b)
+	}
 	return out
 }
 
@@ -49,7 +60,9 @@ func verifyPBKDF2SHA256(password, encoded string) bool {
 	}
 	for _, expected := range decodeHashes(parts[2]) {
 		got := pbkdf2.Key([]byte(password), []byte(parts[1]), iterations, len(expected), sha256.New)
-		if subtle.ConstantTimeCompare(got, expected) == 1 { return true }
+		if subtle.ConstantTimeCompare(got, expected) == 1 {
+			return true
+		}
 	}
 	return false
 }

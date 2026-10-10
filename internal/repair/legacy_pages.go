@@ -1,12 +1,12 @@
 package repair
 
 import (
-	"log"
 	"database/sql"
 	"fmt"
+	"log"
 	"net/http"
-	"strconv"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,8 +18,8 @@ import (
 )
 
 type LegacyPageHandler struct {
-	Config config.Config
-	Tenants tenant.Repository
+	Config   config.Config
+	Tenants  tenant.Repository
 	Sessions *auth.SessionManager
 }
 
@@ -72,27 +72,46 @@ func parseLegacyHours(v string) float64 {
 
 func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
-	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
 	// pooled: do not close company DB
-	if !legacyAllowed(s, "repair.daily_inspection") { http.Error(w, "forbidden", 403); return }
+	if !legacyAllowed(s, "repair.daily_inspection") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
 
 	checklist := []struct{ Key, Label string }{
-		{"ravankari","روانکاری مناسب"}, {"seday_ghyrmoadi","صدای غیرعادی"}, {"nashti","نشتی"}, {"hefazha_imeni","حفاظ‌های ایمنی"},
-		{"sim_keshi_bargh","سیم‌کشی و برق"}, {"tamizi_mohit","تمیزی محیط"}, {"feshar_hava_roghan","فشار هوا / روغن"},
-		{"stop_ezterari","استاپ اضطراری"}, {"abzar_janebi","ابزار جانبی"}, {"damaye_dastgah","دمای دستگاه"},
+		{"ravankari", "روانکاری مناسب"}, {"seday_ghyrmoadi", "صدای غیرعادی"}, {"nashti", "نشتی"}, {"hefazha_imeni", "حفاظ‌های ایمنی"},
+		{"sim_keshi_bargh", "سیم‌کشی و برق"}, {"tamizi_mohit", "تمیزی محیط"}, {"feshar_hava_roghan", "فشار هوا / روغن"},
+		{"stop_ezterari", "استاپ اضطراری"}, {"abzar_janebi", "ابزار جانبی"}, {"damaye_dastgah", "دمای دستگاه"},
 	}
 	if r.Method == http.MethodPost {
 		cod := strings.TrimSpace(r.FormValue("codedastgah"))
 		name := strings.TrimSpace(r.FormValue("namdastgah"))
 		date := strings.TrimSpace(r.FormValue("tarikh"))
 		visitor := strings.TrimSpace(r.FormValue("bazresh_konande"))
-		if s.Role != "admin" { visitor = s.FullName; if visitor == "" { visitor = s.Username } }
-		if cod == "" || name == "" || date == "" { http.Error(w, "اطلاعات دستگاه و تاریخ الزامی است", 400); return }
+		if s.Role != "admin" {
+			visitor = s.FullName
+			if visitor == "" {
+				visitor = s.Username
+			}
+		}
+		if cod == "" || name == "" || date == "" {
+			http.Error(w, "اطلاعات دستگاه و تاریخ الزامی است", 400)
+			return
+		}
 		args := []any{cod, name, date}
-		for _, item := range checklist { args = append(args, legacyBool(r, "chk_"+item.Key)) }
+		for _, item := range checklist {
+			args = append(args, legacyBool(r, "chk_"+item.Key))
+		}
 		args = append(args, visitor, strings.TrimSpace(r.FormValue("tozihat")), time.Now().UTC().Format(time.RFC3339))
 		_, err = db.ExecContext(r.Context(), "INSERT INTO bazdid_rozane(kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16)", args...)
-		if err != nil { http.Error(w, "ثبت بازدید روزانه ناموفق بود", 500); return }
+		if err != nil {
+			http.Error(w, "ثبت بازدید روزانه ناموفق بود", 500)
+			return
+		}
 		http.Redirect(w, r, "/inspections/daily", http.StatusSeeOther)
 		return
 	}
@@ -104,151 +123,396 @@ func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 
 func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
-	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
 	// pooled: do not close company DB
-	if !legacyAllowed(s, "repair.daily_inspection") { http.Error(w, "forbidden", 403); return }
+	if !legacyAllowed(s, "repair.daily_inspection") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
 	where := []string{"1=1"}
 	args := []any{}
-	if v:=strings.TrimSpace(r.URL.Query().Get("device")); v!="" { where=append(where,"kod_dastgah LIKE ?"); args=append(args,"%"+v+"%") }
-	if v:=strings.TrimSpace(r.URL.Query().Get("device_name")); v!="" { where=append(where,"nam_dastgah LIKE ?"); args=append(args,"%"+v+"%") }
-	if v:=strings.TrimSpace(r.URL.Query().Get("from")); v!="" { where=append(where,"tarikh>=?"); args=append(args,v) }
-	if v:=strings.TrimSpace(r.URL.Query().Get("to")); v!="" { where=append(where,"tarikh<=?"); args=append(args,v) }
-	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
+	if v := strings.TrimSpace(r.URL.Query().Get("device")); v != "" {
+		where = append(where, "kod_dastgah LIKE ?")
+		args = append(args, "%"+v+"%")
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("device_name")); v != "" {
+		where = append(where, "nam_dastgah LIKE ?")
+		args = append(args, "%"+v+"%")
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("from")); v != "" {
+		where = append(where, "tarikh>=?")
+		args = append(args, v)
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
+		where = append(where, "tarikh<=?")
+		args = append(args, v)
+	}
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
-	if err != nil { http.Error(w, "خطا در خواندن بازدیدها", 500); return }
+	if err != nil {
+		http.Error(w, "خطا در خواندن بازدیدها", 500)
+		return
+	}
 	defer rows.Close()
-	type Entry struct { ID int64; Cod,Name,Date,Visitor,Notes string; Problems []string }
+	type Entry struct {
+		ID                              int64
+		Cod, Name, Date, Visitor, Notes string
+		Problems                        []string
+	}
 	var entries []Entry
-	labels := []struct{ Name string }{{"روانکاری"},{"صدای غیرعادی"},{"نشتی"},{"حفاظ ایمنی"},{"سیم‌کشی برق"},{"تمیزی محیط"},{"فشار هوا/روغن"},{"استاپ اضطراری"},{"ابزار جانبی"},{"دمای دستگاه"}}
+	labels := []struct{ Name string }{{"روانکاری"}, {"صدای غیرعادی"}, {"نشتی"}, {"حفاظ ایمنی"}, {"سیم‌کشی برق"}, {"تمیزی محیط"}, {"فشار هوا/روغن"}, {"استاپ اضطراری"}, {"ابزار جانبی"}, {"دمای دستگاه"}}
 	for rows.Next() {
 		var e Entry
 		var flags [10]int64
-		if err:=rows.Scan(&e.ID,&e.Cod,&e.Name,&e.Date,&flags[0],&flags[1],&flags[2],&flags[3],&flags[4],&flags[5],&flags[6],&flags[7],&flags[8],&flags[9],&e.Visitor,&e.Notes); err!=nil { http.Error(w,"خطا در خواندن بازدیدها",500); return }
-		for i,v:=range flags { if v==0 { e.Problems=append(e.Problems,labels[i].Name) } }
-		entries=append(entries,e)
+		if err := rows.Scan(&e.ID, &e.Cod, &e.Name, &e.Date, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &e.Visitor, &e.Notes); err != nil {
+			http.Error(w, "خطا در خواندن بازدیدها", 500)
+			return
+		}
+		for i, v := range flags {
+			if v == 0 {
+				e.Problems = append(e.Problems, labels[i].Name)
+			}
+		}
+		entries = append(entries, e)
 	}
-	web.Render(w,"daily_inspection_list.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Entries":entries})
+	web.Render(w, "daily_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries})
 }
 
 func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
-	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
 	// pooled: do not close company DB
-	if !legacyAllowed(s, "repair.preventive") { http.Error(w, "forbidden", 403); return }
+	if !legacyAllowed(s, "repair.preventive") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
 	checklist := []struct{ Key, Label string }{
-		{"bearing_motor","یاتاقان موتور"}, {"tasme_coupling","تسمه / کوپلینگ"}, {"filter_roghan","فیلتر روغن"}, {"filter_hava","فیلتر هوا"},
-		{"larzesh_motor","لرزش موتور"}, {"damaye_motor","دمای موتور"}, {"ettesalat_bargh","اتصالات برق"}, {"roghan_gearbox","روغن گیربکس"},
-		{"sistem_hydrolic","سیستم هیدرولیک"}, {"calibration_sensor","کالیبراسیون سنسورها"}, {"limit_switch_imeni","لیمیت‌سوئیچ و ایمنی"},
-		{"zanjir_tasme_naghale","زنجیر / تسمه نقاله"}, {"tamizkari_gireskari","تمیزکاری و گریس‌کاری"}, {"panel_bargh_control","تابلو برق و کنترل"},
+		{"bearing_motor", "یاتاقان موتور"}, {"tasme_coupling", "تسمه / کوپلینگ"}, {"filter_roghan", "فیلتر روغن"}, {"filter_hava", "فیلتر هوا"},
+		{"larzesh_motor", "لرزش موتور"}, {"damaye_motor", "دمای موتور"}, {"ettesalat_bargh", "اتصالات برق"}, {"roghan_gearbox", "روغن گیربکس"},
+		{"sistem_hydrolic", "سیستم هیدرولیک"}, {"calibration_sensor", "کالیبراسیون سنسورها"}, {"limit_switch_imeni", "لیمیت‌سوئیچ و ایمنی"},
+		{"zanjir_tasme_naghale", "زنجیر / تسمه نقاله"}, {"tamizkari_gireskari", "تمیزکاری و گریس‌کاری"}, {"panel_bargh_control", "تابلو برق و کنترل"},
 	}
 	if r.Method == http.MethodPost {
-		cod,name,date := strings.TrimSpace(r.FormValue("codedastgah")),strings.TrimSpace(r.FormValue("namdastgah")),strings.TrimSpace(r.FormValue("tarikh"))
-		visitor:=strings.TrimSpace(r.FormValue("bazresh_konande")); if s.Role!="admin" { visitor=s.FullName; if visitor=="" {visitor=s.Username} }
-		if cod==""||name==""||date=="" { http.Error(w,"اطلاعات دستگاه و تاریخ الزامی است",400); return }
-		args:=[]any{cod,name,date,strings.TrimSpace(r.FormValue("noe_bazdid"))}
-		for _,item:=range checklist { args=append(args,legacyBool(r,"chk_"+item.Key)) }
-		args=append(args,strings.TrimSpace(r.FormValue("vaziat_kolli")),strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")),visitor,strings.TrimSpace(r.FormValue("tozihat")),time.Now().UTC().Format(time.RFC3339))
-		_,err=db.ExecContext(r.Context(),"INSERT INTO bazdid_pishgirane(kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22,@p23)",args...)
-		if err!=nil {http.Error(w,"ثبت بازدید پیشگیرانه ناموفق بود",500);return}
-		http.Redirect(w,r,"/inspections/preventive",http.StatusSeeOther);return
+		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
+		visitor := strings.TrimSpace(r.FormValue("bazresh_konande"))
+		if s.Role != "admin" {
+			visitor = s.FullName
+			if visitor == "" {
+				visitor = s.Username
+			}
+		}
+		if cod == "" || name == "" || date == "" {
+			http.Error(w, "اطلاعات دستگاه و تاریخ الزامی است", 400)
+			return
+		}
+		args := []any{cod, name, date, strings.TrimSpace(r.FormValue("noe_bazdid"))}
+		for _, item := range checklist {
+			args = append(args, legacyBool(r, "chk_"+item.Key))
+		}
+		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), visitor, strings.TrimSpace(r.FormValue("tozihat")), time.Now().UTC().Format(time.RFC3339))
+		_, err = db.ExecContext(r.Context(), "INSERT INTO bazdid_pishgirane(kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22,@p23)", args...)
+		if err != nil {
+			http.Error(w, "ثبت بازدید پیشگیرانه ناموفق بود", 500)
+			return
+		}
+		http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
+		return
 	}
-	web.Render(w,"preventive_inspection_new.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"CSRFToken":s.CSRFToken,"Today":jalali.TodayString(),"Checklist":checklist,"PrefillCod":r.URL.Query().Get("cod"),"PrefillName":r.URL.Query().Get("name"),"PrefillType":r.URL.Query().Get("type"),"PrefillVisitor":r.URL.Query().Get("visitor"),"StatusOptions":[]string{"سالم","نیاز به تعمیر","متوقف","مشروط"}})
+	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillVisitor": r.URL.Query().Get("visitor"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
 func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request) {
-	db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return}
-	if !legacyAllowed(s,"repair.preventive"){http.Error(w,"forbidden",403);return}
-	where:=[]string{"1=1"};args:=[]any{}
-	if v:=strings.TrimSpace(r.URL.Query().Get("device"));v!=""{where=append(where,"kod_dastgah LIKE ?");args=append(args,"%"+v+"%")}
-	if v:=strings.TrimSpace(r.URL.Query().Get("device_name"));v!=""{where=append(where,"nam_dastgah LIKE ?");args=append(args,"%"+v+"%")}
-	if v:=strings.TrimSpace(r.URL.Query().Get("from"));v!=""{where=append(where,"tarikh>=?");args=append(args,v)}
-	if v:=strings.TrimSpace(r.URL.Query().Get("to"));v!=""{where=append(where,"tarikh<=?");args=append(args,v)}
-	q:="SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat FROM bazdid_pishgirane WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
-	rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در خواندن بازدیدها",500);return};defer rows.Close()
-	type Entry struct{ID int64;Cod,Name,Date,Type,Status,Next,Visitor,Notes string;Problems []string}
-	labels:=[]string{"یاتاقان موتور","تسمه / کوپلینگ","فیلتر روغن","فیلتر هوا","لرزش موتور","دمای موتور","اتصالات برق","روغن گیربکس","سیستم هیدرولیک","کالیبراسیون سنسور","لیمیت‌سوئیچ و ایمنی","زنجیر / تسمه نقاله","تمیزکاری و گریس‌کاری","تابلو برق و کنترل"}
-	var entries []Entry
-	for rows.Next(){var e Entry;var f [14]int64;if err:=rows.Scan(&e.ID,&e.Cod,&e.Name,&e.Date,&e.Type,&f[0],&f[1],&f[2],&f[3],&f[4],&f[5],&f[6],&f[7],&f[8],&f[9],&f[10],&f[11],&f[12],&f[13],&e.Status,&e.Next,&e.Visitor,&e.Notes);err!=nil{http.Error(w,"خطا در خواندن بازدیدها",500);return};for i,v:=range f{if v==0{e.Problems=append(e.Problems,labels[i])}};entries=append(entries,e)}
-	web.Render(w,"preventive_inspection_list.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Entries":entries})
-}
-
-func (h LegacyPageHandler) Contractors(w http.ResponseWriter,r *http.Request){
-	db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return}
-	if !legacyAllowed(s,"repair.contractors"){http.Error(w,"forbidden",403);return}
-	if r.Method==http.MethodPost{
-		name:=strings.TrimSpace(r.FormValue("name"));if name==""{http.Error(w,"نام مجری الزامی است",400);return}
-		var next int64;if err=db.QueryRowContext(r.Context(),"SELECT ISNULL(MAX(cod),0)+1 FROM mojryjadid").Scan(&next);err!=nil{http.Error(w,"خطا در تولید کد مجری",500);return}
-		if _,err=db.ExecContext(r.Context(),"INSERT INTO mojryjadid(cod,name) VALUES(@p1,@p2)",next,name);err!=nil{http.Error(w,"ثبت مجری ناموفق بود",500);return}
-		http.Redirect(w,r,"/contractors",http.StatusSeeOther);return
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
 	}
-	rows,err:=db.QueryContext(r.Context(),"SELECT cod,name FROM mojryjadid ORDER BY cod");if err!=nil{http.Error(w,"خطا در خواندن مجری‌ها",500);return};defer rows.Close()
-	type C struct{Cod int64;Name string};var cs []C;var next int64
-	for rows.Next(){var c C;if rows.Scan(&c.Cod,&c.Name)==nil{cs=append(cs,c)}}
-	_ = db.QueryRowContext(r.Context(),"SELECT ISNULL(MAX(cod),0)+1 FROM mojryjadid").Scan(&next)
-	web.Render(w,"contractors.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"CSRFToken":s.CSRFToken,"Contractors":cs,"NextCod":next})
+	if !legacyAllowed(s, "repair.preventive") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	where := []string{"1=1"}
+	args := []any{}
+	if v := strings.TrimSpace(r.URL.Query().Get("device")); v != "" {
+		where = append(where, "kod_dastgah LIKE ?")
+		args = append(args, "%"+v+"%")
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("device_name")); v != "" {
+		where = append(where, "nam_dastgah LIKE ?")
+		args = append(args, "%"+v+"%")
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("from")); v != "" {
+		where = append(where, "tarikh>=?")
+		args = append(args, v)
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
+		where = append(where, "tarikh<=?")
+		args = append(args, v)
+	}
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat FROM bazdid_pishgirane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	rows, err := db.QueryContext(r.Context(), q, args...)
+	if err != nil {
+		http.Error(w, "خطا در خواندن بازدیدها", 500)
+		return
+	}
+	defer rows.Close()
+	type Entry struct {
+		ID                                                  int64
+		Cod, Name, Date, Type, Status, Next, Visitor, Notes string
+		Problems                                            []string
+	}
+	labels := []string{"یاتاقان موتور", "تسمه / کوپلینگ", "فیلتر روغن", "فیلتر هوا", "لرزش موتور", "دمای موتور", "اتصالات برق", "روغن گیربکس", "سیستم هیدرولیک", "کالیبراسیون سنسور", "لیمیت‌سوئیچ و ایمنی", "زنجیر / تسمه نقاله", "تمیزکاری و گریس‌کاری", "تابلو برق و کنترل"}
+	var entries []Entry
+	for rows.Next() {
+		var e Entry
+		var f [14]int64
+		if err := rows.Scan(&e.ID, &e.Cod, &e.Name, &e.Date, &e.Type, &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6], &f[7], &f[8], &f[9], &f[10], &f[11], &f[12], &f[13], &e.Status, &e.Next, &e.Visitor, &e.Notes); err != nil {
+			http.Error(w, "خطا در خواندن بازدیدها", 500)
+			return
+		}
+		for i, v := range f {
+			if v == 0 {
+				e.Problems = append(e.Problems, labels[i])
+			}
+		}
+		entries = append(entries, e)
+	}
+	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries})
 }
 
-func (h LegacyPageHandler) Goods(w http.ResponseWriter,r *http.Request){
-	db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return}
-	if !legacyAllowed(s,"repair.materials"){http.Error(w,"forbidden",403);return}
-	editCode:=strings.TrimSpace(r.URL.Query().Get("edit"))
+func (h LegacyPageHandler) Contractors(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
+	if !legacyAllowed(s, "repair.contractors") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	if r.Method == http.MethodPost {
+		name := strings.TrimSpace(r.FormValue("name"))
+		if name == "" {
+			http.Error(w, "نام مجری الزامی است", 400)
+			return
+		}
+		var next int64
+		if err = db.QueryRowContext(r.Context(), "SELECT ISNULL(MAX(cod),0)+1 FROM mojryjadid").Scan(&next); err != nil {
+			http.Error(w, "خطا در تولید کد مجری", 500)
+			return
+		}
+		if _, err = db.ExecContext(r.Context(), "INSERT INTO mojryjadid(cod,name) VALUES(@p1,@p2)", next, name); err != nil {
+			http.Error(w, "ثبت مجری ناموفق بود", 500)
+			return
+		}
+		http.Redirect(w, r, "/contractors", http.StatusSeeOther)
+		return
+	}
+	rows, err := db.QueryContext(r.Context(), "SELECT cod,name FROM mojryjadid ORDER BY cod")
+	if err != nil {
+		http.Error(w, "خطا در خواندن مجری‌ها", 500)
+		return
+	}
+	defer rows.Close()
+	type C struct {
+		Cod  int64
+		Name string
+	}
+	var cs []C
+	var next int64
+	for rows.Next() {
+		var c C
+		if rows.Scan(&c.Cod, &c.Name) == nil {
+			cs = append(cs, c)
+		}
+	}
+	_ = db.QueryRowContext(r.Context(), "SELECT ISNULL(MAX(cod),0)+1 FROM mojryjadid").Scan(&next)
+	web.Render(w, "contractors.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Contractors": cs, "NextCod": next})
+}
+
+func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
+	if !legacyAllowed(s, "repair.materials") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	editCode := strings.TrimSpace(r.URL.Query().Get("edit"))
 	if strings.HasSuffix(r.URL.Path, "/delete") && r.Method == http.MethodPost {
 		cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/goods/"), "/delete"))
 		if cod != "" {
-			if _, err := db.ExecContext(r.Context(), "DELETE FROM kalajadid WHERE cod=@p1", cod); err != nil { http.Error(w, "حذف کالا ناموفق بود", 500); return }
+			if _, err := db.ExecContext(r.Context(), "DELETE FROM kalajadid WHERE cod=@p1", cod); err != nil {
+				http.Error(w, "حذف کالا ناموفق بود", 500)
+				return
+			}
 		}
 		http.Redirect(w, r, "/goods", http.StatusSeeOther)
 		return
 	}
 	if r.Method == http.MethodPost {
-		cod,name,unit:=strings.TrimSpace(r.FormValue("cod")),strings.TrimSpace(r.FormValue("name")),strings.TrimSpace(r.FormValue("vahed"))
-		orig:=strings.TrimSpace(r.FormValue("original_cod"));if cod==""||name==""{http.Error(w,"کد و نام کالا الزامی است",400);return}
-		if orig!=""{
-			if _,err=db.ExecContext(r.Context(),"UPDATE kalajadid SET cod=@p1,name=@p2,vahed=@p3 WHERE cod=@p4",cod,name,unit,orig);err!=nil{http.Error(w,"ویرایش کالا ناموفق بود",500);return}
-		}else{
-			var n int;if err=db.QueryRowContext(r.Context(),"SELECT COUNT(1) FROM kalajadid WHERE cod=@p1",cod).Scan(&n);err!=nil{http.Error(w,"خطا در بررسی کالا",500);return};if n>0{http.Error(w,"کد کالا تکراری است",409);return}
-			if _,err=db.ExecContext(r.Context(),"INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)",cod,name,unit);err!=nil{http.Error(w,"ثبت کالا ناموفق بود",500);return}
+		cod, name, unit := strings.TrimSpace(r.FormValue("cod")), strings.TrimSpace(r.FormValue("name")), strings.TrimSpace(r.FormValue("vahed"))
+		orig := strings.TrimSpace(r.FormValue("original_cod"))
+		if cod == "" || name == "" {
+			http.Error(w, "کد و نام کالا الزامی است", 400)
+			return
 		}
-		http.Redirect(w,r,"/goods",http.StatusSeeOther);return
+		if orig != "" {
+			if _, err = db.ExecContext(r.Context(), "UPDATE kalajadid SET cod=@p1,name=@p2,vahed=@p3 WHERE cod=@p4", cod, name, unit, orig); err != nil {
+				http.Error(w, "ویرایش کالا ناموفق بود", 500)
+				return
+			}
+		} else {
+			var n int
+			if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE cod=@p1", cod).Scan(&n); err != nil {
+				http.Error(w, "خطا در بررسی کالا", 500)
+				return
+			}
+			if n > 0 {
+				http.Error(w, "کد کالا تکراری است", 409)
+				return
+			}
+			if _, err = db.ExecContext(r.Context(), "INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)", cod, name, unit); err != nil {
+				http.Error(w, "ثبت کالا ناموفق بود", 500)
+				return
+			}
+		}
+		http.Redirect(w, r, "/goods", http.StatusSeeOther)
+		return
 	}
-	rows,err:=db.QueryContext(r.Context(),"SELECT cod,name,vahed FROM kalajadid ORDER BY cod");if err!=nil{http.Error(w,"خطا در خواندن کالاها",500);return};defer rows.Close()
-	type G struct{Cod,Name,Unit string};var gs []G
-	for rows.Next(){var g G;if rows.Scan(&g.Cod,&g.Name,&g.Unit)==nil{gs=append(gs,g)}}
-	var edit *G;if editCode!=""{for i:=range gs{if gs[i].Cod==editCode{edit=&gs[i];break}}}
-	web.Render(w,"goods.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"CSRFToken":s.CSRFToken,"Goods":gs,"Edit":edit})
+	rows, err := db.QueryContext(r.Context(), "SELECT cod,name,vahed FROM kalajadid ORDER BY cod")
+	if err != nil {
+		http.Error(w, "خطا در خواندن کالاها", 500)
+		return
+	}
+	defer rows.Close()
+	type G struct{ Cod, Name, Unit string }
+	var gs []G
+	for rows.Next() {
+		var g G
+		if rows.Scan(&g.Cod, &g.Name, &g.Unit) == nil {
+			gs = append(gs, g)
+		}
+	}
+	var edit *G
+	if editCode != "" {
+		for i := range gs {
+			if gs[i].Cod == editCode {
+				edit = &gs[i]
+				break
+			}
+		}
+	}
+	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit})
 }
 
-func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter,r *http.Request){
-	db,s,err:=h.db(r);if err!=nil{http.Error(w,"company database unavailable",500);return}
-	if !legacyAllowed(s,"repair.reports"){http.Error(w,"forbidden",403);return}
-	where:=[]string{"1=1"};args:=[]any{}
-	if v:=strings.TrimSpace(r.URL.Query().Get("device"));v!=""{where=append(where,"codedastgah LIKE ?");args=append(args,"%"+v+"%")}
-	if v:=strings.TrimSpace(r.URL.Query().Get("device_name"));v!=""{where=append(where,"namdastgah LIKE ?");args=append(args,"%"+v+"%")}
-	if v:=strings.TrimSpace(r.URL.Query().Get("from"));v!=""{where=append(where,"tarikhdarkhast>=?");args=append(args,v)}
-	if v:=strings.TrimSpace(r.URL.Query().Get("to"));v!=""{where=append(where,"tarikhdarkhast<=?");args=append(args,v)}
-	q:="SELECT TOP 500 id,tarikhdarkhast,codedastgah,namdastgah FROM data WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
-	rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در گزارش نفرساعت",500);return};defer rows.Close()
-	type Row struct{ID int64;Date,Cod,Name string;Hours float64};var list []Row;total:=0.0
-	for rows.Next(){var x Row;if rows.Scan(&x.ID,&x.Date,&x.Cod,&x.Name)!=nil{continue};var h float64;_ = db.QueryRowContext(r.Context(),"SELECT ISNULL(SUM(CASE WHEN saat IS NULL OR saat='' THEN 0 ELSE 0 END),0) FROM mojry WHERE shomare_darkhast=@p1",x.ID).Scan(&h);mr,er:=db.QueryContext(r.Context(),"SELECT saat FROM mojry WHERE shomare_darkhast=@p1",x.ID);if er==nil{for mr.Next(){var v sql.NullString;_ = mr.Scan(&v);h += parseLegacyHours(v.String)};mr.Close()};x.Hours=h;total+=h;list=append(list,x)}
-	web.Render(w,"report_hours.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Total":total})
+func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
+	if !legacyAllowed(s, "repair.reports") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	where := []string{"1=1"}
+	args := []any{}
+	if v := strings.TrimSpace(r.URL.Query().Get("device")); v != "" {
+		where = append(where, "codedastgah LIKE ?")
+		args = append(args, "%"+v+"%")
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("device_name")); v != "" {
+		where = append(where, "namdastgah LIKE ?")
+		args = append(args, "%"+v+"%")
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("from")); v != "" {
+		where = append(where, "tarikhdarkhast>=?")
+		args = append(args, v)
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
+		where = append(where, "tarikhdarkhast<=?")
+		args = append(args, v)
+	}
+	q := "SELECT TOP 500 id,tarikhdarkhast,codedastgah,namdastgah FROM data WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	rows, err := db.QueryContext(r.Context(), q, args...)
+	if err != nil {
+		http.Error(w, "خطا در گزارش نفرساعت", 500)
+		return
+	}
+	defer rows.Close()
+	type Row struct {
+		ID              int64
+		Date, Cod, Name string
+		Hours           float64
+	}
+	var list []Row
+	total := 0.0
+	for rows.Next() {
+		var x Row
+		if rows.Scan(&x.ID, &x.Date, &x.Cod, &x.Name) != nil {
+			continue
+		}
+		var h float64
+		_ = db.QueryRowContext(r.Context(), "SELECT ISNULL(SUM(CASE WHEN saat IS NULL OR saat='' THEN 0 ELSE 0 END),0) FROM mojry WHERE shomare_darkhast=@p1", x.ID).Scan(&h)
+		mr, er := db.QueryContext(r.Context(), "SELECT saat FROM mojry WHERE shomare_darkhast=@p1", x.ID)
+		if er == nil {
+			for mr.Next() {
+				var v sql.NullString
+				_ = mr.Scan(&v)
+				h += parseLegacyHours(v.String)
+			}
+			mr.Close()
+		}
+		x.Hours = h
+		total += h
+		list = append(list, x)
+	}
+	web.Render(w, "report_hours.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list, "Total": total})
 }
 
 func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
-	if err != nil { http.Error(w, "company database unavailable", 500); return }
-	if !legacyAllowed(s, "repair.reports") { http.Error(w, "forbidden", 403); return }
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
+	if !legacyAllowed(s, "repair.reports") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
 
 	today := jalali.TodayString()
 	todayParts := strings.Split(today, "/")
 	currentYear, currentMonth, currentDay := 0, 1, 1
-	if len(todayParts) > 0 { currentYear, _ = strconv.Atoi(todayParts[0]) }
-	if len(todayParts) > 1 { if parsed, parseErr := strconv.Atoi(todayParts[1]); parseErr == nil && parsed >= 1 && parsed <= 12 { currentMonth = parsed } }
-	if len(todayParts) > 2 { currentDay, _ = strconv.Atoi(todayParts[2]) }
+	if len(todayParts) > 0 {
+		currentYear, _ = strconv.Atoi(todayParts[0])
+	}
+	if len(todayParts) > 1 {
+		if parsed, parseErr := strconv.Atoi(todayParts[1]); parseErr == nil && parsed >= 1 && parsed <= 12 {
+			currentMonth = parsed
+		}
+	}
+	if len(todayParts) > 2 {
+		currentDay, _ = strconv.Atoi(todayParts[2])
+	}
 	// Default to the current Jalali month-to-date so the MTBF numerator and
 	// the filtered failures always describe the same period.
 	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
-	if from == "" { from = fmt.Sprintf("%04d/%02d/01", currentYear, currentMonth) }
-	if to == "" { to = fmt.Sprintf("%04d/%02d/%02d", currentYear, currentMonth, currentDay) }
+	if from == "" {
+		from = fmt.Sprintf("%04d/%02d/01", currentYear, currentMonth)
+	}
+	if to == "" {
+		to = fmt.Sprintf("%04d/%02d/%02d", currentYear, currentMonth, currentDay)
+	}
 	if !validLegacyJalaliDate(from) || !validLegacyJalaliDate(to) {
 		http.Error(w, "بازه تاریخ نامعتبر است؛ تاریخ شروع و پایان را بررسی کنید", http.StatusBadRequest)
 		return
@@ -260,46 +524,79 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	monthlyHours := parseLegacyHours(r.URL.Query().Get("available"))
-	if strings.TrimSpace(r.URL.Query().Get("available")) == "" { monthlyHours = 475 }
+	if strings.TrimSpace(r.URL.Query().Get("available")) == "" {
+		monthlyHours = 475
+	}
 	hasAvailable := monthlyHours > 0
 	available, hasPeriodHours := legacyPeriodAvailableHours(from, to, monthlyHours)
 	sortBy := r.URL.Query().Get("sort_by")
-	if sortBy != "mtbf" { sortBy = "mttr" }
+	if sortBy != "mtbf" {
+		sortBy = "mttr"
+	}
 
 	type Row struct {
-		Cod, Name string
-		Count, Repeated int64
-		Downtime float64
-		MTTR, MTBF any
+		Cod, Name                                      string
+		Count, Repeated                                int64
+		Downtime                                       float64
+		MTTR, MTBF                                     any
 		TargetMTTR, AcceptMTTR, TargetMTBF, AcceptMTBF any
-		MTTRStatus, MTBFStatus string
-		TargetFailures, TargetDowntime any
-		HistoricalYears int
+		MTTRStatus, MTBFStatus                         string
+		TargetFailures, TargetDowntime                 any
+		HistoricalYears                                int
 	}
-	type Device struct { cod, name string; targetFailures, targetDowntime sql.NullFloat64 }
+	type Device struct {
+		cod, name                      string
+		targetFailures, targetDowntime sql.NullFloat64
+	}
 	devices := []Device{}
 	catalog, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
-	if err != nil { log.Printf("MTBF device catalog query failed: %v", err); http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500); return }
+	if err != nil {
+		log.Printf("MTBF device catalog query failed: %v", err)
+		http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500)
+		return
+	}
 	for catalog.Next() {
 		var d Device
 		if err = catalog.Scan(&d.cod, &d.name, &d.targetFailures, &d.targetDowntime); err != nil {
-			catalog.Close(); log.Printf("MTBF device catalog scan failed: %v", err); http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500); return
+			catalog.Close()
+			log.Printf("MTBF device catalog scan failed: %v", err)
+			http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500)
+			return
 		}
 		devices = append(devices, d)
 	}
-	if err = catalog.Err(); err != nil { catalog.Close(); log.Printf("MTBF device catalog iteration failed: %v", err); http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500); return }
+	if err = catalog.Err(); err != nil {
+		catalog.Close()
+		log.Printf("MTBF device catalog iteration failed: %v", err)
+		http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500)
+		return
+	}
 	catalog.Close()
 
 	// Compatibility fallback for older company databases whose device catalog is empty.
 	if len(devices) == 0 {
 		fallback, fe := db.QueryContext(r.Context(), "SELECT codedastgah,MAX(ISNULL(namdastgah,'')) FROM data WHERE ISNULL(codedastgah,'')<>'' GROUP BY codedastgah ORDER BY codedastgah")
-		if fe != nil { log.Printf("MTBF historical device fallback query failed: %v", fe); http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500); return }
+		if fe != nil {
+			log.Printf("MTBF historical device fallback query failed: %v", fe)
+			http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500)
+			return
+		}
 		for fallback.Next() {
 			var d Device
-			if fe = fallback.Scan(&d.cod, &d.name); fe != nil { fallback.Close(); log.Printf("MTBF fallback scan failed: %v", fe); http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500); return }
+			if fe = fallback.Scan(&d.cod, &d.name); fe != nil {
+				fallback.Close()
+				log.Printf("MTBF fallback scan failed: %v", fe)
+				http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500)
+				return
+			}
 			devices = append(devices, d)
 		}
-		if fe = fallback.Err(); fe != nil { fallback.Close(); log.Printf("MTBF fallback iteration failed: %v", fe); http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500); return }
+		if fe = fallback.Err(); fe != nil {
+			fallback.Close()
+			log.Printf("MTBF fallback iteration failed: %v", fe)
+			http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500)
+			return
+		}
 		fallback.Close()
 	}
 
@@ -307,27 +604,49 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	for _, dev := range devices {
 		currentQ := "SELECT ISNULL(CONVERT(varchar(100),timetavaghofdastgah),''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1"
 		currentArgs := []any{dev.cod}
-		if from != "" { currentQ += " AND tarikhdarkhast>=@p2"; currentArgs = append(currentArgs, from) }
-		if to != "" { currentQ += " AND tarikhdarkhast<=@p" + strconv.Itoa(len(currentArgs)+1); currentArgs = append(currentArgs, to) }
+		if from != "" {
+			currentQ += " AND tarikhdarkhast>=@p2"
+			currentArgs = append(currentArgs, from)
+		}
+		if to != "" {
+			currentQ += " AND tarikhdarkhast<=@p" + strconv.Itoa(len(currentArgs)+1)
+			currentArgs = append(currentArgs, to)
+		}
 		currentRows, qe := db.QueryContext(r.Context(), currentQ, currentArgs...)
-		if qe != nil { log.Printf("MTBF current-period query failed device=%s: %v", dev.cod, qe); continue }
+		if qe != nil {
+			log.Printf("MTBF current-period query failed device=%s: %v", dev.cod, qe)
+			continue
+		}
 		var count int64
 		var downtime float64
 		for currentRows.Next() {
 			var dt, date string
-			if qe = currentRows.Scan(&dt, &date); qe != nil { log.Printf("MTBF current-period scan failed device=%s: %v", dev.cod, qe); continue }
+			if qe = currentRows.Scan(&dt, &date); qe != nil {
+				log.Printf("MTBF current-period scan failed device=%s: %v", dev.cod, qe)
+				continue
+			}
 			count++
 			downtime += parseLegacyHours(dt)
 		}
-		if qe = currentRows.Err(); qe != nil { log.Printf("MTBF current-period iteration failed device=%s: %v", dev.cod, qe) }
+		if qe = currentRows.Err(); qe != nil {
+			log.Printf("MTBF current-period iteration failed device=%s: %v", dev.cod, qe)
+		}
 		currentRows.Close()
 
 		repeatedQ := "SELECT COUNT(1) FROM data WHERE codedastgah=@p1 AND ISNULL(tekrary,0)=1"
 		repeatedArgs := []any{dev.cod}
-		if from != "" { repeatedQ += " AND tarikhdarkhast>=@p2"; repeatedArgs = append(repeatedArgs, from) }
-		if to != "" { repeatedQ += " AND tarikhdarkhast<=@p" + strconv.Itoa(len(repeatedArgs)+1); repeatedArgs = append(repeatedArgs, to) }
+		if from != "" {
+			repeatedQ += " AND tarikhdarkhast>=@p2"
+			repeatedArgs = append(repeatedArgs, from)
+		}
+		if to != "" {
+			repeatedQ += " AND tarikhdarkhast<=@p" + strconv.Itoa(len(repeatedArgs)+1)
+			repeatedArgs = append(repeatedArgs, to)
+		}
 		var repeated int64
-		if qe = db.QueryRowContext(r.Context(), repeatedQ, repeatedArgs...).Scan(&repeated); qe != nil { log.Printf("MTBF repeated-failure count failed device=%s: %v", dev.cod, qe) }
+		if qe = db.QueryRowContext(r.Context(), repeatedQ, repeatedArgs...).Scan(&repeated); qe != nil {
+			log.Printf("MTBF repeated-failure count failed device=%s: %v", dev.cod, qe)
+		}
 
 		var mttr, mtbf any
 		mttrStatus, mtbfStatus := "سابقه تاریخی کافی نیست", "سابقه تاریخی کافی نیست"
@@ -337,45 +656,68 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			mttrStatus = "سابقه تاریخی کافی نیست"
 			if hasAvailable && hasPeriodHours {
 				if downtime <= available {
-					currentMTBF := (available-downtime)/float64(count)
+					currentMTBF := (available - downtime) / float64(count)
 					mtbf = roundN(currentMTBF, 3)
 					mtbfStatus = "سابقه تاریخی کافی نیست"
 				} else {
 					mtbf = "-"
 					mtbfStatus = "توقف بیشتر از ساعات کارکرد"
 				}
-			} else { mtbf = "-" ; mtbfStatus = "ساعت کارکرد تعریف نشده" }
-		} else { mttr = "بدون خرابی"; mtbf = "بدون خرابی" }
+			} else {
+				mtbf = "-"
+				mtbfStatus = "ساعت کارکرد تعریف نشده"
+			}
+		} else {
+			mttr = "بدون خرابی"
+			mtbf = "بدون خرابی"
+		}
 
 		// Repair's baseline is the average of each historical month with failures,
 		// across all Jalali years before the current year; the month selector is UI metadata.
 		histQ := "SELECT ISNULL(tarikhdarkhast,''),ISNULL(CONVERT(varchar(100),timetavaghofdastgah),'') FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1 AND tarikhdarkhast<@p2"
 		histRows, he := db.QueryContext(r.Context(), histQ, dev.cod, fmt.Sprintf("%04d/01/01", currentYear))
-		type Monthly struct { n int; downtime float64 }
+		type Monthly struct {
+			n        int
+			downtime float64
+		}
 		monthly := map[string]Monthly{}
 		if he != nil {
 			log.Printf("MTBF historical query failed device=%s: %v", dev.cod, he)
 		} else {
 			for histRows.Next() {
 				var date, dt string
-				if he = histRows.Scan(&date, &dt); he != nil { log.Printf("MTBF historical scan failed device=%s: %v", dev.cod, he); continue }
-				if len(date) < 7 { continue }
+				if he = histRows.Scan(&date, &dt); he != nil {
+					log.Printf("MTBF historical scan failed device=%s: %v", dev.cod, he)
+					continue
+				}
+				if len(date) < 7 {
+					continue
+				}
 				key := date[:7]
-				v := monthly[key]; v.n++; v.downtime += parseLegacyHours(dt); monthly[key] = v
+				v := monthly[key]
+				v.n++
+				v.downtime += parseLegacyHours(dt)
+				monthly[key] = v
 			}
-			if he = histRows.Err(); he != nil { log.Printf("MTBF historical iteration failed device=%s: %v", dev.cod, he) }
+			if he = histRows.Err(); he != nil {
+				log.Printf("MTBF historical iteration failed device=%s: %v", dev.cod, he)
+			}
 			histRows.Close()
 		}
 		var sumMTTR, sumMTBF float64
 		nMTTR, nMTBF := 0, 0
 		years := map[int]bool{}
 		for key, v := range monthly {
-			if v.n == 0 { continue }
-			sumMTTR += v.downtime; nMTTR += v.n
-			year, _ := strconv.Atoi(key[:4]); years[year] = true
+			if v.n == 0 {
+				continue
+			}
+			sumMTTR += v.downtime
+			nMTTR += v.n
+			year, _ := strconv.Atoi(key[:4])
+			years[year] = true
 			if hasAvailable {
 				if v.downtime <= monthlyHours {
-					sumMTBF += (monthlyHours-v.downtime)/float64(v.n)
+					sumMTBF += (monthlyHours - v.downtime) / float64(v.n)
 					nMTBF++
 				}
 			}
@@ -440,8 +782,12 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := legacySortableMetric(list[i].MTTR), legacySortableMetric(list[j].MTTR)
-		if sortBy == "mtbf" { a, b = legacySortableMetric(list[i].MTBF), legacySortableMetric(list[j].MTBF) }
-		if a == b { return list[i].Cod < list[j].Cod }
+		if sortBy == "mtbf" {
+			a, b = legacySortableMetric(list[i].MTBF), legacySortableMetric(list[j].MTBF)
+		}
+		if a == b {
+			return list[i].Cod < list[j].Cod
+		}
 		return a > b
 	})
 	web.Render(w, "report_mtbf.html", map[string]any{
@@ -451,22 +797,27 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-
 func validLegacyJalaliDate(value string) bool {
 	parts := strings.Split(strings.TrimSpace(value), "/")
-	if len(parts) != 3 { return false }
+	if len(parts) != 3 {
+		return false
+	}
 	year, errY := strconv.Atoi(parts[0])
 	month, errM := strconv.Atoi(parts[1])
 	day, errD := strconv.Atoi(parts[2])
-	if errY != nil || errM != nil || errD != nil || year < 1 || month < 1 || month > 12 || day < 1 { return false }
+	if errY != nil || errM != nil || errD != nil || year < 1 || month < 1 || month > 12 || day < 1 {
+		return false
+	}
 	return day <= jalali.JalaliDaysInMonth(year, month)
 }
 
- // legacyPeriodAvailableHours distributes the configured monthly operating
- // hours over the actual Jalali months intersecting the selected date range.
- // This avoids treating a multi-month range as a fraction of only the current month.
+// legacyPeriodAvailableHours distributes the configured monthly operating
+// hours over the actual Jalali months intersecting the selected date range.
+// This avoids treating a multi-month range as a fraction of only the current month.
 func legacyPeriodAvailableHours(from, to string, monthlyHours float64) (float64, bool) {
-	if !validLegacyJalaliDate(from) || !validLegacyJalaliDate(to) { return 0, false }
+	if !validLegacyJalaliDate(from) || !validLegacyJalaliDate(to) {
+		return 0, false
+	}
 	start, okStart := jalali.ParseJalaliDate(from)
 	end, okEnd := jalali.ParseJalaliDate(to)
 	if !okStart || !okEnd || end.Before(*start) || monthlyHours <= 0 {
@@ -474,36 +825,65 @@ func legacyPeriodAvailableHours(from, to string, monthlyHours float64) (float64,
 	}
 	sy, sm, sd := jalali.GregorianToJalali(start.Year(), int(start.Month()), start.Day())
 	ey, em, ed := jalali.GregorianToJalali(end.Year(), int(end.Month()), end.Day())
-	if (ey-sy)*12+em-sm > 120 { return 0, false }
+	if (ey-sy)*12+em-sm > 120 {
+		return 0, false
+	}
 	total := 0.0
 	for year, month := sy, sm; year < ey || (year == ey && month <= em); {
 		daysInMonth := jalali.JalaliDaysInMonth(year, month)
 		first, last := 1, daysInMonth
-		if year == sy && month == sm { first = sd }
-		if year == ey && month == em { last = ed }
-		if daysInMonth <= 0 || first < 1 || last < first || last > daysInMonth { return 0, false }
+		if year == sy && month == sm {
+			first = sd
+		}
+		if year == ey && month == em {
+			last = ed
+		}
+		if daysInMonth <= 0 || first < 1 || last < first || last > daysInMonth {
+			return 0, false
+		}
 		total += monthlyHours * float64(last-first+1) / float64(daysInMonth)
 		month++
-		if month > 12 { month = 1; year++ }
+		if month > 12 {
+			month = 1
+			year++
+		}
 	}
 	return total, true
 }
 
 func legacySortableMetric(v any) float64 {
 	f, err := strconv.ParseFloat(strings.TrimSpace(fmt.Sprint(v)), 64)
-	if err != nil { return -1 }
+	if err != nil {
+		return -1
+	}
 	return f
 }
 
-func maxLegacyFloat(a,b float64) float64 { if a>b{return a}; return b }
-func mathRoundLegacy(v float64) float64 { return float64(int(v*100+0.5))/100 }
-func nullableLegacy(v sql.NullFloat64) any { if v.Valid{return v.Float64}; return "—" }
+func maxLegacyFloat(a, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
+}
+func mathRoundLegacy(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
+func nullableLegacy(v sql.NullFloat64) any {
+	if v.Valid {
+		return v.Float64
+	}
+	return "—"
+}
 
 func (h LegacyPageHandler) Pending(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
-	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
 	// pooled: do not close company DB
-	if !legacyAllowed(s, "repair.request_review") { http.Error(w, "forbidden", 403); return }
+	if !legacyAllowed(s, "repair.request_review") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
 
 	qtxt := strings.TrimSpace(r.URL.Query().Get("q"))
 	query := "SELECT TOP 500 id,shomare_darkhast,codedastgah,namdastgah,darkhastkonande,sharhenaghs,status,tarikhdarkhast,timedarkhast,device_operational_status FROM data WHERE ISNULL(is_completed,0)=0 AND (status IS NULL OR status<>'completed')"
@@ -515,15 +895,24 @@ func (h LegacyPageHandler) Pending(w http.ResponseWriter, r *http.Request) {
 	}
 	query += " ORDER BY CASE device_operational_status WHEN 'stopped' THEN 0 WHEN 'will_stop' THEN 1 WHEN 'running' THEN 2 ELSE 3 END, tarikhdarkhast DESC, timedarkhast DESC, id DESC"
 	rs, err := db.QueryContext(r.Context(), query, args...)
-	if err != nil { http.Error(w, "request list query failed", 500); return }
+	if err != nil {
+		http.Error(w, "request list query failed", 500)
+		return
+	}
 	defer rs.Close()
 	rowsData := []map[string]any{}
 	for rs.Next() {
 		var id, num int64
 		var cod, name, user, desc, status, requestDate, requestTime, deviceStatus sql.NullString
-		if err := rs.Scan(&id, &num, &cod, &name, &user, &desc, &status, &requestDate, &requestTime, &deviceStatus); err != nil { http.Error(w, "request list query failed", 500); return }
+		if err := rs.Scan(&id, &num, &cod, &name, &user, &desc, &status, &requestDate, &requestTime, &deviceStatus); err != nil {
+			http.Error(w, "request list query failed", 500)
+			return
+		}
 		rowsData = append(rowsData, map[string]any{"ID": id, "Number": num, "Cod": cod.String, "Name": name.String, "Requester": user.String, "Description": desc.String, "Status": status.String, "RequestDate": requestDate.String, "RequestTime": requestTime.String, "DeviceStatus": deviceStatus.String})
 	}
-	if err := rs.Err(); err != nil { http.Error(w, "request list query failed", 500); return }
+	if err := rs.Err(); err != nil {
+		http.Error(w, "request list query failed", 500)
+		return
+	}
 	web.Render(w, "requests_pending.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": rowsData, "Query": qtxt, "Searched": qtxt != ""})
 }
