@@ -538,6 +538,10 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		if v, e := strconv.Atoi(raw); e == nil && v >= 1 && v <= 12 {
 			historicalMonth = v
 		}
+	} else if len(from) >= 7 {
+		if v, e := strconv.Atoi(from[5:7]); e == nil && v >= 1 && v <= 12 {
+			historicalMonth = v
+		}
 	}
 	if from == "" || to == "" {
 		availableDays = jalali.JalaliDaysInMonth(currentYear, historicalMonth)
@@ -558,6 +562,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		MTTRStatus, MTBFStatus                         string
 		TargetFailures, TargetDowntime                 any
 		HistoricalYears                                int
+		HistoricalMonth                                int
 	}
 	type Device struct {
 		cod, name                      string
@@ -715,9 +720,9 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			if count == 0 {
 				mttrStatus = "قابل ارزیابی نیست"
 			} else if currentValue, ok := mttr.(float64); ok {
-				if currentValue <= avg*0.75 {
+				if currentValue <= roundN(avg*0.75, 2) {
 					mttrStatus = "در هدف"
-				} else if currentValue <= avg*1.25 {
+				} else if currentValue <= roundN(avg*1.25, 2) {
 					mttrStatus = "در محدوده پذیرش"
 				} else {
 					mttrStatus = "بالاتر از پذیرش"
@@ -732,9 +737,9 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			if count == 0 {
 				mtbfStatus = "قابل ارزیابی نیست"
 			} else if currentValue, ok := mtbf.(float64); ok {
-				if currentValue >= avg*1.25 {
+				if currentValue >= roundN(avg*1.25, 2) {
 					mtbfStatus = "در هدف"
-				} else if currentValue >= avg*0.75 {
+				} else if currentValue >= roundN(avg*0.75, 2) {
 					mtbfStatus = "در محدوده پذیرش"
 				} else {
 					mtbfStatus = "پایین‌تر از پذیرش"
@@ -755,7 +760,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			TargetMTTR: targetMTTR, AcceptMTTR: acceptMTTR, TargetMTBF: targetMTBF, AcceptMTBF: acceptMTBF,
 			MTTRStatus: mttrStatus, MTBFStatus: mtbfStatus,
 			TargetFailures: nullableLegacy(dev.targetFailures), TargetDowntime: nullableLegacy(dev.targetDowntime),
-			HistoricalYears: baseline.years,
+			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth,
 		})
 	}
 	sort.SliceStable(list, func(i, j int) bool {
@@ -776,6 +781,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list,
 		"Available": r.URL.Query().Get("available"), "From": from, "To": to,
 		"HistoricalMonth": historicalMonth, "Months": monthOptions, "SortBy": sortBy,
+		"ExportURL": "/reports/mtbf/export?" + r.URL.Query().Encode(),
 	})
 }
 
