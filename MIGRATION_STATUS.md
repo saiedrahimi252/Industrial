@@ -528,3 +528,10 @@ The edit handler now checks the device catalog only when the device code/name pa
 - [ ] Verify calculations against Repair fixtures and production SQL Server data; validate date-range available-hours semantics and historical baseline parity.
 - [ ] Add/export Excel output parity if required.
 - [x] Corrected available-hours period for selected date ranges and per-month historical MTBF baselines.
+
+
+
+## 2026-10-10 — MTBF empty device table fallback
+- [x] Added fallback to list known devices from `data` when `dastgahjadid` is empty, and added server-side logs for catalog/fallback failures.
+- [ ] Verify with the user's tenant database; if neither catalog nor request history contains devices, populate/restore the device catalog separately.
+- Code commit: `3108a4324c33b3025a83f205f4e1dac501b84ab6`. Runtime test not performed.
