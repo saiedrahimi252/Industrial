@@ -1,17 +1,18 @@
 package repair
 
 import (
+	"log"
  "database/sql"
  "math"
  "net/http"
  "strconv"
  "strings"
 
- "github.com/saiedrahimi252/game/internal/auth"
- "github.com/saiedrahimi252/game/internal/config"
- "github.com/saiedrahimi252/game/internal/jalali"
- "github.com/saiedrahimi252/game/internal/tenant"
- "github.com/saiedrahimi252/game/internal/web"
+ "github.com/saiedrahimi252/industrial/internal/auth"
+ "github.com/saiedrahimi252/industrial/internal/config"
+ "github.com/saiedrahimi252/industrial/internal/jalali"
+ "github.com/saiedrahimi252/industrial/internal/tenant"
+ "github.com/saiedrahimi252/industrial/internal/web"
 )
 
 type Handler struct { Config config.Config; Tenants tenant.Repository; Sessions *auth.SessionManager }
@@ -32,7 +33,7 @@ type dashboardMonthKPI struct {
 }
 
 func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
- db,s,err:=h.db(r); if err!=nil {http.Error(w,"company database unavailable",500);return}; defer db.Close()
+ db,s,err:=h.db(r); if err!=nil {http.Error(w,"company database unavailable",500);return}; // pooled: do not close
 
  year:=jalali.CurrentJalaliYear()
  prefix:=strconv.Itoa(year)+"/%"
@@ -50,7 +51,7 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
   var n int64
   var err error
   if k=="devices" { err=db.QueryRowContext(r.Context(),q).Scan(&n) } else { err=db.QueryRowContext(r.Context(),q,prefix).Scan(&n) }
-  if err!=nil {http.Error(w,"repair dashboard query failed: "+err.Error(),500);return}
+  if err!=nil {log.Printf("repair dashboard query failed: %v", err); http.Error(w, "repair dashboard query failed", 500);return}
   stats[k]=n
  }
 
@@ -67,17 +68,17 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
   rows,err:=db.QueryContext(r.Context(),
    "SELECT codedastgah,CONVERT(varchar(100),timetavaghofdastgah) FROM data WHERE etefaghi=1 AND tarikhdarkhast LIKE @p1",
    monthPrefix)
-  if err!=nil {http.Error(w,"repair dashboard KPI query failed: "+err.Error(),500);return}
+  if err!=nil {log.Printf("repair dashboard KPI query failed: %v", err); http.Error(w, "repair dashboard KPI query failed", 500);return}
 
   type failure struct{ device string; downtime float64 }
   failures:=[]failure{}
   for rows.Next(){
    var device,raw sql.NullString
-   if err:=rows.Scan(&device,&raw);err!=nil {rows.Close();http.Error(w,"repair dashboard KPI row scan failed: "+err.Error(),500);return}
+   if err:=rows.Scan(&device,&raw);err!=nil {rows.Close();log.Printf("repair dashboard KPI row scan failed: %v", err); http.Error(w, "repair dashboard KPI row scan failed", 500);return}
    if !device.Valid || strings.TrimSpace(device.String)=="" {continue}
    failures=append(failures,failure{device:strings.TrimSpace(device.String),downtime:dashboardParseHours(raw.String)})
   }
-  if err:=rows.Err();err!=nil {rows.Close();http.Error(w,"repair dashboard KPI rows failed: "+err.Error(),500);return}
+  if err:=rows.Err();err!=nil {rows.Close();log.Printf("repair dashboard KPI rows failed: %v", err); http.Error(w, "repair dashboard KPI rows failed", 500);return}
   rows.Close()
 
   totalMonthDowntime:=0.0
@@ -106,7 +107,7 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
   var repeated int64
   if err:=db.QueryRowContext(r.Context(),
    "SELECT COUNT(*) FROM data WHERE tekrary=1 AND tarikhdarkhast LIKE @p1",monthPrefix).Scan(&repeated);err!=nil {
-   http.Error(w,"repair dashboard KPI query failed: "+err.Error(),500);return
+   log.Printf("repair dashboard KPI query failed: %v", err); http.Error(w, "repair dashboard KPI query failed", 500);return
   }
 
   if totalMonthDowntime!=0 || mttr!=nil || mtbf!=nil || repeated!=0 {monthsWithData++}
@@ -123,9 +124,9 @@ func (h Handler) Dashboard(w http.ResponseWriter,r *http.Request) {
 
  type Recent struct { ID int64; Number,Device,Name,Date,Status string }
  rows,err:=db.QueryContext(r.Context(),"SELECT TOP 8 id, shomare_darkhast, codedastgah, namdastgah, tarikhdarkhast, status FROM data WHERE tarikhdarkhast LIKE @p1 ORDER BY id DESC",prefix)
- if err!=nil {http.Error(w,"repair dashboard query failed: "+err.Error(),500);return};defer rows.Close()
+ if err!=nil {log.Printf("repair dashboard query failed: %v", err); http.Error(w, "repair dashboard query failed", 500);return};defer rows.Close()
  recent:=[]Recent{}
- for rows.Next(){var x Recent;var number sql.NullInt64;var device,name,date,status sql.NullString;if err:=rows.Scan(&x.ID,&number,&device,&name,&date,&status);err!=nil{http.Error(w,"repair dashboard row scan failed: "+err.Error(),500);return};if number.Valid{x.Number=strconv.FormatInt(number.Int64,10)};x.Device=device.String;x.Name=name.String;x.Date=date.String;x.Status=status.String;recent=append(recent,x)}
+ for rows.Next(){var x Recent;var number sql.NullInt64;var device,name,date,status sql.NullString;if err:=rows.Scan(&x.ID,&number,&device,&name,&date,&status);err!=nil{log.Printf("repair dashboard row scan failed: %v", err); http.Error(w, "repair dashboard row scan failed", 500);return};if number.Valid{x.Number=strconv.FormatInt(number.Int64,10)};x.Device=device.String;x.Name=name.String;x.Date=date.String;x.Status=status.String;recent=append(recent,x)}
  web.Render(w,"dashboard.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Stats":stats,"Recent":recent,"Year":year,"MonthlyKPI":monthly})
 }
 

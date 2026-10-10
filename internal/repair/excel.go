@@ -73,12 +73,12 @@ func buildPassportXLSX(headers []string, rows [][]string) ([]byte, error) {
 func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 	db, _, err := h.db(r)
 	if err != nil { http.Error(w, "company database unavailable", http.StatusInternalServerError); return }
-	defer db.Close()
+	// pooled: do not close company DB
 	cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/devices/"), "/profile/export"))
 	if cod == "" { http.NotFound(w, r); return }
 
 	var name string
-	if err := db.QueryRowContext(r.Context(), "SELECT name FROM dastgahjadid WHERE cod=?", cod).Scan(&name); err != nil {
+	if err := db.QueryRowContext(r.Context(), "SELECT name FROM dastgahjadid WHERE cod=@p1", cod).Scan(&name); err != nil {
 		if err == sql.ErrNoRows { http.NotFound(w, r); return }
 		http.Error(w, "device query failed", http.StatusInternalServerError); return
 	}
@@ -88,7 +88,7 @@ func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 	row = append(row, cod, name)
 	var cols [17]sql.NullString
 	err = db.QueryRowContext(r.Context(),
-		"SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=?",
+		"SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=@p1",
 		cod,
 	).Scan(&cols[0], &cols[1], &cols[2], &cols[3], &cols[4], &cols[5], &cols[6], &cols[7], &cols[8], &cols[9], &cols[10], &cols[11], &cols[12], &cols[13], &cols[14], &cols[15], &cols[16])
 	if err != nil && err != sql.ErrNoRows { http.Error(w, "passport query failed", http.StatusInternalServerError); return }
@@ -96,7 +96,7 @@ func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 	row = append(row, values...)
 
 	var product sql.NullString
-	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=?", cod).Scan(&product); err == nil { row = append(row, product.String) } else { row = append(row, "") }
+	if err := db.QueryRowContext(r.Context(), "SELECT product_flags FROM machine_product_usage WHERE device_cod=@p1", cod).Scan(&product); err == nil { row = append(row, product.String) } else { row = append(row, "") }
 
 	xlsx, err := buildPassportXLSX(passportExportHeaders, [][]string{row})
 	if err != nil { http.Error(w, "excel generation failed", http.StatusInternalServerError); return }

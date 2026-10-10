@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/saiedrahimi252/game/internal/auth"
-	"github.com/saiedrahimi252/game/internal/config"
-	"github.com/saiedrahimi252/game/internal/tenant"
-	"github.com/saiedrahimi252/game/internal/web"
+	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/config"
+	"github.com/saiedrahimi252/industrial/internal/tenant"
+	"github.com/saiedrahimi252/industrial/internal/web"
 )
 
 type ProductUsageItem struct {
@@ -45,7 +45,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "company database unavailable", http.StatusInternalServerError)
 		return
 	}
-	defer db.Close()
+	// pooled: do not close company DB
 
 	if r.Method == http.MethodPost {
 		cod := strings.TrimSpace(r.FormValue("cod"))
@@ -146,7 +146,7 @@ func (h DeviceHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "company database unavailable", http.StatusInternalServerError)
 		return
 	}
-	defer db.Close()
+	// pooled: do not close company DB
 	cod := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/devices/"))
 	cod = strings.TrimSuffix(cod, "/delete")
 	if cod == "" {
@@ -182,7 +182,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "company database unavailable", http.StatusInternalServerError)
 		return
 	}
-	defer db.Close()
+	// pooled: do not close company DB
 	cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/devices/"), "/profile"))
 	if cod == "" {
 		http.NotFound(w, r)
