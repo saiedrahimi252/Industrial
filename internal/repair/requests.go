@@ -188,7 +188,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
    e=d.QueryRowContext(r.Context(),"SELECT TOP 1 id FROM data WHERE CAST(shomare_darkhast AS NVARCHAR(50))=@p1 ORDER BY id DESC",strconv.FormatInt(id,10)).Scan(&resolvedID)
  }
  if e!=nil {
-   if e!=sql.ErrNoRows { log.Printf("request edit identifier resolution failed: url_id=%d err=%v",id,e) } else { log.Printf("request edit request not found: url_id=%d (checked data.id and data.shomare_darkhast)",id) }
+   if e!=sql.ErrNoRows { log.Printf("request edit identifier resolution failed: method=%s url=%s url_id=%d err=%v",r.Method,r.URL.Path,id,e) } else { log.Printf("request edit request not found: method=%s url=%s url_id=%d (checked data.id and data.shomare_darkhast)",r.Method,r.URL.Path,id) }
    http.NotFound(w,r);return
  }
  id=resolvedID
@@ -229,11 +229,11 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
     if e=d.QueryRowContext(r.Context(),"SELECT name FROM kalajadid WHERE cod=?",cod).Scan(&expected);e!=nil||strings.TrimSpace(expected)!=name {http.Error(w,"کد یا نام کالا معتبر نیست؛ اطلاعات درخواست ثبت نشد.",400);return}
   }
   tx,e:=d.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"ویرایش انجام نشد.",500);return};defer tx.Rollback()
-  var number int64;if e=tx.QueryRowContext(r.Context(),"SELECT shomare_darkhast FROM data WHERE id=?",id).Scan(&number);e!=nil{http.NotFound(w,r);return}
+  var number int64;if e=tx.QueryRowContext(r.Context(),"SELECT shomare_darkhast FROM data WHERE id=?",id).Scan(&number);e!=nil{log.Printf("request completion failed to load request number: method=%s url=%s internal_id=%d action=%s err=%v",r.Method,r.URL.Path,id,action,e);if e==sql.ErrNoRows{http.Error(w,"درخواست هنگام ذخیره پیدا نشد؛ صفحه را تازه‌سازی کنید.",http.StatusConflict)}else{http.Error(w,"خواندن شماره درخواست هنگام ذخیره ناموفق بود.",http.StatusInternalServerError)};return}
   workFlag:=func(k string) int { if r.FormValue("wt_"+k)!="" { return 1 }; return 0 }
   depFlag:=func(k string) int { if r.FormValue("dep_"+k)!="" { return 1 }; return 0 }
   _,e=tx.ExecContext(r.Context(),`UPDATE data SET etefaghi=?,pishgirane=?,asasy=?,tekrary=?,sayer=?,barghi=?,mekanik=?,abzarsazi=?,taminghate=?,kontrol=?,tasisat=?,tolid=?,sayertakhir=?,tarikhdarkhast=?,timedarkhast=?,darkhastkonande=?,namdastgah=?,codedastgah=?,sharhenaghs=?,device_operational_status=?,sharhekareanjamshode=?,tarikhstart=?,timestart=?,tarikhend=?,timeEnd=?,timetavaghofdastgah=?,tozihat=?,status=?,is_completed=? WHERE id=?`,workFlag("etefaghi"),workFlag("pishgirane"),workFlag("asasy"),workFlag("tekrary"),workFlag("sayer"),depFlag("barghi"),depFlag("mekanik"),depFlag("abzarsazi"),depFlag("taminghate"),depFlag("kontrol"),depFlag("tasisat"),depFlag("tolid"),depFlag("sayertakhir"),requestDate,requestTime,requester,name,cod,desc,status,r.FormValue("sharhekareanjamshode"),r.FormValue("tarikhstart"),r.FormValue("timestart"),r.FormValue("tarikhend"),r.FormValue("timeEnd"),r.FormValue("timetavaghofdastgah"),r.FormValue("tozihat"),func()string{if action=="save_progress"{return "in_progress"};return "completed"}(),func()int{if action=="save_progress"{return 0};return 1}(),id)
-  if e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
+  if e!=nil{log.Printf("request save update failed: url=%s internal_id=%d action=%s err=%v",r.URL.Path,id,action,e);http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM mojry WHERE shomare_darkhast=?",id);e!=nil{http.Error(w,"حذف مجری‌های قبلی انجام نشد.",500);return}
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM mvademasrafi WHERE shomare_darkhast=?",id);e!=nil{http.Error(w,"حذف مواد قبلی انجام نشد.",500);return}
   cods,names,dates,hours=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
@@ -243,12 +243,13 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   if e=recordRequestEvent(tx,id,s,"edited",fmt.Sprintf("درخواست شماره %d ویرایش شد.",number));e!=nil{http.Error(w,"ثبت رویداد درخواست انجام نشد.",500);return}
   if e=auditRequest(tx,id,s,fmt.Sprintf("ویرایش درخواست شماره %d",number));e!=nil{http.Error(w,"ثبت audit درخواست انجام نشد.",500);return}
   if action=="complete"{notifyReviewers(tx,id,number,cod,"تکمیل");}else{notifyReviewers(tx,id,number,cod,"در حال بررسی قرار گرفت");}
-  if e=tx.Commit();e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
+  if e=tx.Commit();e!=nil{log.Printf("request save transaction commit failed: url=%s internal_id=%d action=%s err=%v",r.URL.Path,id,action,e);http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
+  log.Printf("request saved successfully: internal_id=%d request_number=%d action=%s",id,number,action)
   if action=="save_progress" {
    http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10)+"/edit",http.StatusSeeOther);return
   }
-  // Return to the request list after a successful completion.
-  http.Redirect(w,r,"/requests",http.StatusSeeOther);return
+  // Return to the completed request detail so the result is immediately visible.
+  http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
  }
  if isCompletePath {
    if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=@p1 AND (status='pending' OR status IS NULL)",id);e!=nil{log.Printf("request review status update failed: request_id=%d err=%v",id,e);http.Error(w,"بررسی درخواست انجام نشد.",http.StatusInternalServerError);return}
