@@ -548,3 +548,13 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Historical monthly MTBF baselines now use the entered monthly hours directly instead of multiplying a daily value by each historical month's days.
 - Code commit: `f574c80fad122b6957db2b14f87002a178c33fe6`; template commit: `d0f2b1720faa40f43aae4b758d3442d33588b140`.
 - Build, calculation, SQL Server, and browser/runtime verification were not performed. Repair remains read-only.
+
+
+### 2026-10-10 — MTBF/MTTR calculation correction
+- Current-period MTBF/MTTR count only unexpected failures (etefaghi=1); tekrary=1 remains a separate repeated-failure count, aligned with the existing monthly KPI definition.
+- Report defaults to the current Jalali month-to-date and 475 monthly operating hours. Hours are prorated month-by-month across selected ranges using each Jalali month's actual length.
+- Invalid/reversed date ranges are rejected; MTBF is not clamped to zero if downtime exceeds available hours.
+- MTTR precision is four decimals and MTBF precision is three decimals, matching the monthly KPI calculations.
+- Added focused tests in internal/repair/mtbf_test.go for same-month, cross-month, and invalid ranges.
+- Commits: c7229da6d2a5e87204619bade8d61e2136c96ab5, 655c75978d590e8cba2fe8b2834964db1b00d358, 0b914d96803655be43999366900804d8ad30e591, a6c6d7f9af82f5b6d65701dd154680e31e654c41, b3f280a998ee05bd060a7496745b80ccf7e0da48.
+- IMPORTANT: No local gofmt/build/test or SQL Server/browser runtime verification has been performed yet. Check GitHub Actions before claiming test success. Repair remains strictly read-only.
