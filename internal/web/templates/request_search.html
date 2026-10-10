@@ -23,8 +23,8 @@ h1{font-size:1.45rem}.filters{display:grid;grid-template-columns:repeat(3,minmax
 <div class="field"><label for="device_code">کد دستگاه</label><input id="device_code" name="device_code" value="{{.DeviceCode}}" autocomplete="off" placeholder="کد دستگاه را وارد کنید"><div class="suggest" id="codeSuggestions" style="display:none"></div></div>
 <div class="field"><label for="device_name">نام دستگاه</label><input id="device_name" name="device_name" value="{{.DeviceName}}" autocomplete="off" placeholder="نام دستگاه را وارد کنید"><div class="suggest" id="nameSuggestions" style="display:none"></div></div>
 <div class="field"><label for="status">وضعیت</label><select id="status" name="status"><option value="">همه وضعیت‌ها</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>در انتظار بررسی</option><option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>در حال بررسی</option><option value="completed" {{if eq .Status "completed"}}selected{{end}}>تکمیل شده</option></select></div>
-<div class="field"><label for="from">از تاریخ</label><input id="from" name="from" value="{{.From}}" placeholder="از تاریخ"></div>
-<div class="field"><label for="to">تا تاریخ</label><input id="to" name="to" value="{{.To}}" placeholder="تا تاریخ"></div>
+<div class="field"><label for="from">از تاریخ</label><input id="from" name="from" class="jalali-date" value="{{.From}}" placeholder="از تاریخ"></div>
+<div class="field"><label for="to">تا تاریخ</label><input id="to" name="to" class="jalali-date" value="{{.To}}" placeholder="تا تاریخ"></div>
 <div class="field"><label for="requester">درخواست‌کننده</label><input id="requester" name="requester" value="{{.Requester}}" placeholder="نام درخواست‌کننده"></div>
 <div class="actions"><button type="submit">جستجوی درخواست‌ها</button><a href="/requests/search">پاک کردن فیلترها</a><a href="/requests/export?q={{.Query}}&status={{.Status}}&from={{.From}}&to={{.To}}&device_code={{.DeviceCode}}&device_name={{.DeviceName}}&requester={{.Requester}}" target="_blank">خروجی Excel</a></div>
 </form>
