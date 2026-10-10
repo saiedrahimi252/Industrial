@@ -77,6 +77,15 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 			}
 		}
 
+		// Keep the session's company database aligned with the authoritative master record.
+		// Handlers open the company DB using s.CompanyDB, so a stale value can show an empty user list.
+		s.CompanyDB = company.DBName
+		s.CompanyName = company.Name
+		if err := sessions.Set(w, s); err != nil {
+			http.Error(w, "session error", http.StatusInternalServerError)
+			return
+		}
+
 		// Pass the validated company session to handlers that use SessionFromContext.
 		next.ServeHTTP(w, auth.WithSession(r, &s))
 	})
