@@ -239,10 +239,13 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
  month:=0
  if v:=strings.TrimSpace(r.URL.Query().Get("historical_month"));v!="" { month,_=strconv.Atoi(v) }
  if month<1||month>12 { parts:=strings.Split(jalali.TodayString(),"/"); if len(parts)>1 { month,_=strconv.Atoi(parts[1]) }; if month<1||month>12 { month=1 } }
- available:=parseLegacyHours(r.URL.Query().Get("available")); hasAvailable:=strings.TrimSpace(r.URL.Query().Get("available"))!=""&&available>0
- if hasAvailable { availableDays:=30.0; if from!=""&&to!="" { // For a selected range use the user's chosen range as a practical estimate.
-   availableDays=30
-  }; available*=availableDays }
+ dailyHours:=parseLegacyHours(r.URL.Query().Get("available")); hasAvailable:=strings.TrimSpace(r.URL.Query().Get("available"))!=""&&dailyHours>0
+ available:=0.0
+ if hasAvailable {
+  days:=30.0
+  if from!=""&&to!="" { d1,ok1:=jalali.ParseJalaliDate(from); d2,ok2:=jalali.ParseJalaliDate(to); if ok1&&ok2&&!d2.Before(*d1) { days=float64(int(d2.Sub(*d1).Hours()/24)+1) } } else { parts:=strings.Split(jalali.TodayString(),"/"); yy,_:=strconv.Atoi(parts[0]); days=float64(jalali.JalaliDaysInMonth(yy,month)) }
+  available=dailyHours*days
+ }
  sortBy:=r.URL.Query().Get("sort_by"); if sortBy!="mtbf" { sortBy="mttr" }
  type Row struct { Cod,Name string; Count,Repeated int64; Downtime float64; MTTR,MTBF any; TargetMTTR,AcceptMTTR,TargetMTBF,AcceptMTBF any; MTTRStatus,MTBFStatus string; TargetFailures,TargetDowntime any; HistoricalYears int }
  rows,err:=db.QueryContext(r.Context(),"SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
@@ -266,7 +269,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
   monthly:=map[string]struct{n int; downtime float64}{}
   if he==nil { for hist.Next(){ var date,dt string; if hist.Scan(&date,&dt)==nil&&len(date)>=7 { k:=date[:7]; v:=monthly[k]; v.n++; v.downtime+=parseLegacyHours(dt); monthly[k]=v } }; hist.Close() }
   var sumMTTR,sumMTBF float64; nMTTR,nMTBF,years:=0,0,map[int]bool{}
-  for k,v:=range monthly { if v.n==0 {continue}; sumMTTR+=v.downtime/float64(v.n); nMTTR++; yy,_:=strconv.Atoi(k[:4]); years[yy]=true; if hasAvailable { sumMTBF+=(available-v.downtime)/float64(v.n); nMTBF++ } }
+  for k,v:=range monthly { if v.n==0 {continue}; sumMTTR+=v.downtime/float64(v.n); nMTTR++; yy,_:=strconv.Atoi(k[:4]); mm,_:=strconv.Atoi(k[5:7]); years[yy]=true; if hasAvailable { monthlyAvailable:=dailyHours*float64(jalali.JalaliDaysInMonth(yy,mm)); sumMTBF+=maxLegacyFloat(0,(monthlyAvailable-v.downtime)/float64(v.n)); nMTBF++ } }
   var tmttr,amttr,tmtbf,amtbf any
   if nMTTR>0 { avg:=sumMTTR/float64(nMTTR); tmttr=fmt.Sprintf("%.2f",avg*.75); amttr=fmt.Sprintf("%.2f",avg*1.25); if count>0 { cur:=downtime/float64(count); if cur<=avg*.75 {mttrStatus="در هدف"} else if cur<=avg*1.25 {mttrStatus="در محدوده پذیرش"} else {mttrStatus="بالاتر از پذیرش"} } }
   if nMTBF>0 { avg:=sumMTBF/float64(nMTBF); tmtbf=fmt.Sprintf("%.2f",avg*1.25); amtbf=fmt.Sprintf("%.2f",avg*.75); if count>0&&hasAvailable {cur:=(available-downtime)/float64(count);if cur>=avg*1.25 {mtbfStatus="در هدف"} else if cur>=avg*.75 {mtbfStatus="در محدوده پذیرش"} else {mtbfStatus="پایین‌تر از پذیرش"} } }
