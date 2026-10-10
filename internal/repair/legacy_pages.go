@@ -89,7 +89,7 @@ func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 		args := []any{cod, name, date}
 		for _, item := range checklist { args = append(args, legacyBool(r, "chk_"+item.Key)) }
 		args = append(args, visitor, strings.TrimSpace(r.FormValue("tozihat")), time.Now().UTC().Format(time.RFC3339))
-		_, err = db.ExecContext(r.Context(), "INSERT INTO bazdid_rozane(kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", args...)
+		_, err = db.ExecContext(r.Context(), "INSERT INTO bazdid_rozane(kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16)", args...)
 		if err != nil { http.Error(w, "ثبت بازدید روزانه ناموفق بود", 500); return }
 		http.Redirect(w, r, "/inspections/daily", http.StatusSeeOther)
 		return
@@ -146,7 +146,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		args:=[]any{cod,name,date,strings.TrimSpace(r.FormValue("noe_bazdid"))}
 		for _,item:=range checklist { args=append(args,legacyBool(r,"chk_"+item.Key)) }
 		args=append(args,strings.TrimSpace(r.FormValue("vaziat_kolli")),strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")),visitor,strings.TrimSpace(r.FormValue("tozihat")),time.Now().UTC().Format(time.RFC3339))
-		_,err=db.ExecContext(r.Context(),"INSERT INTO bazdid_pishgirane(kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",args...)
+		_,err=db.ExecContext(r.Context(),"INSERT INTO bazdid_pishgirane(kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22,@p23)",args...)
 		if err!=nil {http.Error(w,"ثبت بازدید پیشگیرانه ناموفق بود",500);return}
 		http.Redirect(w,r,"/inspections/preventive",http.StatusSeeOther);return
 	}
@@ -176,7 +176,7 @@ func (h LegacyPageHandler) Contractors(w http.ResponseWriter,r *http.Request){
 	if r.Method==http.MethodPost{
 		name:=strings.TrimSpace(r.FormValue("name"));if name==""{http.Error(w,"نام مجری الزامی است",400);return}
 		var next int64;if err=db.QueryRowContext(r.Context(),"SELECT ISNULL(MAX(cod),0)+1 FROM mojryjadid").Scan(&next);err!=nil{http.Error(w,"خطا در تولید کد مجری",500);return}
-		if _,err=db.ExecContext(r.Context(),"INSERT INTO mojryjadid(cod,name) VALUES(?,?)",next,name);err!=nil{http.Error(w,"ثبت مجری ناموفق بود",500);return}
+		if _,err=db.ExecContext(r.Context(),"INSERT INTO mojryjadid(cod,name) VALUES(@p1,@p2)",next,name);err!=nil{http.Error(w,"ثبت مجری ناموفق بود",500);return}
 		http.Redirect(w,r,"/contractors",http.StatusSeeOther);return
 	}
 	rows,err:=db.QueryContext(r.Context(),"SELECT cod,name FROM mojryjadid ORDER BY cod");if err!=nil{http.Error(w,"خطا در خواندن مجری‌ها",500);return};defer rows.Close()
@@ -193,7 +193,7 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter,r *http.Request){
 	if strings.HasSuffix(r.URL.Path, "/delete") && r.Method == http.MethodPost {
 		cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/goods/"), "/delete"))
 		if cod != "" {
-			if _, err := db.ExecContext(r.Context(), "DELETE FROM kalajadid WHERE cod=?", cod); err != nil { http.Error(w, "حذف کالا ناموفق بود", 500); return }
+			if _, err := db.ExecContext(r.Context(), "DELETE FROM kalajadid WHERE cod=@p1", cod); err != nil { http.Error(w, "حذف کالا ناموفق بود", 500); return }
 		}
 		http.Redirect(w, r, "/goods", http.StatusSeeOther)
 		return
@@ -202,10 +202,10 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter,r *http.Request){
 		cod,name,unit:=strings.TrimSpace(r.FormValue("cod")),strings.TrimSpace(r.FormValue("name")),strings.TrimSpace(r.FormValue("vahed"))
 		orig:=strings.TrimSpace(r.FormValue("original_cod"));if cod==""||name==""{http.Error(w,"کد و نام کالا الزامی است",400);return}
 		if orig!=""{
-			if _,err=db.ExecContext(r.Context(),"UPDATE kalajadid SET cod=?,name=?,vahed=? WHERE cod=?",cod,name,unit,orig);err!=nil{http.Error(w,"ویرایش کالا ناموفق بود",500);return}
+			if _,err=db.ExecContext(r.Context(),"UPDATE kalajadid SET cod=@p1,name=@p2,vahed=@p3 WHERE cod=@p4",cod,name,unit,orig);err!=nil{http.Error(w,"ویرایش کالا ناموفق بود",500);return}
 		}else{
-			var n int;if err=db.QueryRowContext(r.Context(),"SELECT COUNT(1) FROM kalajadid WHERE cod=?",cod).Scan(&n);err!=nil{http.Error(w,"خطا در بررسی کالا",500);return};if n>0{http.Error(w,"کد کالا تکراری است",409);return}
-			if _,err=db.ExecContext(r.Context(),"INSERT INTO kalajadid(cod,name,vahed) VALUES(?,?,?)",cod,name,unit);err!=nil{http.Error(w,"ثبت کالا ناموفق بود",500);return}
+			var n int;if err=db.QueryRowContext(r.Context(),"SELECT COUNT(1) FROM kalajadid WHERE cod=@p1",cod).Scan(&n);err!=nil{http.Error(w,"خطا در بررسی کالا",500);return};if n>0{http.Error(w,"کد کالا تکراری است",409);return}
+			if _,err=db.ExecContext(r.Context(),"INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)",cod,name,unit);err!=nil{http.Error(w,"ثبت کالا ناموفق بود",500);return}
 		}
 		http.Redirect(w,r,"/goods",http.StatusSeeOther);return
 	}
@@ -227,7 +227,7 @@ func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter,r *http.Request){
 	q:="SELECT TOP 500 id,tarikhdarkhast,codedastgah,namdastgah FROM data WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
 	rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در گزارش نفرساعت",500);return};defer rows.Close()
 	type Row struct{ID int64;Date,Cod,Name string;Hours float64};var list []Row;total:=0.0
-	for rows.Next(){var x Row;if rows.Scan(&x.ID,&x.Date,&x.Cod,&x.Name)!=nil{continue};var h float64;_ = db.QueryRowContext(r.Context(),"SELECT ISNULL(SUM(CASE WHEN saat IS NULL OR saat='' THEN 0 ELSE 0 END),0) FROM mojry WHERE shomare_darkhast=?",x.ID).Scan(&h);mr,er:=db.QueryContext(r.Context(),"SELECT saat FROM mojry WHERE shomare_darkhast=?",x.ID);if er==nil{for mr.Next(){var v sql.NullString;_ = mr.Scan(&v);h += parseLegacyHours(v.String)};mr.Close()};x.Hours=h;total+=h;list=append(list,x)}
+	for rows.Next(){var x Row;if rows.Scan(&x.ID,&x.Date,&x.Cod,&x.Name)!=nil{continue};var h float64;_ = db.QueryRowContext(r.Context(),"SELECT ISNULL(SUM(CASE WHEN saat IS NULL OR saat='' THEN 0 ELSE 0 END),0) FROM mojry WHERE shomare_darkhast=@p1",x.ID).Scan(&h);mr,er:=db.QueryContext(r.Context(),"SELECT saat FROM mojry WHERE shomare_darkhast=@p1",x.ID);if er==nil{for mr.Next(){var v sql.NullString;_ = mr.Scan(&v);h += parseLegacyHours(v.String)};mr.Close()};x.Hours=h;total+=h;list=append(list,x)}
 	web.Render(w,"report_hours.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Total":total})
 }
 
