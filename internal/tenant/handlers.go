@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/saiedrahimi252/game/internal/web"
+	"github.com/saiedrahimi252/industrial/internal/web"
 
-	"github.com/saiedrahimi252/game/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/auth"
 )
 
 type HTTPHandler struct {

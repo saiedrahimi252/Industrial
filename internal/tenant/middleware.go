@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/saiedrahimi252/game/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/auth"
 )
 
 func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Handler) http.Handler {
@@ -46,7 +46,7 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 			http.Error(w, "company database unavailable", http.StatusInternalServerError)
 			return
 		}
-		defer db.Close()
+		// pooled: do not close company DB
 
 		if s.UserID > 0 {
 			authRepo := auth.Repository{DB: db}

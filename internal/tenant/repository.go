@@ -8,10 +8,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/saiedrahimi252/game/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/auth"
 
-	"github.com/saiedrahimi252/game/internal/config"
-	"github.com/saiedrahimi252/game/internal/database"
+	"github.com/saiedrahimi252/industrial/internal/config"
+	"github.com/saiedrahimi252/industrial/internal/database"
 )
 
 var Plans = map[string]Plan{
@@ -40,13 +40,22 @@ type Company struct {
 
 type Repository struct {
 	Config config.Config
+	Pool   *database.Pool
 }
 
 func intPtr(v int) *int { return &v }
 
-func (r Repository) ConfiguredCompanyDB(ctx context.Context, dbName string) (*sql.DB, error) { return database.OpenDatabase(r.Config, dbName) }
+func (r Repository) ConfiguredCompanyDB(ctx context.Context, dbName string) (*sql.DB, error) {
+	if r.Pool != nil {
+		return r.Pool.Get(ctx, dbName)
+	}
+	return database.OpenDatabase(r.Config, dbName)
+}
 
 func (r Repository) MasterDB(ctx context.Context) (*sql.DB, error) {
+	if r.Pool != nil {
+		return r.Pool.Get(ctx, "repair_master")
+	}
 	return database.OpenDatabase(r.Config, "repair_master")
 }
 
@@ -73,7 +82,7 @@ func (r Repository) EnsureSchema(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	// pooled: do not close company DB
 	_, err = db.ExecContext(ctx, `IF OBJECT_ID('dbo.companies','U') IS NULL
 	BEGIN
 		CREATE TABLE dbo.companies (
@@ -120,7 +129,7 @@ func (r Repository) GetCompany(ctx context.Context, id int64) (*Company, error) 
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
+	// pooled: do not close company DB
 	return scanCompany(db.QueryRowContext(ctx, "SELECT id,name,db_name,plan_code,is_active,starts_at,expires_at,created_at,notes FROM companies WHERE id=@p1", id))
 }
 
@@ -130,7 +139,7 @@ func (r Repository) ListCompanies(ctx context.Context) ([]Company, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer db.Close()
+	// pooled: do not close company DB
 	rows, err := db.QueryContext(ctx, "SELECT id,name,db_name,plan_code,is_active,starts_at,expires_at,created_at,notes FROM companies ORDER BY id")
 	if err != nil {
 		return nil, err
@@ -193,7 +202,7 @@ func safeDBName(name string) string {
 
 func (r Repository) MasterUsersExist(ctx context.Context) (bool, error) {
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return false, err }
-	db, err := r.MasterDB(ctx); if err != nil { return false, err }; defer db.Close()
+	db, err := r.MasterDB(ctx); if err != nil { return false, err }
 	var n int
 	err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM master_users").Scan(&n)
 	return n > 0, err
@@ -201,7 +210,7 @@ func (r Repository) MasterUsersExist(ctx context.Context) (bool, error) {
 
 func (r Repository) CreateMasterUser(ctx context.Context, username, password, fullName string) error {
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
-	db, err := r.MasterDB(ctx); if err != nil { return err }; defer db.Close()
+	db, err := r.MasterDB(ctx); if err != nil { return err }
 	hash, err := auth.HashPassword(password); if err != nil { return err }
 	_, err = db.ExecContext(ctx, "INSERT INTO master_users (username,password_hash,full_name,created_at) VALUES (@p1,@p2,@p3,@p4)", username, hash, fullName, time.Now().Format(time.RFC3339))
 	return err
@@ -209,7 +218,7 @@ func (r Repository) CreateMasterUser(ctx context.Context, username, password, fu
 
 func (r Repository) VerifyMasterUser(ctx context.Context, username, password string) (int64, string, string, bool, error) {
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return 0, "", "", false, err }
-	db, err := r.MasterDB(ctx); if err != nil { return 0,"","",false,err }; defer db.Close()
+	db, err := r.MasterDB(ctx); if err != nil { return 0,"","",false,err }
 	var id int64; var hash, fullName string; var active int
 	err = db.QueryRowContext(ctx, "SELECT id,password_hash,ISNULL(full_name,''),is_active FROM master_users WHERE LOWER(LTRIM(RTRIM(username)))=LOWER(LTRIM(RTRIM(@p1)))", username).Scan(&id,&hash,&fullName,&active)
 	if err == sql.ErrNoRows { return 0,"","",false,nil }
@@ -225,7 +234,7 @@ func (r Repository) CompanyLimit(ctx context.Context, companyID int64, kind stri
 	if kind != "users" && kind != "devices" { return c, 0, nil, fmt.Errorf("invalid limit kind") }
 	db, err := r.ConfiguredCompanyDB(ctx, c.DBName)
 	if err != nil { return c, 0, nil, err }
-	defer db.Close()
+	// pooled: do not close company DB
 	table := "users"
 	maximum := Plans[c.PlanCode].MaxUsers
 	if kind == "devices" { table = "dastgahjadid"; maximum = Plans[c.PlanCode].MaxDevices }
@@ -238,7 +247,7 @@ func (r Repository) RecordMasterAccess(ctx context.Context, masterUserID, compan
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
 	db, err := r.MasterDB(ctx)
 	if err != nil { return err }
-	defer db.Close()
+	// pooled: do not close company DB
 	if _, err := db.ExecContext(ctx, `IF OBJECT_ID('dbo.master_access_log','U') IS NULL
 	BEGIN
 		CREATE TABLE dbo.master_access_log (
@@ -257,7 +266,7 @@ func (r Repository) RecordMasterAccess(ctx context.Context, masterUserID, compan
 func (r Repository) UpdateCompany(ctx context.Context, id int64, planCode string, active bool, expiresAt *string) error {
 	if err := r.EnsureMasterDatabase(ctx); err != nil { return err }
 	if _, ok := Plans[planCode]; !ok { return fmt.Errorf("invalid plan") }
-	db, err := r.MasterDB(ctx); if err != nil { return err }; defer db.Close()
+	db, err := r.MasterDB(ctx); if err != nil { return err }
 	var expiry any
 	if expiresAt != nil && strings.TrimSpace(*expiresAt) != "" { expiry = strings.TrimSpace(*expiresAt) }
 	_, err = db.ExecContext(ctx, "UPDATE companies SET plan_code=@p1,is_active=@p2,expires_at=@p3 WHERE id=@p4", planCode, boolInt(active), expiry, id)
@@ -271,7 +280,7 @@ func (r Repository) CreateCompany(ctx context.Context, name, adminUsername, admi
 	if _, ok := Plans[planCode]; !ok { return fmt.Errorf("پلن نامعتبر است.") }
 	name, adminUsername, adminFullName = strings.TrimSpace(name), strings.TrimSpace(adminUsername), strings.TrimSpace(adminFullName)
 	if name == "" || adminUsername == "" || len(adminPassword) < 8 { return fmt.Errorf("نام شرکت، نام کاربری مدیر و رمز حداقل ۸ کاراکتری الزامی است.") }
-	master, err := r.MasterDB(ctx); if err != nil { return err }; defer master.Close()
+	master, err := r.MasterDB(ctx); if err != nil { return err }
 	var n int
 	if err=master.QueryRowContext(ctx,"SELECT COUNT(*) FROM companies WHERE name=@p1",name).Scan(&n); err!=nil{return err}
 	if n>0{return fmt.Errorf("این نام شرکت قبلاً ثبت شده است.")}
