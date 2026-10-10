@@ -234,73 +234,190 @@ func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter,r *http.Request){
 }
 
 func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
- db,s,err:=h.db(r); if err!=nil { http.Error(w,"company database unavailable",500); return }
- if !legacyAllowed(s,"repair.reports") { http.Error(w,"forbidden",403); return }
- from,to:=strings.TrimSpace(r.URL.Query().Get("from")),strings.TrimSpace(r.URL.Query().Get("to"))
- month:=0
- if v:=strings.TrimSpace(r.URL.Query().Get("historical_month"));v!="" { month,_=strconv.Atoi(v) }
- if month<1||month>12 { parts:=strings.Split(jalali.TodayString(),"/"); if len(parts)>1 { month,_=strconv.Atoi(parts[1]) }; if month<1||month>12 { month=1 } }
- dailyHours:=parseLegacyHours(r.URL.Query().Get("available")); hasAvailable:=strings.TrimSpace(r.URL.Query().Get("available"))!=""&&dailyHours>0
- available:=0.0
- if hasAvailable {
-  days:=30.0
-  if from!=""&&to!="" { d1,ok1:=jalali.ParseJalaliDate(from); d2,ok2:=jalali.ParseJalaliDate(to); if ok1&&ok2&&!d2.Before(*d1) { days=float64(int(d2.Sub(*d1).Hours()/24)+1) } } else { parts:=strings.Split(jalali.TodayString(),"/"); yy,_:=strconv.Atoi(parts[0]); days=float64(jalali.JalaliDaysInMonth(yy,month)) }
-  available=dailyHours*days
- }
- sortBy:=r.URL.Query().Get("sort_by"); if sortBy!="mtbf" { sortBy="mttr" }
- type Row struct { Cod,Name string; Count,Repeated int64; Downtime float64; MTTR,MTBF any; TargetMTTR,AcceptMTTR,TargetMTBF,AcceptMTBF any; MTTRStatus,MTBFStatus string; TargetFailures,TargetDowntime any; HistoricalYears int }
- rows,err:=db.QueryContext(r.Context(),"SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
- if err!=nil { log.Printf("MTBF device catalog query failed: %v",err); http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
- list:=[]Row{}
- for rows.Next(){
-  var cod,name string; var targetFailures,targetDowntime sql.NullFloat64
-  if err=rows.Scan(&cod,&name,&targetFailures,&targetDowntime);err!=nil { rows.Close(); log.Printf("MTBF device catalog scan failed: %v",err); http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
-  q:="SELECT ISNULL(tekrary,0),ISNULL(timetavaghofdastgah,''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
-  args:=[]any{cod}; if from!="" { q+=" AND tarikhdarkhast>=@p2"; args=append(args,from) }; if to!="" { q+=" AND tarikhdarkhast<=@p"+strconv.Itoa(len(args)+1); args=append(args,to) }
-  dr,e:=db.QueryContext(r.Context(),q,args...); if e!=nil { log.Printf("MTTR current rows query failed device=%s: %v",cod,e); continue }
-  var count,repeated int64; var downtime float64
-  for dr.Next(){ var rep int; var dt,date string; if dr.Scan(&rep,&dt,&date)==nil { count++; if rep!=0 { repeated++ }; downtime+=parseLegacyHours(dt) } }; if e:=dr.Err();e!=nil { log.Printf("MTTR current rows iteration failed device=%s: %v",cod,e) }; dr.Close()
-  var mttr,mtbf any; mttrStatus,mtbfStatus:="سابقه تاریخی کافی نیست","ساعت کارکرد تعریف نشده"
-  if count>0 { mttr=fmt.Sprintf("%.2f",downtime/float64(count)); mttrStatus="بدون هدف"; if hasAvailable { mtbf=fmt.Sprintf("%.2f",maxLegacyFloat(0,(available-downtime)/float64(count))); mtbfStatus="بدون هدف" } else { mtbf="—" } } else { mttr="بدون خرابی"; mtbf="بدون خرابی" }
-  // Historical baseline follows Repair: average only months with failures before the current Jalali year.
-  parts:=strings.Split(jalali.TodayString(),"/"); currentYear:=0; if len(parts)>0 { currentYear,_=strconv.Atoi(parts[0]) }
-  histQ:="SELECT tarikhdarkhast,timetavaghofdastgah FROM data WHERE codedastgah=? AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1) AND tarikhdarkhast<?"
-  hist,he:=db.QueryContext(r.Context(),histQ,cod,fmt.Sprintf("%04d/01/01",currentYear))
-  monthly:=map[string]struct{n int; downtime float64}{}
-  if he==nil { for hist.Next(){ var date,dt string; if hist.Scan(&date,&dt)==nil&&len(date)>=7 { k:=date[:7]; v:=monthly[k]; v.n++; v.downtime+=parseLegacyHours(dt); monthly[k]=v } }; hist.Close() }
-  var sumMTTR,sumMTBF float64; nMTTR,nMTBF,years:=0,0,map[int]bool{}
-  for k,v:=range monthly { if v.n==0 {continue}; sumMTTR+=v.downtime/float64(v.n); nMTTR++; yy,_:=strconv.Atoi(k[:4]); mm,_:=strconv.Atoi(k[5:7]); years[yy]=true; if hasAvailable { monthlyAvailable:=dailyHours*float64(jalali.JalaliDaysInMonth(yy,mm)); sumMTBF+=maxLegacyFloat(0,(monthlyAvailable-v.downtime)/float64(v.n)); nMTBF++ } }
-  var tmttr,amttr,tmtbf,amtbf any
-  if nMTTR>0 { avg:=sumMTTR/float64(nMTTR); tmttr=fmt.Sprintf("%.2f",avg*.75); amttr=fmt.Sprintf("%.2f",avg*1.25); if count>0 { cur:=downtime/float64(count); if cur<=avg*.75 {mttrStatus="در هدف"} else if cur<=avg*1.25 {mttrStatus="در محدوده پذیرش"} else {mttrStatus="بالاتر از پذیرش"} } }
-  if nMTBF>0 { avg:=sumMTBF/float64(nMTBF); tmtbf=fmt.Sprintf("%.2f",avg*1.25); amtbf=fmt.Sprintf("%.2f",avg*.75); if count>0&&hasAvailable {cur:=(available-downtime)/float64(count);if cur>=avg*1.25 {mtbfStatus="در هدف"} else if cur>=avg*.75 {mtbfStatus="در محدوده پذیرش"} else {mtbfStatus="پایین‌تر از پذیرش"} } }
-  list=append(list,Row{Cod:cod,Name:name,Count:count,Repeated:repeated,Downtime:mathRoundLegacy(downtime),MTTR:mttr,MTBF:mtbf,TargetMTTR:tmttr,AcceptMTTR:amttr,TargetMTBF:tmtbf,AcceptMTBF:amtbf,MTTRStatus:mttrStatus,MTBFStatus:mtbfStatus,TargetFailures:nullableLegacy(targetFailures),TargetDowntime:nullableLegacy(targetDowntime),HistoricalYears:len(years)})
- }
- if err=rows.Err();err!=nil { rows.Close(); log.Printf("MTBF device catalog iteration failed: %v",err); http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
- rows.Close()
- // If the catalog is empty in an older company database, show devices known from request history.
- if len(list)==0 {
-  fallback, fe:=db.QueryContext(r.Context(),"SELECT codedastgah,MAX(ISNULL(namdastgah,'')) FROM data WHERE ISNULL(codedastgah,'')<>'' GROUP BY codedastgah ORDER BY codedastgah")
-  if fe!=nil { log.Printf("MTBF historical device fallback query failed: %v",fe); http.Error(w,"خطا در خواندن دستگاه‌های سابقه درخواست",500); return }
-  for fallback.Next() {
-   var cod,name string
-   if fe=fallback.Scan(&cod,&name);fe!=nil { fallback.Close(); log.Printf("MTBF historical device fallback scan failed: %v",fe); http.Error(w,"خطا در خواندن دستگاه‌های سابقه درخواست",500); return }
-   cod=strings.TrimSpace(cod); if cod=="" { continue }
-   q:="SELECT ISNULL(tekrary,0),ISNULL(timetavaghofdastgah,''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
-   args:=[]any{cod}; if from!="" { q+=" AND tarikhdarkhast>=@p2"; args=append(args,from) }; if to!="" { q+=" AND tarikhdarkhast<=@p"+strconv.Itoa(len(args)+1); args=append(args,to) }
-   dr,e:=db.QueryContext(r.Context(),q,args...); if e!=nil { log.Printf("MTBF fallback current rows query failed device=%s: %v",cod,e); continue }
-   var count,repeated int64; var downtime float64
-   for dr.Next(){ var rep int; var dt,date string; if dr.Scan(&rep,&dt,&date)==nil { count++; if rep!=0 { repeated++ }; downtime+=parseLegacyHours(dt) } }; dr.Close()
-   var mttr,mtbf any="بدون خرابی","بدون خرابی"; mttrStatus,mtbfStatus:="سابقه تاریخی کافی نیست","ساعت کارکرد تعریف نشده"
-   if count>0 { mttr=fmt.Sprintf("%.2f",downtime/float64(count)); mttrStatus="بدون هدف"; if hasAvailable { mtbf=fmt.Sprintf("%.2f",maxLegacyFloat(0,(available-downtime)/float64(count))); mtbfStatus="بدون هدف" } else { mtbf="—" } }
-   list=append(list,Row{Cod:cod,Name:name,Count:count,Repeated:repeated,Downtime:mathRoundLegacy(downtime),MTTR:mttr,MTBF:mtbf,TargetFailures:"—",TargetDowntime:"—",MTTRStatus:mttrStatus,MTBFStatus:mtbfStatus})
-  }
-  if fe=fallback.Err();fe!=nil { fallback.Close(); log.Printf("MTBF historical device fallback iteration failed: %v",fe); http.Error(w,"خطا در خواندن دستگاه‌های سابقه درخواست",500); return }
-  fallback.Close()
- }
- sort.SliceStable(list,func(i,j int)bool{ if sortBy=="mtbf" { return legacySortableMetric(list[i].MTBF)>legacySortableMetric(list[j].MTBF) }; return legacySortableMetric(list[i].MTTR)>legacySortableMetric(list[j].MTTR) })
- web.Render(w,"report_mtbf.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Available":r.URL.Query().Get("available"),"From":from,"To":to,"HistoricalMonth":month,"SortBy":sortBy})
-}
+	db, s, err := h.db(r)
+	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	if !legacyAllowed(s, "repair.reports") { http.Error(w, "forbidden", 403); return }
 
+	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
+	month := 0
+	if v := strings.TrimSpace(r.URL.Query().Get("historical_month")); v != "" { month, _ = strconv.Atoi(v) }
+	todayParts := strings.Split(jalali.TodayString(), "/")
+	currentYear := 0
+	if len(todayParts) > 0 { currentYear, _ = strconv.Atoi(todayParts[0]) }
+	if month < 1 || month > 12 {
+		if len(todayParts) > 1 { month, _ = strconv.Atoi(todayParts[1]) }
+		if month < 1 || month > 12 { month = 1 }
+	}
+	dailyHours := parseLegacyHours(r.URL.Query().Get("available"))
+	hasAvailable := strings.TrimSpace(r.URL.Query().Get("available")) != "" && dailyHours > 0
+
+	// Match Repair: current-period available hours use the selected date range
+	// only when both dates are valid; otherwise use the selected month in the current Jalali year.
+	var available float64
+	hasPeriodHours := false
+	if hasAvailable {
+		days := 0
+		if from != "" && to != "" {
+			d1, ok1 := jalali.ParseJalaliDate(from)
+			d2, ok2 := jalali.ParseJalaliDate(to)
+			if ok1 && ok2 && !d2.Before(*d1) {
+				days = int(d2.Sub(*d1).Hours()/24) + 1
+			}
+		} else {
+			days = jalali.JalaliDaysInMonth(currentYear, month)
+		}
+		if days > 0 { available = dailyHours * float64(days); hasPeriodHours = true }
+	}
+	sortBy := r.URL.Query().Get("sort_by")
+	if sortBy != "mtbf" { sortBy = "mttr" }
+
+	type Row struct {
+		Cod, Name string
+		Count, Repeated int64
+		Downtime float64
+		MTTR, MTBF any
+		TargetMTTR, AcceptMTTR, TargetMTBF, AcceptMTBF any
+		MTTRStatus, MTBFStatus string
+		TargetFailures, TargetDowntime any
+		HistoricalYears int
+	}
+	type Device struct { cod, name string; targetFailures, targetDowntime sql.NullFloat64 }
+	devices := []Device{}
+	catalog, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
+	if err != nil { log.Printf("MTBF device catalog query failed: %v", err); http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500); return }
+	for catalog.Next() {
+		var d Device
+		if err = catalog.Scan(&d.cod, &d.name, &d.targetFailures, &d.targetDowntime); err != nil {
+			catalog.Close(); log.Printf("MTBF device catalog scan failed: %v", err); http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500); return
+		}
+		devices = append(devices, d)
+	}
+	if err = catalog.Err(); err != nil { catalog.Close(); log.Printf("MTBF device catalog iteration failed: %v", err); http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500); return }
+	catalog.Close()
+
+	// Compatibility fallback for older company databases whose device catalog is empty.
+	if len(devices) == 0 {
+		fallback, fe := db.QueryContext(r.Context(), "SELECT codedastgah,MAX(ISNULL(namdastgah,'')) FROM data WHERE ISNULL(codedastgah,'')<>'' GROUP BY codedastgah ORDER BY codedastgah")
+		if fe != nil { log.Printf("MTBF historical device fallback query failed: %v", fe); http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500); return }
+		for fallback.Next() {
+			var d Device
+			if fe = fallback.Scan(&d.cod, &d.name); fe != nil { fallback.Close(); log.Printf("MTBF fallback scan failed: %v", fe); http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500); return }
+			devices = append(devices, d)
+		}
+		if fe = fallback.Err(); fe != nil { fallback.Close(); log.Printf("MTBF fallback iteration failed: %v", fe); http.Error(w, "خطا در خواندن دستگاه‌های سابقه درخواست", 500); return }
+		fallback.Close()
+	}
+
+	list := make([]Row, 0, len(devices))
+	for _, dev := range devices {
+		currentQ := "SELECT ISNULL(timetavaghofdastgah,''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
+		currentArgs := []any{dev.cod}
+		if from != "" { currentQ += " AND tarikhdarkhast>=@p2"; currentArgs = append(currentArgs, from) }
+		if to != "" { currentQ += " AND tarikhdarkhast<=@p" + strconv.Itoa(len(currentArgs)+1); currentArgs = append(currentArgs, to) }
+		currentRows, qe := db.QueryContext(r.Context(), currentQ, currentArgs...)
+		if qe != nil { log.Printf("MTBF current-period query failed device=%s: %v", dev.cod, qe); continue }
+		var count int64
+		var downtime float64
+		for currentRows.Next() {
+			var dt, date string
+			if qe = currentRows.Scan(&dt, &date); qe != nil { log.Printf("MTBF current-period scan failed device=%s: %v", dev.cod, qe); continue }
+			count++
+			downtime += parseLegacyHours(dt)
+		}
+		if qe = currentRows.Err(); qe != nil { log.Printf("MTBF current-period iteration failed device=%s: %v", dev.cod, qe) }
+		currentRows.Close()
+
+		repeatedQ := "SELECT COUNT(1) FROM data WHERE codedastgah=@p1 AND ISNULL(tekrary,0)=1"
+		repeatedArgs := []any{dev.cod}
+		if from != "" { repeatedQ += " AND tarikhdarkhast>=@p2"; repeatedArgs = append(repeatedArgs, from) }
+		if to != "" { repeatedQ += " AND tarikhdarkhast<=@p" + strconv.Itoa(len(repeatedArgs)+1); repeatedArgs = append(repeatedArgs, to) }
+		var repeated int64
+		if qe = db.QueryRowContext(r.Context(), repeatedQ, repeatedArgs...).Scan(&repeated); qe != nil { log.Printf("MTBF repeated-failure count failed device=%s: %v", dev.cod, qe) }
+
+		var mttr, mtbf any
+		mttrStatus, mtbfStatus := "سابقه تاریخی کافی نیست", "سابقه تاریخی کافی نیست"
+		if count > 0 {
+			currentMTTR := downtime / float64(count)
+			mttr = mathRoundLegacy(currentMTTR)
+			mttrStatus = "سابقه تاریخی کافی نیست"
+			if hasAvailable && hasPeriodHours {
+				currentMTBF := maxLegacyFloat(0, (available-downtime)/float64(count))
+				mtbf = mathRoundLegacy(currentMTBF)
+				mtbfStatus = "سابقه تاریخی کافی نیست"
+			} else { mtbf = "-" ; mtbfStatus = "ساعت کارکرد تعریف نشده" }
+		} else { mttr = "بدون خرابی"; mtbf = "بدون خرابی" }
+
+		// Repair's baseline is the average of each historical month with failures,
+		// across all Jalali years before the current year; the month selector is UI metadata.
+		histQ := "SELECT ISNULL(tarikhdarkhast,''),ISNULL(timetavaghofdastgah,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1) AND tarikhdarkhast<@p2"
+		histRows, he := db.QueryContext(r.Context(), histQ, dev.cod, fmt.Sprintf("%04d/01/01", currentYear))
+		type Monthly struct { n int; downtime float64 }
+		monthly := map[string]Monthly{}
+		if he != nil {
+			log.Printf("MTBF historical query failed device=%s: %v", dev.cod, he)
+		} else {
+			for histRows.Next() {
+				var date, dt string
+				if he = histRows.Scan(&date, &dt); he != nil { log.Printf("MTBF historical scan failed device=%s: %v", dev.cod, he); continue }
+				if len(date) < 7 { continue }
+				key := date[:7]
+				v := monthly[key]; v.n++; v.downtime += parseLegacyHours(dt); monthly[key] = v
+			}
+			if he = histRows.Err(); he != nil { log.Printf("MTBF historical iteration failed device=%s: %v", dev.cod, he) }
+			histRows.Close()
+		}
+		var sumMTTR, sumMTBF float64
+		nMTTR, nMTBF := 0, 0
+		years := map[int]bool{}
+		for key, v := range monthly {
+			if v.n == 0 { continue }
+			sumMTTR += v.downtime / float64(v.n); nMTTR++
+			year, _ := strconv.Atoi(key[:4]); mon, _ := strconv.Atoi(key[5:7]); years[year] = true
+			if hasAvailable {
+				sumMTBF += maxLegacyFloat(0, (dailyHours*float64(jalali.JalaliDaysInMonth(year, mon))-v.downtime)/float64(v.n))
+				nMTBF++
+			}
+		}
+		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
+		if nMTTR > 0 {
+			avg := sumMTTR / float64(nMTTR)
+			targetMTTR, acceptMTTR = mathRoundLegacy(avg*0.75), mathRoundLegacy(avg*1.25)
+			if count > 0 {
+				cur := downtime / float64(count)
+				if cur <= avg*0.75 { mttrStatus = "در هدف" } else if cur <= avg*1.25 { mttrStatus = "در محدوده پذیرش" } else { mttrStatus = "بالاتر از پذیرش" }
+			}
+		}
+		if nMTBF > 0 {
+			avg := sumMTBF / float64(nMTBF)
+			targetMTBF, acceptMTBF = mathRoundLegacy(avg*1.25), mathRoundLegacy(avg*0.75)
+			if count > 0 && hasAvailable && hasPeriodHours {
+				cur := (available-downtime)/float64(count)
+				if cur >= avg*1.25 { mtbfStatus = "در هدف" } else if cur >= avg*0.75 { mtbfStatus = "در محدوده پذیرش" } else { mtbfStatus = "پایین‌تر از پذیرش" }
+			}
+		}
+		if nMTTR == 0 { targetMTTR, acceptMTTR = "—", "—" }
+		if nMTBF == 0 { targetMTBF, acceptMTBF = "—", "—" }
+		list = append(list, Row{
+			Cod: dev.cod, Name: dev.name, Count: count, Repeated: repeated,
+			Downtime: mathRoundLegacy(downtime), MTTR: mttr, MTBF: mtbf,
+			TargetMTTR: targetMTTR, AcceptMTTR: acceptMTTR, TargetMTBF: targetMTBF, AcceptMTBF: acceptMTBF,
+			MTTRStatus: mttrStatus, MTBFStatus: mtbfStatus,
+			TargetFailures: nullableLegacy(dev.targetFailures), TargetDowntime: nullableLegacy(dev.targetDowntime),
+			HistoricalYears: len(years),
+		})
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		a, b := legacySortableMetric(list[i].MTTR), legacySortableMetric(list[j].MTTR)
+		if sortBy == "mtbf" { a, b = legacySortableMetric(list[i].MTBF), legacySortableMetric(list[j].MTBF) }
+		if a == b { return list[i].Cod < list[j].Cod }
+		return a > b
+	})
+	web.Render(w, "report_mtbf.html", map[string]any{
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list,
+		"Available": r.URL.Query().Get("available"), "From": from, "To": to,
+		"HistoricalMonth": month, "SortBy": sortBy,
+	})
+}
 
 func legacySortableMetric(v any) float64 {
 	f, err := strconv.ParseFloat(strings.TrimSpace(fmt.Sprint(v)), 64)
