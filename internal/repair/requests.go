@@ -247,7 +247,8 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   if action=="save_progress" {
    http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10)+"/edit",http.StatusSeeOther);return
   }
-  http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
+  // Return to the request list after a successful completion.
+  http.Redirect(w,r,"/requests",http.StatusSeeOther);return
  }
  if isCompletePath {
    if _,e=d.ExecContext(r.Context(),"UPDATE data SET status='in_progress', is_completed=0 WHERE id=@p1 AND (status='pending' OR status IS NULL)",id);e!=nil{log.Printf("request review status update failed: request_id=%d err=%v",id,e);http.Error(w,"بررسی درخواست انجام نشد.",http.StatusInternalServerError);return}
