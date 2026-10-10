@@ -329,12 +329,12 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		mttrStatus, mtbfStatus := "سابقه تاریخی کافی نیست", "سابقه تاریخی کافی نیست"
 		if count > 0 {
 			currentMTTR := downtime / float64(count)
-			mttr = mathRoundLegacy(currentMTTR)
+			mttr = roundN(currentMTTR, 4)
 			mttrStatus = "سابقه تاریخی کافی نیست"
 			if hasAvailable && hasPeriodHours {
 				if downtime <= available {
 					currentMTBF := (available-downtime)/float64(count)
-					mtbf = mathRoundLegacy(currentMTBF)
+					mtbf = roundN(currentMTBF, 3)
 					mtbfStatus = "سابقه تاریخی کافی نیست"
 				} else {
 					mtbf = "-"
@@ -379,7 +379,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
 		if nMTTR > 0 {
 			avg := sumMTTR / float64(nMTTR)
-			targetMTTR, acceptMTTR = mathRoundLegacy(avg*0.75), mathRoundLegacy(avg*1.25)
+			targetMTTR, acceptMTTR = roundN(avg*0.75, 4), roundN(avg*1.25, 4)
 			if currentValue, ok := mttr.(float64); ok {
 				if currentValue <= avg*0.75 { mttrStatus = "در هدف" } else if currentValue <= avg*1.25 { mttrStatus = "در محدوده پذیرش" } else { mttrStatus = "بالاتر از پذیرش" }
 			} else {
@@ -388,7 +388,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		}
 		if nMTBF > 0 {
 			avg := sumMTBF / float64(nMTBF)
-			targetMTBF, acceptMTBF = mathRoundLegacy(avg*1.25), mathRoundLegacy(avg*0.75)
+			targetMTBF, acceptMTBF = roundN(avg*1.25, 3), roundN(avg*0.75, 3)
 			if currentValue, ok := mtbf.(float64); ok {
 				if currentValue >= avg*1.25 { mtbfStatus = "در هدف" } else if currentValue >= avg*0.75 { mtbfStatus = "در محدوده پذیرش" } else { mtbfStatus = "پایین‌تر از پذیرش" }
 			} else if fmt.Sprint(mtbf) != "-" {
