@@ -39,7 +39,8 @@
 <body>
 {{template "site_header" .}}
 
-<main class="users-page">\n<h1>مدیریت کاربران</h1>
+<main class="users-page">
+<h1>مدیریت کاربران</h1>
 
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -137,4 +138,5 @@
 </td></tr>
 {{end}}</table>
 {{else}}<p>پرسنل تولید بدون حسابی وجود ندارد.</p>{{end}}
-</main>\n</body></html>
+</main>
+</body></html>
