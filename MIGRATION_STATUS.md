@@ -569,3 +569,9 @@ The edit handler now checks the device catalog only when the device code/name pa
 - [x] Administrator reactivation clears the login lockout state and increments session_version.
 - [ ] Build/test and end-to-end validation against the deployment SQL Server.
 - Note: implementation and schema migration are committed, but runtime verification has not been performed.
+
+
+### 2026-10-10 — Fix MTTR/MTBF blank report template
+- [x] Corrected `report_mtbf.html` template scope: use root `$.SortBy` within row iteration instead of looking for `SortBy` on an individual row.
+- [ ] Confirm report renders and displays calculated rows in the deployed Windows Server/browser against the company SQL Server.
+- Code commit: 0f21bc04080ea559443238539093e28977d8f6dc. Build/runtime verification not performed.
