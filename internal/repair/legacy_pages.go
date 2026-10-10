@@ -318,6 +318,10 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	edit := len(parts) > 1 && parts[1] == "edit"
+	if edit && s.Role != "admin" && s.Role != "reviewer" {
+		http.Error(w, "forbidden", 403)
+		return
+	}
 	if len(parts) > 1 && !edit {
 		http.NotFound(w, r)
 		return
@@ -375,6 +379,48 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "Checklist": checklist, "CanEdit": true})
+}
+
+
+func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil { http.Error(w, "company database unavailable", 500); return }
+	if !legacyAllowed(s, "repair.preventive") { http.Error(w, "forbidden", 403); return }
+	where := []string{"1=1"}
+	args := []any{}
+	for _, f := range []struct{ Query, Column string }{{"device","kod_dastgah"},{"device_name","nam_dastgah"},{"from","tarikh>="},{"to","tarikh<="}} {
+		if v := strings.TrimSpace(r.URL.Query().Get(f.Query)); v != "" {
+			column := f.Column
+			if f.Query == "from" { column = "tarikh>=" }
+			if f.Query == "to" { column = "tarikh<=" }
+			if f.Query == "device" { column = "kod_dastgah" }
+			if f.Query == "device_name" { column = "nam_dastgah" }
+			if f.Query == "device" || f.Query == "device_name" { where = append(where, column+" LIKE @p"+strconv.Itoa(len(args)+1)); args = append(args, "%"+v+"%") } else { where = append(where, column+" @p"+strconv.Itoa(len(args)+1)); args = append(args, v) }
+		}
+	}
+	cols := "id,tarikh,noe_bazdid,kod_dastgah,nam_dastgah,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat"
+	rows, err := db.QueryContext(r.Context(), "SELECT "+cols+" FROM bazdid_pishgirane WHERE "+strings.Join(where," AND ")+" ORDER BY tarikh ASC,id ASC", args...)
+	if err != nil { http.Error(w, "خطا در آماده‌سازی خروجی", 500); return }
+	defer rows.Close()
+	headers := []string{"شناسه","تاریخ","نوع بازدید","کد دستگاه","نام دستگاه","یاتاقان موتور","تسمه / کوپلینگ","فیلتر روغن","فیلتر هوا","لرزش موتور","دمای موتور","اتصالات برق","روغن گیربکس","سیستم هیدرولیک","کالیبراسیون سنسورها","لیمیت‌سوئیچ و ایمنی","زنجیر / تسمه نقاله","تمیزکاری و گریس‌کاری","تابلو برق و کنترل","وضعیت کلی","تاریخ بازدید بعدی","بازدیدکننده","توضیحات"}
+	data := [][]string{}
+	for rows.Next() {
+		var id int64
+		var date, typ, cod, name, status, next, visitor, notes sql.NullString
+		var flags [14]int64
+		if err := rows.Scan(&id,&date,&typ,&cod,&name,&flags[0],&flags[1],&flags[2],&flags[3],&flags[4],&flags[5],&flags[6],&flags[7],&flags[8],&flags[9],&flags[10],&flags[11],&flags[12],&flags[13],&status,&next,&visitor,&notes); err != nil { http.Error(w, "خطا در خواندن خروجی", 500); return }
+		row := []string{strconv.FormatInt(id,10),date.String,typ.String,cod.String,name.String}
+		for _, v := range flags { if v != 0 { row=append(row,"✓") } else { row=append(row,"") } }
+		row=append(row,status.String,next.String,visitor.String,notes.String)
+		data=append(data,row)
+	}
+	if err:=rows.Err(); err!=nil { http.Error(w,"خطا در خواندن خروجی",500); return }
+	xlsx, err := buildPassportXLSX(headers,data)
+	if err != nil { http.Error(w,"ساخت فایل Excel ناموفق بود",500); return }
+	w.Header().Set("Content-Type","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", "attachment; filename=preventive_inspections.xlsx")
+	w.WriteHeader(http.StatusOK)
+	_,_ = w.Write(xlsx)
 }
 
 func (h LegacyPageHandler) Contractors(w http.ResponseWriter, r *http.Request) {
