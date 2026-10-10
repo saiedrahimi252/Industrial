@@ -582,3 +582,11 @@ The edit handler now checks the device catalog only when the device code/name pa
 - [x] Decoupled the current-period available-hours fallback from the historical selector; without a valid date range it uses the current Jalali month.
 - [ ] Validate calculations and rendering against the deployment SQL Server; no build/runtime test performed.
 - Code commits: `c4c3444b8efce64c448226070138909fb743266d`, `622f97593ecf4a4a0ca72c296ab30beba6b27ede`.
+
+
+## 2026-10-10 — MTBF monthly operating-hours input
+- [x] Renamed the MTBF input to monthly device operating hours and updated its explanatory text.
+- [x] Current-period available hours use the monthly amount for a full month and prorate it by selected-day count for a date range.
+- [x] Historical monthly MTBF baseline uses the entered monthly amount directly.
+- [ ] Validate date-range calculations and report rendering against the deployment SQL Server; no build/runtime test performed.
+- Code commit: `f574c80fad122b6957db2b14f87002a178c33fe6`; template commit: `d0f2b1720faa40f43aae4b758d3442d33588b140`.
