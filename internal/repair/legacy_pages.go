@@ -563,6 +563,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		TargetFailures, TargetDowntime                 any
 		HistoricalYears                                int
 		HistoricalMonth                                int
+		MonthName                                      string
 	}
 	type Device struct {
 		cod, name                      string
@@ -760,7 +761,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			TargetMTTR: targetMTTR, AcceptMTTR: acceptMTTR, TargetMTBF: targetMTBF, AcceptMTBF: acceptMTBF,
 			MTTRStatus: mttrStatus, MTBFStatus: mtbfStatus,
 			TargetFailures: nullableLegacy(dev.targetFailures), TargetDowntime: nullableLegacy(dev.targetDowntime),
-			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth,
+			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth, MonthName: jalali.MonthNamesFA[historicalMonth-1],
 		})
 	}
 	sort.SliceStable(list, func(i, j int) bool {
