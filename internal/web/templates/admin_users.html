@@ -28,21 +28,21 @@
 
 <table border="1">
 <tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>کد پرسنلی</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
-{{range .Users}}
+{{if .Users}}{{range .Users}}
 {{$u := .}}
 <tr>
-<td>{{$u.ID}}</td><td>{{$u.Username}}</td><td>{{$u.FullName}}</td><td>{{$u.PersonnelCode}}</td><td>{{$u.Role}}</td><td>{{$u.IsActive}}</td>
+<td>{{$u.User.ID}}</td><td>{{$u.User.Username}}</td><td>{{$u.User.FullName}}</td><td>{{$u.PersonnelCode}}</td><td>{{$u.User.Role}}</td><td>{{$u.User.IsActive}}</td>
 <td>
 <details>
 <summary>ویرایش کامل</summary>
-<form method="post" action="/admin/users/edit/{{$u.ID}}">
+<form method="post" action="/admin/users/edit/{{$u.User.ID}}">
 <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-<input name="username" value="{{$u.Username}}" required>
-<input name="full_name" value="{{$u.FullName}}">
+<input name="username" value="{{$u.User.Username}}" required>
+<input name="full_name" value="{{$u.User.FullName}}">
 <input name="personnel_code" value="{{$u.PersonnelCode}}" placeholder="کد پرسنلی">
 <select name="role">
-<option value="user"{{if eq $u.Role "user"}} selected{{end}}>کاربر</option>
-<option value="admin"{{if eq $u.Role "admin"}} selected{{end}}>مدیر</option>
+<option value="user"{{if eq $u.User.Role "user"}} selected{{end}}>کاربر</option>
+<option value="admin"{{if eq $u.User.Role "admin"}} selected{{end}}>مدیر</option>
 </select>
 <fieldset><legend>مجوزها</legend>
 {{range $group,$perms := $.PermissionGroups}}
@@ -61,30 +61,30 @@
 </details>
 
 <form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
 <button>فعال/غیرفعال</button>
 </form>
 <form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{$u.ID}}">
-<input type="hidden" name="role" value="{{if eq $u.Role "admin"}}user{{else}}admin{{end}}">
-<button>{{if eq $u.Role "admin"}}کاربر کردن{{else}}مدیر کردن{{end}}</button>
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
+<input type="hidden" name="role" value="{{if eq $u.User.Role "admin"}}user{{else}}admin{{end}}">
+<button>{{if eq $u.User.Role "admin"}}کاربر کردن{{else}}مدیر کردن{{end}}</button>
 </form>
 <form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{$u.ID}}">
-<input type="hidden" name="enabled" value="{{if $u.ProductionAccess}}0{{else}}1{{end}}">
-<button>{{if $u.ProductionAccess}}قطع تولید{{else}}فعال‌سازی تولید{{end}}</button>
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
+<input type="hidden" name="enabled" value="{{if $u.User.ProductionAccess}}0{{else}}1{{end}}">
+<button>{{if $u.User.ProductionAccess}}قطع تولید{{else}}فعال‌سازی تولید{{end}}</button>
 </form>
 <form method="post" style="display:inline" onsubmit="return confirm('حذف کاربر؟')">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
 <button>حذف</button>
 </form>
 <form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{$u.ID}}">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
 <input name="password" type="password" minlength="8" placeholder="رمز جدید"><button>تغییر رمز</button>
 </form>
 </td>
 </tr>
-{{end}}
+{{end}}{{else}}<tr><td colspan="7">هیچ کاربری در دیتابیس شرکت انتخاب‌شده پیدا نشد.</td></tr>{{end}}
 </table>
 <h2>پرسنل تولید بدون حساب کاربری</h2>
 {{if .ProductionEmployees}}
