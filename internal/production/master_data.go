@@ -7,10 +7,10 @@ import (
  "net/http"
  "strconv"
  "strings"
- "github.com/saiedrahimi252/game/internal/auth"
- "github.com/saiedrahimi252/game/internal/config"
- "github.com/saiedrahimi252/game/internal/web"
- "github.com/saiedrahimi252/game/internal/tenant"
+ "github.com/saiedrahimi252/industrial/internal/auth"
+ "github.com/saiedrahimi252/industrial/internal/config"
+ "github.com/saiedrahimi252/industrial/internal/web"
+ "github.com/saiedrahimi252/industrial/internal/tenant"
 )
 
 type Handler struct { Config config.Config; Tenants tenant.Repository; Sessions *auth.SessionManager }
@@ -26,7 +26,7 @@ func queryMaps(db *sql.DB, ctx context.Context, q string, args ...any) ([]map[st
 
 func (h Handler) MasterData(w http.ResponseWriter,r *http.Request){
  if r.Method!="GET" && r.Method!="POST" { http.Error(w,"method not allowed",405); return }
- db,err:=h.open(r); if err!=nil { http.Error(w,"database unavailable",500); return }; defer db.Close()
+ db,err:=h.open(r); if err!=nil { http.Error(w,"database unavailable",500); return }; // pooled: do not close
  kind:=strings.TrimPrefix(r.URL.Path,"/production/master/")
  if kind=="" { kind="products" }
  if r.Method=="POST" { if err:=h.create(db,r,kind); err!=nil { http.Error(w,err.Error(),400); return }; http.Redirect(w,r,"/production/master/"+kind,303); return }
@@ -47,11 +47,11 @@ func (h Handler) MasterData(w http.ResponseWriter,r *http.Request){
 func (h Handler) create(db *sql.DB,r *http.Request,kind string) error {
  v:=func(k string)string{return strings.TrimSpace(r.FormValue(k))}
  switch kind {
- case "products": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_products(code,name,unit,is_active) VALUES(?,?,?,1)",v("code"),v("name"),v("unit")); return err
- case "stations": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_stations(code,name,stage_name,is_active) VALUES(?,?,?,1)",v("code"),v("name"),v("stage_name")); return err
- case "machines": sid,e:=strconv.ParseInt(v("station_id"),10,64); if e!=nil{return e}; _,err:=db.ExecContext(r.Context(),"INSERT INTO production_machines(code,name,cmms_device_code,station_id,is_active) VALUES(?,?,?,?,1)",v("code"),v("name"),v("cmms_device_code"),sid); return err
- case "employees": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_employees(personnel_code,full_name,is_active,user_id) VALUES(?,?,1,NULL)",v("personnel_code"),v("full_name")); return err
- case "shifts": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_shifts(code,name,start_time,end_time,crosses_midnight,is_active) VALUES(?,?,?,?,?,1)",v("code"),v("name"),v("start_time"),v("end_time"),v("crosses_midnight")=="1"); return err
+ case "products": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_products(code,name,unit,is_active) VALUES(@p1,@p2,@p3,1)",v("code"),v("name"),v("unit")); return err
+ case "stations": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_stations(code,name,stage_name,is_active) VALUES(@p1,@p2,@p3,1)",v("code"),v("name"),v("stage_name")); return err
+ case "machines": sid,e:=strconv.ParseInt(v("station_id"),10,64); if e!=nil{return e}; _,err:=db.ExecContext(r.Context(),"INSERT INTO production_machines(code,name,cmms_device_code,station_id,is_active) VALUES(@p1,@p2,@p3,@p4,1)",v("code"),v("name"),v("cmms_device_code"),sid); return err
+ case "employees": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_employees(personnel_code,full_name,is_active,user_id) VALUES(@p1,@p2,1,NULL)",v("personnel_code"),v("full_name")); return err
+ case "shifts": _,err:=db.ExecContext(r.Context(),"INSERT INTO production_shifts(code,name,start_time,end_time,crosses_midnight,is_active) VALUES(@p1,@p2,@p3,@p4,@p5,1)",v("code"),v("name"),v("start_time"),v("end_time"),v("crosses_midnight")=="1"); return err
  }
  return nil
 }
