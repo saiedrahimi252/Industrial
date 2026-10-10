@@ -26,6 +26,14 @@ func TestLegacyPeriodAvailableHoursAcrossMonths(t *testing.T) {
 	}
 }
 
+func TestValidLegacyJalaliDateRejectsOutOfRangeComponents(t *testing.T) {
+	for _, value := range []string{"1405/99/99", "1405/00/01", "1405/01/32", "not-a-date"} {
+		if validLegacyJalaliDate(value) {
+			t.Errorf("expected %q to be rejected", value)
+		}
+	}
+}
+
 func TestLegacyPeriodAvailableHoursRejectsInvalidRange(t *testing.T) {
 	if _, ok := legacyPeriodAvailableHours("1405/02/01", "1405/01/01", 475); ok {
 		t.Fatal("expected reversed date range to be rejected")
