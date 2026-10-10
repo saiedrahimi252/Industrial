@@ -297,8 +297,15 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
   if fe=fallback.Err();fe!=nil { fallback.Close(); log.Printf("MTBF historical device fallback iteration failed: %v",fe); http.Error(w,"خطا در خواندن دستگاه‌های سابقه درخواست",500); return }
   fallback.Close()
  }
- sort.SliceStable(list,func(i,j int)bool{ if sortBy=="mtbf" { return fmt.Sprint(list[i].MTBF)>fmt.Sprint(list[j].MTBF) }; return fmt.Sprint(list[i].MTTR)>fmt.Sprint(list[j].MTTR) })
+ sort.SliceStable(list,func(i,j int)bool{ if sortBy=="mtbf" { return legacySortableMetric(list[i].MTBF)>legacySortableMetric(list[j].MTBF) }; return legacySortableMetric(list[i].MTTR)>legacySortableMetric(list[j].MTTR) })
  web.Render(w,"report_mtbf.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Available":r.URL.Query().Get("available"),"From":from,"To":to,"HistoricalMonth":month,"SortBy":sortBy})
+}
+
+
+func legacySortableMetric(v any) float64 {
+	f, err := strconv.ParseFloat(strings.TrimSpace(fmt.Sprint(v)), 64)
+	if err != nil { return -1 }
+	return f
 }
 
 func maxLegacyFloat(a,b float64) float64 { if a>b{return a}; return b }
