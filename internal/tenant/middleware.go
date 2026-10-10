@@ -77,6 +77,7 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 			}
 		}
 
-		next.ServeHTTP(w, r)
+		// Pass the validated company session to handlers that use SessionFromContext.
+		next.ServeHTTP(w, auth.WithSession(r, &s))
 	})
 }
