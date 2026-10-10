@@ -1,1 +1,74 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>کارهای مجری‌ها</title><h1>کارهای انجام شده مجری‌ها</h1><form method="get"><input name="name" value="{{.Name}}" placeholder="نام مجری"><input name="device" value="{{.Device}}" placeholder="کد دستگاه"><input name="device_name" value="{{.DeviceName}}" placeholder="نام دستگاه"><input name="from" value="{{.From}}" placeholder="از تاریخ"><input name="to" value="{{.To}}" placeholder="تا تاریخ"><button>جستجو</button> <a href="/contractor-work/export?name={{.Name}}&device={{.Device}}&device_name={{.DeviceName}}&from={{.From}}&to={{.To}}">خروجی Excel</a></form><table border="1"><tr><th>کد مجری</th><th>نام</th><th>شماره درخواست</th><th>تاریخ</th><th>نفر ساعت</th><th>کد دستگاه</th><th>نام دستگاه</th></tr>{{range .Rows}}<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Request}}</td><td>{{.Date}}</td><td>{{.Hours}}</td><td>{{.Device}}</td><td>{{.DeviceName}}</td></tr>{{else}}<tr><td colspan="7">رکوردی یافت نشد.</td></tr>{{end}}</table>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>کارهای انجام شده مجری‌ها</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;color:#0f172a;font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.7}
+.work-page{max-width:1500px;margin:0 auto;padding:26px 20px 42px}
+.page-title{display:flex;align-items:center;gap:12px;margin:0 0 20px;padding-bottom:14px;border-bottom:1px solid #dbe3ec}
+.title-icon{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#ccfbf1;color:#0f766e;font-size:23px}
+h1{font-size:23px;margin:0;font-weight:800}
+.panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 4px 16px rgba(15,23,42,.045);overflow:hidden;margin-bottom:18px}
+.panel-heading{padding:13px 17px;background:linear-gradient(180deg,#fff,#f8fafc);border-bottom:1px solid #e8edf3;font-size:15px;font-weight:800}
+.panel-body{padding:17px}
+.filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;align-items:end}
+label{display:block;font-weight:700;font-size:12px;color:#475569}
+input{display:block;width:100%;min-width:0;height:42px;margin-top:6px;padding:8px 10px;border:1px solid #dbe3ec;border-radius:9px;background:#fff;color:#334155;font:inherit;font-size:13px}
+input:focus{outline:0;border-color:#0f9d94;box-shadow:0 0 0 3px rgba(15,157,148,.12)}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:15px}
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 16px;border:1px solid #0f766e;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+button:hover,.button:hover{background:#155e75;border-color:#155e75;color:#fff}
+.button.secondary{background:#fff;color:#0f766e;border-color:#b8d9d5}
+.summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:15px;padding:13px 16px;border:1px solid #bce8e2;border-radius:11px;background:#f0fdfa}
+.summary-label{font-size:13px;color:#475569;font-weight:700}
+.summary-value{font-size:23px;font-weight:850;color:#0f766e;direction:ltr;unicode-bidi:plaintext}
+.table-wrap{width:100%;overflow:auto;border:1px solid #e2e8f0;border-radius:11px}
+table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;min-width:850px}
+th,td{padding:11px 10px;border-bottom:1px solid #e8edf3;text-align:center;vertical-align:middle;white-space:nowrap}
+th{background:#f1f5f9;color:#334155;font-size:12px;font-weight:800}
+tbody tr:nth-child(even){background:#fbfcfe}
+tbody tr:hover{background:#eaf8f7}
+tbody tr:last-child td{border-bottom:0}
+.empty{padding:28px;color:#64748b}
+@media(max-width:1050px){.filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.work-page{padding:17px 10px 28px}.filters{grid-template-columns:1fr 1fr}h1{font-size:19px}.panel-body{padding:12px}.filters label:last-of-type{grid-column:1/-1}}
+@media(max-width:420px){.filters{grid-template-columns:1fr}.filters label:last-of-type{grid-column:auto}}
+</style>
+</head>
+<body>
+{{template "site_header" .}}
+<main class="work-page">
+<header class="page-title"><div class="title-icon">♙</div><h1>کارهای انجام‌شده مجری‌ها</h1></header>
+<section class="panel">
+<div class="panel-heading">فیلتر گزارش</div>
+<div class="panel-body">
+<form method="get">
+<div class="filters">
+<label>نام مجری<input name="name" value="{{.Name}}" placeholder="نام یا بخشی از نام"></label>
+<label>کد دستگاه<input name="device" value="{{.Device}}" placeholder="کد دستگاه"></label>
+<label>نام دستگاه<input name="device_name" value="{{.DeviceName}}" placeholder="نام یا بخشی از نام دستگاه"></label>
+<label>از تاریخ<input name="from" value="{{.From}}" placeholder="مثلاً 1405/07/01"></label>
+<label>تا تاریخ<input name="to" value="{{.To}}" placeholder="مثلاً 1405/07/30"></label>
+</div>
+<div class="actions"><button type="submit">جستجو</button><a class="button secondary" href="/contractor-work">پاک‌کردن فیلترها</a><a class="button" href="/contractor-work/export?name={{.Name}}&device={{.Device}}&device_name={{.DeviceName}}&from={{.From}}&to={{.To}}">خروجی اکسل</a></div>
+</form>
+</div>
+</section>
+<section class="panel">
+<div class="panel-heading">نتایج گزارش</div>
+<div class="panel-body">
+<div class="summary"><span class="summary-label">جمع نفرساعت مطابق فیلترهای انتخاب‌شده</span><span class="summary-value">{{printf "%.2f" .TotalHours}}</span></div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>کد مجری</th><th>نام مجری</th><th>شماره درخواست</th><th>تاریخ</th><th>نفرساعت</th><th>کد دستگاه</th><th>نام دستگاه</th></tr></thead>
+<tbody>{{range .Rows}}<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Request}}</td><td>{{.Date}}</td><td>{{.Hours}}</td><td>{{.Device}}</td><td>{{.DeviceName}}</td></tr>{{else}}<tr><td colspan="7" class="empty">رکوردی مطابق فیلترها پیدا نشد.</td></tr>{{end}}</tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+</body>
+</html>
