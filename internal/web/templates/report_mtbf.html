@@ -1,26 +1,35 @@
 <!doctype html>
 <html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>گزارش MTBF / MTTR</title>{{template "site_header" .}}
+<title>MTBF / MTTR</title>{{template "site_header" .}}
 <main class="page">
+<div class="report-card">
 <h1>محاسبه MTBF و MTTR</h1>
 <form method="get" class="filters">
-<label>از تاریخ <input name="from" value="{{.From}}" placeholder="1405/01/01"></label>
-<label>تا تاریخ <input name="to" value="{{.To}}" placeholder="1405/12/29"></label>
+<label>از تاریخ <input name="from" class="jalali-date" value="{{.From}}" placeholder="1405/01/01"></label>
+<label>تا تاریخ <input name="to" class="jalali-date" value="{{.To}}" placeholder="1405/12/29"></label>
 <label>ساعت کارکرد روزانه دستگاه <input name="available" value="{{.Available}}" placeholder="مثلاً 16"></label>
-<label>ماه مبنای محاسبه <select name="historical_month">{{range .Months}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-<label>مرتب‌سازی <select name="sort_by"><option value="mttr" {{if eq $.SortBy "mttr"}}selected{{end}}>MTTR</option><option value="mtbf" {{if eq $.SortBy "mtbf"}}selected{{end}}>MTBF</option></select></label>
-<button type="submit">محاسبه</button>
+<label>ماه مبنای سوابق سال‌های قبل <select name="historical_month">{{range .Months}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>مرتب‌سازی بر اساس <select name="sort_by"><option value="mttr" {{if eq $.SortBy "mttr"}}selected{{end}}>MTTR (بزرگ به کوچک)</option><option value="mtbf" {{if eq $.SortBy "mtbf"}}selected{{end}}>MTBF (بزرگ به کوچک)</option></select></label>
+<div class="actions"><button type="submit">محاسبه</button><a class="export" href="{{.ExportURL}}">اکسل</a></div>
 </form>
-<p class="hint">خرابی‌های اتفاقی و تکراری مطابق منطق گزارش Repair در محاسبات وارد می‌شوند. هدف MTTR برابر ۷۵٪ و حد پذیرش ۱۲۵٪ میانگین MTTR ماه‌های تاریخی دارای خرابی است؛ برای MTBF، هدف ۱۲۵٪ و حد پذیرش ۷۵٪ میانگین MTBF ماه‌های تاریخی دارای خرابی است. ساعت کارکرد روزانه را وارد کنید؛ در هر ماه تاریخی، ساعت کارکرد برابر تعداد روزهای همان ماه ضربدر این مقدار است. سال جاری در مبنای تاریخی وارد نمی‌شود و ماه‌های بدون خرابی نیز از میانگین تاریخی حذف می‌شوند. اگر در بازه انتخابی خرابی ثبت نشده باشد، مقایسه با هدف تاریخی «قابل ارزیابی نیست» نمایش داده می‌شود.</p><p class="legend"><span class="status-badge status-good">در هدف</span><span class="status-badge status-warn">در محدوده پذیرش</span><span class="status-badge status-bad">بیرون از حد پذیرش</span><span class="status-badge status-neutral">سابقه تاریخی کافی نیست / بدون خرابی</span></p>
-<div class="table-wrap"><table><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>تعداد خرابی</th><th>خرابی تکراری</th><th>مجموع توقف (ساعت)</th><th class="{{if eq $.SortBy "mttr"}}metric-sorted{{end}}">MTTR</th><th>هدف MTTR</th><th>پذیرش MTTR</th><th>وضعیت MTTR</th><th class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">MTBF</th><th>هدف MTBF</th><th>پذیرش MTBF</th><th>وضعیت MTBF</th><th>هدف تعداد خرابی</th><th>هدف توقف</th><th>سال‌های مبنا</th></tr></thead><tbody>
-{{range .Rows}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Count}}</td><td>{{.Repeated}}</td><td>{{printf "%.2f" .Downtime}}</td>
-<td class="{{if eq $.SortBy "mttr"}}metric-sorted{{end}}">{{if eq .MTTRStatus "در هدف"}}<span class="status-badge status-good">{{.MTTR}}</span>{{else if eq .MTTRStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTTR}}</span>{{else if eq .MTTRStatus "بالاتر از پذیرش"}}<span class="status-badge status-bad">{{.MTTR}}</span>{{else}}<span class="status-badge status-neutral">{{.MTTR}}</span>{{end}}</td><td>{{.TargetMTTR}}</td><td>{{.AcceptMTTR}}</td><td>{{if eq .MTTRStatus "در هدف"}}<span class="status-badge status-good">{{.MTTRStatus}}</span>{{else if eq .MTTRStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTTRStatus}}</span>{{else if eq .MTTRStatus "بالاتر از پذیرش"}}<span class="status-badge status-bad">{{.MTTRStatus}}</span>{{else}}<span class="status-badge status-neutral">{{.MTTRStatus}}</span>{{end}}</td>
-<td class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">{{if eq .MTBFStatus "در هدف"}}<span class="status-badge status-good">{{.MTBF}}</span>{{else if eq .MTBFStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTBF}}</span>{{else if eq .MTBFStatus "پایین‌تر از پذیرش"}}<span class="status-badge status-bad">{{.MTBF}}</span>{{else}}<span class="status-badge status-neutral">{{.MTBF}}</span>{{end}}</td><td>{{.TargetMTBF}}</td><td>{{.AcceptMTBF}}</td><td>{{if eq .MTBFStatus "در هدف"}}<span class="status-badge status-good">{{.MTBFStatus}}</span>{{else if eq .MTBFStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTBFStatus}}</span>{{else if eq .MTBFStatus "پایین‌تر از پذیرش"}}<span class="status-badge status-bad">{{.MTBFStatus}}</span>{{else}}<span class="status-badge status-neutral">{{.MTBFStatus}}</span>{{end}}</td><td>{{.TargetFailures}}</td><td>{{.TargetDowntime}}</td><td>{{.HistoricalYears}}</td></tr>
-{{else}}<tr><td colspan="16">دستگاهی در فهرست دستگاه‌ها ثبت نشده است.</td></tr>{{end}}
-</tbody></table></div></main>
+<p class="hint">هدف و پذیرش بر اساس میانگین ماه‌های دارای خرابی در سال‌های قبل محاسبه می‌شود؛ ماه‌های بدون خرابی در میانگین وارد نمی‌شوند. MTBF فقط با ساعت کارکرد روزانه‌ای که وارد می‌کنید محاسبه می‌شود.</p>
+<p class="legend"><span class="status-badge status-good">به هدف رسیده</span><span class="status-badge status-warn">در محدوده پذیرش</span><span class="status-badge status-bad">رد کرده</span><span class="status-badge status-neutral">سابقه کافی نیست / بدون خرابی</span></p>
+<div class="table-wrap"><table><thead><tr>
+<th>کد دستگاه</th><th>نام دستگاه</th><th>تعداد خرابی</th><th>تعداد خرابی تکراری</th><th>مجموع توقف (ساعت)</th><th>ماه مبنا</th>
+<th class="{{if eq $.SortBy "mttr"}}metric-sorted{{end}}">MTTR</th><th>هدف MTTR</th><th>پذیرش MTTR</th>
+<th class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">MTBF</th><th>هدف MTBF</th><th>پذیرش MTBF</th><th>هدف تعداد خرابی</th><th>هدف زمان توقف</th>
+</tr></thead><tbody>
+{{range .Rows}}
+<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Count}}</td><td>{{if gt .Repeated 0}}<span class="status-badge status-warn">{{.Repeated}}</span>{{else}}0{{end}}</td><td>{{printf "%.2f" .Downtime}}</td><td>{{index $.Months (sub .HistoricalMonth 1) | index "Name"}}</td>
+<td class="{{if eq $.SortBy "mttr"}}metric-sorted{{end}}">{{if eq .MTTRStatus "در هدف"}}<span class="status-badge status-good">{{.MTTR}}</span>{{else if eq .MTTRStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTTR}}</span>{{else if eq .MTTRStatus "بالاتر از پذیرش"}}<span class="status-badge status-bad">{{.MTTR}}</span>{{else}}<span class="status-badge status-neutral">{{.MTTR}}</span>{{end}}</td>
+<td>{{.TargetMTTR}}{{if ne .TargetMTTR "—"}} ساعت{{end}}</td><td>{{.AcceptMTTR}}{{if ne .AcceptMTTR "—"}} ساعت{{end}}</td>
+<td class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">{{if eq .MTBFStatus "در هدف"}}<span class="status-badge status-good">{{.MTBF}}</span>{{else if eq .MTBFStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTBF}}</span>{{else if eq .MTBFStatus "پایین‌تر از پذیرش"}}<span class="status-badge status-bad">{{.MTBF}}</span>{{else}}<span class="status-badge status-neutral">{{.MTBF}}</span>{{end}}</td>
+<td>{{.TargetMTBF}}{{if ne .TargetMTBF "—"}} ساعت{{end}}</td><td>{{.AcceptMTBF}}{{if ne .AcceptMTBF "—"}} ساعت{{end}}</td><td>{{.TargetFailures}}</td><td>{{.TargetDowntime}}</td></tr>
+{{else}}<tr><td colspan="14" class="muted">دستگاهی ثبت نشده است.</td></tr>{{end}}
+</tbody></table></div></div></main>
 <style>
-.page{max-width:1600px;margin:20px auto;padding:16px;font-family:Tahoma,Arial,sans-serif;color:#243044}
-.filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;background:#fff;border:1px solid #dce3ec;border-radius:12px;padding:16px;margin:18px 0}
-label{display:flex;flex-direction:column;gap:6px;font-size:13px}input,select,button,.export{font:inherit;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;background:white}button{background:#1769aa;color:white;cursor:pointer}.export{color:#167044;text-decoration:none}
-.hint{font-size:13px;line-height:2;color:#5d6b7c}.legend{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}.status-badge{display:inline-block;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap}.status-good{background:#198754;color:#fff}.status-warn{background:#ffc107;color:#212529}.status-bad{background:#dc3545;color:#fff}.status-neutral{background:#e9ecef;color:#495057;border:1px solid #ced4da}.metric-sorted{background:#dbeafe!important}.table-wrap{overflow:auto;border:1px solid #dce3ec;border-radius:10px;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #e8edf3;text-align:right}th{background:#f1f5f9}tbody tr:hover{background:#f8fafc}
+.page{max-width:1600px;margin:20px auto;padding:16px;font-family:Tahoma,Arial,sans-serif;color:#243044}.report-card{background:#fff;border:1px solid #dce3ec;border-radius:12px;padding:18px}
+.filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;background:#f8fafc;border:1px solid #dce3ec;border-radius:12px;padding:16px;margin:18px 0}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px}input,select,button,.export{font:inherit;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;background:white}.actions{display:flex;gap:8px}button{background:#1769aa;color:white;cursor:pointer}.export{color:#167044;text-decoration:none}
+.hint{font-size:13px;line-height:2;color:#5d6b7c}.legend{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}.status-badge{display:inline-block;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap}.status-good{background:#198754;color:#fff}.status-warn{background:#ffc107;color:#212529}.status-bad{background:#dc3545;color:#fff}.status-neutral{background:#e9ecef;color:#495057;border:1px solid #ced4da}.metric-sorted{background:#dbeafe!important}.table-wrap{overflow:auto;border:1px solid #dce3ec;border-radius:10px}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:10px;border-bottom:1px solid #e8edf3;text-align:right}th{background:#f1f5f9}tbody tr:hover{background:#f8fafc}.muted{color:#64748b}
 </style></html>
