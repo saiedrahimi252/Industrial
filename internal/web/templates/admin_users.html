@@ -1,10 +1,45 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<head><meta charset="utf-8"><title>مدیریت کاربران</title></head>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>مدیریت کاربران</title>
+<style>
+.users-page{direction:rtl;font-family:Tahoma,Arial,sans-serif;max-width:1500px;margin:28px auto;padding:0 22px 40px;color:#243447;box-sizing:border-box}
+.users-page *{box-sizing:border-box}
+.users-page h1{font-size:25px;margin:0 0 22px;color:#134e4a}
+.users-page h2{font-size:19px;margin:30px 0 14px}
+.users-page form.create-user{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px;align-items:end;background:#fff;border:1px solid #e0e7ef;border-radius:16px;padding:20px;margin:0 0 24px;box-shadow:0 5px 18px rgba(15,23,42,.045)}
+.users-page input:not([type=checkbox]):not([type=hidden]),.users-page select{width:100%;min-width:0;min-height:40px;padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#263238;font:inherit;font-size:13px}
+.users-page input:focus,.users-page select:focus{outline:2px solid #99f6e4;outline-offset:1px;border-color:#0f766e}
+.users-page fieldset{border:1px solid #dbe4ec;border-radius:11px;padding:12px;min-width:0}
+.users-page legend{padding:0 7px;color:#475569;font-size:13px;font-weight:700}
+.users-page .create-user fieldset{grid-column:1/-1}
+.users-page .permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.users-page details{min-width:0}
+.users-page summary{cursor:pointer;color:#155e75;font-weight:700;padding:7px 3px}
+.users-page button{border:0;border-radius:8px;padding:9px 12px;background:#0f766e;color:#fff;font:inherit;font-size:12px;cursor:pointer;transition:background .15s ease}
+.users-page button:hover{background:#115e59}
+.users-page table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #e2e8f0;border-radius:13px;overflow:hidden;box-shadow:0 4px 16px rgba(15,23,42,.04)}
+.users-page th,.users-page td{padding:12px 11px;border-bottom:1px solid #edf1f5;text-align:right;vertical-align:top;font-size:13px}
+.users-page th{background:#eef6f6;color:#164e63;font-weight:700;white-space:nowrap}
+.users-page tbody tr:hover{background:#f8fbfc}
+.users-page tr:last-child td{border-bottom:0}
+.users-page td form{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 2px}
+.users-page td details{margin-bottom:8px}
+.users-page td details form{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:9px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px}
+.users-page td details form fieldset{grid-column:1/-1}
+.users-page td details form button{justify-self:start}
+.users-page td form button{padding:7px 9px}
+.users-page td form[onsubmit] button{background:#b91c1c}
+.users-page td form[onsubmit] button:hover{background:#991b1b}
+.users-page p{padding:14px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;color:#64748b}
+@media(max-width:900px){.users-page form.create-user{grid-template-columns:repeat(2,minmax(0,1fr))}.users-page{padding:0 14px 28px}.users-page table{display:block;overflow-x:auto;white-space:nowrap}.users-page td details form{white-space:normal}}
+@media(max-width:520px){.users-page form.create-user{grid-template-columns:1fr;padding:14px}.users-page .create-user fieldset{grid-column:auto}.users-page h1{font-size:21px}.users-page td details form{grid-template-columns:1fr}}
+</style>
+</head>
 <body>
 {{template "site_header" .}}
 
-<h1>مدیریت کاربران</h1>
+<main class="users-page">\n<h1>مدیریت کاربران</h1>
 
 <form method="post">
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -102,4 +137,4 @@
 </td></tr>
 {{end}}</table>
 {{else}}<p>پرسنل تولید بدون حسابی وجود ندارد.</p>{{end}}
-</body></html>
+</main>\n</body></html>
