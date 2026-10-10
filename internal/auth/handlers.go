@@ -51,31 +51,67 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 	username := strings.TrimSpace(r.FormValue("username"))
 	password := r.FormValue("password")
 	key := r.RemoteAddr
+	csrf := ""
+	if sess, err := h.Service.Sessions.Get(r); err == nil { csrf = sess.CSRFToken }
+	renderError := func(status int, message string) {
+		w.WriteHeader(status)
+		web.Render(w, "login.html", map[string]any{"CompanyName": companyName, "CSRF": csrf, "Error": message})
+	}
+	security, securityErr := h.Service.Repo.LoginSecurity(r.Context(), username)
+	if securityErr != nil {
+		renderError(http.StatusInternalServerError, "بررسی وضعیت ورود انجام نشد؛ لطفاً دوباره تلاش کنید.")
+		return
+	}
+	if security.PermanentlyDisabled {
+		renderError(http.StatusForbidden, "این حساب به‌دلیل تکرار تلاش‌های ناموفق غیرفعال شده است. برای بررسی و فعال‌سازی با مدیر تماس بگیرید.")
+		return
+	}
+	if security.Locked {
+		if security.LockedUntil.IsZero() {
+			renderError(http.StatusForbidden, "این حساب غیرفعال است. برای فعال‌سازی با مدیر تماس بگیرید.")
+		} else {
+			renderError(http.StatusTooManyRequests, "به‌دلیل ۵ تلاش ناموفق، حساب موقتاً قفل شده است. ۱۵ دقیقه بعد دوباره تلاش کنید.")
+		}
+		return
+	}
 	if h.Throttle != nil && h.Throttle.TooMany(key) {
-		http.Error(w, "too many login attempts", http.StatusTooManyRequests)
+		renderError(http.StatusTooManyRequests, "تعداد تلاش‌های ورود بیش از حد مجاز است. چند دقیقه بعد دوباره تلاش کنید.")
 		return
 	}
 
 	user, perms, modes, err := h.Service.Authenticate(r.Context(), username, password)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
-			if h.Throttle != nil {
-				h.Throttle.Record(key)
+			if h.Throttle != nil { h.Throttle.Record(key) }
+			status, lockErr := h.Service.Repo.RecordLoginFailure(r.Context(), username)
+			if lockErr != nil {
+				renderError(http.StatusInternalServerError, "ثبت تلاش ورود انجام نشد؛ لطفاً دوباره تلاش کنید.")
+				return
 			}
-			http.Error(w, "invalid credentials", http.StatusUnauthorized)
+			if status.PermanentlyDisabled {
+				renderError(http.StatusForbidden, "پس از تکرار قفل موقت، حساب غیرفعال شد. مدیر باید حساب را بررسی و فعال کند.")
+				return
+			}
+			if status.Locked {
+				renderError(http.StatusTooManyRequests, "۵ تلاش ناموفق ثبت شد؛ حساب برای ۱۵ دقیقه قفل شد.")
+				return
+			}
+			renderError(http.StatusUnauthorized, "نام کاربری یا رمز عبور اشتباه است.")
 			return
 		}
 		if errors.Is(err, ErrInactiveUser) {
-			http.Error(w, "inactive user", http.StatusForbidden)
+			renderError(http.StatusForbidden, "ورود به این حساب مجاز نیست. با مدیر سیستم تماس بگیرید.")
 			return
 		}
-		http.Error(w, "authentication failed", http.StatusInternalServerError)
+		renderError(http.StatusInternalServerError, "ورود انجام نشد؛ لطفاً دوباره تلاش کنید.")
 		return
 	}
 
-	if h.Throttle != nil {
-		h.Throttle.Clear(key)
+	if err := h.Service.Repo.ClearLoginFailures(r.Context(), username); err != nil {
+		renderError(http.StatusInternalServerError, "ورود انجام شد اما وضعیت تلاش‌ها ذخیره نشد؛ با مدیر سیستم تماس بگیرید.")
+		return
 	}
+	if h.Throttle != nil { h.Throttle.Clear(key) }
 	csrf, err := NewCSRFToken()
 	if err != nil {
 		http.Error(w, "unable to create session", http.StatusInternalServerError)
