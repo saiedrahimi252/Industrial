@@ -208,7 +208,6 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   status:=strings.TrimSpace(r.FormValue("device_operational_status"));if !validStatus(status){http.Error(w,"وضعیت فعلی دستگاه نامعتبر است.",400);return}
   action:=r.FormValue("action")
   if action!="complete" && action!="save_progress" { http.Error(w,"عملیات درخواست نامعتبر است.",400); return }
-  if isCompletePath { action="complete" }
   if action=="save_progress" && currentStatus!="in_progress" { http.Error(w,"ذخیره ادامه تعمیر فقط برای درخواست‌های در حال بررسی قابل استفاده است.",400);return }
   cods,names,dates,hours:=r.Form["contractor_cod[]"],r.Form["contractor_name[]"],r.Form["contractor_date[]"],r.Form["contractor_hours[]"]
   if len(cods)!=len(names)||len(cods)!=len(dates)||len(cods)!=len(hours){http.Error(w,"ساختار اطلاعات مجری‌ها نامعتبر است.",400);return}
@@ -245,6 +244,9 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   if e=auditRequest(tx,id,s,fmt.Sprintf("ویرایش درخواست شماره %d",number));e!=nil{http.Error(w,"ثبت audit درخواست انجام نشد.",500);return}
   if action=="complete"{notifyReviewers(tx,id,number,cod,"تکمیل");}else{notifyReviewers(tx,id,number,cod,"در حال بررسی قرار گرفت");}
   if e=tx.Commit();e!=nil{http.Error(w,"ذخیره درخواست انجام نشد.",500);return}
+  if action=="save_progress" {
+   http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10)+"/edit",http.StatusSeeOther);return
+  }
   http.Redirect(w,r,"/requests/"+strconv.FormatInt(id,10),http.StatusSeeOther);return
  }
  if isCompletePath {
