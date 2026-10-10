@@ -293,7 +293,7 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 		}
 		entries = append(entries, e)
 	}
-	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
+	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
 
 func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Request) {
