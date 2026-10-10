@@ -112,7 +112,7 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 		return
 	}
 	if h.Throttle != nil { h.Throttle.Clear(key) }
-	csrf, err := NewCSRFToken()
+	csrf, err = NewCSRFToken()
 	if err != nil {
 		http.Error(w, "unable to create session", http.StatusInternalServerError)
 		return
