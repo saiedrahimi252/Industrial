@@ -296,6 +296,81 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
 
+
+func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
+	}
+	if !legacyAllowed(s, "repair.preventive") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/inspections/preventive/"), "/")
+	parts := strings.Split(path, "/")
+	if len(parts) == 0 || parts[0] == "" {
+		http.NotFound(w, r)
+		return
+	}
+	id, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	edit := len(parts) > 1 && parts[1] == "edit"
+	if len(parts) > 1 && !edit {
+		http.NotFound(w, r)
+		return
+	}
+	checklist := []struct{ Key, Label string }{
+		{"bearing_motor", "یاتاقان موتور"}, {"tasme_coupling", "تسمه / کوپلینگ"}, {"filter_roghan", "فیلتر روغن"}, {"filter_hava", "فیلتر هوا"},
+		{"larzesh_motor", "لرزش موتور"}, {"damaye_motor", "دمای موتور"}, {"ettesalat_bargh", "اتصالات برق"}, {"roghan_gearbox", "روغن گیربکس"},
+		{"sistem_hydrolic", "سیستم هیدرولیک"}, {"calibration_sensor", "کالیبراسیون سنسورها"}, {"limit_switch_imeni", "لیمیت‌سوئیچ و ایمنی"},
+		{"zanjir_tasme_naghale", "زنجیر / تسمه نقاله"}, {"tamizkari_gireskari", "تمیزکاری و گریس‌کاری"}, {"panel_bargh_control", "تابلو برق و کنترل"},
+	}
+	columns := []string{"bearing_motor", "tasme_coupling", "filter_roghan", "filter_hava", "larzesh_motor", "damaye_motor", "ettesalat_bargh", "roghan_gearbox", "sistem_hydrolic", "calibration_sensor", "limit_switch_imeni", "zanjir_tasme_naghale", "tamizkari_gireskari", "panel_bargh_control"}
+	if r.Method == http.MethodPost && edit {
+		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
+		if cod == "" || name == "" || date == "" {
+			http.Error(w, "کد دستگاه، نام دستگاه و تاریخ بازدید الزامی است", 400)
+			return
+		}
+		args := []any{cod, name, date, strings.TrimSpace(r.FormValue("noe_bazdid"))}
+		assignments := []string{"kod_dastgah=@p1", "nam_dastgah=@p2", "tarikh=@p3", "noe_bazdid=@p4"}
+		for i, item := range checklist {
+			args = append(args, legacyBool(r, "chk_"+item.Key))
+			assignments = append(assignments, fmt.Sprintf("%s=@p%d", columns[i], len(args)))
+		}
+		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), strings.TrimSpace(r.FormValue("bazresh_konande")), strings.TrimSpace(r.FormValue("tozihat")), id)
+		assignments = append(assignments, fmt.Sprintf("vaziat_kolli=@p%d", len(args)-4), fmt.Sprintf("tarikh_bazdid_badi=@p%d", len(args)-3), fmt.Sprintf("bazresh_konande=@p%d", len(args)-2), fmt.Sprintf("tozihat=@p%d", len(args)-1))
+		_, err = db.ExecContext(r.Context(), "UPDATE bazdid_pishgirane SET "+strings.Join(assignments, ",")+" WHERE id=@p"+strconv.Itoa(len(args)), args...)
+		if err != nil {
+			http.Error(w, "ویرایش بازدید ناموفق بود", 500)
+			return
+		}
+		http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
+		return
+	}
+	var entry = map[string]any{}
+	var cod, name, date, typ, status, next, visitor, notes sql.NullString
+	var flags [14]int64
+	err = db.QueryRowContext(r.Context(), "SELECT id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat FROM bazdid_pishgirane WHERE id=@p1", id).Scan(&entry["ID"], &cod, &name, &date, &typ, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes)
+	if err != nil {
+		if err == sql.ErrNoRows { http.NotFound(w, r); return }
+		http.Error(w, "خطا در خواندن بازدید", 500)
+		return
+	}
+	entry["Cod"], entry["Name"], entry["Date"], entry["Type"] = cod.String, name.String, date.String, typ.String
+	entry["Status"], entry["Next"], entry["Visitor"], entry["Notes"] = status.String, next.String, visitor.String, notes.String
+	for i, item := range checklist { entry[item.Key] = flags[i] != 0 }
+	if edit {
+		web.Render(w, "preventive_inspection_edit.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entry": entry, "Checklist": checklist, "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+		return
+	}
+	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "Checklist": checklist, "CanEdit": true})
+}
+
 func (h LegacyPageHandler) Contractors(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {
