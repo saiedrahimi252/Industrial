@@ -378,7 +378,7 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		web.Render(w, "preventive_inspection_edit.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entry": entry, "Checklist": checklist, "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 		return
 	}
-	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "Checklist": checklist, "CanEdit": true})
+	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer"})
 }
 
 func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Request) {
