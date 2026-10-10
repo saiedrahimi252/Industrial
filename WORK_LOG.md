@@ -728,3 +728,20 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Code commit: `f574c80fad122b6957db2b14f87002a178c33fe6`; template commit: `d0f2b1720faa40f43aae4b758d3442d33588b140`.
 ### Validation
 - No Go build, automated test, SQL Server test, or browser/runtime test was performed. Repair remains unchanged.
+
+
+## 2026-10-10 — Correct MTBF/MTTR period calculations
+### Changed
+- MTBF/MTTR now count unexpected failures (etefaghi=1) only; repeated failures (tekrary=1) remain a separate displayed count, matching the existing monthly KPI definition.
+- Date filters default to the current Jalali month-to-date, and invalid/reversed date ranges are rejected.
+- Monthly operating hours default to 475. For ranges crossing Jalali months, available hours are prorated separately for each month using that month's actual day count.
+- MTBF is not silently clamped to zero when recorded downtime exceeds available hours; the report shows unavailable (-) and a clear status instead.
+- MTTR precision is four decimals and MTBF precision is three decimals, matching the existing monthly KPI calculations.
+- Updated report help text and added tests for single-month, cross-month, and invalid-range operating-hour calculations.
+### Commits
+- Logic: c7229da6d2a5e87204619bade8d61e2136c96ab5
+- Report help: 655c75978d590e8cba2fe8b2834964db1b00d358
+- Tests: 0b914d96803655be43999366900804d8ad30e591
+- Precision: a6c6d7f9af82f5b6d65701dd154680e31e654c41
+### Validation
+- GitHub Actions/build and SQL Server/browser runtime have not yet been verified. Do not treat the change as runtime-tested. Repair remains unchanged.
