@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -61,12 +62,21 @@ func parseLegacyHours(v string) float64 {
 		return 0
 	}
 	if strings.Contains(v, ":") {
-		p := strings.SplitN(v, ":", 2)
-		h, _ := strconv.ParseFloat(strings.TrimSpace(p[0]), 64)
-		m, _ := strconv.ParseFloat(strings.TrimSpace(p[1]), 64)
+		p := strings.Split(v, ":")
+		if len(p) < 2 {
+			return 0
+		}
+		h, errH := strconv.ParseFloat(strings.TrimSpace(p[0]), 64)
+		m, errM := strconv.ParseFloat(strings.TrimSpace(p[1]), 64)
+		if errH != nil || errM != nil || math.IsNaN(h) || math.IsInf(h, 0) || math.IsNaN(m) || math.IsInf(m, 0) {
+			return 0
+		}
 		return h + m/60
 	}
-	f, _ := strconv.ParseFloat(v, 64)
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0
+	}
 	return f
 }
 
@@ -564,6 +574,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		HistoricalYears                                int
 		HistoricalMonth                                int
 		MonthName                                      string
+		HasTargetMTTR, HasTargetMTBF                   bool
 	}
 	type Device struct {
 		cod, name                      string
@@ -718,9 +729,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		if nMTTR > 0 {
 			avg := baseline.averageMTTR
 			targetMTTR, acceptMTTR = roundN(avg*0.75, 2), roundN(avg*1.25, 2)
-			if count == 0 {
-				mttrStatus = "قابل ارزیابی نیست"
-			} else if currentValue, ok := mttr.(float64); ok {
+			if currentValue, ok := mttr.(float64); ok {
 				if currentValue <= roundN(avg*0.75, 2) {
 					mttrStatus = "در هدف"
 				} else if currentValue <= roundN(avg*1.25, 2) {
@@ -728,6 +737,8 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 				} else {
 					mttrStatus = "بالاتر از پذیرش"
 				}
+			} else if fmt.Sprint(mttr) != "-" {
+				mttrStatus = "بالاتر از پذیرش"
 			}
 		} else {
 			targetMTTR, acceptMTTR = "—", "—"
@@ -735,9 +746,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		if nMTBF > 0 {
 			avg := baseline.averageMTBF
 			targetMTBF, acceptMTBF = roundN(avg*1.25, 2), roundN(avg*0.75, 2)
-			if count == 0 {
-				mtbfStatus = "قابل ارزیابی نیست"
-			} else if currentValue, ok := mtbf.(float64); ok {
+			if currentValue, ok := mtbf.(float64); ok {
 				if currentValue >= roundN(avg*1.25, 2) {
 					mtbfStatus = "در هدف"
 				} else if currentValue >= roundN(avg*0.75, 2) {
@@ -745,34 +754,37 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 				} else {
 					mtbfStatus = "پایین‌تر از پذیرش"
 				}
+			} else if fmt.Sprint(mtbf) != "-" {
+				mtbfStatus = "پایین‌تر از پذیرش"
 			}
-		} else {
-			targetMTBF, acceptMTBF = "—", "—"
-		}
-		if count == 0 {
-			mttrStatus, mtbfStatus = "قابل ارزیابی نیست", "قابل ارزیابی نیست"
 		} else if !hasDailyHours {
 			mtbfStatus = "ساعت کارکرد تعریف نشده"
 		}
 
 		list = append(list, Row{
 			Cod: dev.cod, Name: dev.name, Count: count, Repeated: repeated,
-			Downtime: mathRoundLegacy(downtime), MTTR: mttr, MTBF: mtbf,
+			Downtime: roundN(downtime, 2), MTTR: mttr, MTBF: mtbf,
 			TargetMTTR: targetMTTR, AcceptMTTR: acceptMTTR, TargetMTBF: targetMTBF, AcceptMTBF: acceptMTBF,
 			MTTRStatus: mttrStatus, MTBFStatus: mtbfStatus,
 			TargetFailures: nullableLegacy(dev.targetFailures), TargetDowntime: nullableLegacy(dev.targetDowntime),
 			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth, MonthName: jalali.MonthNamesFA[historicalMonth-1],
+			HasTargetMTTR: nMTTR > 0, HasTargetMTBF: nMTBF > 0,
 		})
 	}
 	sort.SliceStable(list, func(i, j int) bool {
-		a, b := legacySortableMetric(list[i].MTTR), legacySortableMetric(list[j].MTTR)
+		left, right := list[i].MTTR, list[j].MTTR
 		if sortBy == "mtbf" {
-			a, b = legacySortableMetric(list[i].MTBF), legacySortableMetric(list[j].MTBF)
+			left, right = list[i].MTBF, list[j].MTBF
 		}
-		if a == b {
+		leftValue, leftOK := left.(float64)
+		rightValue, rightOK := right.(float64)
+		if leftOK != rightOK {
+			return leftOK
+		}
+		if !leftOK || leftValue == rightValue {
 			return list[i].Cod < list[j].Cod
 		}
-		return a > b
+		return leftValue > rightValue
 	})
 	monthOptions := make([]map[string]any, 0, 12)
 	for i, name := range jalali.MonthNamesFA {
