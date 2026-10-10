@@ -382,17 +382,23 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		if nMTTR > 0 {
 			avg := sumMTTR / float64(nMTTR)
 			targetMTTR, acceptMTTR = mathRoundLegacy(avg*0.75), mathRoundLegacy(avg*1.25)
-			if count > 0 {
-				cur := downtime / float64(count)
-				if cur <= avg*0.75 { mttrStatus = "در هدف" } else if cur <= avg*1.25 { mttrStatus = "در محدوده پذیرش" } else { mttrStatus = "بالاتر از پذیرش" }
+			if currentValue, ok := mttr.(float64); ok {
+				if currentValue <= avg*0.75 { mttrStatus = "در هدف" } else if currentValue <= avg*1.25 { mttrStatus = "در محدوده پذیرش" } else { mttrStatus = "بالاتر از پذیرش" }
+			} else {
+				mttrStatus = "بالاتر از پذیرش"
 			}
 		}
 		if nMTBF > 0 {
 			avg := sumMTBF / float64(nMTBF)
 			targetMTBF, acceptMTBF = mathRoundLegacy(avg*1.25), mathRoundLegacy(avg*0.75)
-			if count > 0 && hasAvailable && hasPeriodHours {
-				cur := (available-downtime)/float64(count)
-				if cur >= avg*1.25 { mtbfStatus = "در هدف" } else if cur >= avg*0.75 { mtbfStatus = "در محدوده پذیرش" } else { mtbfStatus = "پایین‌تر از پذیرش" }
+			if currentValue, ok := mtbf.(float64); ok {
+				if currentValue >= avg*1.25 { mtbfStatus = "در هدف" } else if currentValue >= avg*0.75 { mtbfStatus = "در محدوده پذیرش" } else { mtbfStatus = "پایین‌تر از پذیرش" }
+			} else if fmt.Sprint(mtbf) != "-" {
+				mtbfStatus = "پایین‌تر از پذیرش"
+			} else if !hasAvailable {
+				mtbfStatus = "ساعت کارکرد تعریف نشده"
+			} else {
+				mtbfStatus = "سابقه تاریخی کافی نیست"
 			}
 		}
 		if nMTTR == 0 { targetMTTR, acceptMTTR = "—", "—" }
