@@ -704,3 +704,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - On first login request, the app attempts to add four columns to the selected company's `dbo.users` table. The SQL Server login must have ALTER TABLE permission; if it does not, login-security schema setup will fail visibly on the login page.
 - The existing per-IP in-memory limiter remains as an additional control and resets on process restart; account-level counters and lockout state are persisted in SQL Server.
 - Repair was not modified.
+
+
+## 2026-10-10 — Fix MTTR/MTBF blank report template
+- Diagnosed a likely cause of the blank report: inside `{{range .Rows}}`, the template used `.SortBy`, but the row struct has no `SortBy` field; `SortBy` exists on the root page model. Go template execution can fail on this field lookup.
+- Changed template references to `$.SortBy` so the sort highlight reads the page-level value while iterating rows.
+- Code commit: 0f21bc04080ea559443238539093e28977d8f6dc.
+- Build, browser/runtime, and SQL Server verification were not performed. Repair remains unchanged.
