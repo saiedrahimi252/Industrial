@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strconv"
 	"log"
 	"net/http"
@@ -8,25 +9,29 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/saiedrahimi252/game/internal/auth"
-	"github.com/saiedrahimi252/game/internal/config"
-	"github.com/saiedrahimi252/game/internal/database"
-	"github.com/saiedrahimi252/game/internal/tenant"
-	"github.com/saiedrahimi252/game/internal/repair"
-	"github.com/saiedrahimi252/game/internal/web"
+	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/config"
+	"github.com/saiedrahimi252/industrial/internal/database"
+	"github.com/saiedrahimi252/industrial/internal/tenant"
+	"github.com/saiedrahimi252/industrial/internal/repair"
+	"github.com/saiedrahimi252/industrial/internal/web"
 )
 
 func main() {
 	cfg := config.FromEnv()
 	if cfg.SessionSecret == "" { log.Fatal("SESSION_SECRET is required") }
-	db, err := database.Open(cfg)
-	if err != nil { log.Printf("database is not available at startup: %v", err) } else { defer db.Close() }
+	pool := database.NewPool(cfg)
+	defer pool.Close()
+	// Optional warm-up of default database (non-fatal)
+	if _, err := pool.Get(context.Background(), cfg.MSSQLDatabase); err != nil {
+		log.Printf("database is not available at startup: %v", err)
+	}
 
 	secure := strings.EqualFold(getenv("SESSION_COOKIE_SECURE","0"), "1")
 	sessions, err := auth.NewSessionManager(cfg.SessionSecret, secure)
 	if err != nil { log.Fatal(err) }
 
-	tenantRepo := tenant.Repository{Config: cfg}
+	tenantRepo := tenant.Repository{Config: cfg, Pool: pool}
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
 
 	mux := http.NewServeMux()
@@ -43,7 +48,7 @@ func main() {
 	mux.HandleFunc("/login", func(w http.ResponseWriter,r *http.Request){
 		s, _ := sessions.Get(r)
 		if s.CompanyID==0 { http.Redirect(w,r,"/select-company",302); return }
-		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
+		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return}
 		h := auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions},Throttle:auth.NewLoginLimiter()}
 		h.Login(w,r,s.CompanyID,s.CompanyDB,s.CompanyName)
 	})
@@ -52,7 +57,7 @@ func main() {
 		if r.Method != http.MethodPost { http.Error(w, "method not allowed", 405); return }
 		s, err := sessions.Get(r); if err != nil || s.UserID == 0 || s.Role != "admin" { http.Error(w, "forbidden", 403); return }
 		id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/admin/users/edit/"), 10, 64); if err != nil { http.Error(w, "invalid user id", 400); return }
-		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; defer db.Close()
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; // pooled: do not close
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
 		h.EditUser(w, r, id)
 	})
@@ -62,13 +67,13 @@ mux.HandleFunc("/admin/users/production-employee/", func(w http.ResponseWriter, 
 		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/admin/users/production-employee/"), "/")
 		if len(parts) != 2 || parts[1] != "create" { http.NotFound(w, r); return }
 		employeeID, err := strconv.ParseInt(parts[0], 10, 64); if err != nil { http.Error(w, "invalid employee id", 400); return }
-		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; defer db.Close()
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); if err != nil { http.Error(w, "company database unavailable", 500); return }; // pooled: do not close
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
 		h.CreateUserForProductionEmployee(w, r, employeeID)
 	})
 mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 		s,err:=sessions.Get(r);if err!=nil||s.UserID==0||s.Role!="admin"{http.Error(w,"forbidden",http.StatusForbidden);return}
-		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return};defer db.Close()
+		db,err:=tenantRepo.ConfiguredCompanyDB(r.Context(),s.CompanyDB);if err!=nil{http.Error(w,"company database unavailable",500);return}
 		h:=auth.HTTPHandler{Service:auth.Service{Repo:auth.Repository{DB:db},Sessions:sessions}}
 		h.AdminUsers(w,r)
 	})
@@ -115,7 +120,6 @@ mux.HandleFunc("/requests/export",func(w http.ResponseWriter,r *http.Request){h:
 	mux.HandleFunc("/contractor-work/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ContractorWorkExport(w,r)})
 	mux.HandleFunc("/consumables",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Consumables(w,r)})
 	mux.HandleFunc("/consumables/export",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ConsumablesExport(w,r)})
-	mux.HandleFunc("POST /requests/{id}/complete",func(w http.ResponseWriter,r *http.Request){log.Printf("request completion route matched: method=%s url=%s route_id=%s",r.Method,r.URL.Path,r.PathValue("id"));h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.Edit(w,r)})
 	mux.HandleFunc("/requests/",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};path:=strings.TrimSuffix(r.URL.Path,"/");if strings.HasSuffix(path,"/edit")||strings.HasSuffix(path,"/complete"){h.Edit(w,r);return};if strings.HasSuffix(path,"/delete")&&r.Method=="POST"{h.Delete(w,r);return};h.Detail(w,r)})
 	mux.HandleFunc("/api/devices-search",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.DeviceSearch(w,r)})
 	mux.HandleFunc("/api/device-history",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.DeviceHistory(w,r)})
