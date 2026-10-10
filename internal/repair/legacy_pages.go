@@ -417,8 +417,18 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		if nMTTR == 0 { targetMTTR, acceptMTTR = "—", "—" }
-		if nMTBF == 0 { targetMTBF, acceptMTBF = "—", "—" }
+		if nMTTR == 0 {
+			targetMTTR, acceptMTTR = "—", "—"
+		}
+		if nMTBF == 0 {
+			targetMTBF, acceptMTBF = "—", "—"
+		}
+		// Historical targets may remain visible for reference, but comparison
+		// status is meaningless when the selected period has no accidental failures.
+		if count == 0 {
+			mttrStatus = "قابل ارزیابی نیست"
+			mtbfStatus = "قابل ارزیابی نیست"
+		}
 		list = append(list, Row{
 			Cod: dev.cod, Name: dev.name, Count: count, Repeated: repeated,
 			Downtime: mathRoundLegacy(downtime), MTTR: mttr, MTBF: mtbf,
