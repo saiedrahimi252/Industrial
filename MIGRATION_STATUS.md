@@ -554,3 +554,8 @@ The edit handler now checks the device catalog only when the device code/name pa
 - Aligned status labels for devices with no current-period failures to the reference Repair logic when a historical baseline exists.
 - Follow-up code commit: `ada1c5999aa49bec86b855cec6c29470289631d5`.
 - Runtime/build validation remains outstanding.
+
+
+## 2026-10-10 — MTTR/MTBF status color parity
+- Updated the MTTR/MTBF report template to color metric values and status labels like Repair: green for target met, yellow for within acceptance, red for outside acceptance, and neutral for missing historical baseline/no breakdown; added a legend and highlighted the currently sorted metric column.
+- This is a template-only UI change; build and browser/runtime verification were not performed.
