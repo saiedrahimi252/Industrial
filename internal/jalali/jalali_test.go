@@ -30,7 +30,7 @@ func TestParseJalaliDateWithoutSeparators(t *testing.T) {
 }
 
 func TestParseJalaliDateRejectsInvalidDate(t *testing.T) {
-	for _, input := range []string{"14051301", "14050732", "14050230", "abc", "1405/7/19"} {
+	for _, input := range []string{"14051301", "14050732", "14051230", "abc", "1405/7/19"} {
 		if _, ok := ParseJalaliDate(input); ok {
 			t.Fatalf("ParseJalaliDate(%q) should be invalid", input)
 		}
