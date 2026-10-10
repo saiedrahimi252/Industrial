@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/saiedrahimi252/game/internal/web"
+	"github.com/saiedrahimi252/industrial/internal/web"
 )
 
 type AdminUserView struct {
