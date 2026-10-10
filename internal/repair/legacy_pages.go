@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"log"
 	"database/sql"
 	"fmt"
 	"net/http"
