@@ -521,3 +521,9 @@ The edit handler now checks the device catalog only when the device code/name pa
 - The save handler redirects to the request detail page. Updated the detail handler to resolve the URL identifier using the internal row ID first and the displayed request number as fallback, consistent with the edit handler; added clearer server logs for lookup failures.
 - Code commit: 80266bfee1e7c02fe54f0ec9b99b629c017fbfa3.
 - Runtime verification on the user's Windows Server/database has not been performed.
+
+
+## 2026-10-10 — MTTR/MTBF report
+- [x] Expanded Go report UI and report aggregation toward Repair's MTTR/MTBF report (device catalog, filters, sorting, repeated failures, historical target/status columns).
+- [ ] Verify calculations against Repair fixtures and production SQL Server data; validate date-range available-hours semantics and historical baseline parity.
+- [ ] Add/export Excel output parity if required.
