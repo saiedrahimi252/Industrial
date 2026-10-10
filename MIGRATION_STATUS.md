@@ -541,3 +541,10 @@ The edit handler now checks the device catalog only when the device code/name pa
 - Corrected report sorting to compare MTTR/MTBF values numerically in descending order, rather than lexicographically comparing formatted strings.
 - Non-numeric placeholders such as «بدون خرابی» and «—» are placed after numeric results.
 - Build/runtime verification was not performed in this session.
+
+
+## 2026-10-10 — MTTR/MTBF report logic aligned with Repair
+- Reworked `ReportsMTBF` to follow Repair's report rules: current failures count only accidental/repeated breakdowns, repeated failures are counted independently with `tekrary=1`, current MTBF uses the selected valid date range (or selected month when a full range is not supplied), and historical targets average per-month MTTR/MTBF for months with failures before the current Jalali year.
+- Fixed the historical SQL Server query to use `@p1`/`@p2` parameters; query errors are logged instead of silently suppressing the historical baseline. Kept the older-database device-history fallback and numeric descending sorting.
+- Source commit: `eb415fe5ae87dbe0a77119458cfc617d690317df`.
+- Build, database, and browser/runtime verification were not performed in this session; confirm against the company's SQL Server before treating the report as fully validated.
