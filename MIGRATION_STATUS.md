@@ -527,3 +527,4 @@ The edit handler now checks the device catalog only when the device code/name pa
 - [x] Expanded Go report UI and report aggregation toward Repair's MTTR/MTBF report (device catalog, filters, sorting, repeated failures, historical target/status columns).
 - [ ] Verify calculations against Repair fixtures and production SQL Server data; validate date-range available-hours semantics and historical baseline parity.
 - [ ] Add/export Excel output parity if required.
+- [x] Corrected available-hours period for selected date ranges and per-month historical MTBF baselines.
