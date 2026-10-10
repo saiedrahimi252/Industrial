@@ -38,54 +38,79 @@
 <header class="app-navbar">
 <nav class="app-navbar-inner">
 <a class="app-brand" href="/"><i>🛠</i>{{if .CompanyName}}{{.CompanyName}}{{else}}سیستم مدیریت تعمیرات
+{{end}}</a>
 <script>
-/* Accept Jalali dates without requiring the user to type slash characters. */
+/* Shared slashless Jalali date and colonless time input formatting. */
 (function(){
  function digits(v){
-  return String(v||'').replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c);})
-   .replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);});
+  return String(v||'').replace(/[۰-۹]/g,function(x){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(x);})
+   .replace(/[٠-٩]/g,function(x){return '٠١٢٣٤٥٦٧٨٩'.indexOf(x);});
  }
- function isDateField(el){
-  if(!el||el.tagName!=='INPUT'||el.type==='hidden'||el.type==='date'||el.type==='time'||el.type==='checkbox'||el.type==='radio')return false;
-  var key=((el.name||'')+' '+(el.id||'')+' '+(el.className||'')).toLowerCase();
-  if(/tarikh|jalali-date|date|تاریخ/.test(key))return true;
+ function keyOf(el){return ((el.name||'')+' '+(el.id||'')+' '+(typeof el.className==='string'?el.className:'')).toLowerCase();}
+ function labelText(el){
+  var id=el.id, label=id?document.querySelector('label[for="'+id+'"]'):null;
+  if(label)return label.textContent||'';
   var p=el.parentElement;
   for(var i=0;p&&i<3;i++,p=p.parentElement){
-   var label=p.querySelector('label');
-   if(label&&/تاریخ|date/i.test(label.textContent||''))return true;
+   var labels=p.querySelectorAll('label');
+   for(var j=0;j<labels.length;j++) if(labels[j].contains(el)||labels[j].getAttribute('for')===id)return labels[j].textContent||'';
   }
   var prev=el.previousElementSibling;
-  return !!(prev&&prev.tagName==='LABEL'&&/تاریخ|date/i.test(prev.textContent||''));
+  return prev&&prev.tagName==='LABEL'?(prev.textContent||''):'';
  }
- function format(el,final){
-  var raw=digits(el.value);
-  var ds=raw.replace(/[^0-9]/g,'');
+ function isDate(el){
+  if(!el||el.tagName!=='INPUT'||['hidden','checkbox','radio','password','number','file','date','time'].indexOf(el.type)>=0)return false;
+  var key=keyOf(el), label=labelText(el);
+  if(/expires_at|csrf|password|username/.test(key))return false;
+  return /tarikh|jalali-date|manufacture_date|commissioning_date|(^|\s)date(\s|$)|تاریخ/.test(key+' '+label);
+ }
+ function isTime(el){
+  if(!el||el.tagName!=='INPUT'||['hidden','checkbox','radio','password','number','file','date'].indexOf(el.type)>=0)return false;
+  var key=keyOf(el), label=labelText(el);
+  return el.type==='time'||/data-mask=["']time|timestart|timedarkhast|timeend|time_end|time_start|time_end|contractor_hours|timetavaghofdastgah|start_time|end_time/.test(key)||/ساعت/.test(label);
+ }
+ function formatDate(el){
+  var raw=digits(el.value), ds=raw.replace(/[^0-9]/g,'').slice(0,8);
   if(!ds)return;
-  if(ds.length>8)return;
   var out=ds;
   if(ds.length>4)out=ds.slice(0,4)+'/'+ds.slice(4,6);
   if(ds.length>6)out=ds.slice(0,4)+'/'+ds.slice(4,6)+'/'+ds.slice(6,8);
-  if(final&&ds.length===8)out=ds.slice(0,4)+'/'+ds.slice(4,6)+'/'+ds.slice(6,8);
+  if(el.value!==out)el.value=out;
+ }
+ function formatTime(el){
+  var ds=digits(el.value).replace(/[^0-9]/g,'').slice(0,4);
+  if(!ds)return;
+  var out=ds.length>2?ds.slice(0,2)+':'+ds.slice(2):ds;
   if(el.value!==out)el.value=out;
  }
  function bind(root){
   (root||document).querySelectorAll('input').forEach(function(el){
-   if(!isDateField(el)||el.dataset.slashlessDate==='1')return;
-   el.dataset.slashlessDate='1';
+   if(el.dataset.autoFormatBound==='1')return;
+   var date=isDate(el), time=isTime(el);
+   if(!date&&!time)return;
+   el.dataset.autoFormatBound='1';
    el.setAttribute('inputmode','numeric');
-   el.setAttribute('placeholder',el.getAttribute('placeholder')||'مثلاً 14050719');
-   el.addEventListener('input',function(){format(el,false)});
-   el.addEventListener('blur',function(){format(el,true)});
-   if(el.value)format(el,true);
+   if(time){
+    el.type='text';
+    el.setAttribute('maxlength','5');
+    el.setAttribute('placeholder',el.getAttribute('placeholder')||'مثلاً 1430');
+   }else{
+    el.setAttribute('maxlength','10');
+    el.setAttribute('placeholder',el.getAttribute('placeholder')||'مثلاً 14050719');
+   }
+   var fmt=time?formatTime:formatDate;
+   el.addEventListener('input',function(){fmt(el);});
+   el.addEventListener('blur',function(){fmt(el);});
+   if(el.value)fmt(el);
   });
  }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bind(document)});
- else bind(document);
- new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('input'))bind(n.parentElement||document);else bind(n)}})})}).observe(document.documentElement,{childList:true,subtree:true});
+ function start(){
+  bind(document);
+  if(window.MutationObserver)new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1)bind(n.matches&&n.matches('input')?n.parentElement||document:n);});});}).observe(document.documentElement,{childList:true,subtree:true});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
-
-{{end}}</a>
 
 <div class="app-nav">
 <div class="app-menu">
