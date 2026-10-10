@@ -548,3 +548,9 @@ The edit handler now checks the device catalog only when the device code/name pa
 - Fixed the historical SQL Server query to use `@p1`/`@p2` parameters; query errors are logged instead of silently suppressing the historical baseline. Kept the older-database device-history fallback and numeric descending sorting.
 - Source commit: `eb415fe5ae87dbe0a77119458cfc617d690317df`.
 - Build, database, and browser/runtime verification were not performed in this session; confirm against the company's SQL Server before treating the report as fully validated.
+
+
+### Follow-up — Match MTTR/MTBF status edge cases
+- Aligned status labels for devices with no current-period failures to the reference Repair logic when a historical baseline exists.
+- Follow-up code commit: `ada1c5999aa49bec86b855cec6c29470289631d5`.
+- Runtime/build validation remains outstanding.
