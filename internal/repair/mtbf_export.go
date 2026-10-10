@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -124,7 +125,8 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 		"MTBF فعلی", "وضعیت MTBF", "هدف MTBF", "پذیرش MTBF", "سال‌های معتبر مبنا",
 		"هدف تعداد خرابی", "هدف زمان توقف",
 	}
-	rowsOut := make([][]string, 0, len(devices))
+	type exportRow struct { cells []string; metric float64; numeric bool; code string }
+	exportRows := make([]exportRow, 0, len(devices))
 	for _, dev := range devices {
 		currentQ := "SELECT ISNULL(CONVERT(varchar(100),timetavaghofdastgah),''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
 		currentArgs := []any{dev.cod}
@@ -223,9 +225,7 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
 		if baseline.mttrMonths > 0 {
 			targetMTTR, acceptMTTR = roundN(baseline.averageMTTR*0.75, 2), roundN(baseline.averageMTTR*1.25, 2)
-			if count == 0 {
-				mttrStatus = "قابل ارزیابی نیست"
-			} else if current, ok := mttr.(float64); ok {
+			if current, ok := mttr.(float64); ok {
 				if current <= roundN(baseline.averageMTTR*0.75, 2) {
 					mttrStatus = "در هدف"
 				} else if current <= roundN(baseline.averageMTTR*1.25, 2) {
@@ -233,15 +233,15 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 				} else {
 					mttrStatus = "بالاتر از پذیرش"
 				}
+			} else if fmt.Sprint(mttr) != "-" {
+				mttrStatus = "بالاتر از پذیرش"
 			}
 		} else {
 			targetMTTR, acceptMTTR = "—", "—"
 		}
 		if baseline.mtbfMonths > 0 {
 			targetMTBF, acceptMTBF = roundN(baseline.averageMTBF*1.25, 2), roundN(baseline.averageMTBF*0.75, 2)
-			if count == 0 {
-				mtbfStatus = "قابل ارزیابی نیست"
-			} else if current, ok := mtbf.(float64); ok {
+			if current, ok := mtbf.(float64); ok {
 				if current >= roundN(baseline.averageMTBF*1.25, 2) {
 					mtbfStatus = "در هدف"
 				} else if current >= roundN(baseline.averageMTBF*0.75, 2) {
@@ -249,24 +249,32 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 				} else {
 					mtbfStatus = "پایین‌تر از پذیرش"
 				}
+			} else if fmt.Sprint(mtbf) != "-" {
+				mtbfStatus = "پایین‌تر از پذیرش"
 			}
-		} else {
-			targetMTBF, acceptMTBF = "—", "—"
-		}
-		if count == 0 {
-			mttrStatus, mtbfStatus = "قابل ارزیابی نیست", "قابل ارزیابی نیست"
 		} else if !hasDailyHours {
 			mtbfStatus = "ساعت کارکرد تعریف نشده"
 		}
 
-		rowsOut = append(rowsOut, []string{
-			dev.cod, dev.name, fmt.Sprint(count), fmt.Sprint(repeated), fmt.Sprintf("%.2f", downtime),
+		metricValue, numeric := mttr.(float64)
+		if r.URL.Query().Get("sort_by") == "mtbf" {
+			metricValue, numeric = mtbf.(float64)
+		}
+		exportRows = append(exportRows, exportRow{cells: []string{
+			dev.cod, dev.name, fmt.Sprint(count), fmt.Sprint(repeated), fmt.Sprintf("%.2f", roundN(downtime, 2)),
 			fmt.Sprint(historicalMonth), availableRaw, fmt.Sprint(mttr), mttrStatus, fmt.Sprint(targetMTTR), fmt.Sprint(acceptMTTR),
 			fmt.Sprint(mtbf), mtbfStatus, fmt.Sprint(targetMTBF), fmt.Sprint(acceptMTBF), fmt.Sprint(baseline.years),
 			fmt.Sprint(nullableLegacy(dev.targetFailures)), fmt.Sprint(nullableLegacy(dev.targetDowntime)),
-		})
+		}, metric: metricValue, numeric: numeric, code: dev.cod})
 	}
 
+	sort.SliceStable(exportRows, func(i, j int) bool {
+		if exportRows[i].numeric != exportRows[j].numeric { return exportRows[i].numeric }
+		if !exportRows[i].numeric || exportRows[i].metric == exportRows[j].metric { return exportRows[i].code < exportRows[j].code }
+		return exportRows[i].metric > exportRows[j].metric
+	})
+	rowsOut := make([][]string, 0, len(exportRows))
+	for _, row := range exportRows { rowsOut = append(rowsOut, row.cells) }
 	xlsx, err := buildPassportXLSX(headers, rowsOut)
 	if err != nil {
 		http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError)
