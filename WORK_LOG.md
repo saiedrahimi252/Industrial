@@ -718,3 +718,13 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Historical baseline logic groups prior-year breakdowns by Jalali year/month and averages monthly MTTR and MTBF over all month groups with failures. The current-period available-hours fallback now uses the current Jalali month, independently of historical baseline selection.
 - Code commits: `c4c3444b8efce64c448226070138909fb743266d`, `622f97593ecf4a4a0ca72c296ab30beba6b27ede`.
 - Build, SQL Server, and browser/runtime tests were not performed. Repair remains unchanged.
+
+
+## 2026-10-10 — Change MTBF device operating hours to monthly
+### Change
+- Changed the report input label and help text from daily device operating hours to monthly device operating hours.
+- Current-period MTBF available hours use the entered monthly amount for a full month. If a date range is selected, the amount is prorated by selected days over the current Jalali month's length.
+- Historical monthly MTBF baseline now uses the monthly input directly instead of multiplying daily hours by historical month length.
+- Code commit: `f574c80fad122b6957db2b14f87002a178c33fe6`; template commit: `d0f2b1720faa40f43aae4b758d3442d33588b140`.
+### Validation
+- No Go build, automated test, SQL Server test, or browser/runtime test was performed. Repair remains unchanged.
