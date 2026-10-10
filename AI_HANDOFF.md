@@ -491,3 +491,9 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Corrected report sorting to compare MTTR/MTBF values numerically in descending order, instead of lexicographically comparing their formatted strings (which could place 9 above 100).
 - Rows with non-numeric placeholders such as «بدون خرابی» or «—» are placed after numeric results.
 - Runtime/build verification was not performed in this session.
+
+
+## 2026-10-10 — MTTR/MTBF numeric descending sort
+- Corrected report sorting to compare MTTR/MTBF values numerically in descending order, rather than lexicographically comparing formatted strings.
+- Non-numeric placeholders such as «بدون خرابی» and «—» are placed after numeric results.
+- Build/runtime verification was not performed in this session.
