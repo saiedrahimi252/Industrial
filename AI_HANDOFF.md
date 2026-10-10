@@ -540,3 +540,11 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - When no valid date range is supplied, daily available hours for the current-period MTBF use the current Jalali month independently of the historical baseline selector.
 - Code commits: `c4c3444b8efce64c448226070138909fb743266d`, `622f97593ecf4a4a0ca72c296ab30beba6b27ede`.
 - Build, SQL Server, and browser/runtime validation were not performed. Repair remains read-only.
+
+
+### 2026-10-10 — MTBF operating hours are monthly
+- Changed the MTBF report input from daily operating hours to total monthly operating hours.
+- Current-period available hours use the monthly value directly for a full month; for a selected date range, the value is prorated by selected days over the current Jalali month's length.
+- Historical monthly MTBF baselines now use the entered monthly hours directly instead of multiplying a daily value by each historical month's days.
+- Code commit: `f574c80fad122b6957db2b14f87002a178c33fe6`; template commit: `d0f2b1720faa40f43aae4b758d3442d33588b140`.
+- Build, calculation, SQL Server, and browser/runtime verification were not performed. Repair remains read-only.
