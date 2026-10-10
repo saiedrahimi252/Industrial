@@ -689,3 +689,18 @@ Build and test the Go foundation, then migrate modules in dependency order.
 ## 2026-10-10 — MTTR/MTBF status color parity
 - Updated the MTTR/MTBF report template to color metric values and status labels like Repair: green for target met, yellow for within acceptance, red for outside acceptance, and neutral for missing historical baseline/no breakdown; added a legend and highlighted the currently sorted metric column.
 - This is a template-only UI change; build and browser/runtime verification were not performed.
+
+
+## 2026-10-10 — Login errors and persistent account lockout
+### Changed in Industrial
+- Added `internal/auth/login_security_db.go` with lazy SQL Server schema migration and persisted per-user failure/lockout state.
+- Updated `internal/auth/handlers.go` to render Persian login-page messages for wrong credentials, temporary lockout, disabled accounts, and recoverable login failures.
+- Updated `internal/web/templates/login.html` with an accessible visible error alert.
+- Updated `internal/auth/admin_users.go` so the existing admin active/inactive toggle clears the permanent lockout and counters on activation, while incrementing session_version to invalidate old sessions.
+- Policy: first five failed password attempts cause a 15-minute lock; after the lock expires, another five failed attempts permanently disable the account until an administrator reactivates it.
+
+### Validation and deployment notes
+- No Go build, tests, SQL Server integration test, or browser/runtime test was executed for this change.
+- On first login request, the app attempts to add four columns to the selected company's `dbo.users` table. The SQL Server login must have ALTER TABLE permission; if it does not, login-security schema setup will fail visibly on the login page.
+- The existing per-IP in-memory limiter remains as an additional control and resets on process restart; account-level counters and lockout state are persisted in SQL Server.
+- Repair was not modified.
