@@ -249,6 +249,10 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
 	if from == "" { from = fmt.Sprintf("%04d/%02d/01", currentYear, currentMonth) }
 	if to == "" { to = fmt.Sprintf("%04d/%02d/%02d", currentYear, currentMonth, currentDay) }
+	if !validLegacyJalaliDate(from) || !validLegacyJalaliDate(to) {
+		http.Error(w, "بازه تاریخ نامعتبر است؛ تاریخ شروع و پایان را بررسی کنید", http.StatusBadRequest)
+		return
+	}
 	d1, ok1 := jalali.ParseJalaliDate(from)
 	d2, ok2 := jalali.ParseJalaliDate(to)
 	if !ok1 || !ok2 || d2.Before(*d1) {
@@ -424,10 +428,21 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 }
 
 
+func validLegacyJalaliDate(value string) bool {
+	parts := strings.Split(strings.TrimSpace(value), "/")
+	if len(parts) != 3 { return false }
+	year, errY := strconv.Atoi(parts[0])
+	month, errM := strconv.Atoi(parts[1])
+	day, errD := strconv.Atoi(parts[2])
+	if errY != nil || errM != nil || errD != nil || year < 1 || month < 1 || month > 12 || day < 1 { return false }
+	return day <= jalali.JalaliDaysInMonth(year, month)
+}
+
  // legacyPeriodAvailableHours distributes the configured monthly operating
  // hours over the actual Jalali months intersecting the selected date range.
  // This avoids treating a multi-month range as a fraction of only the current month.
 func legacyPeriodAvailableHours(from, to string, monthlyHours float64) (float64, bool) {
+	if !validLegacyJalaliDate(from) || !validLegacyJalaliDate(to) { return 0, false }
 	start, okStart := jalali.ParseJalaliDate(from)
 	end, okEnd := jalali.ParseJalaliDate(to)
 	if !okStart || !okEnd || end.Before(*start) || monthlyHours <= 0 {
