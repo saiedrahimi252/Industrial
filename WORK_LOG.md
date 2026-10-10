@@ -711,3 +711,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Changed template references to `$.SortBy` so the sort highlight reads the page-level value while iterating rows.
 - Code commit: 0f21bc04080ea559443238539093e28977d8f6dc.
 - Build, browser/runtime, and SQL Server verification were not performed. Repair remains unchanged.
+
+
+## 2026-10-10 — Historical MTTR/MTBF baseline uses all months
+- Changed the historical-month UI to a single «همه ماه‌ها (میانگین سال‌های قبل)» choice so it no longer implies one-month-only historical targets.
+- Historical baseline logic groups prior-year breakdowns by Jalali year/month and averages monthly MTTR and MTBF over all month groups with failures. The current-period available-hours fallback now uses the current Jalali month, independently of historical baseline selection.
+- Code commits: `c4c3444b8efce64c448226070138909fb743266d`, `622f97593ecf4a4a0ca72c296ab30beba6b27ede`.
+- Build, SQL Server, and browser/runtime tests were not performed. Repair remains unchanged.
