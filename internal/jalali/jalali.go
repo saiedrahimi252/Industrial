@@ -2,6 +2,8 @@ package jalali
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -85,15 +87,39 @@ func TodayString() string {
 func NowTimeString() string { return time.Now().Format("15:04") }
 
 func ParseJalaliDate(s string) (*time.Time, bool) {
-	if s == "" {
+	// Accept 14050719, 1405/07/19, 1405-07-19 and Persian/Arabic digits.
+	replacer := strings.NewReplacer(
+		"۰", "0", "۱", "1", "۲", "2", "۳", "3", "۴", "4",
+		"۵", "5", "۶", "6", "۷", "7", "۸", "8", "۹", "9",
+		"٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4",
+		"٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9",
+	)
+	s = strings.TrimSpace(replacer.Replace(s))
+	s = strings.NewReplacer("/", "", "-", "", ".", "", " ", "").Replace(s)
+	if len(s) != 8 {
 		return nil, false
 	}
-	var jy, jm, jd int
-	if _, err := fmt.Sscanf(s, "%d/%d/%d", &jy, &jm, &jd); err != nil {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return nil, false
+		}
+	}
+	jy, errY := strconv.Atoi(s[:4])
+	jm, errM := strconv.Atoi(s[4:6])
+	jd, errD := strconv.Atoi(s[6:8])
+	if errY != nil || errM != nil || errD != nil || jy < 1 || jm < 1 || jm > 12 || jd < 1 || jd > 31 {
+		return nil, false
+	}
+	if jd > JalaliDaysInMonth(jy, jm) {
 		return nil, false
 	}
 	gy, gm, gd := JalaliToGregorian(jy, jm, jd)
 	t := time.Date(gy, time.Month(gm), gd, 0, 0, 0, 0, time.Local)
+	// Reject invalid dates rather than silently normalizing them.
+	ry, rm, rd := GregorianToJalali(t.Year(), int(t.Month()), t.Day())
+	if ry != jy || rm != jm || rd != jd {
+		return nil, false
+	}
 	return &t, true
 }
 
