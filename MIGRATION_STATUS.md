@@ -575,3 +575,10 @@ The edit handler now checks the device catalog only when the device code/name pa
 - [x] Corrected `report_mtbf.html` template scope: use root `$.SortBy` within row iteration instead of looking for `SortBy` on an individual row.
 - [ ] Confirm report renders and displays calculated rows in the deployed Windows Server/browser against the company SQL Server.
 - Code commit: 0f21bc04080ea559443238539093e28977d8f6dc. Build/runtime verification not performed.
+
+
+### 2026-10-10 — Historical MTTR/MTBF baseline uses all months
+- [x] Set the historical baseline selector to «همه ماه‌ها» and clarify that targets average prior-year monthly results across all months with failures.
+- [x] Decoupled the current-period available-hours fallback from the historical selector; without a valid date range it uses the current Jalali month.
+- [ ] Validate calculations and rendering against the deployment SQL Server; no build/runtime test performed.
+- Code commits: `c4c3444b8efce64c448226070138909fb743266d`, `622f97593ecf4a4a0ca72c296ab30beba6b27ede`.
