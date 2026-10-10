@@ -478,3 +478,10 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - The Repair repository remains read-only. Historical calculations were ported as a first pass; verify with production-like SQL Server data before treating results as fully equivalent. No runtime test was performed.
 
 - Follow-up correction: MTBF available-hours now uses the selected date span (or current Jalali month) and historical monthly day counts. Still requires runtime/fixture validation.
+
+## 2026-10-10 — MTBF empty device table fallback
+- Diagnosed that the report only listed rows from `dastgahjadid`; older tenant databases may have request history in `data` while the device catalog is empty.
+- Added a fallback: when the catalog produces no rows, build the visible device list from distinct non-empty `codedastgah` values in `data`, so historical devices still appear in MTBF/MTTR. Added query/iteration logging for catalog and fallback failures.
+- SQL Server placeholders in the current-period failure query were changed to `@pN` markers in this path.
+- Code commit: `3108a4324c33b3025a83f205f4e1dac501b84ab6`.
+- Runtime verification on the user's Windows Server/database has NOT been performed. Fallback only helps when request-history rows exist; if both catalog and request history are empty, the report has no device source to display.
