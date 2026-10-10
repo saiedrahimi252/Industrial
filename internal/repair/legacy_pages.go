@@ -239,20 +239,15 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	if !legacyAllowed(s, "repair.reports") { http.Error(w, "forbidden", 403); return }
 
 	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
-	month := 0
-	if v := strings.TrimSpace(r.URL.Query().Get("historical_month")); v != "" { month, _ = strconv.Atoi(v) }
 	todayParts := strings.Split(jalali.TodayString(), "/")
-	currentYear := 0
+	currentYear, currentMonth := 0, 1
 	if len(todayParts) > 0 { currentYear, _ = strconv.Atoi(todayParts[0]) }
-	if month < 1 || month > 12 {
-		if len(todayParts) > 1 { month, _ = strconv.Atoi(todayParts[1]) }
-		if month < 1 || month > 12 { month = 1 }
-	}
+	if len(todayParts) > 1 { if parsed, parseErr := strconv.Atoi(todayParts[1]); parseErr == nil && parsed >= 1 && parsed <= 12 { currentMonth = parsed } }
 	dailyHours := parseLegacyHours(r.URL.Query().Get("available"))
 	hasAvailable := strings.TrimSpace(r.URL.Query().Get("available")) != "" && dailyHours > 0
 
 	// Match Repair: current-period available hours use the selected date range
-	// only when both dates are valid; otherwise use the selected month in the current Jalali year.
+	// only when both dates are valid; otherwise use the current Jalali month.
 	var available float64
 	hasPeriodHours := false
 	if hasAvailable {
@@ -264,7 +259,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 				days = int(d2.Sub(*d1).Hours()/24) + 1
 			}
 		} else {
-			days = jalali.JalaliDaysInMonth(currentYear, month)
+			days = jalali.JalaliDaysInMonth(currentYear, currentMonth)
 		}
 		if days > 0 { available = dailyHours * float64(days); hasPeriodHours = true }
 	}
@@ -421,7 +416,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "report_mtbf.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list,
 		"Available": r.URL.Query().Get("available"), "From": from, "To": to,
-		"HistoricalMonth": month, "SortBy": sortBy,
+		"HistoricalMonth": 0, "SortBy": sortBy,
 	})
 }
 
