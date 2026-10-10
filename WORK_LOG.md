@@ -657,3 +657,4 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Reviewed Repair's `report_mtbf.html`, `_mtbf_rows`, and historical monthly baseline rules (Repair remains read-only).
 - Updated Industrial's `ReportsMTBF` aggregation and `report_mtbf.html` to include device catalog rows, date filters, daily-hours input, sort selection, repeated-failure count, downtime, historical target/acceptance/status fields, and target columns.
 - Important limitation: the Go implementation is a first-pass port, not yet verified as mathematically identical for every date-range/month-length case; no runtime test was performed. Follow-up validation remains required.
+- Follow-up: corrected current-period available hours and historical monthly MTBF to use actual Jalali month lengths; runtime validation remains outstanding.
