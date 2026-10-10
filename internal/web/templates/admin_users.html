@@ -52,8 +52,9 @@ body{margin:0;background:#f4f6f9;color:#343a40;font-family:Tahoma,Arial,sans-ser
 
 <main class="users-page">
 <h1>مدیریت کاربران</h1>
-
-<form method="post">
+<div class="users-layout">
+<section class="create-panel"><div class="panel-heading">ساخت کاربر جدید</div><div class="panel-body">
+<form method="post" class="create-user">
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">
 <input type="hidden" name="action" value="create">
 <input name="username" placeholder="نام کاربری" required>
@@ -72,8 +73,9 @@ body{margin:0;background:#f4f6f9;color:#343a40;font-family:Tahoma,Arial,sans-ser
 </fieldset>
 <button type="submit">ساخت کاربر</button>
 </form>
-
-<table border="1">
+</div></section>
+<section class="users-panel"><div class="panel-heading">کاربران</div><div class="table-wrap">
+<table>
 <tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>کد پرسنلی</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
 {{if .Users}}{{range .Users}}
 {{$u := .}}
@@ -133,7 +135,9 @@ body{margin:0;background:#f4f6f9;color:#343a40;font-family:Tahoma,Arial,sans-ser
 </tr>
 {{end}}{{else}}<tr><td colspan="7">هیچ کاربری در دیتابیس شرکت انتخاب‌شده پیدا نشد.</td></tr>{{end}}
 </table>
-<h2>پرسنل تولید بدون حساب کاربری</h2>
+</div></section>
+</div>
+<section class="production-panel"><div class="panel-heading">پرسنل تولید بدون حساب کاربری</div><div class="panel-body">
 {{if .ProductionEmployees}}
 <table border="1"><tr><th>کد پرسنلی</th><th>نام</th><th>وضعیت</th><th>عملیات</th></tr>
 {{range .ProductionEmployees}}
@@ -149,5 +153,6 @@ body{margin:0;background:#f4f6f9;color:#343a40;font-family:Tahoma,Arial,sans-ser
 </td></tr>
 {{end}}</table>
 {{else}}<p>پرسنل تولید بدون حسابی وجود ندارد.</p>{{end}}
+</div></section>
 </main>
 </body></html>
