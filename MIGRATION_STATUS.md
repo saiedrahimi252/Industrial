@@ -559,3 +559,13 @@ The edit handler now checks the device catalog only when the device code/name pa
 ## 2026-10-10 — MTTR/MTBF status color parity
 - Updated the MTTR/MTBF report template to color metric values and status labels like Repair: green for target met, yellow for within acceptance, red for outside acceptance, and neutral for missing historical baseline/no breakdown; added a legend and highlighted the currently sorted metric column.
 - This is a template-only UI change; build and browser/runtime verification were not performed.
+
+
+## 2026-10-10 — Login failure handling and account lockout
+- [x] Login page displays an explicit Persian error instead of a generic blank/error page for invalid credentials and lockout states.
+- [x] Persistent per-account failed-attempt counters in SQL Server.
+- [x] First group of five failures locks the account for 15 minutes.
+- [x] Second group of five failures disables the account until an administrator reviews and reactivates it.
+- [x] Administrator reactivation clears the login lockout state and increments session_version.
+- [ ] Build/test and end-to-end validation against the deployment SQL Server.
+- Note: implementation and schema migration are committed, but runtime verification has not been performed.
