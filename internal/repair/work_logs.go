@@ -1,42 +1,72 @@
 package repair
 
 import (
+ "fmt"
+ "math"
  "net/http"
  "strings"
 
  "github.com/saiedrahimi252/industrial/internal/web"
 )
 
+type RequestHoursRow struct {
+ ID string
+ Number, Date, Device, DeviceName string
+ Etefaghi, Pishgirane, Asasy, Tekrary, Sayer int
+ Barghi, Mekanik, Abzarsazi, Taminghate, Kontrol, Tasisat, Tolid, SayerDepartment int
+ TotalHours float64
+}
+
 func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
  d, s, err := h.db(r)
  if err != nil { http.Error(w, "company database unavailable", 500); return }
  if !allowed(s, "repair.contractors", "repair.request_search") { http.Error(w, "forbidden", 403); return }
-
  a := r.URL.Query()
- q := "SELECT m.kod_mojri,m.nam_mojri,m.tarikh,m.saat,m.kod_dastgah,d.shomare_darkhast,d.namdastgah FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE 1=1"
+ q := `SELECT CAST(d.id AS NVARCHAR(50)),CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
+ ISNULL(d.tarikhdarkhast,''),ISNULL(d.codedastgah,''),ISNULL(d.namdastgah,''),
+ CAST(ISNULL(d.etefaghi,0) AS INT),CAST(ISNULL(d.pishgirane,0) AS INT),CAST(ISNULL(d.asasy,0) AS INT),
+ CAST(ISNULL(d.tekrary,0) AS INT),CAST(ISNULL(d.sayer,0) AS INT),
+ CAST(ISNULL(d.barghi,0) AS INT),CAST(ISNULL(d.mekanik,0) AS INT),CAST(ISNULL(d.abzarsazi,0) AS INT),
+ CAST(ISNULL(d.taminghate,0) AS INT),CAST(ISNULL(d.kontrol,0) AS INT),CAST(ISNULL(d.tasisat,0) AS INT),
+ CAST(ISNULL(d.tolid,0) AS INT),CAST(ISNULL(d.sayertakhir,0) AS INT)
+ FROM data d WHERE 1=1`
  p := []any{}
- if v := strings.TrimSpace(a.Get("from")); v != "" { q += " AND m.tarikh >= ?"; p = append(p, v) }
- if v := strings.TrimSpace(a.Get("to")); v != "" { q += " AND m.tarikh <= ?"; p = append(p, v) }
- q += " ORDER BY m.tarikh DESC,m.id DESC"
+ if v := strings.TrimSpace(a.Get("from")); v != "" { q += " AND d.tarikhdarkhast >= ?"; p = append(p, v) }
+ if v := strings.TrimSpace(a.Get("to")); v != "" { q += " AND d.tarikhdarkhast <= ?"; p = append(p, v) }
+ q += " ORDER BY d.tarikhdarkhast DESC,d.id DESC"
  rows, err := d.QueryContext(r.Context(), q, p...)
  if err != nil { http.Error(w, "contractor work query failed", 500); return }
  defer rows.Close()
-
- type Row struct { Code, Name, Date, Hours, Device, Request, DeviceName string }
- var out []Row
- totalHours := 0.0
+ var out []RequestHoursRow
+ byID := map[string]int{}
  for rows.Next() {
-  var x Row
-  if rows.Scan(&x.Code, &x.Name, &x.Date, &x.Hours, &x.Device, &x.Request, &x.DeviceName) != nil { continue }
-  if !containsFa(x.Name, a.Get("name")) || !containsFa(x.Device, a.Get("device")) || !containsFa(x.DeviceName, a.Get("device_name")) { continue }
-  totalHours += parseLegacyHours(x.Hours)
-  out = append(out, x)
+  var x RequestHoursRow
+  if err := rows.Scan(&x.ID,&x.Number,&x.Date,&x.Device,&x.DeviceName,
+   &x.Etefaghi,&x.Pishgirane,&x.Asasy,&x.Tekrary,&x.Sayer,
+   &x.Barghi,&x.Mekanik,&x.Abzarsazi,&x.Taminghate,&x.Kontrol,&x.Tasisat,&x.Tolid,&x.SayerDepartment); err != nil { continue }
+  if !containsFa(x.Device,a.Get("device")) || !containsFa(x.DeviceName,a.Get("device_name")) { continue }
+  byID[x.ID] = len(out)
+  out = append(out,x)
  }
  if err := rows.Err(); err != nil { http.Error(w, "contractor work query failed", 500); return }
+ totalHours := 0.0
+ workRows, err := d.QueryContext(r.Context(), "SELECT CAST(shomare_darkhast AS NVARCHAR(50)),ISNULL(saat,'') FROM mojry")
+ if err != nil { http.Error(w, "contractor hours query failed", 500); return }
+ for workRows.Next() {
+  var id, raw string
+  if workRows.Scan(&id,&raw) != nil { continue }
+  if i, ok := byID[id]; ok { out[i].TotalHours += parseLegacyHours(raw) }
+ }
+ if err := workRows.Err(); err != nil { workRows.Close(); http.Error(w, "contractor hours query failed", 500); return }
+ workRows.Close()
+ for i := range out {
+  totalHours += out[i].TotalHours
+  out[i].TotalHours = math.Round(out[i].TotalHours*10)/10
+ }
+ totalHours = math.Round(totalHours*10)/10
  web.Render(w, "contractor_work.html", map[string]any{
-  "Rows": out, "Name": a.Get("name"), "Device": a.Get("device"),
-  "DeviceName": a.Get("device_name"), "From": a.Get("from"), "To": a.Get("to"),
-  "TotalHours": totalHours,
+  "Rows": out, "Device": a.Get("device"), "DeviceName": a.Get("device_name"),
+  "From": a.Get("from"), "To": a.Get("to"), "TotalHours": totalHours,
  })
 }
 
@@ -46,30 +76,58 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
  d, s, err := h.db(r)
  if err != nil { http.Error(w, "company database unavailable", 500); return }
  if !allowed(s, "repair.contractors", "repair.request_search") { http.Error(w, "forbidden", 403); return }
-
  a := r.URL.Query()
- q := "SELECT m.kod_mojri,m.nam_mojri,m.tarikh,m.saat,m.kod_dastgah,d.shomare_darkhast,d.namdastgah FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE 1=1"
+ q := `SELECT CAST(d.id AS NVARCHAR(50)),CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
+ ISNULL(d.tarikhdarkhast,''),ISNULL(d.codedastgah,''),ISNULL(d.namdastgah,''),
+ CAST(ISNULL(d.etefaghi,0) AS INT),CAST(ISNULL(d.pishgirane,0) AS INT),CAST(ISNULL(d.asasy,0) AS INT),
+ CAST(ISNULL(d.tekrary,0) AS INT),CAST(ISNULL(d.sayer,0) AS INT),
+ CAST(ISNULL(d.barghi,0) AS INT),CAST(ISNULL(d.mekanik,0) AS INT),CAST(ISNULL(d.abzarsazi,0) AS INT),
+ CAST(ISNULL(d.taminghate,0) AS INT),CAST(ISNULL(d.kontrol,0) AS INT),CAST(ISNULL(d.tasisat,0) AS INT),
+ CAST(ISNULL(d.tolid,0) AS INT),CAST(ISNULL(d.sayertakhir,0) AS INT)
+ FROM data d WHERE 1=1`
  p := []any{}
- if v := strings.TrimSpace(a.Get("from")); v != "" { q += " AND m.tarikh >= ?"; p = append(p, v) }
- if v := strings.TrimSpace(a.Get("to")); v != "" { q += " AND m.tarikh <= ?"; p = append(p, v) }
- q += " ORDER BY m.tarikh DESC,m.id DESC"
+ if v := strings.TrimSpace(a.Get("from")); v != "" { q += " AND d.tarikhdarkhast >= ?"; p = append(p, v) }
+ if v := strings.TrimSpace(a.Get("to")); v != "" { q += " AND d.tarikhdarkhast <= ?"; p = append(p, v) }
+ q += " ORDER BY d.tarikhdarkhast DESC,d.id DESC"
  rows, err := d.QueryContext(r.Context(), q, p...)
  if err != nil { http.Error(w, "export query failed", 500); return }
  defer rows.Close()
-
- var data [][]string
+ var out []RequestHoursRow
+ byID := map[string]int{}
  for rows.Next() {
-  var c, n, dt, hours, dc, rn, dn string
-  if rows.Scan(&c, &n, &dt, &hours, &dc, &rn, &dn) != nil { continue }
-  if !containsFa(n, a.Get("name")) || !containsFa(dc, a.Get("device")) || !containsFa(dn, a.Get("device_name")) { continue }
-  data = append(data, []string{c, n, rn, dt, hours, dc, dn})
+  var x RequestHoursRow
+  if err := rows.Scan(&x.ID,&x.Number,&x.Date,&x.Device,&x.DeviceName,
+   &x.Etefaghi,&x.Pishgirane,&x.Asasy,&x.Tekrary,&x.Sayer,
+   &x.Barghi,&x.Mekanik,&x.Abzarsazi,&x.Taminghate,&x.Kontrol,&x.Tasisat,&x.Tolid,&x.SayerDepartment); err != nil { continue }
+  if !containsFa(x.Device,a.Get("device")) || !containsFa(x.DeviceName,a.Get("device_name")) { continue }
+  byID[x.ID] = len(out)
+  out = append(out,x)
  }
  if err := rows.Err(); err != nil { http.Error(w, "export query failed", 500); return }
- x, err := buildPassportXLSX([]string{"کد مجری", "نام مجری", "شماره درخواست", "تاریخ", "نفر ساعت", "کد دستگاه", "نام دستگاه"}, data)
+ workRows, err := d.QueryContext(r.Context(), "SELECT CAST(shomare_darkhast AS NVARCHAR(50)),ISNULL(saat,'') FROM mojry")
+ if err != nil { http.Error(w, "export hours query failed", 500); return }
+ for workRows.Next() {
+  var id, raw string
+  if workRows.Scan(&id,&raw) != nil { continue }
+  if i, ok := byID[id]; ok { out[i].TotalHours += parseLegacyHours(raw) }
+ }
+ if err := workRows.Err(); err != nil { workRows.Close(); http.Error(w, "export hours query failed", 500); return }
+ workRows.Close()
+ data := make([][]string,0,len(out))
+ for _,x := range out {
+  hours := fmt.Sprintf("%.1f",math.Round(x.TotalHours*10)/10)
+  mark := func(v int) string { if v != 0 { return "✓" }; return "" }
+  data = append(data,[]string{x.Number,x.Date,x.Device,x.DeviceName,
+   mark(x.Etefaghi),mark(x.Pishgirane),mark(x.Asasy),mark(x.Tekrary),mark(x.Sayer),
+   mark(x.Barghi),mark(x.Mekanik),mark(x.Abzarsazi),mark(x.Taminghate),mark(x.Kontrol),
+   mark(x.Tasisat),mark(x.Tolid),mark(x.SayerDepartment),hours})
+ }
+ headers := []string{"شماره","تاریخ درخواست","کد دستگاه","نام دستگاه","تعمیرات اتفاقی","پیشگیرانه","تعمیرات اساسی","خرابی تکراری","سایر","برق","مکانیک","ابزار سازی","تامین قطعه","کنترل","تاسیسات","تولید","سایر","جمع نفر ساعت"}
+ xlsx, err := buildPassportXLSX(headers,data)
  if err != nil { http.Error(w, "excel generation failed", 500); return }
  w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
  w.Header().Set("Content-Disposition", "attachment; filename=contractor_work.xlsx")
- _, _ = w.Write(x)
+ _, _ = w.Write(xlsx)
 }
 
 func (h RequestHandler) Consumables(w http.ResponseWriter,r *http.Request){
