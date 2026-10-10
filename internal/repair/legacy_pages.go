@@ -296,7 +296,6 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
 
-
 func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {
@@ -358,14 +357,19 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 	var flags [14]int64
 	err = db.QueryRowContext(r.Context(), "SELECT id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat FROM bazdid_pishgirane WHERE id=@p1", id).Scan(&entryID, &cod, &name, &date, &typ, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes)
 	if err != nil {
-		if err == sql.ErrNoRows { http.NotFound(w, r); return }
+		if err == sql.ErrNoRows {
+			http.NotFound(w, r)
+			return
+		}
 		http.Error(w, "خطا در خواندن بازدید", 500)
 		return
 	}
 	entry["ID"] = entryID
 	entry["Cod"], entry["Name"], entry["Date"], entry["Type"] = cod.String, name.String, date.String, typ.String
 	entry["Status"], entry["Next"], entry["Visitor"], entry["Notes"] = status.String, next.String, visitor.String, notes.String
-	for i, item := range checklist { entry[item.Key] = flags[i] != 0 }
+	for i, item := range checklist {
+		entry[item.Key] = flags[i] != 0
+	}
 	if edit {
 		web.Render(w, "preventive_inspection_edit.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entry": entry, "Checklist": checklist, "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 		return
