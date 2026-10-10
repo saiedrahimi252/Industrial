@@ -7,10 +7,54 @@ import (
 	"net/url"
 	"time"
 	"strings"
+	"sync"
 
-	"github.com/saiedrahimi252/game/internal/config"
+	"github.com/saiedrahimi252/industrial/internal/config"
 	_ "github.com/microsoft/go-mssqldb"
 )
+
+
+// Pool caches *sql.DB per database name so request handlers do not open/close
+// a connection pool on every HTTP request.
+type Pool struct {
+	cfg config.Config
+	mu  sync.Mutex
+	dbs map[string]*sql.DB
+}
+
+func NewPool(cfg config.Config) *Pool {
+	return &Pool{cfg: cfg, dbs: make(map[string]*sql.DB)}
+}
+
+// Get returns a shared *sql.DB for the given database name.
+// Callers must NOT Close the returned DB; call Pool.Close on shutdown.
+func (p *Pool) Get(_ context.Context, databaseName string) (*sql.DB, error) {
+	if databaseName == "" {
+		return nil, fmt.Errorf("MSSQL database is not configured")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if db, ok := p.dbs[databaseName]; ok {
+		return db, nil
+	}
+	db, err := OpenDatabase(p.cfg, databaseName)
+	if err != nil {
+		return nil, err
+	}
+	p.dbs[databaseName] = db
+	return db, nil
+}
+
+// Close closes every cached database handle. Call once on process shutdown.
+func (p *Pool) Close() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for name, db := range p.dbs {
+		_ = db.Close()
+		delete(p.dbs, name)
+	}
+}
+
 
 func Open(cfg config.Config) (*sql.DB, error) {
 	return OpenDatabase(cfg, cfg.MSSQLDatabase)
