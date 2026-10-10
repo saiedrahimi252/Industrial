@@ -46,7 +46,7 @@
   return String(v||'').replace(/[۰-۹]/g,function(x){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(x);})
    .replace(/[٠-٩]/g,function(x){return '٠١٢٣٤٥٦٧٨٩'.indexOf(x);});
  }
- function keyOf(el){return ((el.name||'')+' '+(el.id||'')+' '+(typeof el.className==='string'?el.className:'')).toLowerCase();}
+ function keyOf(el){return ((el.name||'')+' '+(el.id||'')+' '+(typeof el.className==='string'?el.className:'')+' '+(el.getAttribute('data-mask')||'')).toLowerCase();}
  function labelText(el){
   var id=el.id, label=id?document.querySelector('label[for="'+id+'"]'):null;
   if(label)return label.textContent||'';
