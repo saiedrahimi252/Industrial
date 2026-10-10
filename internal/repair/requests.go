@@ -415,7 +415,7 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "ثبت درخواست انجام نشد.", 500)
 			return
 		}
-		http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+		http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10)+"?created=1", http.StatusSeeOther)
 		return
 	}
 	rows, e := d.QueryContext(r.Context(), "SELECT cod,name FROM dastgahjadid ORDER BY name")
