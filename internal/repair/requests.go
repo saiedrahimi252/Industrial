@@ -172,8 +172,10 @@ func(h RequestHandler)Delete(w http.ResponseWriter,r *http.Request){
 }
 
 func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
- d,s,e:=h.db(r);if e!=nil{http.Error(w,"company database unavailable",500);return};defer d.Close()
- if !allowed(s,"repair.request_review","repair.request_search"){http.Error(w,"forbidden",403);return}
+ log.Printf("request Edit entered: method=%s url=%s",r.Method,r.URL.Path)
+ d,s,e:=h.db(r);if e!=nil{log.Printf("request Edit database/session failed: method=%s url=%s err=%v",r.Method,r.URL.Path,e);http.Error(w,"company database unavailable",500);return};defer d.Close()
+ log.Printf("request Edit session loaded: method=%s url=%s user_id=%d role=%s company_db=%s",r.Method,r.URL.Path,s.UserID,s.Role,s.CompanyDB)
+ if !allowed(s,"repair.request_review","repair.request_search"){log.Printf("request Edit permission denied: method=%s url=%s user_id=%d role=%s permissions=%v",r.Method,r.URL.Path,s.UserID,s.Role,s.Permissions);http.Error(w,"forbidden",403);return}
  path:=strings.TrimPrefix(r.URL.Path,"/requests/")
   isCompletePath:=strings.HasSuffix(path,"/complete")
   path=strings.TrimSuffix(path,"/edit")
