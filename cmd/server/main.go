@@ -109,7 +109,7 @@ mux.HandleFunc("/admin/users",func(w http.ResponseWriter,r *http.Request){
 	mux.HandleFunc("/inspections/daily", legacy.DailyList)
 	mux.HandleFunc("/inspections/preventive/new", legacy.PreventiveNew)
 	mux.HandleFunc("/inspections/preventive", legacy.PreventiveList)
-	mux.HandleFunc("/reports/hours", legacy.ReportsHours)
+	mux.HandleFunc("/reports/hours",func(w http.ResponseWriter,r *http.Request){h:=repair.RequestHandler{Config:cfg,Tenants:tenantRepo,Sessions:sessions};h.ContractorWork(w,r)})
 	mux.HandleFunc("/reports/mtbf", legacy.ReportsMTBF)
 	mux.HandleFunc("/contractors", legacy.Contractors)
 	mux.HandleFunc("/goods", legacy.Goods)
