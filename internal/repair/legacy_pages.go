@@ -369,7 +369,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		for key, v := range monthly {
 			if v.n == 0 { continue }
 			sumMTTR += v.downtime / float64(v.n); nMTTR++
-			year, _ := strconv.Atoi(key[:4]); mon, _ := strconv.Atoi(key[5:7]); years[year] = true
+			year, _ := strconv.Atoi(key[:4]); years[year] = true
 			if hasAvailable {
 				sumMTBF += maxLegacyFloat(0, (monthlyHours-v.downtime)/float64(v.n))
 				nMTBF++
