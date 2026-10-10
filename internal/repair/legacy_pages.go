@@ -243,11 +243,12 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	currentYear, currentMonth := 0, 1
 	if len(todayParts) > 0 { currentYear, _ = strconv.Atoi(todayParts[0]) }
 	if len(todayParts) > 1 { if parsed, parseErr := strconv.Atoi(todayParts[1]); parseErr == nil && parsed >= 1 && parsed <= 12 { currentMonth = parsed } }
-	dailyHours := parseLegacyHours(r.URL.Query().Get("available"))
-	hasAvailable := strings.TrimSpace(r.URL.Query().Get("available")) != "" && dailyHours > 0
+	monthlyHours := parseLegacyHours(r.URL.Query().Get("available"))
+	hasAvailable := strings.TrimSpace(r.URL.Query().Get("available")) != "" && monthlyHours > 0
 
-	// Match Repair: current-period available hours use the selected date range
-	// only when both dates are valid; otherwise use the current Jalali month.
+	// The input is the device's total operating hours for a full month.
+	// For a selected date range, prorate that monthly amount by the number
+	// of selected days in the current Jalali month; without a range, use it as-is.
 	var available float64
 	hasPeriodHours := false
 	if hasAvailable {
@@ -261,7 +262,8 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		} else {
 			days = jalali.JalaliDaysInMonth(currentYear, currentMonth)
 		}
-		if days > 0 { available = dailyHours * float64(days); hasPeriodHours = true }
+		monthDays := jalali.JalaliDaysInMonth(currentYear, currentMonth)
+		if days > 0 && monthDays > 0 { available = monthlyHours * float64(days) / float64(monthDays); hasPeriodHours = true }
 	}
 	sortBy := r.URL.Query().Get("sort_by")
 	if sortBy != "mtbf" { sortBy = "mttr" }
@@ -369,7 +371,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			sumMTTR += v.downtime / float64(v.n); nMTTR++
 			year, _ := strconv.Atoi(key[:4]); mon, _ := strconv.Atoi(key[5:7]); years[year] = true
 			if hasAvailable {
-				sumMTBF += maxLegacyFloat(0, (dailyHours*float64(jalali.JalaliDaysInMonth(year, mon))-v.downtime)/float64(v.n))
+				sumMTBF += maxLegacyFloat(0, (monthlyHours-v.downtime)/float64(v.n))
 				nMTBF++
 			}
 		}
