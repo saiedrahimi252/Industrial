@@ -471,3 +471,8 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - The save handler redirects to the request detail page. Updated the detail handler to resolve the URL identifier using the internal row ID first and the displayed request number as fallback, consistent with the edit handler; added clearer server logs for lookup failures.
 - Code commit: 80266bfee1e7c02fe54f0ec9b99b629c017fbfa3.
 - Runtime verification on the user's Windows Server/database has not been performed.
+
+
+## 2026-10-10 — MTTR/MTBF report parity work
+- Expanded the Go MTTR/MTBF report to list catalog devices, filter by date range, accept daily operating hours, sort by MTTR/MTBF, show repeated failures, downtime, historical baseline/target/acceptance columns, and distinguish MTTR/MTBF status.
+- The Repair repository remains read-only. Historical calculations were ported as a first pass; verify with production-like SQL Server data before treating results as fully equivalent. No runtime test was performed.
