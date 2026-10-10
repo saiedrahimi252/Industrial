@@ -238,33 +238,27 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	if err != nil { http.Error(w, "company database unavailable", 500); return }
 	if !legacyAllowed(s, "repair.reports") { http.Error(w, "forbidden", 403); return }
 
-	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
-	todayParts := strings.Split(jalali.TodayString(), "/")
-	currentYear, currentMonth := 0, 1
+	today := jalali.TodayString()
+	todayParts := strings.Split(today, "/")
+	currentYear, currentMonth, currentDay := 0, 1, 1
 	if len(todayParts) > 0 { currentYear, _ = strconv.Atoi(todayParts[0]) }
 	if len(todayParts) > 1 { if parsed, parseErr := strconv.Atoi(todayParts[1]); parseErr == nil && parsed >= 1 && parsed <= 12 { currentMonth = parsed } }
-	monthlyHours := parseLegacyHours(r.URL.Query().Get("available"))
-	hasAvailable := strings.TrimSpace(r.URL.Query().Get("available")) != "" && monthlyHours > 0
-
-	// The input is the device's total operating hours for a full month.
-	// For a selected date range, prorate that monthly amount by the number
-	// of selected days in the current Jalali month; without a range, use it as-is.
-	var available float64
-	hasPeriodHours := false
-	if hasAvailable {
-		days := 0
-		if from != "" && to != "" {
-			d1, ok1 := jalali.ParseJalaliDate(from)
-			d2, ok2 := jalali.ParseJalaliDate(to)
-			if ok1 && ok2 && !d2.Before(*d1) {
-				days = int(d2.Sub(*d1).Hours()/24) + 1
-			}
-		} else {
-			days = jalali.JalaliDaysInMonth(currentYear, currentMonth)
-		}
-		monthDays := jalali.JalaliDaysInMonth(currentYear, currentMonth)
-		if days > 0 && monthDays > 0 { available = monthlyHours * float64(days) / float64(monthDays); hasPeriodHours = true }
+	if len(todayParts) > 2 { currentDay, _ = strconv.Atoi(todayParts[2]) }
+	// Default to the current Jalali month-to-date so the MTBF numerator and
+	// the filtered failures always describe the same period.
+	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
+	if from == "" { from = fmt.Sprintf("%04d/%02d/01", currentYear, currentMonth) }
+	if to == "" { to = fmt.Sprintf("%04d/%02d/%02d", currentYear, currentMonth, currentDay) }
+	d1, ok1 := jalali.ParseJalaliDate(from)
+	d2, ok2 := jalali.ParseJalaliDate(to)
+	if !ok1 || !ok2 || d2.Before(*d1) {
+		http.Error(w, "بازه تاریخ نامعتبر است؛ تاریخ شروع و پایان را بررسی کنید", http.StatusBadRequest)
+		return
 	}
+	monthlyHours := parseLegacyHours(r.URL.Query().Get("available"))
+	if strings.TrimSpace(r.URL.Query().Get("available")) == "" { monthlyHours = 475 }
+	hasAvailable := monthlyHours > 0
+	available, hasPeriodHours := legacyPeriodAvailableHours(from, to, monthlyHours)
 	sortBy := r.URL.Query().Get("sort_by")
 	if sortBy != "mtbf" { sortBy = "mttr" }
 
@@ -307,7 +301,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 
 	list := make([]Row, 0, len(devices))
 	for _, dev := range devices {
-		currentQ := "SELECT ISNULL(timetavaghofdastgah,''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
+		currentQ := "SELECT ISNULL(CONVERT(varchar(100),timetavaghofdastgah),''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1"
 		currentArgs := []any{dev.cod}
 		if from != "" { currentQ += " AND tarikhdarkhast>=@p2"; currentArgs = append(currentArgs, from) }
 		if to != "" { currentQ += " AND tarikhdarkhast<=@p" + strconv.Itoa(len(currentArgs)+1); currentArgs = append(currentArgs, to) }
@@ -338,15 +332,20 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			mttr = mathRoundLegacy(currentMTTR)
 			mttrStatus = "سابقه تاریخی کافی نیست"
 			if hasAvailable && hasPeriodHours {
-				currentMTBF := maxLegacyFloat(0, (available-downtime)/float64(count))
-				mtbf = mathRoundLegacy(currentMTBF)
-				mtbfStatus = "سابقه تاریخی کافی نیست"
+				if downtime <= available {
+					currentMTBF := (available-downtime)/float64(count)
+					mtbf = mathRoundLegacy(currentMTBF)
+					mtbfStatus = "سابقه تاریخی کافی نیست"
+				} else {
+					mtbf = "-"
+					mtbfStatus = "توقف بیشتر از ساعات کارکرد"
+				}
 			} else { mtbf = "-" ; mtbfStatus = "ساعت کارکرد تعریف نشده" }
 		} else { mttr = "بدون خرابی"; mtbf = "بدون خرابی" }
 
 		// Repair's baseline is the average of each historical month with failures,
 		// across all Jalali years before the current year; the month selector is UI metadata.
-		histQ := "SELECT ISNULL(tarikhdarkhast,''),ISNULL(timetavaghofdastgah,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1) AND tarikhdarkhast<@p2"
+		histQ := "SELECT ISNULL(tarikhdarkhast,''),ISNULL(CONVERT(varchar(100),timetavaghofdastgah),'') FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1 AND tarikhdarkhast<@p2"
 		histRows, he := db.QueryContext(r.Context(), histQ, dev.cod, fmt.Sprintf("%04d/01/01", currentYear))
 		type Monthly struct { n int; downtime float64 }
 		monthly := map[string]Monthly{}
@@ -368,11 +367,13 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		years := map[int]bool{}
 		for key, v := range monthly {
 			if v.n == 0 { continue }
-			sumMTTR += v.downtime / float64(v.n); nMTTR++
+			sumMTTR += v.downtime; nMTTR += v.n
 			year, _ := strconv.Atoi(key[:4]); years[year] = true
 			if hasAvailable {
-				sumMTBF += maxLegacyFloat(0, (monthlyHours-v.downtime)/float64(v.n))
-				nMTBF++
+				if v.downtime <= monthlyHours {
+					sumMTBF += (monthlyHours-v.downtime)/float64(v.n)
+					nMTBF++
+				}
 			}
 		}
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
@@ -417,9 +418,36 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	})
 	web.Render(w, "report_mtbf.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list,
-		"Available": r.URL.Query().Get("available"), "From": from, "To": to,
+		"Available": fmt.Sprint(monthlyHours), "From": from, "To": to,
 		"HistoricalMonth": 0, "SortBy": sortBy,
 	})
+}
+
+
+ // legacyPeriodAvailableHours distributes the configured monthly operating
+ // hours over the actual Jalali months intersecting the selected date range.
+ // This avoids treating a multi-month range as a fraction of only the current month.
+func legacyPeriodAvailableHours(from, to string, monthlyHours float64) (float64, bool) {
+	start, okStart := jalali.ParseJalaliDate(from)
+	end, okEnd := jalali.ParseJalaliDate(to)
+	if !okStart || !okEnd || end.Before(*start) || monthlyHours <= 0 {
+		return 0, false
+	}
+	sy, sm, sd := jalali.GregorianToJalali(start.Year(), int(start.Month()), start.Day())
+	ey, em, ed := jalali.GregorianToJalali(end.Year(), int(end.Month()), end.Day())
+	if (ey-sy)*12+em-sm > 120 { return 0, false }
+	total := 0.0
+	for year, month := sy, sm; year < ey || (year == ey && month <= em); {
+		daysInMonth := jalali.JalaliDaysInMonth(year, month)
+		first, last := 1, daysInMonth
+		if year == sy && month == sm { first = sd }
+		if year == ey && month == em { last = ed }
+		if daysInMonth <= 0 || first < 1 || last < first || last > daysInMonth { return 0, false }
+		total += monthlyHours * float64(last-first+1) / float64(daysInMonth)
+		month++
+		if month > 12 { month = 1; year++ }
+	}
+	return total, true
 }
 
 func legacySortableMetric(v any) float64 {
