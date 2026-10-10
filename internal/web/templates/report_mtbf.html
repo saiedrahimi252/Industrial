@@ -22,9 +22,9 @@
 {{range .Rows}}
 <tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Count}}</td><td>{{if gt .Repeated 0}}<span class="status-badge status-warn">{{.Repeated}}</span>{{else}}0{{end}}</td><td>{{printf "%.2f" .Downtime}}</td><td>{{.MonthName}}</td>
 <td class="{{if eq $.SortBy "mttr"}}metric-sorted{{end}}">{{if eq .MTTRStatus "در هدف"}}<span class="status-badge status-good">{{.MTTR}}</span>{{else if eq .MTTRStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTTR}}</span>{{else if eq .MTTRStatus "بالاتر از پذیرش"}}<span class="status-badge status-bad">{{.MTTR}}</span>{{else}}<span class="status-badge status-neutral">{{.MTTR}}</span>{{end}}</td>
-<td>{{.TargetMTTR}} ساعت</td><td>{{.AcceptMTTR}} ساعت</td>
+<td>{{.TargetMTTR}}{{if .HasTargetMTTR}} ساعت{{end}}</td><td>{{.AcceptMTTR}}{{if .HasTargetMTTR}} ساعت{{end}}</td>
 <td class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">{{if eq .MTBFStatus "در هدف"}}<span class="status-badge status-good">{{.MTBF}}</span>{{else if eq .MTBFStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTBF}}</span>{{else if eq .MTBFStatus "پایین‌تر از پذیرش"}}<span class="status-badge status-bad">{{.MTBF}}</span>{{else}}<span class="status-badge status-neutral">{{.MTBF}}</span>{{end}}</td>
-<td>{{.TargetMTBF}} ساعت</td><td>{{.AcceptMTBF}} ساعت</td><td>{{.TargetFailures}}</td><td>{{.TargetDowntime}}</td></tr>
+<td>{{.TargetMTBF}}{{if .HasTargetMTBF}} ساعت{{end}}</td><td>{{.AcceptMTBF}}{{if .HasTargetMTBF}} ساعت{{end}}</td><td>{{.TargetFailures}}</td><td>{{.TargetDowntime}}</td></tr>
 {{else}}<tr><td colspan="14" class="muted">دستگاهی ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div></div></main>
 <style>
