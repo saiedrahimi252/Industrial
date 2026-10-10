@@ -532,3 +532,11 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Updated template conditions to use `$.SortBy` (the root view model) for the selected metric column.
 - Code commit: 0f21bc04080ea559443238539093e28977d8f6dc.
 - Build, browser/runtime, and SQL Server verification have NOT been performed; verify on the target Windows Server. Repair remains read-only.
+
+
+## 2026-10-10 — Historical MTTR/MTBF baseline uses all months
+- Made the historical-month selector explicitly show «همه ماه‌ها (میانگین سال‌های قبل)» instead of presenting individual months.
+- Historical target calculations aggregate monthly MTTR/MTBF across all prior Jalali years and all months with recorded failures; the selected historical month no longer narrows that baseline.
+- When no valid date range is supplied, daily available hours for the current-period MTBF use the current Jalali month independently of the historical baseline selector.
+- Code commits: `c4c3444b8efce64c448226070138909fb743266d`, `622f97593ecf4a4a0ca72c296ab30beba6b27ede`.
+- Build, SQL Server, and browser/runtime validation were not performed. Repair remains read-only.
