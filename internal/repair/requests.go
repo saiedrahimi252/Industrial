@@ -236,11 +236,39 @@ func ensureRequestSideTables(tx *sql.Tx) {
 
 func recordRequestEvent(tx *sql.Tx, requestID int64, s *auth.Session, eventType, description string) error {
 	ensureRequestSideTables(tx)
-	_, err := tx.Exec(
-		`INSERT INTO repair_request_events(request_id,event_type,description,user_id,username,event_time)
-		 VALUES(@p1,@p2,@p3,@p4,@p5,SYSUTCDATETIME())`,
-		requestID, eventType, description, s.UserID, s.Username,
-	)
+
+	// Older company databases may have this table with a non-IDENTITY id column.
+	// Keep the normal insert for IDENTITY schemas; otherwise allocate the next id
+	// under serializable range locks within the caller's transaction.
+	var identity sql.NullInt64
+	err := tx.QueryRow(
+		`SELECT COLUMNPROPERTY(OBJECT_ID('dbo.repair_request_events'), 'id', 'IsIdentity')`,
+	).Scan(&identity)
+	if err != nil {
+		log.Printf("recordRequestEvent schema check failed: request_id=%d type=%s err=%v", requestID, eventType, err)
+		return err
+	}
+
+	if identity.Valid && identity.Int64 == 1 {
+		_, err = tx.Exec(
+			`INSERT INTO dbo.repair_request_events(request_id,event_type,description,user_id,username,event_time)
+			 VALUES(@p1,@p2,@p3,@p4,@p5,SYSUTCDATETIME())`,
+			requestID, eventType, description, s.UserID, s.Username,
+		)
+	} else {
+		var nextID int64
+		err = tx.QueryRow(
+			`SELECT ISNULL(MAX(id), 0) + 1
+			 FROM dbo.repair_request_events WITH (UPDLOCK, HOLDLOCK)`,
+		).Scan(&nextID)
+		if err == nil {
+			_, err = tx.Exec(
+				`INSERT INTO dbo.repair_request_events(id,request_id,event_type,description,user_id,username,event_time)
+				 VALUES(@p1,@p2,@p3,@p4,@p5,@p6,SYSUTCDATETIME())`,
+				nextID, requestID, eventType, description, s.UserID, s.Username,
+			)
+		}
+	}
 	if err != nil {
 		log.Printf("recordRequestEvent failed: request_id=%d type=%s err=%v", requestID, eventType, err)
 	}
