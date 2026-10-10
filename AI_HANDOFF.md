@@ -476,3 +476,5 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 ## 2026-10-10 — MTTR/MTBF report parity work
 - Expanded the Go MTTR/MTBF report to list catalog devices, filter by date range, accept daily operating hours, sort by MTTR/MTBF, show repeated failures, downtime, historical baseline/target/acceptance columns, and distinguish MTTR/MTBF status.
 - The Repair repository remains read-only. Historical calculations were ported as a first pass; verify with production-like SQL Server data before treating results as fully equivalent. No runtime test was performed.
+
+- Follow-up correction: MTBF available-hours now uses the selected date span (or current Jalali month) and historical monthly day counts. Still requires runtime/fixture validation.
