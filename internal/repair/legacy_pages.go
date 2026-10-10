@@ -120,7 +120,6 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 	if v:=strings.TrimSpace(r.URL.Query().Get("to")); v!="" { where=append(where,"tarikh<=?"); args=append(args,v) }
 	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
 	q = legacySQLServerParams(q)
-	q = legacySQLServerParams(q)
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil { http.Error(w, "خطا در خواندن بازدیدها", 500); return }
 	defer rows.Close()
@@ -253,6 +252,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	if to != "" { where = append(where, "tarikhend<=?"); args = append(args, to) }
 
 	q := "SELECT TOP 1000 codedastgah,namdastgah,tekrary,timetavaghofdastgah FROM data WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	q = legacySQLServerParams(q)
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil { http.Error(w, "خطا در گزارش MTBF/MTTR", 500); return }
 	defer rows.Close()
