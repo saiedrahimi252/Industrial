@@ -14,7 +14,7 @@ h1{font-size:23px;margin:0;font-weight:800}
 .panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 4px 16px rgba(15,23,42,.045);overflow:hidden;margin-bottom:18px}
 .panel-heading{padding:13px 17px;background:linear-gradient(180deg,#fff,#f8fafc);border-bottom:1px solid #e8edf3;font-size:15px;font-weight:800}
 .panel-body{padding:17px}
-.filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;align-items:end}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;align-items:end}
 label{display:block;font-weight:700;font-size:12px;color:#475569}
 input{display:block;width:100%;min-width:0;height:42px;margin-top:6px;padding:8px 10px;border:1px solid #dbe3ec;border-radius:9px;background:#fff;color:#334155;font:inherit;font-size:13px}
 input:focus{outline:0;border-color:#0f9d94;box-shadow:0 0 0 3px rgba(15,157,148,.12)}
@@ -47,24 +47,23 @@ tbody tr:last-child td{border-bottom:0}
 <div class="panel-body">
 <form method="get">
 <div class="filters">
-<label>نام مجری<input name="name" value="{{.Name}}" placeholder="نام یا بخشی از نام"></label>
 <label>کد دستگاه<input name="device" value="{{.Device}}" placeholder="کد دستگاه"></label>
 <label>نام دستگاه<input name="device_name" value="{{.DeviceName}}" placeholder="نام یا بخشی از نام دستگاه"></label>
 <label>از تاریخ<input name="from" value="{{.From}}" placeholder="مثلاً 1405/07/01"></label>
 <label>تا تاریخ<input name="to" value="{{.To}}" placeholder="مثلاً 1405/07/30"></label>
 </div>
-<div class="actions"><button type="submit">جستجو</button><a class="button secondary" href="/contractor-work">پاک‌کردن فیلترها</a><a class="button" href="/contractor-work/export?name={{.Name}}&device={{.Device}}&device_name={{.DeviceName}}&from={{.From}}&to={{.To}}">خروجی اکسل</a></div>
+<div class="actions"><button type="submit">جستجو</button><a class="button secondary" href="/contractor-work">پاک‌کردن فیلترها</a><a class="button" href="/contractor-work/export?device={{.Device}}&device_name={{.DeviceName}}&from={{.From}}&to={{.To}}">خروجی اکسل</a></div>
 </form>
 </div>
 </section>
 <section class="panel">
 <div class="panel-heading">نتایج گزارش</div>
 <div class="panel-body">
-<div class="summary"><span class="summary-label">جمع نفرساعت مطابق فیلترهای انتخاب‌شده</span><span class="summary-value">{{printf "%.2f" .TotalHours}}</span></div>
+<div class="summary"><span class="summary-label">جمع نفرساعت مطابق فیلترهای انتخاب‌شده</span><span class="summary-value">{{printf "%.1f" .TotalHours}}</span></div>
 <div class="table-wrap">
-<table>
-<thead><tr><th>کد مجری</th><th>نام مجری</th><th>شماره درخواست</th><th>تاریخ</th><th>نفرساعت</th><th>کد دستگاه</th><th>نام دستگاه</th></tr></thead>
-<tbody>{{range .Rows}}<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Request}}</td><td>{{.Date}}</td><td>{{.Hours}}</td><td>{{.Device}}</td><td>{{.DeviceName}}</td></tr>{{else}}<tr><td colspan="7" class="empty">رکوردی مطابق فیلترها پیدا نشد.</td></tr>{{end}}</tbody>
+<table style="min-width:1900px">
+<thead><tr><th>شماره</th><th>تاریخ درخواست</th><th>کد دستگاه</th><th>نام دستگاه</th><th>تعمیرات اتفاقی</th><th>پیشگیرانه</th><th>تعمیرات اساسی</th><th>خرابی تکراری</th><th>سایر</th><th>برق</th><th>مکانیک</th><th>ابزار سازی</th><th>تامین قطعه</th><th>کنترل</th><th>تاسیسات</th><th>تولید</th><th>سایر</th><th>جمع نفر ساعت</th></tr></thead>
+<tbody>{{range .Rows}}<tr><td>{{.Number}}</td><td>{{.Date}}</td><td>{{.Device}}</td><td>{{.DeviceName}}</td><td>{{if ne .Etefaghi 0}}✓{{end}}</td><td>{{if ne .Pishgirane 0}}✓{{end}}</td><td>{{if ne .Asasy 0}}✓{{end}}</td><td>{{if ne .Tekrary 0}}✓{{end}}</td><td>{{if ne .Sayer 0}}✓{{end}}</td><td>{{if ne .Barghi 0}}✓{{end}}</td><td>{{if ne .Mekanik 0}}✓{{end}}</td><td>{{if ne .Abzarsazi 0}}✓{{end}}</td><td>{{if ne .Taminghate 0}}✓{{end}}</td><td>{{if ne .Kontrol 0}}✓{{end}}</td><td>{{if ne .Tasisat 0}}✓{{end}}</td><td>{{if ne .Tolid 0}}✓{{end}}</td><td>{{if ne .SayerDepartment 0}}✓{{end}}</td><td>{{printf "%.1f" .TotalHours}}</td></tr>{{else}}<tr><td colspan="18" class="empty">رکوردی مطابق فیلترها پیدا نشد.</td></tr>{{end}}</tbody>
 </table>
 </div>
 </div>
