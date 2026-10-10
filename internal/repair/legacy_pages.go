@@ -14,6 +14,13 @@ import (
 	"github.com/saiedrahimi252/game/internal/tenant"
 	"github.com/saiedrahimi252/game/internal/web"
 )
+func legacySQLServerParams(q string) string {
+	for i := 1; strings.Contains(q, "?"); i++ {
+		q = strings.Replace(q, "?", fmt.Sprintf("@p%d", i), 1)
+	}
+	return q
+}
+
 
 type LegacyPageHandler struct {
 	Config config.Config
@@ -112,6 +119,8 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 	if v:=strings.TrimSpace(r.URL.Query().Get("from")); v!="" { where=append(where,"tarikh>=?"); args=append(args,v) }
 	if v:=strings.TrimSpace(r.URL.Query().Get("to")); v!="" { where=append(where,"tarikh<=?"); args=append(args,v) }
 	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
+	q = legacySQLServerParams(q)
+	q = legacySQLServerParams(q)
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil { http.Error(w, "خطا در خواندن بازدیدها", 500); return }
 	defer rows.Close()
@@ -162,7 +171,7 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	if v:=strings.TrimSpace(r.URL.Query().Get("from"));v!=""{where=append(where,"tarikh>=?");args=append(args,v)}
 	if v:=strings.TrimSpace(r.URL.Query().Get("to"));v!=""{where=append(where,"tarikh<=?");args=append(args,v)}
 	q:="SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat FROM bazdid_pishgirane WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
-	rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در خواندن بازدیدها",500);return};defer rows.Close()
+	q=legacySQLServerParams(q);rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در خواندن بازدیدها",500);return};defer rows.Close()
 	type Entry struct{ID int64;Cod,Name,Date,Type,Status,Next,Visitor,Notes string;Problems []string}
 	labels:=[]string{"یاتاقان موتور","تسمه / کوپلینگ","فیلتر روغن","فیلتر هوا","لرزش موتور","دمای موتور","اتصالات برق","روغن گیربکس","سیستم هیدرولیک","کالیبراسیون سنسور","لیمیت‌سوئیچ و ایمنی","زنجیر / تسمه نقاله","تمیزکاری و گریس‌کاری","تابلو برق و کنترل"}
 	var entries []Entry
@@ -225,7 +234,7 @@ func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter,r *http.Request){
 	if v:=strings.TrimSpace(r.URL.Query().Get("from"));v!=""{where=append(where,"tarikhdarkhast>=?");args=append(args,v)}
 	if v:=strings.TrimSpace(r.URL.Query().Get("to"));v!=""{where=append(where,"tarikhdarkhast<=?");args=append(args,v)}
 	q:="SELECT TOP 500 id,tarikhdarkhast,codedastgah,namdastgah FROM data WHERE "+strings.Join(where," AND ")+" ORDER BY id DESC"
-	rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در گزارش نفرساعت",500);return};defer rows.Close()
+	q=legacySQLServerParams(q);rows,err:=db.QueryContext(r.Context(),q,args...);if err!=nil{http.Error(w,"خطا در گزارش نفرساعت",500);return};defer rows.Close()
 	type Row struct{ID int64;Date,Cod,Name string;Hours float64};var list []Row;total:=0.0
 	for rows.Next(){var x Row;if rows.Scan(&x.ID,&x.Date,&x.Cod,&x.Name)!=nil{continue};var h float64;_ = db.QueryRowContext(r.Context(),"SELECT ISNULL(SUM(CASE WHEN saat IS NULL OR saat='' THEN 0 ELSE 0 END),0) FROM mojry WHERE shomare_darkhast=@p1",x.ID).Scan(&h);mr,er:=db.QueryContext(r.Context(),"SELECT saat FROM mojry WHERE shomare_darkhast=@p1",x.ID);if er==nil{for mr.Next(){var v sql.NullString;_ = mr.Scan(&v);h += parseLegacyHours(v.String)};mr.Close()};x.Hours=h;total+=h;list=append(list,x)}
 	web.Render(w,"report_hours.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Total":total})
