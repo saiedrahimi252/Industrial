@@ -515,3 +515,13 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 ## 2026-10-10 — MTTR/MTBF status color parity
 - Updated the MTTR/MTBF report template to color metric values and status labels like Repair: green for target met, yellow for within acceptance, red for outside acceptance, and neutral for missing historical baseline/no breakdown; added a legend and highlighted the currently sorted metric column.
 - This is a template-only UI change; build and browser/runtime verification were not performed.
+
+
+## 2026-10-10 — Persistent login lockout policy
+- Updated the login handler to render Persian error messages on the login page rather than returning a generic plain-text error page for bad credentials and lockout states.
+- Added SQL Server-backed per-account failure tracking in `internal/auth/login_security_db.go`: five failed attempts cause a 15-minute lock; a second set of five failures permanently disables the account and invalidates existing sessions via `session_version`.
+- The administrator's existing Users > active/inactive toggle now resets the lockout state when reactivating an account, enabling manual review and unlock.
+- Added a visible error style to the login template. The pre-existing in-memory per-IP limiter remains as an additional layer.
+- Database schema changes are applied lazily by the login-security repository against the selected company database. Confirm SQL Server permissions and schema compatibility in deployment.
+- Build, automated tests, and live login/browser verification have NOT been run; do not claim runtime validation.
+- Repair remains read-only.
