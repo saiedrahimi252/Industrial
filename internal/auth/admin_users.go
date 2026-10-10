@@ -109,8 +109,11 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		if err = tx.Commit(); err != nil { http.Error(w, err.Error(), 500); return }
 	case "toggle":
-		id,_:=strconv.ParseInt(r.FormValue("user_id"),10,64); if id==s.UserID { http.Error(w,"cannot disable yourself",400);return }
-		_,err:=h.Service.Repo.DB.ExecContext(r.Context(),"UPDATE users SET is_active=1-is_active WHERE id=@p1",id); if err!=nil{http.Error(w,err.Error(),500);return}
+		id, _ := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
+		if id == s.UserID { http.Error(w, "cannot disable yourself", 400); return }
+		var active bool
+		if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT ISNULL(is_active,1) FROM users WHERE id=@p1", id).Scan(&active); err != nil { http.Error(w, "user not found", 404); return }
+		if err := h.Service.Repo.AdminUnlockUser(r.Context(), id, !active); err != nil { http.Error(w, err.Error(), 500); return }
 	case "production_access":
 		id, _ := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
 		if id == s.UserID { http.Error(w, "cannot change your own production access", 400); return }
