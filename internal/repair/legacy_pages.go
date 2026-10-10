@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -559,10 +558,6 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		cod, name                      string
 		targetFailures, targetDowntime sql.NullFloat64
 	}
-	type Monthly struct {
-		count    int
-		downtime float64
-	}
 
 	devices := []Device{}
 	catalog, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
@@ -680,7 +675,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		// Repair baseline: monthly values from every prior Jalali year, excluding months without failures.
 		histQ := "SELECT ISNULL(tarikhdarkhast,''),ISNULL(CONVERT(varchar(100),timetavaghofdastgah),'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1) AND tarikhdarkhast<@p2"
 		histRows, he := db.QueryContext(r.Context(), histQ, dev.cod, fmt.Sprintf("%04d/01/01", currentYear))
-		monthly := map[string]Monthly{}
+		monthly := map[string]legacyMTBFMonthlyValue{}
 		if he != nil {
 			log.Printf("MTBF historical query failed device=%s: %v", dev.cod, he)
 		} else {
@@ -705,28 +700,12 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			histRows.Close()
 		}
 
-		var sumMonthlyMTTR, sumMonthlyMTBF float64
-		nMTTR, nMTBF := 0, 0
-		years := map[int]bool{}
-		for key, value := range monthly {
-			if value.count == 0 {
-				continue
-			}
-			year, _ := strconv.Atoi(key[:4])
-			month, _ := strconv.Atoi(key[5:7])
-			years[year] = true
-			sumMonthlyMTTR += value.downtime / float64(value.count)
-			nMTTR++
-			if hasDailyHours {
-				monthAvailable := float64(jalali.JalaliDaysInMonth(year, month)) * dailyHours
-				sumMonthlyMTBF += math.Max(0, (monthAvailable-value.downtime)/float64(value.count))
-				nMTBF++
-			}
-		}
+		baseline := legacyMTBFHistoricalBaseline(monthly, dailyHours, hasDailyHours)
+		nMTTR, nMTBF := baseline.mttrMonths, baseline.mtbfMonths
 
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
 		if nMTTR > 0 {
-			avg := sumMonthlyMTTR / float64(nMTTR)
+			avg := baseline.averageMTTR
 			targetMTTR, acceptMTTR = roundN(avg*0.75, 2), roundN(avg*1.25, 2)
 			if count == 0 {
 				mttrStatus = "قابل ارزیابی نیست"
@@ -743,7 +722,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			targetMTTR, acceptMTTR = "—", "—"
 		}
 		if nMTBF > 0 {
-			avg := sumMonthlyMTBF / float64(nMTBF)
+			avg := baseline.averageMTBF
 			targetMTBF, acceptMTBF = roundN(avg*1.25, 2), roundN(avg*0.75, 2)
 			if count == 0 {
 				mtbfStatus = "قابل ارزیابی نیست"
@@ -771,7 +750,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			TargetMTTR: targetMTTR, AcceptMTTR: acceptMTTR, TargetMTBF: targetMTBF, AcceptMTBF: acceptMTBF,
 			MTTRStatus: mttrStatus, MTBFStatus: mtbfStatus,
 			TargetFailures: nullableLegacy(dev.targetFailures), TargetDowntime: nullableLegacy(dev.targetDowntime),
-			HistoricalYears: len(years),
+			HistoricalYears: baseline.years,
 		})
 	}
 	sort.SliceStable(list, func(i, j int) bool {
