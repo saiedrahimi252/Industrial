@@ -485,3 +485,9 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - SQL Server placeholders in the current-period failure query were changed to `@pN` markers in this path.
 - Code commit: `3108a4324c33b3025a83f205f4e1dac501b84ab6`.
 - Runtime verification on the user's Windows Server/database has NOT been performed. Fallback only helps when request-history rows exist; if both catalog and request history are empty, the report has no device source to display.
+
+
+## 2026-10-10 — MTTR/MTBF numeric descending sort
+- Corrected report sorting to compare MTTR/MTBF values numerically in descending order, instead of lexicographically comparing their formatted strings (which could place 9 above 100).
+- Rows with non-numeric placeholders such as «بدون خرابی» or «—» are placed after numeric results.
+- Runtime/build verification was not performed in this session.
