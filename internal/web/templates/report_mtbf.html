@@ -7,7 +7,7 @@
 <label>از تاریخ <input name="from" value="{{.From}}" placeholder="1405/01/01"></label>
 <label>تا تاریخ <input name="to" value="{{.To}}" placeholder="1405/12/29"></label>
 <label>ساعت کارکرد روزانه دستگاه <input name="available" value="{{.Available}}" placeholder="مثلاً 16"></label>
-<label>ماه مبنای تاریخی <select name="historical_month"><option value="0" selected>همه ماه‌ها (میانگین سال‌های قبل)</option></select></label>
+<label>ماه مبنای محاسبه <select name="historical_month">{{range .Months}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label>مرتب‌سازی <select name="sort_by"><option value="mttr" {{if eq $.SortBy "mttr"}}selected{{end}}>MTTR</option><option value="mtbf" {{if eq $.SortBy "mtbf"}}selected{{end}}>MTBF</option></select></label>
 <button type="submit">محاسبه</button>
 </form>
