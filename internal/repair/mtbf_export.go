@@ -125,7 +125,12 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 		"MTBF فعلی", "وضعیت MTBF", "هدف MTBF", "پذیرش MTBF", "سال‌های معتبر مبنا",
 		"هدف تعداد خرابی", "هدف زمان توقف",
 	}
-	type exportRow struct { cells []string; metric float64; numeric bool; code string }
+	type exportRow struct {
+		cells   []string
+		metric  float64
+		numeric bool
+		code    string
+	}
 	exportRows := make([]exportRow, 0, len(devices))
 	for _, dev := range devices {
 		currentQ := "SELECT ISNULL(CONVERT(varchar(100),timetavaghofdastgah),''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
@@ -269,12 +274,18 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sort.SliceStable(exportRows, func(i, j int) bool {
-		if exportRows[i].numeric != exportRows[j].numeric { return exportRows[i].numeric }
-		if !exportRows[i].numeric || exportRows[i].metric == exportRows[j].metric { return exportRows[i].code < exportRows[j].code }
+		if exportRows[i].numeric != exportRows[j].numeric {
+			return exportRows[i].numeric
+		}
+		if !exportRows[i].numeric || exportRows[i].metric == exportRows[j].metric {
+			return exportRows[i].code < exportRows[j].code
+		}
 		return exportRows[i].metric > exportRows[j].metric
 	})
 	rowsOut := make([][]string, 0, len(exportRows))
-	for _, row := range exportRows { rowsOut = append(rowsOut, row.cells) }
+	for _, row := range exportRows {
+		rowsOut = append(rowsOut, row.cells)
+	}
 	xlsx, err := buildPassportXLSX(headers, rowsOut)
 	if err != nil {
 		http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError)
