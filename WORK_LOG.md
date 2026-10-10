@@ -651,3 +651,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - The save handler redirects to the request detail page. Updated the detail handler to resolve the URL identifier using the internal row ID first and the displayed request number as fallback, consistent with the edit handler; added clearer server logs for lookup failures.
 - Code commit: 80266bfee1e7c02fe54f0ec9b99b629c017fbfa3.
 - Runtime verification on the user's Windows Server/database has not been performed.
+
+
+## 2026-10-10 — MTTR/MTBF report alignment
+- Reviewed Repair's `report_mtbf.html`, `_mtbf_rows`, and historical monthly baseline rules (Repair remains read-only).
+- Updated Industrial's `ReportsMTBF` aggregation and `report_mtbf.html` to include device catalog rows, date filters, daily-hours input, sort selection, repeated-failure count, downtime, historical target/acceptance/status fields, and target columns.
+- Important limitation: the Go implementation is a first-pass port, not yet verified as mathematically identical for every date-range/month-length case; no runtime test was performed. Follow-up validation remains required.
