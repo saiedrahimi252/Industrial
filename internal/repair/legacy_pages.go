@@ -540,6 +540,11 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			historicalMonth = v
 		}
 	}
+	if from == "" || to == "" {
+		availableDays = jalali.JalaliDaysInMonth(currentYear, historicalMonth)
+		availableHours = float64(availableDays) * dailyHours
+		hasAvailable = hasDailyHours && availableDays > 0
+	}
 	sortBy := r.URL.Query().Get("sort_by")
 	if sortBy != "mtbf" {
 		sortBy = "mttr"
@@ -764,10 +769,14 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		}
 		return a > b
 	})
+	monthOptions := make([]map[string]any, 0, 12)
+	for i, name := range jalali.MonthNamesFA {
+		monthOptions = append(monthOptions, map[string]any{"Value": i + 1, "Name": name, "Selected": i+1 == historicalMonth})
+	}
 	web.Render(w, "report_mtbf.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list,
 		"Available": r.URL.Query().Get("available"), "From": from, "To": to,
-		"HistoricalMonth": historicalMonth, "SortBy": sortBy,
+		"HistoricalMonth": historicalMonth, "Months": monthOptions, "SortBy": sortBy,
 	})
 }
 
