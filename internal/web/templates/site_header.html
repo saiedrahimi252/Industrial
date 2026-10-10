@@ -37,7 +37,55 @@
 
 <header class="app-navbar">
 <nav class="app-navbar-inner">
-<a class="app-brand" href="/"><i>🛠</i>{{if .CompanyName}}{{.CompanyName}}{{else}}سیستم مدیریت تعمیرات{{end}}</a>
+<a class="app-brand" href="/"><i>🛠</i>{{if .CompanyName}}{{.CompanyName}}{{else}}سیستم مدیریت تعمیرات
+<script>
+/* Accept Jalali dates without requiring the user to type slash characters. */
+(function(){
+ function digits(v){
+  return String(v||'').replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c);})
+   .replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c);});
+ }
+ function isDateField(el){
+  if(!el||el.tagName!=='INPUT'||el.type==='hidden'||el.type==='date'||el.type==='time'||el.type==='checkbox'||el.type==='radio')return false;
+  var key=((el.name||'')+' '+(el.id||'')+' '+(el.className||'')).toLowerCase();
+  if(/tarikh|jalali-date|date|تاریخ/.test(key))return true;
+  var p=el.parentElement;
+  for(var i=0;p&&i<3;i++,p=p.parentElement){
+   var label=p.querySelector('label');
+   if(label&&/تاریخ|date/i.test(label.textContent||''))return true;
+  }
+  var prev=el.previousElementSibling;
+  return !!(prev&&prev.tagName==='LABEL'&&/تاریخ|date/i.test(prev.textContent||''));
+ }
+ function format(el,final){
+  var raw=digits(el.value);
+  var ds=raw.replace(/[^0-9]/g,'');
+  if(!ds)return;
+  if(ds.length>8)return;
+  var out=ds;
+  if(ds.length>4)out=ds.slice(0,4)+'/'+ds.slice(4,6);
+  if(ds.length>6)out=ds.slice(0,4)+'/'+ds.slice(4,6)+'/'+ds.slice(6,8);
+  if(final&&ds.length===8)out=ds.slice(0,4)+'/'+ds.slice(4,6)+'/'+ds.slice(6,8);
+  if(el.value!==out)el.value=out;
+ }
+ function bind(root){
+  (root||document).querySelectorAll('input').forEach(function(el){
+   if(!isDateField(el)||el.dataset.slashlessDate==='1')return;
+   el.dataset.slashlessDate='1';
+   el.setAttribute('inputmode','numeric');
+   el.setAttribute('placeholder',el.getAttribute('placeholder')||'مثلاً 14050719');
+   el.addEventListener('input',function(){format(el,false)});
+   el.addEventListener('blur',function(){format(el,true)});
+   if(el.value)format(el,true);
+  });
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){bind(document)});
+ else bind(document);
+ new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('input'))bind(n.parentElement||document);else bind(n)}})})}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+
+{{end}}</a>
 
 <div class="app-nav">
 <div class="app-menu">
