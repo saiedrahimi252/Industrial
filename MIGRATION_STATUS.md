@@ -535,3 +535,9 @@ The edit handler now checks the device catalog only when the device code/name pa
 - [x] Added fallback to list known devices from `data` when `dastgahjadid` is empty, and added server-side logs for catalog/fallback failures.
 - [ ] Verify with the user's tenant database; if neither catalog nor request history contains devices, populate/restore the device catalog separately.
 - Code commit: `3108a4324c33b3025a83f205f4e1dac501b84ab6`. Runtime test not performed.
+
+
+## 2026-10-10 — MTTR/MTBF numeric descending sort
+- Corrected report sorting to compare MTTR/MTBF values numerically in descending order, rather than lexicographically comparing formatted strings.
+- Non-numeric placeholders such as «بدون خرابی» and «—» are placed after numeric results.
+- Build/runtime verification was not performed in this session.
