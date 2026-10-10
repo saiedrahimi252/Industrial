@@ -126,7 +126,7 @@ func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, "daily_inspection_new.html", map[string]any{
-		"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken,
 		"Today": jalali.TodayString(), "Checklist": checklist,
 	})
 }
@@ -188,7 +188,7 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 		}
 		entries = append(entries, e)
 	}
-	web.Render(w, "daily_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries})
+	web.Render(w, "daily_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
 
 func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request) {
@@ -234,7 +234,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
 		return
 	}
-	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillVisitor": r.URL.Query().Get("visitor"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillVisitor": r.URL.Query().Get("visitor"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
 func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request) {
@@ -293,7 +293,7 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 		}
 		entries = append(entries, e)
 	}
-	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries})
+	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
 
 func (h LegacyPageHandler) Contractors(w http.ResponseWriter, r *http.Request) {
