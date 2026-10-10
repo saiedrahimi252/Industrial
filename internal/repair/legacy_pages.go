@@ -250,17 +250,16 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
  sortBy:=r.URL.Query().Get("sort_by"); if sortBy!="mtbf" { sortBy="mttr" }
  type Row struct { Cod,Name string; Count,Repeated int64; Downtime float64; MTTR,MTBF any; TargetMTTR,AcceptMTTR,TargetMTBF,AcceptMTBF any; MTTRStatus,MTBFStatus string; TargetFailures,TargetDowntime any; HistoricalYears int }
  rows,err:=db.QueryContext(r.Context(),"SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
- if err!=nil { http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
- defer rows.Close()
+ if err!=nil { log.Printf("MTBF device catalog query failed: %v",err); http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
  list:=[]Row{}
  for rows.Next(){
   var cod,name string; var targetFailures,targetDowntime sql.NullFloat64
-  if err=rows.Scan(&cod,&name,&targetFailures,&targetDowntime);err!=nil { http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
-  q:="SELECT ISNULL(tekrary,0),ISNULL(timetavaghofdastgah,''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=? AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
-  args:=[]any{cod}; if from!="" { q+=" AND tarikhdarkhast>=?"; args=append(args,from) }; if to!="" { q+=" AND tarikhdarkhast<=?"; args=append(args,to) }
+  if err=rows.Scan(&cod,&name,&targetFailures,&targetDowntime);err!=nil { rows.Close(); log.Printf("MTBF device catalog scan failed: %v",err); http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
+  q:="SELECT ISNULL(tekrary,0),ISNULL(timetavaghofdastgah,''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
+  args:=[]any{cod}; if from!="" { q+=" AND tarikhdarkhast>=@p2"; args=append(args,from) }; if to!="" { q+=" AND tarikhdarkhast<=@p"+strconv.Itoa(len(args)+1); args=append(args,to) }
   dr,e:=db.QueryContext(r.Context(),q,args...); if e!=nil { log.Printf("MTTR current rows query failed device=%s: %v",cod,e); continue }
   var count,repeated int64; var downtime float64
-  for dr.Next(){ var rep int; var dt,date string; if dr.Scan(&rep,&dt,&date)==nil { count++; if rep!=0 { repeated++ }; downtime+=parseLegacyHours(dt) } }; dr.Close()
+  for dr.Next(){ var rep int; var dt,date string; if dr.Scan(&rep,&dt,&date)==nil { count++; if rep!=0 { repeated++ }; downtime+=parseLegacyHours(dt) } }; if e:=dr.Err();e!=nil { log.Printf("MTTR current rows iteration failed device=%s: %v",cod,e) }; dr.Close()
   var mttr,mtbf any; mttrStatus,mtbfStatus:="سابقه تاریخی کافی نیست","ساعت کارکرد تعریف نشده"
   if count>0 { mttr=fmt.Sprintf("%.2f",downtime/float64(count)); mttrStatus="بدون هدف"; if hasAvailable { mtbf=fmt.Sprintf("%.2f",maxLegacyFloat(0,(available-downtime)/float64(count))); mtbfStatus="بدون هدف" } else { mtbf="—" } } else { mttr="بدون خرابی"; mtbf="بدون خرابی" }
   // Historical baseline follows Repair: average only months with failures before the current Jalali year.
@@ -276,7 +275,28 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
   if nMTBF>0 { avg:=sumMTBF/float64(nMTBF); tmtbf=fmt.Sprintf("%.2f",avg*1.25); amtbf=fmt.Sprintf("%.2f",avg*.75); if count>0&&hasAvailable {cur:=(available-downtime)/float64(count);if cur>=avg*1.25 {mtbfStatus="در هدف"} else if cur>=avg*.75 {mtbfStatus="در محدوده پذیرش"} else {mtbfStatus="پایین‌تر از پذیرش"} } }
   list=append(list,Row{Cod:cod,Name:name,Count:count,Repeated:repeated,Downtime:mathRoundLegacy(downtime),MTTR:mttr,MTBF:mtbf,TargetMTTR:tmttr,AcceptMTTR:amttr,TargetMTBF:tmtbf,AcceptMTBF:amtbf,MTTRStatus:mttrStatus,MTBFStatus:mtbfStatus,TargetFailures:nullableLegacy(targetFailures),TargetDowntime:nullableLegacy(targetDowntime),HistoricalYears:len(years)})
  }
- if err=rows.Err();err!=nil { http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
+ if err=rows.Err();err!=nil { rows.Close(); log.Printf("MTBF device catalog iteration failed: %v",err); http.Error(w,"خطا در خواندن فهرست دستگاه‌ها",500); return }
+ rows.Close()
+ // If the catalog is empty in an older company database, show devices known from request history.
+ if len(list)==0 {
+  fallback, fe:=db.QueryContext(r.Context(),"SELECT codedastgah,MAX(ISNULL(namdastgah,'')) FROM data WHERE ISNULL(codedastgah,'')<>'' GROUP BY codedastgah ORDER BY codedastgah")
+  if fe!=nil { log.Printf("MTBF historical device fallback query failed: %v",fe); http.Error(w,"خطا در خواندن دستگاه‌های سابقه درخواست",500); return }
+  for fallback.Next() {
+   var cod,name string
+   if fe=fallback.Scan(&cod,&name);fe!=nil { fallback.Close(); log.Printf("MTBF historical device fallback scan failed: %v",fe); http.Error(w,"خطا در خواندن دستگاه‌های سابقه درخواست",500); return }
+   cod=strings.TrimSpace(cod); if cod=="" { continue }
+   q:="SELECT ISNULL(tekrary,0),ISNULL(timetavaghofdastgah,''),ISNULL(tarikhdarkhast,'') FROM data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)"
+   args:=[]any{cod}; if from!="" { q+=" AND tarikhdarkhast>=@p2"; args=append(args,from) }; if to!="" { q+=" AND tarikhdarkhast<=@p"+strconv.Itoa(len(args)+1); args=append(args,to) }
+   dr,e:=db.QueryContext(r.Context(),q,args...); if e!=nil { log.Printf("MTBF fallback current rows query failed device=%s: %v",cod,e); continue }
+   var count,repeated int64; var downtime float64
+   for dr.Next(){ var rep int; var dt,date string; if dr.Scan(&rep,&dt,&date)==nil { count++; if rep!=0 { repeated++ }; downtime+=parseLegacyHours(dt) } }; dr.Close()
+   var mttr,mtbf any="بدون خرابی","بدون خرابی"; mttrStatus,mtbfStatus:="سابقه تاریخی کافی نیست","ساعت کارکرد تعریف نشده"
+   if count>0 { mttr=fmt.Sprintf("%.2f",downtime/float64(count)); mttrStatus="بدون هدف"; if hasAvailable { mtbf=fmt.Sprintf("%.2f",maxLegacyFloat(0,(available-downtime)/float64(count))); mtbfStatus="بدون هدف" } else { mtbf="—" } }
+   list=append(list,Row{Cod:cod,Name:name,Count:count,Repeated:repeated,Downtime:mathRoundLegacy(downtime),MTTR:mttr,MTBF:mtbf,TargetFailures:"—",TargetDowntime:"—",MTTRStatus:mttrStatus,MTBFStatus:mtbfStatus})
+  }
+  if fe=fallback.Err();fe!=nil { fallback.Close(); log.Printf("MTBF historical device fallback iteration failed: %v",fe); http.Error(w,"خطا در خواندن دستگاه‌های سابقه درخواست",500); return }
+  fallback.Close()
+ }
  sort.SliceStable(list,func(i,j int)bool{ if sortBy=="mtbf" { return fmt.Sprint(list[i].MTBF)>fmt.Sprint(list[j].MTBF) }; return fmt.Sprint(list[i].MTTR)>fmt.Sprint(list[j].MTTR) })
  web.Render(w,"report_mtbf.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":list,"Available":r.URL.Query().Get("available"),"From":from,"To":to,"HistoricalMonth":month,"SortBy":sortBy})
 }
