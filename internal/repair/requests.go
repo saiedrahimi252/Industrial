@@ -199,7 +199,7 @@ func(h RequestHandler)Edit(w http.ResponseWriter,r *http.Request){
   if cod==""||name==""||desc==""||requestDate==""||requestTime==""||requester==""{http.Error(w,"تاریخ، ساعت، درخواست‌کننده، کد و نام دستگاه و شرح خرابی الزامی است.",400);return}
   hasWorkType:=false;for _,x:=range workTypes{if r.FormValue("wt_"+x.Key)!=""{hasWorkType=true;break}};if !hasWorkType{http.Error(w,"حداقل یک نوع کار درخواستی را انتخاب کنید.",400);return}
   var currentStatus,originalCode,originalName string
-  if e=d.QueryRowContext(r.Context(),"SELECT ISNULL(status,''),ISNULL(codedastgah,''),ISNULL(namdastgah,'') FROM data WHERE id=?",id).Scan(&currentStatus,&originalCode,&originalName);e!=nil{http.NotFound(w,r);return}
+  if e=d.QueryRowContext(r.Context(),"SELECT ISNULL(status,''),ISNULL(codedastgah,''),ISNULL(namdastgah,'') FROM data WHERE id=@p1",id).Scan(&currentStatus,&originalCode,&originalName);e!=nil{if e==sql.ErrNoRows{log.Printf("request save target not found: method=%s url=%s internal_id=%d",r.Method,r.URL.Path,id);http.NotFound(w,r)}else{log.Printf("request save target query failed: method=%s url=%s internal_id=%d err=%v",r.Method,r.URL.Path,id,e);http.Error(w,"خواندن اطلاعات درخواست برای ذخیره ناموفق بود.",http.StatusInternalServerError)};return}
   // Preserve existing legacy device details when unchanged; validate the catalog pair only when the device is edited.
   if cod!=strings.TrimSpace(originalCode)||name!=strings.TrimSpace(originalName) {
     var dn string
