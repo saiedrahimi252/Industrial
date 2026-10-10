@@ -525,3 +525,10 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Database schema changes are applied lazily by the login-security repository against the selected company database. Confirm SQL Server permissions and schema compatibility in deployment.
 - Build, automated tests, and live login/browser verification have NOT been run; do not claim runtime validation.
 - Repair remains read-only.
+
+
+## 2026-10-10 — Fix MTTR/MTBF blank report template
+- Found a Go HTML template scoping error: inside `{{range .Rows}}`, the metric-highlight condition referenced `.SortBy` on each row, but `SortBy` belongs to the page-level view model. This can make template execution fail and leave the report blank.
+- Updated template conditions to use `$.SortBy` (the root view model) for the selected metric column.
+- Code commit: 0f21bc04080ea559443238539093e28977d8f6dc.
+- Build, browser/runtime, and SQL Server verification have NOT been performed; verify on the target Windows Server. Repair remains read-only.
