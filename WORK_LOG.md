@@ -658,3 +658,10 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Updated Industrial's `ReportsMTBF` aggregation and `report_mtbf.html` to include device catalog rows, date filters, daily-hours input, sort selection, repeated-failure count, downtime, historical target/acceptance/status fields, and target columns.
 - Important limitation: the Go implementation is a first-pass port, not yet verified as mathematically identical for every date-range/month-length case; no runtime test was performed. Follow-up validation remains required.
 - Follow-up: corrected current-period available hours and historical monthly MTBF to use actual Jalali month lengths; runtime validation remains outstanding.
+
+
+
+## 2026-10-10 — MTBF empty device table fallback
+- Updated `ReportsMTBF`: when `dastgahjadid` has no rows, derive a fallback list of devices from distinct non-empty request-history codes in `data`. Added diagnostic logging and corrected current-period SQL parameter markers in the updated path.
+- Code commit: `3108a4324c33b3025a83f205f4e1dac501b84ab6`.
+- No build/runtime test was executed. This fallback cannot invent devices if both source tables have no device data.
