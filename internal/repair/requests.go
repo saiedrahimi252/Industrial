@@ -1063,7 +1063,7 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	web.Render(w, "request_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Request": struct {
+	web.Render(w, "request_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Created": r.URL.Query().Get("created") == "1", "Request": struct {
 		ID, Number                                                                                                                            int64
 		Code, Name, Date, Time, Requester, Desc, Status, StatusFa, Operational, Work, DateStart, TimeStart, DateEnd, TimeEnd, Downtime, Notes string
 	}{x.ID, x.Number, x.Code, x.Name, x.Date, x.Time, x.Requester, x.Desc, x.Status, sf, x.Operational, x.Work, x.DateStart, x.TimeStart, x.DateEnd, x.TimeEnd, x.Downtime, x.Notes}, "Contractors": cs, "Materials": ms, "Events": evs})
