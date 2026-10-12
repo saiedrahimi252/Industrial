@@ -28,6 +28,8 @@ type managementReportRow struct {
 type managementMonth struct {
 	Label, Key                            string
 	Total, Pending, InProgress, Completed int
+	Repeated                              int
+	Downtime                              float64
 	Width                                 int
 }
 type managementDevice struct {
@@ -55,6 +57,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	from, to := strings.TrimSpace(q.Get("from")), strings.TrimSpace(q.Get("to"))
 	device, deviceName := strings.TrimSpace(q.Get("device")), strings.TrimSpace(q.Get("device_name"))
 	status, operational, workType := strings.TrimSpace(q.Get("status")), strings.TrimSpace(q.Get("operational_status")), strings.TrimSpace(q.Get("work_type"))
+	monthFilter := strings.TrimSpace(q.Get("month"))
 	where := []string{"1=1"}
 	args := []any{}
 	add := func(expr string, value any) {
@@ -66,6 +69,9 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	}
 	if to != "" {
 		add("tarikhdarkhast<=@p%d", to)
+	}
+	if len(monthFilter) == 7 && monthFilter[4] == '/' {
+		add("tarikhdarkhast LIKE @p%d", monthFilter+"%")
 	}
 	if device != "" {
 		add("codedastgah LIKE @p%d", "%"+device+"%")
@@ -104,6 +110,9 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		}
 		x.Number, x.Date, x.Device, x.Name, x.Requester, x.Status, x.Operational, x.Description = number.String, date.String, code.String, name.String, requester.String, st.String, op.String, desc.String
 		x.Downtime = parseLegacyHours(raw.String)
+		if x.Unexpected != 1 && x.Repeated != 1 {
+			x.Downtime = 0
+		}
 		all = append(all, x)
 	}
 	if err := rows.Err(); err != nil {
@@ -115,6 +124,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 
 	total, pending, inProgress, completed, stopped, willStop, running := 0, 0, 0, 0, 0, 0, 0
 	downtime, completedDowntime := 0.0, 0.0
+	completedDowntimeCount := 0
 	devices := map[string]*managementDevice{}
 	monthlyMap := map[string]*managementMonth{}
 	for _, x := range all {
@@ -124,7 +134,10 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			inProgress++
 		case "completed":
 			completed++
-			completedDowntime += x.Downtime
+			if x.Downtime > 0 {
+				completedDowntime += x.Downtime
+				completedDowntimeCount++
+			}
 		default:
 			pending++
 		}
@@ -169,6 +182,8 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 				monthlyMap[key] = m
 			}
 			m.Total++
+			m.Downtime += x.Downtime
+			if x.Repeated == 1 { m.Repeated++ }
 			switch x.Status {
 			case "in_progress":
 				m.InProgress++
@@ -190,9 +205,20 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
+	allDeviceRows := append([]managementDevice(nil), deviceRows...)
 	if len(deviceRows) > 20 {
 		deviceRows = deviceRows[:20]
 	}
+	repeatedDevices := make([]managementDevice, 0)
+	downtimeDevices := make([]managementDevice, 0)
+	for _, d := range allDeviceRows {
+		if d.Repeated > 0 { repeatedDevices = append(repeatedDevices, d) }
+		if d.Downtime > 0 { downtimeDevices = append(downtimeDevices, d) }
+	}
+	for i := 0; i < len(repeatedDevices); i++ { for j := i+1; j < len(repeatedDevices); j++ { if repeatedDevices[j].Repeated > repeatedDevices[i].Repeated { repeatedDevices[i], repeatedDevices[j] = repeatedDevices[j], repeatedDevices[i] } } }
+	for i := 0; i < len(downtimeDevices); i++ { for j := i+1; j < len(downtimeDevices); j++ { if downtimeDevices[j].Downtime > downtimeDevices[i].Downtime { downtimeDevices[i], downtimeDevices[j] = downtimeDevices[j], downtimeDevices[i] } } }
+	if len(repeatedDevices) > 10 { repeatedDevices = repeatedDevices[:10] }
+	if len(downtimeDevices) > 10 { downtimeDevices = downtimeDevices[:10] }
 	monthly := make([]managementMonth, 0, len(monthlyMap))
 	for _, m := range monthlyMap {
 		monthly = append(monthly, *m)
@@ -216,12 +242,20 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	statusLabels := map[string]string{"pending": "در انتظار بررسی", "in_progress": "در حال بررسی", "completed": "تکمیل شده"}
 	operationalLabels := map[string]string{"stopped": "متوقف شده", "will_stop": "متوقف خواهد شد", "running": "در حال کار"}
 	workLabels := map[string]string{"etefaghi": "تعمیرات اتفاقی", "pishgirane": "پیشگیرانه", "asasy": "تعمیرات اساسی", "tekrary": "خرابی تکراری", "sayer": "سایر"}
-	if strings.HasSuffix(r.URL.Path, "/export") {
+	if strings.HasSuffix(r.URL.Path, "/monthly/export") {
+		headers := []string{"ماه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف (ساعت)"}
+		data := make([][]string, 0, len(monthly))
+		for _, m := range monthly { data = append(data, []string{m.Key, strconv.Itoa(m.Total), strconv.Itoa(m.Pending), strconv.Itoa(m.InProgress), strconv.Itoa(m.Completed), strconv.Itoa(m.Repeated), fmt.Sprintf("%.2f", m.Downtime)}) }
+		file, e := buildPassportXLSX(headers, data)
+		if e != nil { http.Error(w, "ساخت فایل اکسل ناموفق بود", 500); return }
+		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		w.Header().Set("Content-Disposition", "attachment; filename=management_monthly_report.xlsx")
+		_, _ = w.Write(file); return
+	}
+	if strings.HasSuffix(r.URL.Path, "/requests/export") {
 		headers := []string{"شماره درخواست", "تاریخ", "کد دستگاه", "نام دستگاه", "درخواست‌کننده", "وضعیت درخواست", "وضعیت دستگاه", "شرح نقص", "توقف (ساعت)"}
 		data := make([][]string, 0, len(all))
-		for _, x := range all {
-			data = append(data, []string{x.Number, x.Date, x.Device, x.Name, x.Requester, statusLabels[x.Status], operationalLabels[x.Operational], x.Description, fmt.Sprintf("%.2f", x.Downtime)})
-		}
+		for _, x := range all { data = append(data, []string{x.Number, x.Date, x.Device, x.Name, x.Requester, statusLabels[x.Status], operationalLabels[x.Operational], x.Description, fmt.Sprintf("%.2f", x.Downtime)}) }
 		file, e := buildPassportXLSX(headers, data)
 		if e != nil {
 			http.Error(w, "ساخت فایل اکسل ناموفق بود", 500)
@@ -251,11 +285,11 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		"From": from, "To": to, "Device": device, "DeviceName": deviceName, "Status": status, "Operational": operational, "WorkType": workType,
 		"Total": total, "Pending": pending, "InProgress": inProgress, "Completed": completed, "Stopped": stopped, "WillStop": willStop, "Running": running,
 		"Downtime": roundKPI(downtime, 2), "AvgDowntime": func() float64 {
-			if completed > 0 {
-				return roundKPI(completedDowntime/float64(completed), 2)
+			if completedDowntimeCount > 0 {
+				return roundKPI(completedDowntime/float64(completedDowntimeCount), 2)
 			}
 			return 0
 		}(),
-		"Rows": all, "ShowRows": q.Get("view") == "requests", "DeviceRows": deviceRows, "Monthly": monthly, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL,
+		"Rows": all, "ShowRows": q.Get("view") == "requests", "DeviceRows": deviceRows, "AllDeviceRows": allDeviceRows, "RepeatedDevices": repeatedDevices, "DowntimeDevices": downtimeDevices, "Monthly": monthly, "Month": monthFilter, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL, "MonthlyExportURL": "/reports/management/monthly/export?"+q.Encode(), "RequestExportURL": "/reports/management/requests/export?"+q.Encode(),
 	})
 }
