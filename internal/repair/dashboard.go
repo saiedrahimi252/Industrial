@@ -151,7 +151,7 @@ func (h Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 
 		var repeated int64
 		if err := db.QueryRowContext(r.Context(),
-			"SELECT COUNT(*) FROM data WHERE tekrary=1 AND tarikhdarkhast LIKE @p1", monthPrefix).Scan(&repeated); err != nil {
+			"SELECT COUNT(DISTINCT NULLIF(LTRIM(RTRIM(codedastgah)),'')) FROM data WHERE tekrary=1 AND tarikhdarkhast LIKE @p1", monthPrefix).Scan(&repeated); err != nil {
 			log.Printf("repair dashboard KPI query failed: %v", err)
 			http.Error(w, "repair dashboard KPI query failed", 500)
 			return
@@ -168,7 +168,13 @@ func (h Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	stats["downtime_hours"] = roundN(totalDowntime, 2)
-	stats["repeated"] = repeatedTotal
+	var repeatedDevices int64
+	if err := db.QueryRowContext(r.Context(), "SELECT COUNT(DISTINCT NULLIF(LTRIM(RTRIM(codedastgah)),'')) FROM data WHERE tekrary=1 AND tarikhdarkhast LIKE @p1", prefix).Scan(&repeatedDevices); err != nil {
+		log.Printf("repair dashboard repeated-device count query failed: %v", err)
+		http.Error(w, "repair dashboard query failed", 500)
+		return
+	}
+	stats["repeated"] = repeatedDevices
 	stats["months"] = int64(monthsWithData)
 
 	type Recent struct {
