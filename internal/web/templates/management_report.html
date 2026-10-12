@@ -36,7 +36,7 @@
 <div><label>وضعیت درخواست</label><select name="status"><option value="">همه</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>در انتظار بررسی</option><option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>در حال بررسی</option><option value="completed" {{if eq .Status "completed"}}selected{{end}}>تکمیل شده</option></select></div>
 <div><label>نوع تعمیر</label><select name="work_type"><option value="">همه</option><option value="etefaghi" {{if eq .WorkType "etefaghi"}}selected{{end}}>تعمیرات اتفاقی</option><option value="pishgirane" {{if eq .WorkType "pishgirane"}}selected{{end}}>پیشگیرانه</option><option value="asasy" {{if eq .WorkType "asasy"}}selected{{end}}>تعمیرات اساسی</option><option value="tekrary" {{if eq .WorkType "tekrary"}}selected{{end}}>خرابی تکراری</option><option value="sayer" {{if eq .WorkType "sayer"}}selected{{end}}>سایر</option></select></div>
 <div><button class="mr-btn" style="width:100%">اعمال فیلتر</button></div>
-<div><a class="mr-btn alt" style="width:100%;box-sizing:border-box;text-align:center" href="/reports/management/export?from={{.From}}&to={{.To}}&device={{.Device}}&device_name={{.DeviceName}}&status={{.Status}}&work_type={{.WorkType}}&operational_status={{.Operational}}">خروجی Excel</a></div>
+<div><a class="mr-btn alt" style="width:100%;box-sizing:border-box;text-align:center" href="/reports/management/export?from={{.From}}&to={{.To}}&device={{.Device}}&device_name={{.DeviceName}}&status={{.Status}}&work_type={{.WorkType}}&operational_status={{.Operational}}">Excel خلاصه دستگاه‌ها</a></div>
 </form>
 </section>
 <div class="mr-grid">
@@ -47,19 +47,20 @@
 <a class="mr-card" href="{{call .FilterURL "operational_status=stopped"}}"><div>■ دستگاه متوقف شده</div><div class="mr-num">{{.Stopped}}</div></a>
 <a class="mr-card" href="{{call .FilterURL "operational_status=will_stop"}}"><div>⚠ دستگاه متوقف خواهد شد</div><div class="mr-num">{{.WillStop}}</div></a>
 <a class="mr-card" href="{{call .FilterURL "operational_status=running"}}"><div>▶ دستگاه در حال کار</div><div class="mr-num">{{.Running}}</div></a>
-<div class="mr-card"><div>◷ مجموع توقف ثبت‌شده</div><div class="mr-num">{{printf "%.2f" .Downtime}}</div><small>ساعت</small></div>
+<div class="mr-card"><div>◷ مجموع توقف معتبر</div><div class="mr-num">{{printf "%.2f" .Downtime}}</div><small>ساعت، خرابی اتفاقی و تکراری</small></div>
+<div class="mr-card"><div>◴ میانگین توقف خرابی تکمیل‌شده</div><div class="mr-num">{{printf "%.2f" .AvgDowntime}}</div><small>ساعت برای هر رکورد دارای توقف</small></div>
 </div>
 {{if .ShowRows}}
 <section class="mr-panel" id="requests">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:17px;margin:0">درخواست‌های منطبق با فیلتر ({{len .Rows}})</h2><a class="mr-btn alt" href="/reports/management">بازگشت به خلاصه</a></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:17px;margin:0">درخواست‌های منطبق با فیلتر ({{len .Rows}})</h2><div><a class="mr-btn alt" href="{{.RequestExportURL}}">Excel درخواست‌ها</a> <a class="mr-btn alt" href="/reports/management">بازگشت به خلاصه</a></div></div>
 <div style="overflow:auto;margin-top:14px"><table class="mr-table"><thead><tr><th>شماره</th><th>تاریخ</th><th>کد دستگاه</th><th>نام دستگاه</th><th>درخواست‌کننده</th><th>وضعیت درخواست</th><th>وضعیت دستگاه</th><th>شرح نقص</th><th>توقف (ساعت)</th><th>جزئیات</th></tr></thead><tbody>
 {{range .Rows}}<tr><td>{{.Number}}</td><td>{{.Date}}</td><td>{{.Device}}</td><td>{{.Name}}</td><td>{{.Requester}}</td><td>{{index $.StatusLabels .Status}}</td><td>{{index $.OperationalLabels .Operational}}</td><td style="white-space:normal;min-width:200px">{{.Description}}</td><td>{{printf "%.2f" .Downtime}}</td><td><a href="/requests/{{.ID}}">مشاهده</a></td></tr>{{else}}<tr><td colspan="10" style="text-align:center">درخواستی با این فیلتر پیدا نشد.</td></tr>{{end}}
 </tbody></table></div></section>
 {{end}}
 <section class="mr-panel">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="font-size:17px;margin:0">روند ماهانه درخواست‌ها</h2><div><button type="button" class="mr-btn alt" onclick="setChart('bar')">میله‌ای</button> <button type="button" class="mr-btn alt" onclick="setChart('line')">خطی</button> <button type="button" class="mr-btn alt" onclick="setChart('table')">جدولی</button></div></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="font-size:17px;margin:0">روند ماهانه درخواست‌ها</h2><div><a class="mr-btn alt" href="{{.MonthlyExportURL}}">Excel روند ماهانه</a> <button type="button" class="mr-btn alt" onclick="setChart('bar')">میله‌ای</button> <button type="button" class="mr-btn alt" onclick="setChart('line')">خطی</button> <button type="button" class="mr-btn alt" onclick="setChart('table')">جدولی</button></div></div>
 <div id="mr-chart">
-{{range .Monthly}}<div class="mr-chart-row"><a href="/reports/management?month={{.Key}}&view=requests" title="مشاهده درخواست‌های این ماه">{{.Label}}</a><div class="mr-track"><a href="/reports/management?month={{.Key}}&view=requests"><div class="mr-bar" style="width:{{.Width}}%"></div></a></div><strong>{{.Total}}</strong></div>{{else}}<p>برای فیلتر انتخاب‌شده داده ماهانه‌ای وجود ندارد.</p>{{end}}
+{{range .Monthly}}<div class="mr-chart-row"><a href="{{call $.MonthURL .Key}}" title="مشاهده درخواست‌های این ماه">{{.Label}}</a><div class="mr-track"><a href="/reports/management?month={{.Key}}&view=requests"><div class="mr-bar" style="width:{{.Width}}%"></div></a></div><strong>{{.Total}}</strong></div>{{else}}<p>برای فیلتر انتخاب‌شده داده ماهانه‌ای وجود ندارد.</p>{{end}}
 </div>
 <div id="mr-month-table" style="display:none;overflow:auto"><table class="mr-table"><thead><tr><th>ماه</th><th>کل</th><th>در انتظار</th><th>در حال بررسی</th><th>تکمیل‌شده</th></tr></thead><tbody>{{range .Monthly}}<tr><td><a href="/reports/management?month={{.Key}}&view=requests">{{.Label}}</a></td><td>{{.Total}}</td><td>{{.Pending}}</td><td>{{.InProgress}}</td><td>{{.Completed}}</td></tr>{{end}}</tbody></table></div>
 </section>
@@ -67,6 +68,18 @@
 <h2 style="font-size:17px;margin:0 0 14px">خلاصه دستگاه‌ها (۲۰ دستگاه با بیشترین درخواست)</h2>
 <div style="overflow:auto"><table class="mr-table"><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>کل درخواست</th><th>در انتظار</th><th>در حال بررسی</th><th>تکمیل‌شده</th><th>خرابی تکراری</th><th>توقف (ساعت)</th></tr></thead><tbody>
 {{range .DeviceRows}}<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Total}}</td><td>{{.Pending}}</td><td>{{.InProgress}}</td><td>{{.Completed}}</td><td>{{.Repeated}}</td><td>{{printf "%.2f" .Downtime}}</td></tr>{{else}}<tr><td colspan="8">داده‌ای برای این فیلتر وجود ندارد.</td></tr>{{end}}
+</tbody></table></div>
+</section>
+<section class="mr-panel">
+<h2 style="font-size:17px;margin:0 0 14px">دستگاه‌های دارای خرابی تکراری</h2>
+<div style="overflow:auto"><table class="mr-table"><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>خرابی تکراری</th><th>کل درخواست</th></tr></thead><tbody>
+{{range .RepeatedDevices}}<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Repeated}}</td><td>{{.Total}}</td></tr>{{else}}<tr><td colspan="4">در این فیلتر خرابی تکراری ثبت نشده است.</td></tr>{{end}}
+</tbody></table></div>
+</section>
+<section class="mr-panel">
+<h2 style="font-size:17px;margin:0 0 14px">دستگاه‌ها بر اساس مجموع توقف ثبت‌شده</h2>
+<div style="overflow:auto"><table class="mr-table"><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>مجموع توقف (ساعت)</th><th>کل درخواست</th><th>تکمیل‌شده</th><th>خرابی تکراری</th></tr></thead><tbody>
+{{range .DowntimeDevices}}<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{printf "%.2f" .Downtime}}</td><td>{{.Total}}</td><td>{{.Completed}}</td><td>{{.Repeated}}</td></tr>{{else}}<tr><td colspan="6">توقف ثبت‌شده‌ای برای این فیلتر وجود ندارد.</td></tr>{{end}}
 </tbody></table></div>
 </section>
 </main>
