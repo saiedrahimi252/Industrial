@@ -280,7 +280,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		_, _ = w.Write(file)
 		return
 	}
-	if strings.HasSuffix(r.URL.Path, "/export") {
+	if r.URL.Path == "/reports/management/export" {
 		headers := []string{"کد دستگاه", "نام دستگاه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف (ساعت)"}
 		data := make([][]string, 0, len(allDeviceRows))
 		for _, d := range allDeviceRows {
