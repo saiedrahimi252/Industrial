@@ -123,6 +123,17 @@ function loadHistory(cod){
   h+='</tbody></table></div>';historyContent.innerHTML=h;historyCard.style.display='block';
  }).catch(function(){historyCard.style.display='none'});
 }
+var accidental=document.querySelector('input[name="wt_etefaghi"]');
+var repeated=document.querySelector('input[name="wt_tekrary"]');
+function syncRepeatedFailure(){
+ if(!accidental||!repeated)return;
+ repeated.disabled=!accidental.checked;
+ if(!accidental.checked) repeated.checked=false;
+}
+if(accidental&&repeated){
+ accidental.addEventListener('change',syncRepeatedFailure);
+ syncRepeatedFailure();
+}
 code.addEventListener('change',function(){loadHistory(code.value)});
 })();
 </script>
