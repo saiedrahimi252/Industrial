@@ -32,6 +32,11 @@ type managementMonth struct {
 	Downtime                              float64
 	Width                                 int
 }
+type managementChartItem struct {
+	Key, Label string
+	Count, Width int
+}
+
 type managementDevice struct {
 	Code, Name                                      string
 	Total, Pending, InProgress, Completed, Repeated int
@@ -264,6 +269,27 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	statusLabels := map[string]string{"pending": "در انتظار بررسی", "in_progress": "در حال بررسی", "completed": "تکمیل شده"}
 	operationalLabels := map[string]string{"stopped": "متوقف شده", "will_stop": "متوقف خواهد شد", "running": "در حال کار"}
 	workLabels := map[string]string{"etefaghi": "تعمیرات اتفاقی", "pishgirane": "پیشگیرانه", "asasy": "تعمیرات اساسی", "tekrary": "خرابی تکراری", "sayer": "سایر"}
+	statusChart := []managementChartItem{
+		{Key: "status=pending", Label: statusLabels["pending"], Count: pending},
+		{Key: "status=in_progress", Label: statusLabels["in_progress"], Count: inProgress},
+		{Key: "status=completed", Label: statusLabels["completed"], Count: completed},
+	}
+	operationalChart := []managementChartItem{
+		{Key: "operational_status=stopped", Label: operationalLabels["stopped"], Count: stopped},
+		{Key: "operational_status=will_stop", Label: operationalLabels["will_stop"], Count: willStop},
+		{Key: "operational_status=running", Label: operationalLabels["running"], Count: running},
+	}
+	maxStatus, maxOperational, maxDevice := 1, 1, 1
+	for _, x := range statusChart { if x.Count > maxStatus { maxStatus = x.Count } }
+	for _, x := range operationalChart { if x.Count > maxOperational { maxOperational = x.Count } }
+	for _, x := range deviceRows { if x.Total > maxDevice { maxDevice = x.Total } }
+	for i := range statusChart { statusChart[i].Width = statusChart[i].Count * 100 / maxStatus }
+	for i := range operationalChart { operationalChart[i].Width = operationalChart[i].Count * 100 / maxOperational }
+	deviceChart := make([]managementChartItem, 0, 10)
+	for _, x := range deviceRows {
+		if len(deviceChart) == 10 { break }
+		deviceChart = append(deviceChart, managementChartItem{Key: "device="+x.Code, Label: x.Code+" · "+x.Name, Count: x.Total, Width: x.Total*100/maxDevice})
+	}
 	if strings.HasSuffix(r.URL.Path, "/monthly/export") {
 		headers := []string{"ماه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف (ساعت)"}
 		data := make([][]string, 0, len(monthly))
@@ -347,6 +373,6 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			}
 			return 0
 		}(),
-		"Rows": all, "ShowRows": q.Get("view") == "requests", "DeviceRows": deviceRows, "AllDeviceRows": allDeviceRows, "RepeatedDevices": repeatedDevices, "DowntimeDevices": downtimeDevices, "Monthly": monthly, "Month": monthFilter, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL, "MonthlyExportURL": "/reports/management/monthly/export?" + q.Encode(), "RequestExportURL": "/reports/management/requests/export?" + q.Encode(), "MonthURL": monthURL,
+		"Rows": all, "ShowRows": q.Get("view") == "requests", "DeviceRows": deviceRows, "AllDeviceRows": allDeviceRows, "RepeatedDevices": repeatedDevices, "DowntimeDevices": downtimeDevices, "Monthly": monthly, "Month": monthFilter, "StatusChart": statusChart, "OperationalChart": operationalChart, "DeviceChart": deviceChart, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL, "MonthlyExportURL": "/reports/management/monthly/export?" + q.Encode(), "RequestExportURL": "/reports/management/requests/export?" + q.Encode(), "MonthURL": monthURL,
 	})
 }
