@@ -58,6 +58,15 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "company database unavailable", 500)
 		return
 	}
+	deviceNames := []string{}
+	nameRows, nameErr := db.QueryContext(r.Context(), "SELECT DISTINCT CONVERT(nvarchar(255),namdastgah) FROM dbo.data WHERE ISNULL(CONVERT(nvarchar(255),namdastgah),'')<>'' ORDER BY CONVERT(nvarchar(255),namdastgah)")
+	if nameErr == nil {
+		for nameRows.Next() {
+			var name sql.NullString
+			if nameRows.Scan(&name) == nil && name.Valid { deviceNames = append(deviceNames, name.String) }
+		}
+		nameRows.Close()
+	}
 	q := r.URL.Query()
 	from, to := strings.TrimSpace(q.Get("from")), strings.TrimSpace(q.Get("to"))
 	device, deviceName := strings.TrimSpace(q.Get("device")), strings.TrimSpace(q.Get("device_name"))
@@ -364,7 +373,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return "/reports/management?" + p.Encode()
 	}
 	web.Render(w, "management_report.html", map[string]any{
-		"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken,
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "DeviceNames": deviceNames,
 		"From": from, "To": to, "Device": device, "DeviceName": deviceName, "Status": status, "Operational": operational, "WorkType": workType,
 		"Total": total, "Pending": pending, "InProgress": inProgress, "Completed": completed, "Stopped": stopped, "WillStop": willStop, "Running": running,
 		"Downtime": roundKPI(downtime, 2), "AvgDowntime": func() float64 {
