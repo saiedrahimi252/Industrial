@@ -10,8 +10,8 @@
 .app-nav a,.app-nav-label{color:#fff;text-decoration:none;padding:9px 11px;border-radius:8px;font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:5px}
 .app-nav a:hover,.app-menu:hover>.app-nav-label{background:rgba(255,255,255,.14)}
 .app-menu{position:relative}
-.app-menu-items{display:none;position:absolute;right:0;top:calc(100% + 6px);min-width:245px;background:#fff;border:0;border-radius:14px;box-shadow:0 12px 28px rgba(15,23,42,.18);padding:6px;z-index:10000}
-.app-menu:hover .app-menu-items{display:block}
+.app-menu-items{display:none;position:absolute;right:0;top:100%;min-width:245px;background:#fff;border:0;border-radius:14px;box-shadow:0 12px 28px rgba(15,23,42,.18);padding:6px;z-index:10000}
+.app-menu:hover .app-menu-items,.app-menu:focus-within .app-menu-items{display:block}
 .app-menu-items a{display:block;color:#263238!important;padding:9px 12px;font-weight:500}
 .app-menu-items a:hover{background:var(--brand-soft);color:var(--brand-2)!important}
 .app-menu-items .divider{height:1px;background:#e9eef3;margin:6px 4px}
@@ -150,11 +150,12 @@
 </div>
 
 <a href="/admin/users">♟ مدیریت کاربران</a>
-<a href="/section-select">⇄ تغییر بخش</a>
+
 </div>
 
 <div class="app-user-area">
 <div class="app-user">◉ {{if .FullName}}{{.FullName}}{{else}}کاربر{{end}}</div>
+<a class="app-nav-label" href="/section-select">⇄ تغییر بخش</a>
 <a class="app-nav-label" href="/logout">⇥ خروج</a>
 </div>
 </nav>
