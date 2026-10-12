@@ -33,7 +33,7 @@ type managementMonth struct {
 	Width                                 int
 }
 type managementChartItem struct {
-	Key, Label string
+	Key, Label   string
 	Count, Width int
 }
 
@@ -63,7 +63,9 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	if nameErr == nil {
 		for nameRows.Next() {
 			var name sql.NullString
-			if nameRows.Scan(&name) == nil && name.Valid { deviceNames = append(deviceNames, name.String) }
+			if nameRows.Scan(&name) == nil && name.Valid {
+				deviceNames = append(deviceNames, name.String)
+			}
 		}
 		nameRows.Close()
 	}
@@ -289,15 +291,33 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		{Key: "operational_status=running", Label: operationalLabels["running"], Count: running},
 	}
 	maxStatus, maxOperational, maxDevice := 1, 1, 1
-	for _, x := range statusChart { if x.Count > maxStatus { maxStatus = x.Count } }
-	for _, x := range operationalChart { if x.Count > maxOperational { maxOperational = x.Count } }
-	for _, x := range deviceRows { if x.Total > maxDevice { maxDevice = x.Total } }
-	for i := range statusChart { statusChart[i].Width = statusChart[i].Count * 100 / maxStatus }
-	for i := range operationalChart { operationalChart[i].Width = operationalChart[i].Count * 100 / maxOperational }
+	for _, x := range statusChart {
+		if x.Count > maxStatus {
+			maxStatus = x.Count
+		}
+	}
+	for _, x := range operationalChart {
+		if x.Count > maxOperational {
+			maxOperational = x.Count
+		}
+	}
+	for _, x := range deviceRows {
+		if x.Total > maxDevice {
+			maxDevice = x.Total
+		}
+	}
+	for i := range statusChart {
+		statusChart[i].Width = statusChart[i].Count * 100 / maxStatus
+	}
+	for i := range operationalChart {
+		operationalChart[i].Width = operationalChart[i].Count * 100 / maxOperational
+	}
 	deviceChart := make([]managementChartItem, 0, 10)
 	for _, x := range deviceRows {
-		if len(deviceChart) == 10 { break }
-		deviceChart = append(deviceChart, managementChartItem{Key: "device="+x.Code, Label: x.Code+" · "+x.Name, Count: x.Total, Width: x.Total*100/maxDevice})
+		if len(deviceChart) == 10 {
+			break
+		}
+		deviceChart = append(deviceChart, managementChartItem{Key: "device=" + x.Code, Label: x.Code + " · " + x.Name, Count: x.Total, Width: x.Total * 100 / maxDevice})
 	}
 	if strings.HasSuffix(r.URL.Path, "/monthly/export") {
 		headers := []string{"ماه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف (ساعت)"}
