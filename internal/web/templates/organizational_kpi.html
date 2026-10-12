@@ -1,1 +1,22 @@
-<!doctype html><html lang="fa" dir="rtl"><body>{{template "site_header" .}}<main class="page"><h1>گزارش شاخص‌های سازمانی</h1><p>سال {{.Year}}</p></main></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>گزارش شاخص‌های سازمانی</title></head><body>
+{{template "site_header" .}}
+<main class="page"><section class="report-card">
+<header><strong>گزارش شاخص‌های سازمانی — نگهداری و تعمیرات</strong>
+<form method="get" action="/reports/organizational-kpi"><label>سال:</label><input type="number" name="year" value="{{.Year}}" min="1300" max="1600"><button>نمایش</button></form>
+<a href="/reports/organizational-kpi/export?year={{.Year}}">خروجی اکسل</a></header>
+{{if .Saved}}<p class="saved">هزینه‌های تعمیرات ذخیره شد.</p>{{end}}
+<p>مبنای MTBF: ۴۷۵ ساعت برای هر دستگاه دارای خرابی در همان ماه. فقط دستگاه‌های دارای خرابی اتفاقی در همان ماه در محاسبه وارد می‌شوند. هزینه تعمیرات دستی وارد می‌شود و فقط مدیر می‌تواند آن را ویرایش کند.</p>
+<form method="post" action="/reports/organizational-kpi/save-costs">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="year" value="{{.Year}}">
+<div class="table-wrap"><table><thead><tr><th>شاخص</th>{{range .Monthly}}<th>{{.MonthName}}</th>{{end}}</tr></thead><tbody>
+<tr><th>توقفات پیش‌بینی‌نشده (ساعت)</th>{{range .Monthly}}<td>{{printf "%.2f" .Downtime}}</td>{{end}}</tr>
+<tr><th>هزینه تعمیرات</th>{{range .Monthly}}<td>{{if $.CanEditCost}}<input name="cost_{{.Month}}" inputmode="decimal" value="{{if .Cost.Valid}}{{printf "%.0f" .Cost.Float64}}{{end}}" placeholder="—">{{else}}{{if .Cost.Valid}}{{printf "%.0f" .Cost.Float64}}{{else}}-{{end}}{{end}}</td>{{end}}</tr>
+<tr><th>MTTR</th>{{range .Monthly}}<td>{{if .MTTR.Valid}}{{printf "%.4f" .MTTR.Float64}}{{else}}-{{end}}</td>{{end}}</tr>
+<tr><th>MTBF</th>{{range .Monthly}}<td>{{if .MTBF.Valid}}{{printf "%.3f" .MTBF.Float64}}{{else}}-{{end}}</td>{{end}}</tr>
+<tr><th>تعداد خرابی‌های تکراری</th>{{range .Monthly}}<td>{{.Repeated}}</td>{{end}}</tr>
+</tbody></table></div>{{if .CanEditCost}}<button type="submit">ذخیره هزینه‌های تعمیرات</button>{{end}}
+</form></section></main>
+<style>
+body{margin:0;background:#f5f7fa;color:#263238;font-family:Tahoma,Arial,sans-serif}.page{width:100%;box-sizing:border-box;padding:22px}.report-card{background:white;border:1px solid #dce3ec;border-radius:12px;padding:18px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header form{display:flex;align-items:center;gap:8px}p{font-size:13px;line-height:2;color:#5d6b7c;margin:18px 0}.table-wrap{overflow:auto;border:1px solid #dce3ec;border-radius:9px}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid #e8edf3;text-align:center}thead th{background:#f1f5f9}tbody th{text-align:right;min-width:220px;background:#f8fafc}input,button{font:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;background:white}button{cursor:pointer;background:#1769aa;color:white;border-color:#1769aa}.saved{background:#e8f7ee;color:#17633a;padding:10px;border-radius:8px}@media(max-width:700px){.page{padding:10px}.report-card{padding:12px}}
+</style></body></html>
