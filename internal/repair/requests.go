@@ -327,6 +327,10 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			}
 			flags = append(flags, 0)
 		}
+		if r.FormValue("wt_tekrary") != "" && r.FormValue("wt_etefaghi") == "" {
+			http.Error(w, "برای انتخاب خرابی تکراری، ابتدا تعمیرات اتفاقی را انتخاب کنید.", 400)
+			return
+		}
 		if !hasType && r.FormValue("wt_tekrary") == "" {
 			http.Error(w, "یکی از انواع کار درخواستی را انتخاب کنید.", 400)
 			return
@@ -401,7 +405,7 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			if r.FormValue("wt_"+x.Key) != "" {
 				flags[i] = 1
 			}
-			if x.Key == "tekrary" && dup {
+			if x.Key == "tekrary" && dup && r.FormValue("wt_etefaghi") != "" {
 				flags[i] = 1
 			}
 		}
