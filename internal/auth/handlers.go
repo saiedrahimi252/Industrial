@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -63,6 +64,7 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 	}
 	security, securityErr := h.Service.Repo.LoginSecurity(r.Context(), username)
 	if securityErr != nil {
+		log.Printf("login security status check failed: %v", securityErr)
 		renderError(http.StatusInternalServerError, "بررسی وضعیت ورود انجام نشد؛ لطفاً دوباره تلاش کنید.")
 		return
 	}
