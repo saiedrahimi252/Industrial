@@ -23,8 +23,8 @@ type MaintenanceRecommendationHandler struct {
 
 type maintenanceRecommendation struct {
 	Cod, Name, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency string
-	FailureCount, DaysRemaining int
-	AverageInterval any
+	FailureCount, DaysRemaining                                             int
+	AverageInterval                                                         any
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -198,15 +198,17 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		if count >= 2 && basis == "محاسبه‌شده از خرابی‌های ۱۲ ماه اخیر" {
 			avg = mathRoundRecommendation(avgDays)
 		}
-		results = append(results, maintenanceRecommendation{Cod:d.cod, Name:d.name, Basis:basis, BaselineLabel:baseLabel, BaselineDate:base, RecommendedDate:recommendedJ, Urgency:urgency, FailureCount:count, AverageInterval:avg, DaysRemaining:daysRemaining})
+		results = append(results, maintenanceRecommendation{Cod: d.cod, Name: d.name, Basis: basis, BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining})
 	}
-	urgencyOrder := map[string]int{"عقب‌افتاده":0, "فوری (کمتر از دو هفته)":1, "نزدیک (کمتر از یک ماه)":2, "عادی":3}
-	sort.SliceStable(results, func(i,j int) bool {
-		a,b := urgencyOrder[results[i].Urgency], urgencyOrder[results[j].Urgency]
-		if a != b { return a < b }
+	urgencyOrder := map[string]int{"عقب‌افتاده": 0, "فوری (کمتر از دو هفته)": 1, "نزدیک (کمتر از یک ماه)": 2, "عادی": 3}
+	sort.SliceStable(results, func(i, j int) bool {
+		a, b := urgencyOrder[results[i].Urgency], urgencyOrder[results[j].Urgency]
+		if a != b {
+			return a < b
+		}
 		return results[i].DaysRemaining < results[j].DaysRemaining
 	})
 	return results, nil
 }
 
-func mathRoundRecommendation(v float64) float64 { return float64(int(v*10+0.5))/10 }
+func mathRoundRecommendation(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
