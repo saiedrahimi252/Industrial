@@ -122,8 +122,11 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				rows.Close()
 				return nil, err
 			}
-			if parsed, ok := jalali.ParseJalaliDate(raw.String); ok && !parsed.Before(cutoff) && !parsed.After(*nowJ) {
-				dates = append(dates, *parsed)
+			if parsed, ok := jalali.ParseJalaliDate(raw.String); ok {
+				parsedDate := *parsed
+				if !parsedDate.Before(cutoff) && !parsedDate.After(*nowJ) {
+					dates = append(dates, parsedDate)
+				}
 			}
 		}
 		if err := rows.Err(); err != nil {
