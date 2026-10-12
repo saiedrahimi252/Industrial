@@ -87,8 +87,6 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		return nil, fmt.Errorf("invalid current Jalali date")
 	}
 	cutoff := nowJ.AddDate(-1, 0, 0)
-	cy, cm, cd := jalali.GregorianToJalali(cutoff.Year(), int(cutoff.Month()), cutoff.Day())
-	cutoffJ := fmt.Sprintf("%04d/%02d/%02d", cy, cm, cd)
 	today := jalali.TodayString()
 
 	devices, err := db.QueryContext(r.Context(), "SELECT cod,name FROM dastgahjadid ORDER BY name")
@@ -113,7 +111,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 
 	results := make([]maintenanceRecommendation, 0, len(all))
 	for _, d := range all {
-		rows, err := db.QueryContext(r.Context(), "SELECT tarikhdarkhast FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1 AND tarikhdarkhast>=@p2 AND tarikhdarkhast<=@p3 ORDER BY tarikhdarkhast", d.cod, cutoffJ, today)
+		rows, err := db.QueryContext(r.Context(), "SELECT tarikhdarkhast FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1", d.cod)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +122,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				rows.Close()
 				return nil, err
 			}
-			if parsed, ok := jalali.ParseJalaliDate(raw.String); ok {
+			if parsed, ok := jalali.ParseJalaliDate(raw.String); ok && !parsed.Before(*cutoff) && !parsed.After(*nowJ) {
 				dates = append(dates, *parsed)
 			}
 		}
@@ -134,17 +132,13 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		}
 		rows.Close()
 
+		sort.Slice(dates, func(i, j int) bool { return dates[i].Before(dates[j]) })
 		count := len(dates)
 		avgDays := 180.0
-		basis := "پیش‌فرض ۶ ماهه؛ داده کافی در ۱۲ ماه اخیر نیست"
-		if count >= 2 {
-			avgDays = float64(dates[count-1].Sub(dates[0]).Hours()/24) / float64(count-1)
-			if avgDays <= 0 {
-				avgDays = 180
-				basis = "پیش‌فرض ۶ ماهه؛ تاریخ خرابی‌ها فاصله معتبر ندارد"
-			} else {
-				basis = "محاسبه‌شده از خرابی‌های ۱۲ ماه اخیر"
-			}
+		basis := "پیش‌فرض ۶ ماهه؛ در ۱۲ ماه اخیر خرابی ثبت نشده"
+		if count > 0 {
+			avgDays = 360.0 / float64(count)
+			basis = "فاصله پیشنهادی بر اساس ۱۲ ماه تقسیم بر تعداد خرابی‌های ۱۲ ماه اخیر"
 		}
 
 		var lastPreventive sql.NullString
@@ -154,19 +148,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		}
 		base := ""
 		baseLabel := ""
-		factor := 0.7
-		if count < 2 {
-			factor = 1
-			if lastPreventive.Valid {
-				if _, ok := jalali.ParseJalaliDate(lastPreventive.String); ok {
-					base, baseLabel = lastPreventive.String, "آخرین بازدید ثبت‌شده؛ مبنای پیش‌فرض"
-				}
-			}
-			if base == "" {
-				base = strings.Split(today, "/")[0] + "/01/01"
-				baseLabel = "اول سال جاری؛ بدون بازدید قبلی"
-			}
-		} else if lastPreventive.Valid {
+		if lastPreventive.Valid {
 			if _, ok := jalali.ParseJalaliDate(lastPreventive.String); ok {
 				base, baseLabel = lastPreventive.String, "آخرین بازدید پیشگیرانه"
 			}
@@ -176,11 +158,15 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
 			baseLabel = "آخرین خرابی ثبت‌شده در ۱۲ ماه اخیر"
 		}
+		if base == "" {
+			base = strings.Split(today, "/")[0] + "/01/01"
+			baseLabel = "اول سال جاری؛ بدون بازدید یا خرابی قبلی"
+		}
 		baseDate, ok := jalali.ParseJalaliDate(base)
 		if !ok {
 			return nil, fmt.Errorf("invalid baseline date for device %s", d.cod)
 		}
-		recommended := baseDate.AddDate(0, 0, int(avgDays*factor+0.5))
+		recommended := baseDate.AddDate(0, 0, int(avgDays+0.5))
 		ry, rm, rd := jalali.GregorianToJalali(recommended.Year(), int(recommended.Month()), recommended.Day())
 		recommendedJ := fmt.Sprintf("%04d/%02d/%02d", ry, rm, rd)
 		todayDate, _ := jalali.ParseJalaliDate(today)
@@ -195,7 +181,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			urgency = "نزدیک (کمتر از یک ماه)"
 		}
 		var avg any
-		if count >= 2 && basis == "محاسبه‌شده از خرابی‌های ۱۲ ماه اخیر" {
+		if count > 0 {
 			avg = mathRoundRecommendation(avgDays)
 		}
 		results = append(results, maintenanceRecommendation{Cod: d.cod, Name: d.name, Basis: basis, BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining})
