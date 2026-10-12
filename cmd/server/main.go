@@ -208,6 +208,13 @@ func main() {
 	mux.HandleFunc("/requests/pending", legacy.Pending)
 	mux.HandleFunc("/inspections/daily/new", legacy.DailyNew)
 	mux.HandleFunc("/inspections/daily", legacy.DailyList)
+	mux.HandleFunc("/inspections/daily/", func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(strings.TrimSuffix(r.URL.Path, "/"), "/delete") {
+			http.NotFound(w, r)
+			return
+		}
+		legacy.DailyDelete(w, r)
+	})
 	mux.HandleFunc("/inspections/preventive/new", legacy.PreventiveNew)
 	mux.HandleFunc("/inspections/preventive/export", legacy.PreventiveExport)
 	mux.HandleFunc("/inspections/preventive/", legacy.PreventiveRecord)
