@@ -352,7 +352,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	filterURL := func(extra string) string {
 		p := url.Values{}
 		for k, v := range q {
-			if k != "view" && k != "status" && k != "operational_status" {
+			if k != "view" {
 				p.Set(k, v[0])
 			}
 		}
