@@ -209,11 +209,16 @@ func main() {
 	mux.HandleFunc("/inspections/daily/new", legacy.DailyNew)
 	mux.HandleFunc("/inspections/daily", legacy.DailyList)
 	mux.HandleFunc("/inspections/daily/", func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasSuffix(strings.TrimSuffix(r.URL.Path, "/"), "/delete") {
-			http.NotFound(w, r)
+		path := strings.TrimSuffix(r.URL.Path, "/")
+		if strings.HasSuffix(path, "/delete") {
+			legacy.DailyDelete(w, r)
 			return
 		}
-		legacy.DailyDelete(w, r)
+		if strings.HasSuffix(path, "/edit") {
+			legacy.DailyEdit(w, r)
+			return
+		}
+		http.NotFound(w, r)
 	})
 	mux.HandleFunc("/inspections/preventive/new", legacy.PreventiveNew)
 	mux.HandleFunc("/inspections/preventive/export", legacy.PreventiveExport)
