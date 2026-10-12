@@ -32,7 +32,7 @@
 <div><label>از تاریخ شمسی</label><input name="from" value="{{.From}}" placeholder="14050101"></div>
 <div><label>تا تاریخ شمسی</label><input name="to" value="{{.To}}" placeholder="14051229"></div>
 <div><label>کد دستگاه</label><input name="device" value="{{.Device}}"></div>
-<div><label>نام دستگاه</label><input name="device_name" value="{{.DeviceName}}"></div>
+<div><label>نام دستگاه</label><input name="device_name" list="device-names" autocomplete="off" value="{{.DeviceName}}"><datalist id="device-names">{{range .DeviceNames}}<option value="{{.}}"></option>{{end}}</datalist></div>
 <div><label>وضعیت درخواست</label><select name="status"><option value="">همه</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>در انتظار بررسی</option><option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>در حال بررسی</option><option value="completed" {{if eq .Status "completed"}}selected{{end}}>تکمیل شده</option></select></div>
 <div><label>نوع تعمیر</label><select name="work_type"><option value="">همه</option><option value="etefaghi" {{if eq .WorkType "etefaghi"}}selected{{end}}>تعمیرات اتفاقی</option><option value="pishgirane" {{if eq .WorkType "pishgirane"}}selected{{end}}>پیشگیرانه</option><option value="asasy" {{if eq .WorkType "asasy"}}selected{{end}}>تعمیرات اساسی</option><option value="tekrary" {{if eq .WorkType "tekrary"}}selected{{end}}>خرابی تکراری</option><option value="sayer" {{if eq .WorkType "sayer"}}selected{{end}}>سایر</option></select></div>
 <div><button class="mr-btn" style="width:100%">اعمال فیلتر</button></div>
