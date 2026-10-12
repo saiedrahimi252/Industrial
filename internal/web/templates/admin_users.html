@@ -154,7 +154,7 @@ details.edit-details>summary::-webkit-details-marker,details.permission-group>su
                           <fieldset class="permission-box"><legend>مجوزهای دسترسی</legend>
                             {{range $group,$perms := $.PermissionGroups}}
                             <div class="permission-group">
-                              <div class="group-toggle-row"><input class="group-toggle" type="checkbox" id="editGroup{{$u.User.ID}}{{$group}}" data-target="editChildren{{$u.User.ID}}{{$group}}" {{if or (eq $u.User.Role "admin") (index $u.Permissions (index $permsKey 0))}}checked{{end}}><label for="editGroup{{$u.User.ID}}{{$group}}">{{$group}}</label></div>
+                              <div class="group-toggle-row"><input class="group-toggle" type="checkbox" id="editGroup{{$u.User.ID}}{{$group}}" data-target="editChildren{{$u.User.ID}}{{$group}}" {{if eq $u.User.Role "admin"}}checked{{end}}><label for="editGroup{{$u.User.ID}}{{$group}}">{{$group}}</label></div>
                               <div class="permission-children" id="editChildren{{$u.User.ID}}{{$group}}">
                                 {{range $key,$label := $perms}}
                                 <div class="permission-row">
@@ -238,14 +238,16 @@ document.addEventListener('DOMContentLoaded', function () {
     function sync(selectChildren) {
       const target = document.getElementById(toggle.dataset.target);
       if (!target) return;
-      target.classList.toggle('hidden', !toggle.checked);
       const boxes = target.querySelectorAll('input.permission-check');
       if (selectChildren === true && toggle.checked) {
         boxes.forEach(function (box) { box.checked = true; });
-      } else if (selectChildren === false && !toggle.checked) {
+      } else if (selectChildren === false && !toggle.checked && target.classList.contains('hidden')) {
         boxes.forEach(function (box) { box.checked = false; });
       }
+      target.classList.toggle('hidden', !toggle.checked);
     }
+    const target = document.getElementById(toggle.dataset.target);
+    if (target && target.querySelector('input.permission-check:checked')) toggle.checked = true;
     toggle.addEventListener('change', function () { sync(true); });
     sync(false);
   });
