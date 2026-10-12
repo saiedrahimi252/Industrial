@@ -562,8 +562,14 @@ func (h RequestHandler) Search(w http.ResponseWriter, r *http.Request) {
 	}
 	deviceName := strings.TrimSpace(a.Get("device_name"))
 	requester := strings.TrimSpace(a.Get("requester"))
+	requestType := strings.TrimSpace(a.Get("type"))
 	sqlq := "SELECT TOP 100 id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,status FROM data WHERE 1=1"
 	p := []any{}
+	// The dashboard's repeated-failure link must show only requests explicitly
+	// marked as repeated in the database, matching the dashboard counter.
+	if requestType == "repeated" {
+		sqlq += " AND ISNULL(tekrary,0)=1"
+	}
 	if q != "" {
 		sqlq += " AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR CAST(codedastgah AS NVARCHAR(255)) LIKE ? OR CAST(namdastgah AS NVARCHAR(255)) LIKE ? OR CAST(sharhenaghs AS NVARCHAR(MAX)) LIKE ?)"
 		v := "%" + q + "%"
