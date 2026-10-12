@@ -249,25 +249,26 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	}
 	where := []string{"1=1"}
 	args := []any{}
+	addFilter := func(column, operator, value string) {
+		args = append(args, value)
+		where = append(where, fmt.Sprintf("%s %s @p%d", column, operator, len(args)))
+	}
 	if v := strings.TrimSpace(r.URL.Query().Get("device")); v != "" {
-		where = append(where, "kod_dastgah LIKE ?")
-		args = append(args, "%"+v+"%")
+		addFilter("kod_dastgah", "LIKE", "%"+v+"%")
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("device_name")); v != "" {
-		where = append(where, "nam_dastgah LIKE ?")
-		args = append(args, "%"+v+"%")
+		addFilter("nam_dastgah", "LIKE", "%"+v+"%")
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("from")); v != "" {
-		where = append(where, "tarikh>=?")
-		args = append(args, v)
+		addFilter("tarikh", ">=", v)
 	}
 	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
-		where = append(where, "tarikh<=?")
-		args = append(args, v)
+		addFilter("tarikh", "<=", v)
 	}
 	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat FROM bazdid_pishgirane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
+		log.Printf("preventive inspection list query failed: %v", err)
 		http.Error(w, "خطا در خواندن بازدیدها", 500)
 		return
 	}
@@ -283,6 +284,7 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 		var e Entry
 		var f [14]int64
 		if err := rows.Scan(&e.ID, &e.Cod, &e.Name, &e.Date, &e.Type, &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6], &f[7], &f[8], &f[9], &f[10], &f[11], &f[12], &f[13], &e.Status, &e.Next, &e.Visitor, &e.Notes); err != nil {
+			log.Printf("preventive inspection list scan failed: %v", err)
 			http.Error(w, "خطا در خواندن بازدیدها", 500)
 			return
 		}
@@ -292,6 +294,11 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 			}
 		}
 		entries = append(entries, e)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("preventive inspection list iteration failed: %v", err)
+		http.Error(w, "خطا در خواندن بازدیدها", 500)
+		return
 	}
 	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
