@@ -282,14 +282,17 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	var entries []Entry
 	for rows.Next() {
 		var e Entry
-		var f [14]int64
-		if err := rows.Scan(&e.ID, &e.Cod, &e.Name, &e.Date, &e.Type, &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6], &f[7], &f[8], &f[9], &f[10], &f[11], &f[12], &f[13], &e.Status, &e.Next, &e.Visitor, &e.Notes); err != nil {
+		var cod, name, date, typ, status, next, visitor, notes sql.NullString
+		var f [14]sql.NullInt64
+		if err := rows.Scan(&e.ID, &cod, &name, &date, &typ, &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6], &f[7], &f[8], &f[9], &f[10], &f[11], &f[12], &f[13], &status, &next, &visitor, &notes); err != nil {
 			log.Printf("preventive inspection list scan failed: %v", err)
 			http.Error(w, "خطا در خواندن بازدیدها", 500)
 			return
 		}
+		e.Cod, e.Name, e.Date, e.Type = cod.String, name.String, date.String, typ.String
+		e.Status, e.Next, e.Visitor, e.Notes = status.String, next.String, visitor.String, notes.String
 		for i, v := range f {
-			if v == 0 {
+			if !v.Valid || v.Int64 == 0 {
 				e.Problems = append(e.Problems, labels[i])
 			}
 		}
