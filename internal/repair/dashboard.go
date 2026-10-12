@@ -173,6 +173,13 @@ func (h Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stats["repeated"] = repeatedDevices
+	var repeatedRequests int64
+	if err := db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM data WHERE tekrary=1 AND tarikhdarkhast LIKE @p1", prefix).Scan(&repeatedRequests); err != nil {
+		log.Printf("repair dashboard repeated-request count query failed: %v", err)
+		http.Error(w, "repair dashboard query failed", 500)
+		return
+	}
+	stats["repeated_requests"] = repeatedRequests
 	stats["months"] = int64(monthsWithData)
 
 	type Recent struct {
