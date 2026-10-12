@@ -329,7 +329,7 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			}
 			flags = append(flags, 0)
 		}
-		if r.FormValue("wt_tekrary") != "" && r.FormValue("wt_etefaghi") == "" {
+		if r.FormValue("wt_tekrary") != "" && r.FormValue("wt_etefaghi") == "" && !dup {
 			http.Error(w, "برای انتخاب خرابی تکراری، ابتدا تعمیرات اتفاقی را انتخاب کنید.", 400)
 			return
 		}
