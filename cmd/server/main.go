@@ -216,6 +216,9 @@ func main() {
 		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.ContractorWork(w, r)
 	})
+	maintenanceRecommendations := repair.MaintenanceRecommendationHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/maintenance-recommendations", maintenanceRecommendations.ServeHTTP)
+	mux.HandleFunc("/maintenance-recommendations/", maintenanceRecommendations.ServeHTTP)
 	mux.HandleFunc("/reports/mtbf/export", legacy.ExportMTBF)
 	mux.HandleFunc("/reports/mtbf", legacy.ReportsMTBF)
 	mux.HandleFunc("/contractors", legacy.Contractors)
