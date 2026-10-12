@@ -2,8 +2,7 @@ package repair
 
 import (
 	"database/sql"
-	"encoding/csv"
-	"fmt"
+		"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -237,31 +236,27 @@ func (h OrganizationalKPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if strings.HasSuffix(r.URL.Path, "/export") {
-		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=organizational_kpi_%d.csv", year))
-		_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
-		cw := csv.NewWriter(w)
-		_ = cw.Write([]string{"شاخص", "ماه", "مقدار"})
+		headers := []string{"شاخص"}
+		for _, m := range months { headers = append(headers, m.MonthName) }
+		rows := [][]string{}
+		downtime := []string{"توقفات پیش‌بینی‌نشده (ساعت)"}
+		cost := []string{"هزینه تعمیرات"}
+		mttr := []string{"MTTR"}
+		mtbf := []string{"MTBF"}
+		repeated := []string{"تعداد خرابی‌های تکراری"}
 		for _, m := range months {
-			_ = cw.Write([]string{"توقفات پیش‌بینی‌نشده (ساعت)", m.MonthName, fmt.Sprintf("%.2f", m.Downtime)})
-			cost := "-"
-			if m.Cost.Valid {
-				cost = fmt.Sprintf("%.0f", m.Cost.Float64)
-			}
-			_ = cw.Write([]string{"هزینه تعمیرات", m.MonthName, cost})
-			mttr := "-"
-			if m.MTTR.Valid {
-				mttr = fmt.Sprintf("%.4f", m.MTTR.Float64)
-			}
-			mtbf := "-"
-			if m.MTBF.Valid {
-				mtbf = fmt.Sprintf("%.3f", m.MTBF.Float64)
-			}
-			_ = cw.Write([]string{"MTTR", m.MonthName, mttr})
-			_ = cw.Write([]string{"MTBF", m.MonthName, mtbf})
-			_ = cw.Write([]string{"تعداد خرابی‌های تکراری", m.MonthName, strconv.FormatInt(m.Repeated, 10)})
+			downtime = append(downtime, fmt.Sprintf("%.2f", m.Downtime))
+			if m.Cost.Valid { cost = append(cost, fmt.Sprintf("%.0f", m.Cost.Float64)) } else { cost = append(cost, "-") }
+			if m.MTTR.Valid { mttr = append(mttr, fmt.Sprintf("%.4f", m.MTTR.Float64)) } else { mttr = append(mttr, "-") }
+			if m.MTBF.Valid { mtbf = append(mtbf, fmt.Sprintf("%.3f", m.MTBF.Float64)) } else { mtbf = append(mtbf, "-") }
+			repeated = append(repeated, strconv.FormatInt(m.Repeated, 10))
 		}
-		cw.Flush()
+		rows = append(rows, downtime, cost, mttr, mtbf, repeated)
+		file, err := buildPassportXLSX(headers, rows)
+		if err != nil { http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError); return }
+		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=organizational_kpi_%d.xlsx", year))
+		_, _ = w.Write(file)
 		return
 	}
 	web.Render(w, "organizational_kpi.html", map[string]any{
