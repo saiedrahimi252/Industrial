@@ -168,7 +168,7 @@ func duplicateRecent(d *sql.DB, cod, desc, date string) bool {
 	if !ok {
 		return false
 	}
-	from := t.AddDate(0, 0, -90)
+	from := t.AddDate(0, -6, 0)
 	fy, fm, fd := jalali.GregorianToJalali(from.Year(), int(from.Month()), from.Day())
 	fromS := jalali.Format(fy, fm, fd)
 	rows, e := d.Query("SELECT sharhenaghs FROM data WHERE codedastgah=@p1 AND tarikhdarkhast>=@p2 AND tarikhdarkhast<=@p3", cod, fromS, date)
@@ -318,7 +318,9 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		cod, name, desc := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("sharhenaghs"))
-		hasType := false
+		date, tm := enforcedDateTime(s, r.FormValue("tarikhdarkhast"), r.FormValue("timedarkhast"))
+		dup := duplicateRecent(d, cod, desc, date)
+		hasType := dup
 		flags := make([]int, 0, 5)
 		for _, x := range workTypes {
 			v := r.FormValue("wt_"+x.Key) != ""
@@ -387,8 +389,6 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		date, tm := enforcedDateTime(s, r.FormValue("tarikhdarkhast"), r.FormValue("timedarkhast"))
-		dup := duplicateRecent(d, cod, desc, date)
 		tx, e := d.BeginTx(r.Context(), &sql.TxOptions{Isolation: sql.LevelSerializable})
 		if e != nil {
 			http.Error(w, "ثبت درخواست انجام نشد.", 500)
@@ -405,7 +405,7 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			if r.FormValue("wt_"+x.Key) != "" {
 				flags[i] = 1
 			}
-			if x.Key == "tekrary" && dup && r.FormValue("wt_etefaghi") != "" {
+			if dup && (x.Key == "etefaghi" || x.Key == "tekrary") {
 				flags[i] = 1
 			}
 		}
