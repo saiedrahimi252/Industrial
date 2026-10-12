@@ -250,7 +250,7 @@ func (h LegacyPageHandler) DailyEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	type checklistItem struct {
 		Key, Label string
-		Checked bool
+		Checked    bool
 	}
 	checklist := []checklistItem{
 		{"ravankari", "روانکاری مناسب", false}, {"seday_ghyrmoadi", "صدای غیرعادی", false},
@@ -261,7 +261,7 @@ func (h LegacyPageHandler) DailyEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	type record struct {
 		Cod, Name, Date, Visitor, Notes string
-		Flags [10]int64
+		Flags                           [10]int64
 	}
 	load := func() (record, error) {
 		var x record
@@ -276,15 +276,22 @@ func (h LegacyPageHandler) DailyEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		current, err := load()
 		if err != nil {
-			if err == sql.ErrNoRows { http.NotFound(w, r); return }
+			if err == sql.ErrNoRows {
+				http.NotFound(w, r)
+				return
+			}
 			log.Printf("daily inspection edit load failed: id=%d err=%v", id, err)
 			http.Error(w, "خواندن بازدید ناموفق بود", http.StatusInternalServerError)
 			return
 		}
 		visitor := strings.TrimSpace(r.FormValue("bazresh_konande"))
-		if s.Role != "admin" { visitor = current.Visitor }
+		if s.Role != "admin" {
+			visitor = current.Visitor
+		}
 		args := []any{strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))}
-		for _, item := range checklist { args = append(args, legacyBool(r, "chk_"+item.Key)) }
+		for _, item := range checklist {
+			args = append(args, legacyBool(r, "chk_"+item.Key))
+		}
 		args = append(args, visitor, strings.TrimSpace(r.FormValue("tozihat")), id)
 		_, err = db.ExecContext(r.Context(), "UPDATE bazdid_rozane SET kod_dastgah=@p1,nam_dastgah=@p2,tarikh=@p3,ravankari=@p4,seday_ghyrmoadi=@p5,nashti=@p6,hefazha_imeni=@p7,sim_keshi_bargh=@p8,tamizi_mohit=@p9,feshar_hava_roghan=@p10,stop_ezterari=@p11,abzar_janebi=@p12,damaye_dastgah=@p13,bazresh_konande=@p14,tozihat=@p15 WHERE id=@p16", args...)
 		if err != nil {
@@ -295,15 +302,23 @@ func (h LegacyPageHandler) DailyEdit(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/inspections/daily", http.StatusSeeOther)
 		return
 	}
-	if r.Method != http.MethodGet { http.Error(w, "method not allowed", http.StatusMethodNotAllowed); return }
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	x, err := load()
 	if err != nil {
-		if err == sql.ErrNoRows { http.NotFound(w, r); return }
+		if err == sql.ErrNoRows {
+			http.NotFound(w, r)
+			return
+		}
 		log.Printf("daily inspection edit load failed: id=%d err=%v", id, err)
 		http.Error(w, "خواندن بازدید ناموفق بود", http.StatusInternalServerError)
 		return
 	}
-	for i := range checklist { checklist[i].Checked = x.Flags[i] != 0 }
+	for i := range checklist {
+		checklist[i].Checked = x.Flags[i] != 0
+	}
 	web.Render(w, "daily_inspection_edit.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken,
 		"ID": id, "Cod": x.Cod, "Name": x.Name, "Date": x.Date, "Visitor": x.Visitor, "Notes": x.Notes, "Checklist": checklist,
