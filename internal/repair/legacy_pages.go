@@ -231,6 +231,85 @@ func (h LegacyPageHandler) DailyDelete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/inspections/daily", http.StatusSeeOther)
 }
 
+func (h LegacyPageHandler) DailyEdit(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	if !legacyAllowed(s, "repair.daily_inspection") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	path := strings.TrimSuffix(r.URL.Path, "/")
+	idPart := strings.TrimSuffix(strings.TrimPrefix(path, "/inspections/daily/"), "/edit")
+	id, err := strconv.ParseInt(idPart, 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "شناسه بازدید نامعتبر است", http.StatusBadRequest)
+		return
+	}
+	type checklistItem struct {
+		Key, Label string
+		Checked bool
+	}
+	checklist := []checklistItem{
+		{"ravankari", "روانکاری مناسب", false}, {"seday_ghyrmoadi", "صدای غیرعادی", false},
+		{"nashti", "نشتی", false}, {"hefazha_imeni", "حفاظ‌های ایمنی", false},
+		{"sim_keshi_bargh", "سیم‌کشی و برق", false}, {"tamizi_mohit", "تمیزی محیط", false},
+		{"feshar_hava_roghan", "فشار هوا / روغن", false}, {"stop_ezterari", "استاپ اضطراری", false},
+		{"abzar_janebi", "ابزار جانبی", false}, {"damaye_dastgah", "دمای دستگاه", false},
+	}
+	type record struct {
+		Cod, Name, Date, Visitor, Notes string
+		Flags [10]int64
+	}
+	load := func() (record, error) {
+		var x record
+		err := db.QueryRowContext(r.Context(), "SELECT kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE id=@p1", id).Scan(
+			&x.Cod, &x.Name, &x.Date, &x.Flags[0], &x.Flags[1], &x.Flags[2], &x.Flags[3], &x.Flags[4], &x.Flags[5], &x.Flags[6], &x.Flags[7], &x.Flags[8], &x.Flags[9], &x.Visitor, &x.Notes)
+		return x, err
+	}
+	if r.Method == http.MethodPost {
+		if strings.TrimSpace(r.FormValue("codedastgah")) == "" || strings.TrimSpace(r.FormValue("namdastgah")) == "" || strings.TrimSpace(r.FormValue("tarikh")) == "" {
+			http.Error(w, "اطلاعات دستگاه و تاریخ الزامی است", http.StatusBadRequest)
+			return
+		}
+		current, err := load()
+		if err != nil {
+			if err == sql.ErrNoRows { http.NotFound(w, r); return }
+			log.Printf("daily inspection edit load failed: id=%d err=%v", id, err)
+			http.Error(w, "خواندن بازدید ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		visitor := strings.TrimSpace(r.FormValue("bazresh_konande"))
+		if s.Role != "admin" { visitor = current.Visitor }
+		args := []any{strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))}
+		for _, item := range checklist { args = append(args, legacyBool(r, "chk_"+item.Key)) }
+		args = append(args, visitor, strings.TrimSpace(r.FormValue("tozihat")), id)
+		_, err = db.ExecContext(r.Context(), "UPDATE bazdid_rozane SET kod_dastgah=@p1,nam_dastgah=@p2,tarikh=@p3,ravankari=@p4,seday_ghyrmoadi=@p5,nashti=@p6,hefazha_imeni=@p7,sim_keshi_bargh=@p8,tamizi_mohit=@p9,feshar_hava_roghan=@p10,stop_ezterari=@p11,abzar_janebi=@p12,damaye_dastgah=@p13,bazresh_konande=@p14,tozihat=@p15 WHERE id=@p16", args...)
+		if err != nil {
+			log.Printf("daily inspection edit failed: id=%d err=%v", id, err)
+			http.Error(w, "ویرایش بازدید روزانه ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/inspections/daily", http.StatusSeeOther)
+		return
+	}
+	if r.Method != http.MethodGet { http.Error(w, "method not allowed", http.StatusMethodNotAllowed); return }
+	x, err := load()
+	if err != nil {
+		if err == sql.ErrNoRows { http.NotFound(w, r); return }
+		log.Printf("daily inspection edit load failed: id=%d err=%v", id, err)
+		http.Error(w, "خواندن بازدید ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	for i := range checklist { checklist[i].Checked = x.Flags[i] != 0 }
+	web.Render(w, "daily_inspection_edit.html", map[string]any{
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken,
+		"ID": id, "Cod": x.Cod, "Name": x.Name, "Date": x.Date, "Visitor": x.Visitor, "Notes": x.Notes, "Checklist": checklist,
+	})
+}
+
 func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {
