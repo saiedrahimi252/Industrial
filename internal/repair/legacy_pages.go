@@ -188,7 +188,47 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 		}
 		entries = append(entries, e)
 	}
-	web.Render(w, "daily_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
+	web.Render(w, "daily_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
+}
+
+func (h LegacyPageHandler) DailyDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	// Only administrators may delete daily inspections; enforce this on the server.
+	if s.Role != "admin" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	path := strings.TrimSuffix(r.URL.Path, "/")
+	idPart := strings.TrimSuffix(strings.TrimPrefix(path, "/inspections/daily/"), "/delete")
+	id, err := strconv.ParseInt(idPart, 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "شناسه بازدید نامعتبر است", http.StatusBadRequest)
+		return
+	}
+	result, err := db.ExecContext(r.Context(), "DELETE FROM bazdid_rozane WHERE id=@p1", id)
+	if err != nil {
+		log.Printf("daily inspection delete failed: id=%d err=%v", id, err)
+		http.Error(w, "حذف بازدید روزانه ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, "بررسی نتیجه حذف ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	if n == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	http.Redirect(w, r, "/inspections/daily", http.StatusSeeOther)
 }
 
 func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request) {
