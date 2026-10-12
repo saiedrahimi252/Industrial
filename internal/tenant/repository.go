@@ -366,19 +366,38 @@ func (r Repository) CreateCompany(ctx context.Context, name, adminUsername, admi
 	if n > 0 {
 		return fmt.Errorf("این نام شرکت قبلاً ثبت شده است.")
 	}
+	// Persian company names are not valid ASCII database-name slugs. If sanitizing
+	// the company name leaves only the generic "repair" prefix, use the ASCII
+	// admin username as a readable fallback instead of colliding with the legacy DB.
 	base := safeDBName("repair_" + name)
-	candidate := base
-	if err = master.QueryRowContext(ctx, "SELECT COUNT(*) FROM companies WHERE db_name=@p1", candidate).Scan(&n); err != nil {
-		return err
-	}
-	if n > 0 {
-		return fmt.Errorf("نام دیتابیس شرکت تکراری است.")
+	if base == "repair" || base == "company" {
+		base = safeDBName("company_" + adminUsername)
 	}
 	root, err := database.OpenDatabase(r.Config, "master")
 	if err != nil {
 		return err
 	}
 	defer root.Close()
+
+	// Find a name unused both by tenant records and by SQL Server itself.
+	// The latter protects databases that exist but are not listed in companies.
+	candidate := base
+	for suffix := 2; ; suffix++ {
+		var companyCount, databaseCount int
+		if err = master.QueryRowContext(ctx, "SELECT COUNT(*) FROM companies WHERE db_name=@p1", candidate).Scan(&companyCount); err != nil {
+			return err
+		}
+		if err = root.QueryRowContext(ctx, "SELECT COUNT(*) FROM sys.databases WHERE name=@p1", candidate).Scan(&databaseCount); err != nil {
+			return err
+		}
+		if companyCount == 0 && databaseCount == 0 {
+			break
+		}
+		candidate = fmt.Sprintf("%s_%d", base, suffix)
+		if suffix > 1000 {
+			return fmt.Errorf("امکان ساخت نام یکتای دیتابیس وجود ندارد.")
+		}
+	}
 	if _, err = root.ExecContext(ctx, "CREATE DATABASE ["+strings.ReplaceAll(candidate, "]", "]]")+"]"); err != nil {
 		return err
 	}
