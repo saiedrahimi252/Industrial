@@ -1,158 +1,255 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>مدیریت کاربران</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت کاربران</title>
 <style>
-:root{color-scheme:light}
+:root{color-scheme:light;--primary:#0d6efd;--border:#dee2e6;--muted:#6c757d;--bg:#f5f7fb;--text:#343a40}
 *{box-sizing:border-box}
-body{margin:0;background:#f4f6f9;color:#343a40;font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.6}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.65}
 .users-page{direction:rtl;max-width:1600px;margin:0 auto;padding:24px 22px 42px}
-.users-page h1{font-size:24px;font-weight:700;color:#343a40;margin:0 0 22px;padding-bottom:14px;border-bottom:1px solid #dee2e6}
-.users-page h2{font-size:18px;font-weight:700;color:#343a40;margin:26px 0 14px}
-.users-layout{display:grid;grid-template-columns:minmax(290px,0.85fr) minmax(0,2fr);gap:20px;align-items:start}
-.create-panel,.users-panel,.production-panel{min-width:0;background:#fff;border:1px solid #dee2e6;border-radius:5px;box-shadow:0 2px 5px rgba(0,0,0,.04);overflow:hidden}
-.panel-heading{padding:12px 16px;background:#f8f9fa;border-bottom:1px solid #dee2e6;font-size:15px;font-weight:700;color:#343a40}
-.panel-body{padding:16px}
-.users-page form.create-user{display:grid;grid-template-columns:1fr;gap:12px;margin:0}
-.users-page label{display:block;font-weight:600;font-size:13px;margin-bottom:5px;color:#495057}
-.users-page input:not([type=checkbox]):not([type=hidden]),.users-page select{width:100%;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #ced4da;border-radius:4px;background:#fff;color:#495057;font:inherit;font-size:13px}
-.users-page input:focus,.users-page select:focus{outline:0;border-color:#80bdff;box-shadow:0 0 0 3px rgba(0,123,255,.15)}
-.users-page fieldset{border:1px solid #dee2e6;border-radius:4px;padding:12px;min-width:0;margin:0}
-.users-page legend{float:none;width:auto;padding:0 7px;margin:0;color:#495057;font-size:13px;font-weight:700}
-.users-page .permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
-.users-page details{min-width:0;border:1px solid #e9ecef;border-radius:4px;padding:7px 9px;margin:0 0 8px;background:#fff}
-.users-page summary{cursor:pointer;color:#495057;font-weight:700;padding:3px}
-.users-page details label{font-weight:400;display:inline-flex;align-items:center;gap:6px;margin:6px 0}
-.users-page input[type=checkbox]{accent-color:#007bff}
-.users-page button{border:1px solid #007bff;border-radius:4px;padding:8px 12px;background:#007bff;color:#fff;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s}
-.users-page button:hover{background:#0069d9;border-color:#0062cc}
-.users-page button:focus{outline:0;box-shadow:0 0 0 3px rgba(0,123,255,.2)}
-.users-page table{width:100%;border-collapse:collapse;background:#fff;margin:0}
-.users-page .table-wrap{width:100%;overflow-x:auto}
-.users-page th,.users-page td{padding:10px 9px;border:1px solid #dee2e6;text-align:right;vertical-align:middle;font-size:12px}
-.users-page th{background:#f2f4f6;color:#343a40;font-weight:700;white-space:nowrap}
-.users-page tbody tr:nth-child(even){background:#f8f9fa}
-.users-page tbody tr:hover{background:#eef5ff}
-.users-page td form{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 2px}
-.users-page td details{margin-bottom:8px;text-align:right}
-.users-page td details form{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:9px;padding:12px;background:#f8f9fa;border:1px solid #dee2e6;border-radius:4px}
-.users-page td details form fieldset{grid-column:1/-1}
-.users-page td details form button{justify-self:start}
-.users-page td form button{padding:6px 8px}
-.users-page td form[onsubmit] button{background:#dc3545;border-color:#dc3545}
-.users-page td form[onsubmit] button:hover{background:#c82333;border-color:#bd2130}
-.users-page p{padding:13px;margin:0;background:#f8f9fa;border:1px solid #dee2e6;border-radius:4px;color:#6c757d}
-.production-panel{margin-top:20px}
-@media(max-width:1050px){.users-layout{grid-template-columns:1fr}.users-page .table-wrap{overflow-x:auto}.users-page table{min-width:780px}}
-@media(max-width:600px){.users-page{padding:16px 10px 28px}.users-page h1{font-size:21px}.panel-body{padding:11px}.users-page td details form{grid-template-columns:1fr}}
+.page-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 22px;padding:0 0 15px;border-bottom:1px solid var(--border)}
+.page-heading h1{font-size:24px;font-weight:700;margin:0}
+.page-heading p{font-size:12px;color:var(--muted);margin:4px 0 0}
+.users-layout{display:grid;grid-template-columns:minmax(300px,.82fr) minmax(0,2fr);gap:20px;align-items:start}
+.card{min-width:0;background:#fff;border:1px solid var(--border);border-radius:9px;box-shadow:0 2px 7px rgba(20,40,70,.04);overflow:hidden;margin-bottom:18px}
+.card-header{padding:13px 17px;background:#fff;border-bottom:1px solid var(--border);font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-body{padding:17px}
+.form-field{margin-bottom:13px}
+.form-label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#495057}
+.form-control,.form-select{display:block;width:100%;min-width:0;min-height:39px;padding:8px 11px;border:1px solid #ced4da;border-radius:5px;background:#fff;color:#343a40;font:inherit;font-size:13px}
+.form-control:focus,.form-select:focus{outline:0;border-color:#86b7fe;box-shadow:0 0 0 3px rgba(13,110,253,.14)}
+.help-text{font-size:11px;color:var(--muted);margin-top:5px}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:5px;border:1px solid transparent;border-radius:5px;padding:7px 10px;background:var(--primary);color:#fff;text-decoration:none;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;transition:background .15s}
+.btn:hover{filter:brightness(.95)}
+.btn:focus{outline:0;box-shadow:0 0 0 3px rgba(13,110,253,.18)}
+.btn-primary{background:#0d6efd;border-color:#0d6efd}
+.btn-outline-primary{background:#fff;color:#0d6efd;border-color:#0d6efd}
+.btn-outline-secondary{background:#fff;color:#6c757d;border-color:#adb5bd}
+.btn-outline-warning{background:#fff;color:#997404;border-color:#ffc107}
+.btn-outline-danger{background:#fff;color:#dc3545;border-color:#dc3545}
+.btn-block{width:100%;min-height:40px}
+.permission-box{border:1px solid var(--border);border-radius:7px;padding:12px;margin:0 0 14px}
+.permission-box legend{float:none;width:auto;padding:0 7px;margin:0;font-size:13px;font-weight:700;color:#495057}
+.permission-group{border:1px solid #e9ecef;border-radius:6px;margin-bottom:8px;overflow:hidden}
+.group-toggle-row{display:flex;align-items:center;gap:9px;padding:9px 10px;background:#f8f9fa}
+.group-toggle-row label{font-weight:700;font-size:12px;cursor:pointer;flex:1}
+.group-toggle{width:16px;height:16px;accent-color:var(--primary);cursor:pointer}
+.permission-children{padding:9px 10px;background:#fff}
+.permission-children.hidden{display:none}
+.permission-row{display:grid;grid-template-columns:minmax(0,1fr) 158px;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f0f1f3}
+.permission-row:last-child{border-bottom:0}
+.permission-name{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:400;margin:0;cursor:pointer}
+.permission-check{width:15px;height:15px;accent-color:var(--primary);flex:0 0 auto}
+.permission-mode{min-height:32px;padding:5px 7px;font-size:11px}
+.table-wrap{width:100%;overflow-x:auto}
+.users-table{width:100%;border-collapse:collapse;background:#fff;margin:0}
+.users-table th,.users-table td{padding:11px 10px;border-bottom:1px solid var(--border);text-align:right;vertical-align:middle;font-size:12px}
+.users-table th{background:#f8f9fa;color:#495057;font-weight:700;white-space:nowrap}
+.users-table tbody tr:nth-child(even){background:#fcfcfd}
+.users-table tbody tr:hover{background:#f1f6ff}
+.users-table .username{font-weight:700;color:#343a40}
+.badge{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+.badge-admin{background:#e7f1ff;color:#084298}
+.badge-user{background:#e9ecef;color:#495057}
+.badge-active{background:#d1e7dd;color:#0f5132}
+.badge-inactive{background:#e9ecef;color:#6c757d}
+.action-list{display:flex;flex-wrap:wrap;gap:5px;min-width:190px}
+.action-list form{display:inline-flex;margin:0}
+details.edit-details{position:relative;min-width:260px}
+details.edit-details>summary,details.permission-group>summary{list-style:none;cursor:pointer}
+details.edit-details>summary::-webkit-details-marker,details.permission-group>summary::-webkit-details-marker{display:none}
+.edit-summary{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px;border:1px solid #0d6efd;border-radius:5px;color:#0d6efd;background:#fff;font-size:12px;white-space:nowrap}
+.edit-content{margin-top:9px;padding:13px;border:1px solid var(--border);border-radius:7px;background:#fff;min-width:280px;max-width:560px}
+.edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.edit-grid .form-field{margin:0}
+.edit-content .permission-box{margin-top:14px}
+.edit-content .permission-box .permission-children{padding:8px}
+.edit-content .btn{margin-top:10px}
+.password-form{display:flex;gap:5px;margin-top:6px;min-width:210px}
+.password-form .form-control{min-height:32px;padding:5px 7px}
+.status-cell{white-space:nowrap}
+.empty-state{padding:22px!important;text-align:center!important;color:var(--muted);background:#fbfcfe}
+.production-card{margin-top:20px}
+.production-table{min-width:560px}
+.employee-create{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}
+.employee-create .form-control{min-height:35px}
+.small-muted{color:var(--muted);font-size:11px}
+@media(max-width:1100px){.users-layout{grid-template-columns:1fr}.users-page{max-width:1000px}.users-table{min-width:820px}}
+@media(max-width:650px){.users-page{padding:15px 10px 28px}.page-heading h1{font-size:21px}.card-body{padding:12px}.edit-grid{grid-template-columns:1fr}.edit-content{min-width:0}.permission-row{grid-template-columns:minmax(0,1fr);gap:6px}.permission-mode{width:100%}.employee-create{grid-template-columns:1fr}.action-list{min-width:160px}}
 </style>
 </head>
 <body>
 {{template "site_header" .}}
-
 <main class="users-page">
-<h1>مدیریت کاربران</h1>
-<div class="users-layout">
-<section class="create-panel"><div class="panel-heading">ساخت کاربر جدید</div><div class="panel-body">
-<form method="post" class="create-user">
-<input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<input type="hidden" name="action" value="create">
-<input name="username" placeholder="نام کاربری" required>
-<input name="full_name" placeholder="نام کامل">
-<input name="password" type="password" placeholder="رمز عبور" minlength="8" required>
-<select name="role"><option value="user">کاربر</option><option value="admin">مدیر</option></select>
-<input name="personnel_code" placeholder="کد پرسنلی (برای تولید)">
-<fieldset><legend>مجوزها</legend>
-{{range $group,$perms := .PermissionGroups}}
-<details><summary>{{$group}}</summary>
-{{range $key,$label := $perms}}
-<label><input type="checkbox" name="permissions[]" value="{{$key}}"> {{$label}}</label>
-<select name="permission_mode_{{$key}}"><option value="write">مشاهده + ثبت/ویرایش</option><option value="view">فقط مشاهده</option></select><br>
-{{end}}</details>
-{{end}}
-</fieldset>
-<button type="submit">ساخت کاربر</button>
-</form>
-</div></section>
-<section class="users-panel"><div class="panel-heading">کاربران</div><div class="table-wrap">
-<table>
-<tr><th>ID</th><th>نام کاربری</th><th>نام</th><th>کد پرسنلی</th><th>نقش</th><th>فعال</th><th>عملیات</th></tr>
-{{if .Users}}{{range .Users}}
-{{$u := .}}
-<tr>
-<td>{{$u.User.ID}}</td><td>{{$u.User.Username}}</td><td>{{$u.User.FullName}}</td><td>{{$u.PersonnelCode}}</td><td>{{$u.User.Role}}</td><td>{{$u.User.IsActive}}</td>
-<td>
-<details>
-<summary>ویرایش کامل</summary>
-<form method="post" action="/admin/users/edit/{{$u.User.ID}}">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-<input name="username" value="{{$u.User.Username}}" required>
-<input name="full_name" value="{{$u.User.FullName}}">
-<input name="personnel_code" value="{{$u.PersonnelCode}}" placeholder="کد پرسنلی">
-<select name="role">
-<option value="user"{{if eq $u.User.Role "user"}} selected{{end}}>کاربر</option>
-<option value="admin"{{if eq $u.User.Role "admin"}} selected{{end}}>مدیر</option>
-</select>
-<fieldset><legend>مجوزها</legend>
-{{range $group,$perms := $.PermissionGroups}}
-<details><summary>{{$group}}</summary>
-{{range $key,$label := $perms}}
-<label><input type="checkbox" name="permissions[]" value="{{$key}}"{{if index $u.Permissions $key}} checked{{end}}> {{$label}}</label>
-<select name="permission_mode_{{$key}}">
-<option value="write"{{if eq (index $u.PermissionModes $key) "write"}} selected{{end}}>مشاهده + ثبت/ویرایش</option>
-<option value="view"{{if eq (index $u.PermissionModes $key) "view"}} selected{{end}}>فقط مشاهده</option>
-</select><br>
-{{end}}</details>
-{{end}}
-</fieldset>
-<button type="submit">ذخیره ویرایش</button>
-</form>
-</details>
+  <header class="page-heading">
+    <div><h1>مدیریت کاربران</h1><p>ساخت حساب، تنظیم سطح دسترسی و مدیریت وضعیت کاربران</p></div>
+  </header>
 
-<form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
-<button>فعال/غیرفعال</button>
-</form>
-<form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
-<input type="hidden" name="role" value="{{if eq $u.User.Role "admin"}}user{{else}}admin{{end}}">
-<button>{{if eq $u.User.Role "admin"}}کاربر کردن{{else}}مدیر کردن{{end}}</button>
-</form>
-<form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
-<input type="hidden" name="enabled" value="{{if $u.User.ProductionAccess}}0{{else}}1{{end}}">
-<button>{{if $u.User.ProductionAccess}}قطع تولید{{else}}فعال‌سازی تولید{{end}}</button>
-</form>
-<form method="post" style="display:inline" onsubmit="return confirm('حذف کاربر؟')">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
-<button>حذف</button>
-</form>
-<form method="post" style="display:inline">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
-<input name="password" type="password" minlength="8" placeholder="رمز جدید"><button>تغییر رمز</button>
-</form>
-</td>
-</tr>
-{{end}}{{else}}<tr><td colspan="7">هیچ کاربری در دیتابیس شرکت انتخاب‌شده پیدا نشد.</td></tr>{{end}}
-</table>
-</div></section>
-</div>
-<section class="production-panel"><div class="panel-heading">پرسنل تولید بدون حساب کاربری</div><div class="panel-body">
-{{if .ProductionEmployees}}
-<table border="1"><tr><th>کد پرسنلی</th><th>نام</th><th>وضعیت</th><th>عملیات</th></tr>
-{{range .ProductionEmployees}}
-<tr><td>{{.PersonnelCode}}</td><td>{{.FullName}}</td><td>{{if .IsActive}}فعال{{else}}غیرفعال{{end}}</td><td>
-<details><summary>ایجاد حساب</summary>
-<form method="post" action="/admin/users/production-employee/{{.ID}}/create">
-<input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-<input name="username" placeholder="نام کاربری" required>
-<input name="password" type="password" placeholder="رمز عبور" minlength="8" required>
-<button type="submit">ساخت حساب</button>
-</form>
-</details>
-</td></tr>
-{{end}}</table>
-{{else}}<p>پرسنل تولید بدون حسابی وجود ندارد.</p>{{end}}
-</div></section>
+  <div class="users-layout">
+    <section>
+      <div class="card">
+        <div class="card-header">ساخت کاربر جدید</div>
+        <div class="card-body">
+          <form method="post" class="create-user">
+            <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+            <input type="hidden" name="action" value="create">
+            <div class="form-field"><label class="form-label" for="newFullName">نام و نام خانوادگی</label><input id="newFullName" class="form-control" name="full_name" placeholder="نام کامل کاربر"></div>
+            <div class="form-field"><label class="form-label" for="newUsername">نام کاربری <span aria-hidden="true">*</span></label><input id="newUsername" class="form-control" name="username" autocomplete="off" required placeholder="نام کاربری ورود"></div>
+            <div class="form-field"><label class="form-label" for="newPassword">رمز عبور <span aria-hidden="true">*</span></label><input id="newPassword" class="form-control" type="password" name="password" autocomplete="new-password" minlength="8" required placeholder="حداقل ۸ کاراکتر"></div>
+            <div class="form-field"><label class="form-label" for="newPersonnel">کد پرسنلی</label><input id="newPersonnel" class="form-control" name="personnel_code" maxlength="100" placeholder="کد پرسنلی"><div class="help-text">برای کاربری که دسترسی تولید دارد الزامی است.</div></div>
+            <div class="form-field"><label class="form-label" for="newRole">نوع حساب</label><select class="form-select" name="role" id="newRole"><option value="user" selected>کاربر</option><option value="admin">مدیر</option></select></div>
+            <fieldset class="permission-box" id="newPermissions"><legend>مجوزهای دسترسی</legend>
+              {{range $group,$perms := .PermissionGroups}}
+              <div class="permission-group">
+                <div class="group-toggle-row"><input class="group-toggle" type="checkbox" id="newGroup{{$group}}" data-target="newChildren{{$group}}"><label for="newGroup{{$group}}">{{$group}}</label></div>
+                <div class="permission-children hidden" id="newChildren{{$group}}">
+                  {{range $key,$label := $perms}}
+                  <div class="permission-row">
+                    <label class="permission-name" for="newPerm{{$key}}"><input class="permission-check" type="checkbox" id="newPerm{{$key}}" name="permissions[]" value="{{$key}}">{{$label}}</label>
+                    <select class="form-select permission-mode" name="permission_mode_{{$key}}"><option value="write">مشاهده + ثبت/ویرایش</option><option value="view">فقط مشاهده</option></select>
+                  </div>
+                  {{end}}
+                </div>
+              </div>
+              {{end}}
+            </fieldset>
+            <div class="help-text" style="margin:0 0 13px">برای هر بخش، مجوز مشاهده یا ثبت و ویرایش را جداگانه مشخص کنید.</div>
+            <button class="btn btn-primary btn-block" type="submit">ساخت کاربر</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <div class="card-header"><span>کاربران ثبت‌شده</span></div>
+        <div class="table-wrap">
+          <table class="users-table">
+            <thead><tr><th>نام کاربری</th><th>نام</th><th>نوع حساب</th><th>کد پرسنلی</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+            <tbody>
+            {{if .Users}}
+            {{range .Users}}
+              {{$u := .}}
+              <tr>
+                <td class="username">{{$u.User.Username}}</td>
+                <td>{{if $u.User.FullName}}{{$u.User.FullName}}{{else}}-{{end}}</td>
+                <td>{{if eq $u.User.Role "admin"}}<span class="badge badge-admin">مدیر</span>{{else}}<span class="badge badge-user">کاربر</span>{{end}}</td>
+                <td>{{if $u.PersonnelCode}}{{$u.PersonnelCode}}{{else}}-{{end}}</td>
+                <td class="status-cell">{{if $u.User.IsActive}}<span class="badge badge-active">فعال</span>{{else}}<span class="badge badge-inactive">غیرفعال</span>{{end}}</td>
+                <td>
+                  <div class="action-list">
+                    <details class="edit-details">
+                      <summary class="edit-summary">ویرایش اطلاعات و دسترسی</summary>
+                      <div class="edit-content">
+                        <form method="post" action="/admin/users/edit/{{$u.User.ID}}">
+                          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                          <div class="edit-grid">
+                            <div class="form-field"><label class="form-label">نام و نام خانوادگی</label><input class="form-control" name="full_name" value="{{$u.User.FullName}}"></div>
+                            <div class="form-field"><label class="form-label">نام کاربری</label><input class="form-control" name="username" value="{{$u.User.Username}}" required></div>
+                            <div class="form-field"><label class="form-label">کد پرسنلی</label><input class="form-control" name="personnel_code" value="{{$u.PersonnelCode}}" placeholder="کد پرسنلی"></div>
+                            <div class="form-field"><label class="form-label">نوع حساب</label><select class="form-select" name="role"><option value="user"{{if eq $u.User.Role "user"}} selected{{end}}>کاربر</option><option value="admin"{{if eq $u.User.Role "admin"}} selected{{end}}>مدیر</option></select></div>
+                          </div>
+                          <fieldset class="permission-box"><legend>مجوزهای دسترسی</legend>
+                            {{range $group,$perms := $.PermissionGroups}}
+                            <div class="permission-group">
+                              <div class="group-toggle-row"><input class="group-toggle" type="checkbox" id="editGroup{{$u.User.ID}}{{$group}}" data-target="editChildren{{$u.User.ID}}{{$group}}" {{if or (eq $u.User.Role "admin") (index $u.Permissions (index $permsKey 0))}}checked{{end}}><label for="editGroup{{$u.User.ID}}{{$group}}">{{$group}}</label></div>
+                              <div class="permission-children" id="editChildren{{$u.User.ID}}{{$group}}">
+                                {{range $key,$label := $perms}}
+                                <div class="permission-row">
+                                  <label class="permission-name" for="editPerm{{$u.User.ID}}{{$key}}"><input class="permission-check" type="checkbox" id="editPerm{{$u.User.ID}}{{$key}}" name="permissions[]" value="{{$key}}"{{if index $u.Permissions $key}} checked{{end}}>{{$label}}</label>
+                                  <select class="form-select permission-mode" name="permission_mode_{{$key}}"><option value="write"{{if or (eq $u.User.Role "admin") (eq (index $u.PermissionModes $key) "write")}} selected{{end}}>مشاهده + ثبت/ویرایش</option><option value="view"{{if and (ne $u.User.Role "admin") (eq (index $u.PermissionModes $key) "view")}} selected{{end}}>فقط مشاهده</option></select>
+                                </div>
+                                {{end}}
+                              </div>
+                            </div>
+                            {{end}}
+                          </fieldset>
+                          <button class="btn btn-primary" type="submit">ذخیره ویرایش</button>
+                        </form>
+                      </div>
+                    </details>
+                    <form method="post">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
+                      <button class="btn btn-outline-warning" type="submit">{{if $u.User.IsActive}}غیرفعال کردن{{else}}فعال کردن{{end}}</button>
+                    </form>
+                    <form method="post">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{$u.User.ID}}"><input type="hidden" name="role" value="{{if eq $u.User.Role "admin"}}user{{else}}admin{{end}}">
+                      <button class="btn btn-outline-secondary" type="submit">{{if eq $u.User.Role "admin"}}تبدیل به کاربر{{else}}تبدیل به مدیر{{end}}</button>
+                    </form>
+                    <form method="post">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{$u.User.ID}}"><input type="hidden" name="enabled" value="{{if $u.User.ProductionAccess}}0{{else}}1{{end}}">
+                      <button class="btn btn-outline-primary" type="submit">{{if $u.User.ProductionAccess}}قطع دسترسی تولید{{else}}فعال‌سازی تولید{{end}}</button>
+                    </form>
+                    <form method="post" onsubmit="return confirm('این کاربر حذف شود؟');">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
+                      <button class="btn btn-outline-danger" type="submit">حذف</button>
+                    </form>
+                    <form method="post" class="password-form">
+                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
+                      <input class="form-control" name="password" type="password" minlength="8" required placeholder="رمز جدید"><button class="btn btn-outline-secondary" type="submit">تغییر رمز</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {{end}}
+            {{else}}
+              <tr><td class="empty-state" colspan="6">هیچ کاربری در دیتابیس شرکت انتخاب‌شده پیدا نشد.</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card production-card">
+    <div class="card-header">پرسنل تولید بدون حساب کاربری</div>
+    <div class="card-body">
+      {{if .ProductionEmployees}}
+      <div class="table-wrap">
+        <table class="users-table production-table">
+          <thead><tr><th>کد پرسنلی</th><th>نام</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+          <tbody>
+          {{range .ProductionEmployees}}
+          <tr>
+            <td>{{.PersonnelCode}}</td><td>{{.FullName}}</td><td>{{if .IsActive}}<span class="badge badge-active">فعال</span>{{else}}<span class="badge badge-inactive">غیرفعال</span>{{end}}</td>
+            <td>
+              <form method="post" action="/admin/users/production-employee/{{.ID}}/create" class="employee-create">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <input class="form-control" name="username" placeholder="نام کاربری" required>
+                <input class="form-control" name="password" type="password" placeholder="رمز عبور، حداقل ۸ کاراکتر" minlength="8" required>
+                <button class="btn btn-primary" type="submit">ایجاد حساب</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}<div class="small-muted">پرسنل تولید بدون حساب کاربری وجود ندارد.</div>{{end}}
+    </div>
+  </section>
 </main>
-</body></html>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.group-toggle').forEach(function(toggle) {
+    function sync(selectChildren) {
+      const target = document.getElementById(toggle.dataset.target);
+      if (!target) return;
+      target.classList.toggle('hidden', !toggle.checked);
+      const boxes = target.querySelectorAll('input.permission-check');
+      if (selectChildren === true && toggle.checked) {
+        boxes.forEach(function (box) { box.checked = true; });
+      } else if (selectChildren === false && !toggle.checked) {
+        boxes.forEach(function (box) { box.checked = false; });
+      }
+    }
+    toggle.addEventListener('change', function () { sync(true); });
+    sync(false);
+  });
+});
+</script>
+</body>
+</html>
