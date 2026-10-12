@@ -30,7 +30,7 @@ body>.recent table{min-width:720px}
 <div class="card"><a href="/requests?status=completed"><div>تکمیل‌شده</div><div class="num">{{index .Stats "completed"}}</div><div class="detail">جزئیات</div></a></div>
 <div class="card"><a href="/devices"><div>دستگاه‌ها</div><div class="num">{{index .Stats "devices"}}</div><div class="detail">جزئیات</div></a></div>
 <div class="card"><a href="/maintenance-recommendations"><div>پیشنهاد زمان‌بندی بازدید</div><div class="detail">محاسبه فاصله خرابی در ۱۲ ماه اخیر و تاریخ پیشنهادی بازدید</div></a></div>
-<div class="card"><a href="/requests?type=repeated"><div>خرابی‌های تکراری</div><div class="num">{{index .Stats "repeated"}}</div><div class="detail">جزئیات</div></a></div>
+<div class="card"><a href="/requests?type=repeated"><div>خرابی‌های تکراری</div><div class="num">{{index .Stats "repeated"}}</div><div class="detail">تعداد دستگاه‌های دارای خرابی تکراری</div><div class="detail"><strong>{{index .Stats "repeated_requests"}}</strong> درخواست دارای علامت خرابی تکراری</div><div class="detail">جزئیات</div></a></div>
 <div class="card"><div>توقفات پیش‌بینی‌نشده امسال</div><div class="num">{{index .Stats "downtime_hours"}} ساعت</div><div class="detail">مجموع زمان توقف از شروع تا پایان تعمیر</div></div>
 <div class="card"><div>ماه‌های دارای داده</div><div class="num">{{index .Stats "months"}}</div><div class="detail">تعداد ماه‌های دارای درخواست در سال جاری</div></div>
 </div>
