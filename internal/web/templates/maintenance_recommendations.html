@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>پیشنهاد زمان‌بندی بازدید</title></head><body>
+{{template "site_header" .}}
+<h1>پیشنهاد زمان‌بندی بازدید</h1><p>امروز: {{.Today}}</p><p>میانگین فاصله خرابی فقط از خرابی‌های ۱۲ ماه اخیر محاسبه می‌شود.</p><a href="/maintenance-recommendations/export">خروجی اکسل</a>
+<table><thead><tr><th>کد</th><th>نام دستگاه</th><th>تعداد خرابی ۱۲ ماه</th><th>میانگین فاصله</th><th>مبنا</th><th>تاریخ پیشنهادی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>{{range .Rows}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.FailureCount}}</td><td>{{if .AverageInterval}}{{.AverageInterval}}{{else}}-{{end}}</td><td>{{.Basis}}</td><td>{{.RecommendedDate}}</td><td>{{.Urgency}}</td><td><a href="/inspections/preventive/new?cod={{urlquery .Cod}}&amp;name={{urlquery .Name}}&amp;type=پیشگیرانه">ثبت بازدید</a></td></tr>{{else}}<tr><td colspan="8">دستگاهی ثبت نشده است.</td></tr>{{end}}</tbody></table></body></html>
