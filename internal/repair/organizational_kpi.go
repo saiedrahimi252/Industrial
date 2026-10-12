@@ -2,7 +2,7 @@ package repair
 
 import (
 	"database/sql"
-		"fmt"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -237,7 +237,9 @@ func (h OrganizationalKPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 	}
 	if strings.HasSuffix(r.URL.Path, "/export") {
 		headers := []string{"شاخص"}
-		for _, m := range months { headers = append(headers, m.MonthName) }
+		for _, m := range months {
+			headers = append(headers, m.MonthName)
+		}
 		rows := [][]string{}
 		downtime := []string{"توقفات پیش‌بینی‌نشده (ساعت)"}
 		cost := []string{"هزینه تعمیرات"}
@@ -246,14 +248,29 @@ func (h OrganizationalKPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		repeated := []string{"تعداد خرابی‌های تکراری"}
 		for _, m := range months {
 			downtime = append(downtime, fmt.Sprintf("%.2f", m.Downtime))
-			if m.Cost.Valid { cost = append(cost, fmt.Sprintf("%.0f", m.Cost.Float64)) } else { cost = append(cost, "-") }
-			if m.MTTR.Valid { mttr = append(mttr, fmt.Sprintf("%.4f", m.MTTR.Float64)) } else { mttr = append(mttr, "-") }
-			if m.MTBF.Valid { mtbf = append(mtbf, fmt.Sprintf("%.3f", m.MTBF.Float64)) } else { mtbf = append(mtbf, "-") }
+			if m.Cost.Valid {
+				cost = append(cost, fmt.Sprintf("%.0f", m.Cost.Float64))
+			} else {
+				cost = append(cost, "-")
+			}
+			if m.MTTR.Valid {
+				mttr = append(mttr, fmt.Sprintf("%.4f", m.MTTR.Float64))
+			} else {
+				mttr = append(mttr, "-")
+			}
+			if m.MTBF.Valid {
+				mtbf = append(mtbf, fmt.Sprintf("%.3f", m.MTBF.Float64))
+			} else {
+				mtbf = append(mtbf, "-")
+			}
 			repeated = append(repeated, strconv.FormatInt(m.Repeated, 10))
 		}
 		rows = append(rows, downtime, cost, mttr, mtbf, repeated)
 		file, err := buildPassportXLSX(headers, rows)
-		if err != nil { http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError); return }
+		if err != nil {
+			http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=organizational_kpi_%d.xlsx", year))
 		_, _ = w.Write(file)
