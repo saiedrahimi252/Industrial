@@ -71,8 +71,8 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Repair stores the responsible person as maintenance_tasks.assignee_user_id.
 	// Industrial must read that canonical field when sharing the same company DB.
-	var hasAssigneeUserID bool
-	if e = db.QueryRowContext(r.Context(), "SELECT CASE WHEN COL_LENGTH('dbo.maintenance_tasks','assignee_user_id') IS NULL THEN 0 ELSE 1 END").Scan(&hasAssigneeUserID); e != nil {
+	var assigneeUserIDColumn int
+	if e = db.QueryRowContext(r.Context(), "SELECT CASE WHEN COL_LENGTH('dbo.maintenance_tasks','assignee_user_id') IS NULL THEN 0 ELSE 1 END").Scan(&assigneeUserIDColumn); e != nil {
 		http.Error(w, "task schema check failed", 500)
 		return
 	}
@@ -91,7 +91,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if edit {
 			selectAssignee := "ISNULL(t.assignee_name,'')"
 			fromAssignee := "dbo.maintenance_tasks t"
-			if hasAssigneeUserID {
+			if assigneeUserIDColumn == 1 {
 				selectAssignee = "COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(u.username)),''), NULLIF(LTRIM(RTRIM(t.assignee_name)),''), '')"
 				fromAssignee += " LEFT JOIN dbo.users u ON u.id=t.assignee_user_id"
 			}
@@ -136,7 +136,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			var assigneeUserID any
-			if hasAssigneeUserID {
+			if assigneeUserIDColumn == 1 {
 				var resolvedID int64
 				resolveErr := db.QueryRowContext(r.Context(), `
 					SELECT TOP 1 id FROM dbo.users
@@ -151,13 +151,13 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				assigneeUserID = resolvedID
 			}
 			if edit {
-				if hasAssigneeUserID {
+				if assigneeUserIDColumn == 1 {
 					_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,assignee_user_id=@p6,task_date=@p7,notes=@p8,start_time=@p9,end_time=@p10,duration_minutes=@p11 WHERE id=@p12", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), dur, id)
 				} else {
 					_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,task_date=@p6,notes=@p7,start_time=@p8,end_time=@p9,duration_minutes=@p10 WHERE id=@p11", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), dur, id)
 				}
 			} else {
-				if hasAssigneeUserID {
+				if assigneeUserIDColumn == 1 {
 					_, e = db.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,assignee_user_id,task_date,notes,created_by_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), s.UserID)
 				} else {
 					_, e = db.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,task_date,notes,created_by_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), s.UserID)
@@ -311,7 +311,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
 	selectAssignee := "ISNULL(t.assignee_name,'')"
 	fromAssignee := "dbo.maintenance_tasks t"
-	if hasAssigneeUserID {
+	if assigneeUserIDColumn == 1 {
 		selectAssignee = "COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(u.username)),''), NULLIF(LTRIM(RTRIM(t.assignee_name)),''), '')"
 		fromAssignee += " LEFT JOIN dbo.users u ON u.id=t.assignee_user_id"
 	}
