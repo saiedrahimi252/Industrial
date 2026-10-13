@@ -57,7 +57,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		web.Render(w, "admin_users.html", map[string]any{"Users": views, "ProductionEmployees": employees, "CSRF": s.CSRFToken, "PermissionGroups": PermissionGroups})
+		web.Render(w, "admin_users.html", map[string]any{"Users": views, "ProductionEmployees": employees, "CSRF": s.CSRFToken, "CurrentUserID": s.UserID, "PermissionGroups": PermissionGroups})
 		return
 	}
 	if r.Method != http.MethodPost {
