@@ -27,7 +27,7 @@ func NewPool(cfg config.Config) *Pool {
 
 // Get returns a shared *sql.DB for the given database name.
 // Callers must NOT Close the returned DB; call Pool.Close on shutdown.
-func (p *Pool) Get(_ context.Context, databaseName string) (*sql.DB, error) {
+func (p *Pool) Get(ctx context.Context, databaseName string) (*sql.DB, error) {
 	if databaseName == "" {
 		return nil, fmt.Errorf("MSSQL database is not configured")
 	}
