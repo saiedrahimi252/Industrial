@@ -30,8 +30,12 @@ func (a AuditRepository) EnsureSchema(ctx context.Context) error {
 }
 
 func (a AuditRepository) Record(ctx context.Context, userID int64, username, action string, r *http.Request) error {
-	if a.DB == nil { return fmt.Errorf("audit database is nil") }
-	if err := a.EnsureSchema(ctx); err != nil { return err }
+	if a.DB == nil {
+		return fmt.Errorf("audit database is nil")
+	}
+	if err := a.EnsureSchema(ctx); err != nil {
+		return err
+	}
 	if r == nil {
 		return fmt.Errorf("audit request is nil")
 	}
