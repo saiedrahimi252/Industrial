@@ -133,7 +133,12 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		assignees := []string{}
+		// The production repair database may not contain the legacy contractors table.
+		// Use its names when present; otherwise preserve names already used on tasks.
 		assigneeRows, assigneeErr := db.QueryContext(r.Context(), "SELECT name FROM dbo.contractors WHERE NULLIF(LTRIM(RTRIM(name)), '') IS NOT NULL ORDER BY name")
+		if assigneeErr != nil {
+			assigneeRows, assigneeErr = db.QueryContext(r.Context(), "SELECT DISTINCT assignee_name FROM dbo.maintenance_tasks WHERE NULLIF(LTRIM(RTRIM(assignee_name)), '') IS NOT NULL ORDER BY assignee_name")
+		}
 		if assigneeErr != nil {
 			log.Printf("tasks assignee list query failed: %v", assigneeErr)
 		} else {
