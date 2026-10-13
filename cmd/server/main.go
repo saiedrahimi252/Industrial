@@ -132,7 +132,10 @@ func main() {
 			return
 		}
 		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
-		if err != nil { http.Error(w, "company database unavailable", 500); return }
+		if err != nil {
+			http.Error(w, "company database unavailable", 500)
+			return
+		}
 		auth.LoginHistory(w, r, auth.AuditRepository{DB: db})
 	})
 	mux.HandleFunc("/admin/users", func(w http.ResponseWriter, r *http.Request) {
