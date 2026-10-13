@@ -200,13 +200,21 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET status='in_progress',start_time=@p1 WHERE id=@p2 AND status<>'done'", time.Now().Format("15:04"), id)
 		case "complete":
 			st, en, note := strings.TrimSpace(r.FormValue("start_time")), strings.TrimSpace(r.FormValue("end_time")), r.FormValue("notes")
-			if st == "" { st = strings.TrimSpace(r.FormValue("start")) }
-			if en == "" { en = strings.TrimSpace(r.FormValue("end")) }
+			if st == "" {
+				st = strings.TrimSpace(r.FormValue("start"))
+			}
+			if en == "" {
+				en = strings.TrimSpace(r.FormValue("end"))
+			}
 			var previousStart sql.NullString
 			if err := db.QueryRowContext(r.Context(), "SELECT start_time FROM maintenance_tasks WHERE id=@p1", id).Scan(&previousStart); err == nil {
-				if st == "" { st = previousStart.String }
+				if st == "" {
+					st = previousStart.String
+				}
 			}
-			if en == "" { en = time.Now().Format("15:04") }
+			if en == "" {
+				en = time.Now().Format("15:04")
+			}
 			var dur any
 			if raw := r.FormValue("duration"); raw != "" {
 				n, er := strconv.Atoi(raw)
