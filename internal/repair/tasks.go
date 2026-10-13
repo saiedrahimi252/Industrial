@@ -45,6 +45,29 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "task table initialization failed", 500)
 		return
 	}
+	// Upgrade older installations where maintenance_tasks already exists but lacks newer columns.
+	migrations := []string{
+		`IF COL_LENGTH('dbo.maintenance_tasks','task_type') IS NULL ALTER TABLE dbo.maintenance_tasks ADD task_type NVARCHAR(50) NOT NULL CONSTRAINT DF_maintenance_tasks_task_type DEFAULT 'other' WITH VALUES`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','device_code') IS NULL ALTER TABLE dbo.maintenance_tasks ADD device_code NVARCHAR(100) NULL`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','location') IS NULL ALTER TABLE dbo.maintenance_tasks ADD location NVARCHAR(255) NULL`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','assignee_name') IS NULL ALTER TABLE dbo.maintenance_tasks ADD assignee_name NVARCHAR(255) NOT NULL CONSTRAINT DF_maintenance_tasks_assignee_name DEFAULT '' WITH VALUES`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','task_date') IS NULL ALTER TABLE dbo.maintenance_tasks ADD task_date NVARCHAR(20) NOT NULL CONSTRAINT DF_maintenance_tasks_task_date DEFAULT '' WITH VALUES`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','status') IS NULL ALTER TABLE dbo.maintenance_tasks ADD status NVARCHAR(20) NOT NULL CONSTRAINT DF_maintenance_tasks_status DEFAULT 'pending' WITH VALUES`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','start_time') IS NULL ALTER TABLE dbo.maintenance_tasks ADD start_time NVARCHAR(10) NULL`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','end_time') IS NULL ALTER TABLE dbo.maintenance_tasks ADD end_time NVARCHAR(10) NULL`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','duration_minutes') IS NULL ALTER TABLE dbo.maintenance_tasks ADD duration_minutes INT NULL`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','notes') IS NULL ALTER TABLE dbo.maintenance_tasks ADD notes NVARCHAR(MAX) NULL`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','created_by_user_id') IS NULL ALTER TABLE dbo.maintenance_tasks ADD created_by_user_id INT NOT NULL CONSTRAINT DF_maintenance_tasks_created_by DEFAULT 0 WITH VALUES`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','created_at') IS NULL ALTER TABLE dbo.maintenance_tasks ADD created_at DATETIME2 NULL CONSTRAINT DF_maintenance_tasks_created_at DEFAULT SYSUTCDATETIME()`,
+		`IF COL_LENGTH('dbo.maintenance_tasks','completed_at') IS NULL ALTER TABLE dbo.maintenance_tasks ADD completed_at DATETIME2 NULL`,
+	}
+	for _, stmt := range migrations {
+		if _, e = db.ExecContext(r.Context(), stmt); e != nil {
+			log.Printf("tasks schema migration failed: %v", e)
+			http.Error(w, "task table migration failed", 500)
+			return
+		}
+	}
 	p := strings.Trim(strings.TrimPrefix(r.URL.Path, "/tasks"), "/")
 	if p == "new" || strings.HasSuffix(p, "/edit") {
 		edit := strings.HasSuffix(p, "/edit")
