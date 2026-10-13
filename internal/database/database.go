@@ -34,7 +34,17 @@ func (p *Pool) Get(_ context.Context, databaseName string) (*sql.DB, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if db, ok := p.dbs[databaseName]; ok {
-		return db, nil
+		// A shared pool handle must remain open for the lifetime of the process.
+		// If a caller accidentally closed it, detect that here and replace it
+		// instead of returning a permanently unusable *sql.DB.
+		pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		pingErr := db.PingContext(pingCtx)
+		cancel()
+		if pingErr == nil {
+			return db, nil
+		}
+		_ = db.Close()
+		delete(p.dbs, databaseName)
 	}
 	db, err := OpenDatabase(p.cfg, databaseName)
 	if err != nil {
