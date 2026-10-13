@@ -785,7 +785,7 @@ func reportHoursRows(r *http.Request, db *sql.DB) ([]reportHoursRow, float64, er
 	for _, flag := range reportHoursFlags {
 		cols = append(cols, "ISNULL(CAST(d."+flag.Column+" AS NVARCHAR(50)),'')")
 	}
-	q := "SELECT TOP 500 " + strings.Join(cols, ",") + " FROM data d WHERE " + strings.Join(where, " AND ") + " ORDER BY d.id DESC"
+	q := "SELECT " + strings.Join(cols, ",") + " FROM data d WHERE " + strings.Join(where, " AND ") + " ORDER BY d.id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		return nil, 0, err
@@ -834,9 +834,9 @@ func reportHoursRows(r *http.Request, db *sql.DB) ([]reportHoursRow, float64, er
 			return nil, 0, err
 		}
 		workRows.Close()
+		total += list[i].Hours
 		list[i].Hours = math.Round(list[i].Hours*10) / 10
 		list[i].HoursText = strconv.FormatFloat(list[i].Hours, 'f', -1, 64)
-		total += list[i].Hours
 	}
 	total = math.Round(total*10) / 10
 	return list, total, nil
