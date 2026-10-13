@@ -12,7 +12,7 @@ body{font-family:Tahoma,Arial,sans-serif;background:#f5f7fa;color:#263238;margin
 label{display:block;font-weight:600}
 input{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #cfd6dd;border-radius:8px;font:inherit;margin-top:6px}
 button,.button{display:inline-block;border:0;border-radius:8px;padding:10px 18px;font:inherit;background:#1769aa;color:#fff;text-decoration:none;cursor:pointer}
-.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #e8ebef;text-align:right;white-space:nowrap}th{background:#f0f5f7}
+.excel-button,.excel-button:visited{display:inline-block!important;background:#166534!important;color:#fff!important;border:2px solid #14532d!important;font-weight:700!important;opacity:1!important;visibility:visible!important;text-decoration:none!important}.excel-button:hover,.excel-button:focus{background:#14532d!important;color:#fff!important}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #e8ebef;text-align:right;white-space:nowrap}th{background:#f0f5f7}
 @media(max-width:700px){.page{margin:18px auto;padding:0 12px}.filters{grid-template-columns:1fr}}
 </style>
 </head>
@@ -25,7 +25,7 @@ button,.button{display:inline-block;border:0;border-radius:8px;padding:10px 18px
 <label>کد دستگاه<input name="device" value="{{.Device}}" placeholder="کد دستگاه"></label>
 <label>نام دستگاه<input name="device_name" value="{{.DeviceName}}" placeholder="نام دستگاه"></label>
 <label>کد کالا<input name="goods" value="{{.Goods}}" placeholder="کد کالا"></label>
-<div><button type="submit">جستجو</button> <a class="button" href="/consumables/export?device={{.Device}}&device_name={{.DeviceName}}&goods={{.Goods}}">خروجی Excel</a></div>
+<div><button type="submit">جستجو</button> <a class="button excel-button" href="/consumables/export?device={{.Device}}&device_name={{.DeviceName}}&goods={{.Goods}}">خروجی Excel</a></div>
 </form>
 </section>
 <section class="panel">
