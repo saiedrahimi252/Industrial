@@ -29,7 +29,7 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 	q := `SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''),
  ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
  ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,''), ISNULL(d.sharhekareanjamshode,'')
- FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE (ISNULL(d.is_completed,0)=1 OR d.status='completed' OR NULLIF(LTRIM(RTRIM(d.sharhekareanjamshode)),'') IS NOT NULL)`
+ FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE 1=1`
 	args := []any{}
 	if v := strings.TrimSpace(a.Get("from")); v != "" {
 		args = append(args, v)
@@ -81,12 +81,28 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func normalizeReportSearch(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	// Persian and Arabic keyboards can produce different code points for the same letters.
+	replacer := strings.NewReplacer(
+		"ي", "ی",
+		"ى", "ی",
+		"ك", "ک",
+		"\u200c", "",
+		"\u200f", "",
+		"\u200e", "",
+		"\u0640", "",
+	)
+	value = replacer.Replace(value)
+	return strings.Join(strings.Fields(value), " ")
+}
+
 func containsFa(value, filter string) bool {
-	filter = strings.TrimSpace(filter)
+	filter = normalizeReportSearch(filter)
 	if filter == "" {
 		return true
 	}
-	return strings.Contains(strings.ToLower(value), strings.ToLower(filter))
+	return strings.Contains(normalizeReportSearch(value), filter)
 }
 
 func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +119,7 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	q := `SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''),
  ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
  ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,''), ISNULL(d.sharhekareanjamshode,'')
- FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE (ISNULL(d.is_completed,0)=1 OR d.status='completed' OR NULLIF(LTRIM(RTRIM(d.sharhekareanjamshode)),'') IS NOT NULL)`
+ FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE 1=1`
 	args := []any{}
 	if v := strings.TrimSpace(a.Get("from")); v != "" {
 		args = append(args, v)
