@@ -199,7 +199,14 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "start":
 			_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET status='in_progress',start_time=@p1 WHERE id=@p2 AND status<>'done'", time.Now().Format("15:04"), id)
 		case "complete":
-			st, en, note := r.FormValue("start"), r.FormValue("end"), r.FormValue("notes")
+			st, en, note := strings.TrimSpace(r.FormValue("start_time")), strings.TrimSpace(r.FormValue("end_time")), r.FormValue("notes")
+			if st == "" { st = strings.TrimSpace(r.FormValue("start")) }
+			if en == "" { en = strings.TrimSpace(r.FormValue("end")) }
+			var previousStart sql.NullString
+			if err := db.QueryRowContext(r.Context(), "SELECT start_time FROM maintenance_tasks WHERE id=@p1", id).Scan(&previousStart); err == nil {
+				if st == "" { st = previousStart.String }
+			}
+			if en == "" { en = time.Now().Format("15:04") }
 			var dur any
 			if raw := r.FormValue("duration"); raw != "" {
 				n, er := strconv.Atoi(raw)
@@ -234,13 +241,13 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status := r.URL.Query().Get("status")
-	q := "SELECT id,title,task_type,ISNULL(device_code,''),ISNULL(location,''),assignee_name,task_date,status,ISNULL(start_time,''),ISNULL(end_time,''),duration_minutes,ISNULL(notes,'') FROM maintenance_tasks"
+	q := "SELECT t.id,t.title,t.task_type,ISNULL(t.device_code,''),ISNULL(t.location,''),COALESCE(NULLIF(u.full_name,''),NULLIF(u.username,''),t.assignee_name),t.task_date,t.status,ISNULL(t.start_time,''),ISNULL(t.end_time,''),t.duration_minutes,ISNULL(t.notes,'') FROM dbo.maintenance_tasks t LEFT JOIN dbo.users u ON u.id=t.assignee_user_id"
 	args := []any{}
 	if status == "pending" || status == "in_progress" || status == "done" {
-		q += " WHERE status=@p1"
+		q += " WHERE t.status=@p1"
 		args = append(args, status)
 	}
-	q += " ORDER BY id DESC"
+	q += " ORDER BY t.id DESC"
 	rows, e := db.QueryContext(r.Context(), q, args...)
 	if e != nil {
 		log.Printf("tasks list query failed: %v", e)
