@@ -733,11 +733,11 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 }
 
 type reportHoursRow struct {
-	ID int64
+	ID              int64
 	Date, Cod, Name string
-	Flags []bool
-	Hours float64
-	HoursText string
+	Flags           []bool
+	Hours           float64
+	HoursText       string
 }
 
 var reportHoursFlags = []struct{ Column, Title string }{
