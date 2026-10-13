@@ -249,13 +249,13 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status := r.URL.Query().Get("status")
-	q := "SELECT t.id,t.title,t.task_type,ISNULL(t.device_code,''),ISNULL(t.location,''),COALESCE(NULLIF(u.full_name,''),NULLIF(u.username,''),t.assignee_name),t.task_date,t.status,ISNULL(t.start_time,''),ISNULL(t.end_time,''),t.duration_minutes,ISNULL(t.notes,'') FROM dbo.maintenance_tasks t LEFT JOIN dbo.users u ON u.id=t.assignee_user_id"
+	q := "SELECT id,title,task_type,ISNULL(device_code,''),ISNULL(location,''),assignee_name,task_date,status,ISNULL(start_time,''),ISNULL(end_time,''),duration_minutes,ISNULL(notes,'') FROM maintenance_tasks"
 	args := []any{}
 	if status == "pending" || status == "in_progress" || status == "done" {
-		q += " WHERE t.status=@p1"
+		q += " WHERE status=@p1"
 		args = append(args, status)
 	}
-	q += " ORDER BY t.id DESC"
+	q += " ORDER BY id DESC"
 	rows, e := db.QueryContext(r.Context(), q, args...)
 	if e != nil {
 		log.Printf("tasks list query failed: %v", e)
