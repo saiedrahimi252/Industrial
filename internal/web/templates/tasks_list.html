@@ -32,8 +32,8 @@ td:last-child{min-width:270px}td:last-child>a,td:last-child>form.inline,td:last-
 {{if ne .Status "in_progress"}}<form class="inline" method="post" action="/tasks/{{.ID}}/start"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">شروع</button></form>{{end}}
 <details><summary>تکمیل و ثبت زمان</summary><form method="post" action="/tasks/{{.ID}}/complete" class="complete-form">
 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-<div class="time-grid"><div><label>ساعت شروع</label><input name="start_time" type="time" step="60" value="{{.Start}}"></div><div><label>ساعت پایان</label><input name="end_time" type="time" step="60" value="{{.End}}"></div></div>
-<label>مدت زمان صرف‌شده (دقیقه)</label><input name="duration_minutes" type="number" min="0" placeholder="در صورت خالی بودن از ساعت شروع و پایان محاسبه می‌شود">
+<div class="time-grid"><div><label>ساعت شروع</label><input name="start" type="time" step="60" value="{{.Start}}"></div><div><label>ساعت پایان</label><input name="end" type="time" step="60" value="{{.End}}"></div></div>
+<label>مدت زمان صرف‌شده (دقیقه)</label><input name="duration" type="number" min="0" placeholder="در صورت خالی بودن از ساعت شروع و پایان محاسبه می‌شود">
 <label>توضیحات / نتیجه</label><textarea name="notes" rows="3">{{.Notes}}</textarea><button class="primary" type="submit">ثبت تکمیل کار</button>
 </form></details>
 {{else}}<span class="badge done">تکمیل شده</span>{{end}}
