@@ -773,21 +773,23 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "عملیات درخواست نامعتبر است.", 400)
 			return
 		}
-		if action == "save_progress" && currentStatus != "in_progress" {
-			http.Error(w, "ذخیره ادامه تعمیر فقط برای درخواست‌های در حال بررسی قابل استفاده است.", 400)
+		if action == "save_progress" && currentStatus != "pending" && currentStatus != "in_progress" {
+			http.Error(w, "فقط درخواست‌های در انتظار بررسی یا در حال بررسی قابل انتقال به مرحله بررسی هستند.", 400)
 			return
 		}
+		workDescription := strings.TrimSpace(r.FormValue("sharhekareanjamshode"))
 		cods, names, dates, hours := r.Form["contractor_cod[]"], r.Form["contractor_name[]"], r.Form["contractor_date[]"], r.Form["contractor_hours[]"]
 		if len(cods) != len(names) || len(cods) != len(dates) || len(cods) != len(hours) {
 			http.Error(w, "ساختار اطلاعات مجری‌ها نامعتبر است.", 400)
 			return
 		}
+		validContractors := 0
 		for i := range cods {
 			cod := strings.TrimSpace(cods[i])
 			name := strings.TrimSpace(names[i])
 			datev := strings.TrimSpace(dates[i])
 			hr := strings.TrimSpace(hours[i])
-			if cod == "" && name == "" {
+			if cod == "" && name == "" && datev == "" && hr == "" {
 				continue
 			}
 			if cod == "" || name == "" || datev == "" || hr == "" {
@@ -797,6 +799,17 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 			var expected string
 			if e = d.QueryRowContext(r.Context(), "SELECT name FROM mojryjadid WHERE cod=@p1", cod).Scan(&expected); e != nil || strings.TrimSpace(expected) != name {
 				http.Error(w, "کد یا نام مجری معتبر نیست؛ اطلاعات درخواست ثبت نشد.", 400)
+				return
+			}
+			validContractors++
+		}
+		if action == "complete" {
+			if workDescription == "" {
+				http.Error(w, "برای تکمیل درخواست، شرح کار انجام‌شده الزامی است.", 400)
+				return
+			}
+			if validContractors == 0 {
+				http.Error(w, "برای تکمیل درخواست، حداقل یک مجری همراه با تاریخ و نفرساعت ثبت کنید.", 400)
 				return
 			}
 		}
