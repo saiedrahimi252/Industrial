@@ -133,10 +133,18 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		assignees := []string{}
-		// The production repair database may not contain the legacy contractors table.
-		// Use its names when present; otherwise preserve names already used on tasks.
-		assigneeRows, assigneeErr := db.QueryContext(r.Context(), "SELECT name FROM dbo.contractors WHERE NULLIF(LTRIM(RTRIM(name)), '') IS NOT NULL ORDER BY name")
+		// Same source as Repair/tasks.py: active users with at least one repair permission.
+		assigneeRows, assigneeErr := db.QueryContext(r.Context(), `
+			SELECT DISTINCT COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
+			FROM dbo.users u
+			INNER JOIN dbo.user_permissions up ON up.user_id = u.id
+			WHERE u.is_active = 1
+			  AND up.permission_key LIKE 'repair.%'
+			ORDER BY name
+		`)
 		if assigneeErr != nil {
+			log.Printf("tasks assignee users query failed: %v", assigneeErr)
+			// Preserve already-used names if this database lacks the legacy user tables.
 			assigneeRows, assigneeErr = db.QueryContext(r.Context(), "SELECT DISTINCT assignee_name FROM dbo.maintenance_tasks WHERE NULLIF(LTRIM(RTRIM(assignee_name)), '') IS NOT NULL ORDER BY assignee_name")
 		}
 		if assigneeErr != nil {
