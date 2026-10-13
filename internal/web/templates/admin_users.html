@@ -129,12 +129,12 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
 
     <section>
       <div class="card">
-        <div class="card-header"><span>کاربران ثبت‌شده</span></div>
+        <div class="card-header"><span>کاربران</span></div>
         <div class="table-wrap">
           <table class="users-table">
             <thead><tr><th>نام کاربری</th><th>نام</th><th>نوع حساب</th><th>کد پرسنلی</th><th>وضعیت</th><th>عملیات</th></tr></thead>
             <tbody>
-            {{if .Users}}
+            {{if or .Users .ProductionEmployees}}
             {{range .Users}}
               {{$u := .}}
               <tr>
@@ -203,8 +203,32 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
                 </td>
               </tr>
             {{end}}
+            {{range .ProductionEmployees}}
+              <tr>
+                <td class="username">-</td>
+                <td>{{.FullName}}</td>
+                <td><span class="badge badge-user">پرسنل تولید</span></td>
+                <td>{{.PersonnelCode}}</td>
+                <td class="status-cell">{{if .IsActive}}<span class="badge badge-active">بدون حساب</span>{{else}}<span class="badge badge-inactive">غیرفعال</span>{{end}}</td>
+                <td>
+                  <details class="edit-details">
+                    <summary class="edit-summary">ایجاد حساب کاربر</summary>
+                    <div class="edit-content">
+                      <div class="edit-dialog-heading"><strong>ایجاد حساب برای {{.FullName}}</strong><button type="button" class="btn btn-outline-secondary close-edit">بستن</button></div>
+                      <form method="post" action="/admin/users/production-employee/{{.ID}}/create">
+                        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                        <div class="form-field"><label class="form-label">نام کاربری</label><input class="form-control" name="username" autocomplete="off" required placeholder="نام کاربری ورود"></div>
+                        <div class="form-field"><label class="form-label">رمز عبور</label><input class="form-control" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="حداقل ۸ کاراکتر"></div>
+                        <div class="help-text">پس از ایجاد حساب، می‌توانید دسترسی‌های آن را از همین صفحه ویرایش کنید.</div>
+                        <button class="btn btn-primary" type="submit">ایجاد حساب</button>
+                      </form>
+                    </div>
+                  </details>
+                </td>
+              </tr>
+            {{end}}
             {{else}}
-              <tr><td class="empty-state" colspan="6">هیچ کاربری در دیتابیس شرکت انتخاب‌شده پیدا نشد.</td></tr>
+              <tr><td class="empty-state" colspan="6">کاربری وجود ندارد.</td></tr>
             {{end}}
             </tbody>
           </table>
@@ -213,33 +237,6 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
     </section>
   </div>
 
-  <section class="card production-card">
-    <div class="card-header">پرسنل تولید بدون حساب کاربری</div>
-    <div class="card-body">
-      {{if .ProductionEmployees}}
-      <div class="table-wrap">
-        <table class="users-table production-table">
-          <thead><tr><th>کد پرسنلی</th><th>نام</th><th>وضعیت</th><th>عملیات</th></tr></thead>
-          <tbody>
-          {{range .ProductionEmployees}}
-          <tr>
-            <td>{{.PersonnelCode}}</td><td>{{.FullName}}</td><td>{{if .IsActive}}<span class="badge badge-active">فعال</span>{{else}}<span class="badge badge-inactive">غیرفعال</span>{{end}}</td>
-            <td>
-              <form method="post" action="/admin/users/production-employee/{{.ID}}/create" class="employee-create">
-                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-                <input class="form-control" name="username" placeholder="نام کاربری" required>
-                <input class="form-control" name="password" type="password" placeholder="رمز عبور، حداقل ۸ کاراکتر" minlength="8" required>
-                <button class="btn btn-primary" type="submit">ایجاد حساب</button>
-              </form>
-            </td>
-          </tr>
-          {{end}}
-          </tbody>
-        </table>
-      </div>
-      {{else}}<div class="small-muted">پرسنل تولید بدون حساب کاربری وجود ندارد.</div>{{end}}
-    </div>
-  </section>
 </main>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
