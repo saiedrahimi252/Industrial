@@ -167,10 +167,12 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 	if exists == 0 {
 		return nil, 0, nil
 	}
-	q := `SELECT t.id, ISNULL(t.title,''), ISNULL(t.assignee_name,''), ISNULL(t.task_date,''),
-		ISNULL(t.device_code,''), ISNULL(dev.name,''), t.duration_minutes, ISNULL(t.notes,'')
+	q := `SELECT t.id, ISNULL(t.title,''),
+		COALESCE(NULLIF(LTRIM(RTRIM(t.assignee_name)),''), NULLIF(LTRIM(RTRIM(u.full_name)),''), u.username, ''),
+		ISNULL(t.task_date,''), ISNULL(t.device_code,''), ISNULL(dev.name,''), t.duration_minutes, ISNULL(t.notes,'')
 		FROM dbo.maintenance_tasks t
 		LEFT JOIN dbo.dastgahjadid dev ON dev.cod=t.device_code
+		LEFT JOIN dbo.users u ON u.id=t.created_by_user_id
 		WHERE t.status='done'`
 	args := []any{}
 	if v := strings.TrimSpace(from); v != "" {
