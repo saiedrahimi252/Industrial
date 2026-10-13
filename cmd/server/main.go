@@ -60,11 +60,18 @@ func main() {
 			http.Error(w, "company database unavailable", 500)
 			return
 		}
-		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}, Throttle: auth.NewLoginLimiter()}
+		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}, Audit: auth.AuditRepository{DB: db}, Throttle: auth.NewLoginLimiter()}
 		h.Login(w, r, s.CompanyID, s.CompanyDB, s.CompanyName)
 	})
 	mux.HandleFunc("/logout", func(w http.ResponseWriter, r *http.Request) {
-		h := auth.HTTPHandler{Service: auth.Service{Sessions: sessions}}
+		s, _ := sessions.Get(r)
+		var audit auth.AuditRepository
+		if s.UserID > 0 && s.CompanyDB != "" {
+			if db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); err == nil {
+				audit = auth.AuditRepository{DB: db}
+			}
+		}
+		h := auth.HTTPHandler{Service: auth.Service{Sessions: sessions}, Audit: audit}
 		h.Logout(w, r)
 	})
 	mux.HandleFunc("/admin/users/edit/", func(w http.ResponseWriter, r *http.Request) {
@@ -117,6 +124,16 @@ func main() {
 		} // pooled: do not close
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
 		h.CreateUserForProductionEmployee(w, r, employeeID)
+	})
+	mux.HandleFunc("/admin/login-history", func(w http.ResponseWriter, r *http.Request) {
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 || s.Role != "admin" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+		if err != nil { http.Error(w, "company database unavailable", 500); return }
+		auth.LoginHistory(w, r, auth.AuditRepository{DB: db})
 	})
 	mux.HandleFunc("/admin/users", func(w http.ResponseWriter, r *http.Request) {
 		s, err := sessions.Get(r)
