@@ -732,6 +732,116 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit})
 }
 
+type reportHoursRow struct {
+	ID int64
+	Date, Cod, Name string
+	Flags []bool
+	Hours float64
+	HoursText string
+}
+
+var reportHoursFlags = []struct{ Column, Title string }{
+	{"etefaghi", "تعمیرات اتفاقی"},
+	{"pishgirane", "پیشگیرانه"},
+	{"asasy", "تعمیرات اساسی"},
+	{"tekrary", "خرابی تکراری"},
+	{"sayer", "سایر"},
+	{"barghi", "برق"},
+	{"mekanik", "مکانیک"},
+	{"abzarsazi", "ابزارسازی"},
+	{"taminghate", "تأمین قطعه"},
+	{"kontrol", "کنترل"},
+	{"tasisat", "تأسیسات"},
+	{"tolid", "تولید"},
+	{"sayertakhir", "سایر تأخیر"},
+}
+
+func reportHoursRows(r *http.Request, db *sql.DB) ([]reportHoursRow, float64, error) {
+	where := []string{"1=1"}
+	args := []any{}
+	a := r.URL.Query()
+	if v := strings.TrimSpace(a.Get("device")); v != "" {
+		args = append(args, "%"+v+"%")
+		where = append(where, fmt.Sprintf("d.codedastgah LIKE @p%d", len(args)))
+	}
+	if v := strings.TrimSpace(a.Get("device_name")); v != "" {
+		args = append(args, "%"+v+"%")
+		where = append(where, fmt.Sprintf("d.namdastgah LIKE @p%d", len(args)))
+	}
+	if v := strings.TrimSpace(a.Get("from")); v != "" {
+		args = append(args, v)
+		where = append(where, fmt.Sprintf("d.tarikhdarkhast >= @p%d", len(args)))
+	}
+	if v := strings.TrimSpace(a.Get("to")); v != "" {
+		args = append(args, v)
+		where = append(where, fmt.Sprintf("d.tarikhdarkhast <= @p%d", len(args)))
+	}
+	cols := []string{
+		"d.id",
+		"ISNULL(CAST(d.tarikhdarkhast AS NVARCHAR(100)),'')",
+		"ISNULL(CAST(d.codedastgah AS NVARCHAR(100)),'')",
+		"ISNULL(CAST(d.namdastgah AS NVARCHAR(200)),'')",
+	}
+	for _, flag := range reportHoursFlags {
+		cols = append(cols, "ISNULL(CAST(d."+flag.Column+" AS NVARCHAR(50)),'')")
+	}
+	q := "SELECT TOP 500 " + strings.Join(cols, ",") + " FROM data d WHERE " + strings.Join(where, " AND ") + " ORDER BY d.id DESC"
+	rows, err := db.QueryContext(r.Context(), q, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	var list []reportHoursRow
+	for rows.Next() {
+		var x reportHoursRow
+		flagValues := make([]sql.NullString, len(reportHoursFlags))
+		scanArgs := []any{&x.ID, &x.Date, &x.Cod, &x.Name}
+		for i := range flagValues {
+			scanArgs = append(scanArgs, &flagValues[i])
+		}
+		if err := rows.Scan(scanArgs...); err != nil {
+			rows.Close()
+			return nil, 0, err
+		}
+		x.Flags = make([]bool, len(flagValues))
+		for i, v := range flagValues {
+			value := strings.TrimSpace(strings.ToLower(v.String))
+			x.Flags[i] = v.Valid && value != "" && value != "0" && value != "false" && value != "no"
+		}
+		list = append(list, x)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, 0, err
+	}
+	rows.Close()
+
+	total := 0.0
+	for i := range list {
+		workRows, err := db.QueryContext(r.Context(), "SELECT saat FROM mojry WHERE shomare_darkhast=@p1", list[i].ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		for workRows.Next() {
+			var v sql.NullString
+			if err := workRows.Scan(&v); err != nil {
+				workRows.Close()
+				return nil, 0, err
+			}
+			list[i].Hours += parseLegacyHours(v.String)
+		}
+		if err := workRows.Err(); err != nil {
+			workRows.Close()
+			return nil, 0, err
+		}
+		workRows.Close()
+		list[i].Hours = math.Round(list[i].Hours*10) / 10
+		list[i].HoursText = strconv.FormatFloat(list[i].Hours, 'f', -1, 64)
+		total += list[i].Hours
+	}
+	total = math.Round(total*10) / 10
+	return list, total, nil
+}
+
 func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {
@@ -742,59 +852,61 @@ func (h LegacyPageHandler) ReportsHours(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "forbidden", 403)
 		return
 	}
-	where := []string{"1=1"}
-	args := []any{}
-	if v := strings.TrimSpace(r.URL.Query().Get("device")); v != "" {
-		where = append(where, "codedastgah LIKE ?")
-		args = append(args, "%"+v+"%")
-	}
-	if v := strings.TrimSpace(r.URL.Query().Get("device_name")); v != "" {
-		where = append(where, "namdastgah LIKE ?")
-		args = append(args, "%"+v+"%")
-	}
-	if v := strings.TrimSpace(r.URL.Query().Get("from")); v != "" {
-		where = append(where, "tarikhdarkhast>=?")
-		args = append(args, v)
-	}
-	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
-		where = append(where, "tarikhdarkhast<=?")
-		args = append(args, v)
-	}
-	q := "SELECT TOP 500 id,tarikhdarkhast,codedastgah,namdastgah FROM data WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
-	rows, err := db.QueryContext(r.Context(), q, args...)
+	list, total, err := reportHoursRows(r, db)
 	if err != nil {
 		http.Error(w, "خطا در گزارش نفرساعت", 500)
 		return
 	}
-	defer rows.Close()
-	type Row struct {
-		ID              int64
-		Date, Cod, Name string
-		Hours           float64
+	web.Render(w, "report_hours.html", map[string]any{
+		"CompanyName": s.CompanyName, "FullName": s.FullName,
+		"Rows": list, "Total": strconv.FormatFloat(total, 'f', -1, 64),
+		"Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"),
+		"From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to"),
+		"Flags": reportHoursFlags,
+	})
+}
+
+func (h LegacyPageHandler) ReportsHoursExport(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", 500)
+		return
 	}
-	var list []Row
-	total := 0.0
-	for rows.Next() {
-		var x Row
-		if rows.Scan(&x.ID, &x.Date, &x.Cod, &x.Name) != nil {
-			continue
-		}
-		var h float64
-		_ = db.QueryRowContext(r.Context(), "SELECT ISNULL(SUM(CASE WHEN saat IS NULL OR saat='' THEN 0 ELSE 0 END),0) FROM mojry WHERE shomare_darkhast=@p1", x.ID).Scan(&h)
-		mr, er := db.QueryContext(r.Context(), "SELECT saat FROM mojry WHERE shomare_darkhast=@p1", x.ID)
-		if er == nil {
-			for mr.Next() {
-				var v sql.NullString
-				_ = mr.Scan(&v)
-				h += parseLegacyHours(v.String)
+	if !legacyAllowed(s, "repair.reports") {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	list, _, err := reportHoursRows(r, db)
+	if err != nil {
+		http.Error(w, "خطا در خروجی اکسل گزارش نفرساعت", 500)
+		return
+	}
+	headers := []string{"شماره", "تاریخ درخواست", "کد دستگاه", "نام دستگاه"}
+	for _, flag := range reportHoursFlags {
+		headers = append(headers, flag.Title)
+	}
+	headers = append(headers, "جمع نفرساعت")
+	data := make([][]string, 0, len(list))
+	for _, x := range list {
+		row := []string{strconv.FormatInt(x.ID, 10), x.Date, x.Cod, x.Name}
+		for _, flag := range x.Flags {
+			if flag {
+				row = append(row, "✓")
+			} else {
+				row = append(row, "")
 			}
-			mr.Close()
 		}
-		x.Hours = h
-		total += h
-		list = append(list, x)
+		row = append(row, x.HoursText)
+		data = append(data, row)
 	}
-	web.Render(w, "report_hours.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list, "Total": total})
+	file, err := buildPassportXLSX(headers, data)
+	if err != nil {
+		http.Error(w, "excel generation failed", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", "attachment; filename=report_hours.xlsx")
+	_, _ = w.Write(file)
 }
 
 func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
