@@ -1,1 +1,40 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ثبت کار</title><style>body{font-family:Tahoma;background:#f1f5f9;margin:0}.page{max-width:850px;margin:24px auto;padding:16px}.card{background:white;border:1px solid #ddd;border-radius:14px;padding:22px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;margin:12px 0 6px;font-weight:bold}input,select,textarea{box-sizing:border-box;width:100%;font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:8px}.card form button,.card form a{display:inline-block;margin-top:16px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#0f766e;background:white;font:inherit;cursor:pointer}.card form .primary{background:#0f766e;color:white;border-color:#0f766e}.card form a:hover{background:#f0fdfa}@media(max-width:600px){.grid{grid-template-columns:1fr}}</style></head><body>{{template "site_header" .}}<main class="page"><div class="card"><h1>{{if .Editing}}ویرایش کار{{else}}ثبت کار جدید{{end}}</h1><form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><label>شرح کار *</label><input name="title" required value="{{.Task.Title}}"><div class="grid"><div><label>نوع کار</label><select name="type">{{range $k,$v := .Types}}<option value="{{$k}}" {{if eq $.Task.Type $k}}selected{{end}}>{{$v}}</option>{{end}}</select></div><div><label>تاریخ *</label><input name="date" required value="{{.Task.Date}}"></div><div><label>کد دستگاه</label><input name="device" value="{{.Task.Device}}"></div><div><label>محل انجام</label><input name="location" value="{{.Task.Location}}"></div><div><label>مسئول کار *</label><select name="assignee" required><option value="">انتخاب مجری</option>{{range .Assignees}}<option value="{{.}}" {{if eq $.Task.Assignee .}}selected{{end}}>{{.}}</option>{{end}}</select></div><div><label>مدت (دقیقه)</label><input name="duration" type="number" min="0" value="{{if .Task.Duration.Valid}}{{.Task.Duration.Int64}}{{end}}"></div><div><label>ساعت شروع</label><input name="start" value="{{.Task.Start}}" placeholder="08:30"></div><div><label>ساعت پایان</label><input name="end" value="{{.Task.End}}" placeholder="09:30"></div></div><label>توضیحات / نتیجه</label><textarea name="notes" rows="4">{{.Task.Notes}}</textarea><button class="primary">ذخیره</button><a href="/tasks">بازگشت</a></form></div></main></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{if .Editing}}ویرایش کار{{else}}ثبت کار جدید{{end}}</title>
+<style>
+*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;background:#f1f5f9;margin:0;color:#172033;font-size:13px;line-height:1.6}
+.page{max-width:1000px;margin:20px auto;padding:14px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.04);overflow:hidden}
+.card-header{padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;font-weight:bold;font-size:16px}.card-body{padding:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}.field{min-width:0}.form-label{display:block;font-weight:bold;margin:9px 0 6px}.form-control,.form-select,textarea{display:block;width:100%;min-height:39px;padding:8px 10px;font:inherit;font-size:13px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#172033}.help{font-size:11px;color:#64748b;margin-top:5px}.section{margin-top:16px;padding:14px;border:1px solid #dbe3ed;border-radius:8px;background:#f8fafc}.section-title{font-weight:bold;margin-bottom:8px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.btn{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;min-height:36px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#334155;text-decoration:none;font:inherit;font-size:13px;cursor:pointer}.btn-primary{background:#0f766e;border-color:#0f766e;color:white}.btn:hover{filter:brightness(.97)}@media(max-width:640px){.page{margin:8px auto;padding:8px}.card-body{padding:12px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+{{template "site_header" .}}
+<main class="page">
+<section class="card">
+<div class="card-header">{{if .Editing}}ویرایش کار{{else}}ثبت کار جدید{{end}}</div>
+<div class="card-body">
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+<div class="grid">
+<div class="field"><label class="form-label" for="title">شرح کار *</label><input class="form-control" id="title" name="title" required value="{{.Task.Title}}" placeholder="مثلاً پر کردن آب‌صابون دستگاه"></div>
+<div class="field"><label class="form-label" for="task_type">نوع کار *</label><select class="form-select" id="task_type" name="task_type" required>{{range $k,$v := .Types}}<option value="{{$k}}" {{if eq $.Task.Type $k}}selected{{end}}>{{$v}}</option>{{end}}</select></div>
+<div class="field"><label class="form-label" for="device_code">دستگاه <span style="color:#64748b;font-weight:normal">(اختیاری)</span></label><select class="form-select" id="device_code" name="device_code"><option value="">بدون دستگاه مشخص</option>{{range .Devices}}<option value="{{.Code}}" {{if eq $.Task.Device .Code}}selected{{end}}>{{.Code}} - {{.Name}}</option>{{end}}</select></div>
+<div class="field"><label class="form-label" for="location">محل انجام <span style="color:#64748b;font-weight:normal">(اختیاری)</span></label><input class="form-control" id="location" name="location" value="{{.Task.Location}}" placeholder="مثلاً سالن تولید"></div>
+<div class="field"><label class="form-label" for="assignee_user_id">مسئول انجام کار *</label><select class="form-select" id="assignee_user_id" name="assignee_user_id" required><option value="">انتخاب مسئول...</option>{{range .Assignees}}<option value="{{.ID}}" {{if and $.Task.AssigneeID.Valid (eq $.Task.AssigneeID.Int64 .ID)}}selected{{end}}>{{.Label}}</option>{{end}}</select><div class="help">فقط کاربران فعال دارای دسترسی تعمیرات نمایش داده می‌شوند.</div></div>
+<div class="field"><label class="form-label" for="task_date">تاریخ *</label><input class="form-control jalali-date" id="task_date" name="task_date" value="{{.Task.Date}}" required></div>
+</div>
+<div class="field"><label class="form-label" for="notes">توضیحات / نتیجه</label><textarea class="form-control" id="notes" name="notes" rows="3">{{.Task.Notes}}</textarea></div>
+{{if .ShowTimeFields}}
+<div class="section"><div class="section-title">زمان ثبت‌شده توسط اپراتور</div><div class="grid">
+<div class="field"><label class="form-label" for="start_time">ساعت شروع</label><input class="form-control" id="start_time" name="start_time" type="time" step="60" value="{{.Task.Start}}"></div>
+<div class="field"><label class="form-label" for="end_time">ساعت پایان</label><input class="form-control" id="end_time" name="end_time" type="time" step="60" value="{{.Task.End}}"></div>
+<div class="field"><label class="form-label" for="duration_minutes">مدت زمان (دقیقه)</label><input class="form-control" id="duration_minutes" name="duration_minutes" type="number" min="0" value="{{if .Task.Duration.Valid}}{{.Task.Duration.Int64}}{{end}}"></div>
+</div></div>
+{{end}}
+<div class="actions"><button class="btn btn-primary" type="submit">{{if .Editing}}ذخیره تغییرات{{else}}ثبت کار{{end}}</button><a class="btn" href="/tasks">انصراف</a></div>
+</form>
+</div></section></main>
+</body></html>
