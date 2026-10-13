@@ -70,13 +70,13 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Disposition", "attachment; filename=maintenance_recommendations.csv")
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "مبنای محاسبه", "مبنای شروع", "تاریخ مبنا", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
+	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
 	for _, x := range results {
 		avg := "-"
 		if x.AverageInterval != nil {
 			avg = fmt.Sprint(x.AverageInterval)
 		}
-		_ = cw.Write([]string{x.Cod, x.Name, strconv.Itoa(x.FailureCount), avg, x.Basis, x.BaselineLabel, x.BaselineDate, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
+		_ = cw.Write([]string{x.Cod, x.Name, strconv.Itoa(x.FailureCount), avg, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
 	}
 	cw.Flush()
 }
