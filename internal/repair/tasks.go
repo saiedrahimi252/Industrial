@@ -21,6 +21,7 @@ type taskItem struct {
 	ID                                                                       int64
 	Title, Type, Device, Location, Assignee, Date, Status, Start, End, Notes string
 	Duration                                                                 sql.NullInt64
+	DurationHours                                                            float64
 }
 
 var taskTypeNames = map[string]string{"daily": "کار روزانه", "maintenance": "نگهداری", "cleaning": "نظافت", "inspection": "بازدید", "service": "سرویس", "other": "سایر"}
@@ -291,6 +292,9 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if e = rows.Scan(&x.ID, &x.Title, &x.Type, &x.Device, &x.Location, &x.Assignee, &x.Date, &x.Status, &x.Start, &x.End, &x.Duration, &x.Notes); e != nil {
 			http.Error(w, "read failed", 500)
 			return
+		}
+		if x.Duration.Valid {
+			x.DurationHours = float64(x.Duration.Int64) / 60
 		}
 		items = append(items, x)
 	}
