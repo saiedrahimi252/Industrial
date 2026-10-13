@@ -209,9 +209,10 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 		}
 		hours := ""
 		if minutes.Valid {
-			h := float64(minutes.Int64) / 60
-			hours = fmt.Sprintf("%.1f", h)
-			total += h
+			// Display task duration as HH:MM (e.g. 150 minutes => 02:30), not decimal hours.
+			m := minutes.Int64
+			hours = fmt.Sprintf("%02d:%02d", m/60, m%60)
+			total += float64(m) / 60
 		}
 		workDone := strings.TrimSpace(title)
 		if strings.TrimSpace(notes) != "" {
