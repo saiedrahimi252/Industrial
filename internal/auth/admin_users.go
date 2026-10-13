@@ -9,6 +9,18 @@ import (
 	"github.com/saiedrahimi252/industrial/internal/web"
 )
 
+func postedPermissionMode(r *http.Request, permission string) string {
+	mode := r.FormValue("permission_mode_" + strings.ReplaceAll(permission, ".", "_"))
+	if mode == "" {
+		// Accept the current template's dotted field name as well as Repair's underscore form.
+		mode = r.FormValue("permission_mode_" + permission)
+	}
+	if mode != "view" {
+		return "write"
+	}
+	return mode
+}
+
 type AdminUserView struct {
 	User            User
 	PersonnelCode   string
@@ -111,10 +123,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			if _, ok := PermissionLabel(p); !ok {
 				continue
 			}
-			mode := r.FormValue("permission_mode_" + strings.ReplaceAll(p, ".", "_"))
-			if mode != "view" {
-				mode = "write"
-			}
+			mode := postedPermissionMode(r, p)
 			selected[p] = mode
 		}
 		if role == "admin" {
@@ -365,10 +374,7 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 		if _, ok := PermissionLabel(p); !ok {
 			continue
 		}
-		mode := r.FormValue("permission_mode_" + strings.ReplaceAll(p, ".", "_"))
-		if mode != "view" {
-			mode = "write"
-		}
+		mode := postedPermissionMode(r, p)
 		selected[p] = mode
 	}
 	if role == "admin" {
