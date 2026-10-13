@@ -92,8 +92,8 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	a := r.URL.Query()
 	q := `SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''),
  ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
- ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,'')
- FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE 1=1`
+ ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,''), ISNULL(d.sharhekareanjamshode,'')
+ FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE (ISNULL(d.is_completed,0)=1 OR d.status='completed' OR NULLIF(LTRIM(RTRIM(d.sharhekareanjamshode)),'') IS NOT NULL)`
 	args := []any{}
 	if v := strings.TrimSpace(a.Get("from")); v != "" {
 		args = append(args, v)
@@ -113,7 +113,7 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	var data [][]string
 	for rows.Next() {
 		var x ContractorWorkRow
-		if err := rows.Scan(&x.Code, &x.Name, &x.RequestNumber, &x.Date, &x.Hours, &x.DeviceCode, &x.DeviceName); err != nil {
+		if err := rows.Scan(&x.Code, &x.Name, &x.RequestNumber, &x.Date, &x.Hours, &x.DeviceCode, &x.DeviceName, &x.WorkDone); err != nil {
 			http.Error(w, "contractor work export query failed", 500)
 			return
 		}
