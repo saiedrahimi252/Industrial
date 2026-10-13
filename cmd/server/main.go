@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"net/http"
 	"net/url"
@@ -366,7 +367,7 @@ func main() {
 		h := repair.Handler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.Dashboard(w, r)
 	})
-	handler := auth.SecurityHeaders(auth.CSRFMiddleware(sessions, tenant.AppMiddleware(tenantRepo, sessions, mux)))
+	handler := auth.SecurityHeaders(auth.CSRFMiddleware(sessions, tenant.AppMiddleware(tenantRepo, sessions, auth.ActivityMiddleware(sessions, func(r *http.Request, name string) (*sql.DB, error) { return tenantRepo.ConfiguredCompanyDB(r.Context(), name) }, mux))))
 	server := &http.Server{Addr: cfg.HTTPAddr, Handler: handler}
 	log.Printf("Go application listening on %s", cfg.HTTPAddr)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
