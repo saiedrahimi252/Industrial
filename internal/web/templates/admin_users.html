@@ -68,11 +68,16 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
 .edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .edit-grid .form-field{margin:0}
 .edit-content .permission-box{margin-top:16px;padding:12px}
+.edit-content .permission-box{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.edit-content .permission-box>legend{grid-column:1/-1;float:none}
 .edit-content .permission-box .permission-children{padding:8px}
-.edit-content .permission-group{display:inline-block;vertical-align:top;width:calc(50% - 6px);margin:0 3px 8px 0}
+.edit-content .permission-group{display:block;vertical-align:initial;width:100%;min-width:0;margin:0}
+.edit-content .permission-row{grid-template-columns:minmax(0,1fr) minmax(125px,42%);gap:8px;min-width:0}
+.edit-content .permission-name{min-width:0;align-items:flex-start;line-height:1.8;overflow-wrap:anywhere}
+.edit-content .permission-mode{width:100%;min-width:0;white-space:normal;height:auto;min-height:36px}
 .edit-content .btn{margin-top:10px}
 .edit-content .edit-dialog-heading .btn{margin:0}
-@media(max-width:650px){.edit-content{padding:13px;max-height:92vh}.edit-grid{grid-template-columns:1fr}.edit-content .permission-group{width:100%;margin-right:0}.edit-dialog-heading{font-size:14px}}
+@media(max-width:760px){.edit-content .permission-box{grid-template-columns:minmax(0,1fr)}.edit-content .permission-box>legend{grid-column:1}.edit-content .permission-row{grid-template-columns:minmax(0,1fr) minmax(115px,40%)}}\n@media(max-width:650px){.edit-content{padding:13px;max-height:92vh}.edit-grid{grid-template-columns:1fr}.edit-content .permission-group{width:100%;margin-right:0}.edit-dialog-heading{font-size:14px}.edit-content .permission-row{grid-template-columns:minmax(0,1fr)}.edit-content .permission-mode{width:100%}}
 .status-cell{white-space:nowrap}
 .empty-state{padding:22px!important;text-align:center!important;color:var(--muted);background:#fbfcfe}
 .production-card{margin-top:20px}
