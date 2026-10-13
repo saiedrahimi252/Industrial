@@ -2,6 +2,7 @@ package repair
 
 import (
 	"database/sql"
+	"log"
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
@@ -176,6 +177,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	q += " ORDER BY id DESC"
 	rows, e := db.QueryContext(r.Context(), q, args...)
 	if e != nil {
+		log.Printf("tasks list query failed: %v", e)
 		http.Error(w, "query failed", 500)
 		return
 	}
