@@ -147,7 +147,7 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	for _, x := range taskRows {
 		data = append(data, []string{x.Code, x.Name, x.RequestNumber, x.Date, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone})
 	}
-	xlsx, err := buildPassportXLSX([]string{"کد مجری", "نام مجری", "شماره درخواست", "تاریخ", "نفر ساعت", "کد دستگاه", "نام دستگاه", "کار انجام‌شده"}, data)
+	xlsx, err := buildPassportXLSX([]string{"کد مجری", "نام اپراتور / مسئول کار", "شماره درخواست", "تاریخ", "نفر ساعت", "کد دستگاه", "نام دستگاه", "کار انجام‌شده"}, data)
 	if err != nil {
 		http.Error(w, "excel generation failed", 500)
 		return
