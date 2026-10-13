@@ -73,8 +73,6 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
 .edit-content .btn{margin-top:10px}
 .edit-content .edit-dialog-heading .btn{margin:0}
 @media(max-width:650px){.edit-content{padding:13px;max-height:92vh}.edit-grid{grid-template-columns:1fr}.edit-content .permission-group{width:100%;margin-right:0}.edit-dialog-heading{font-size:14px}}
-.password-form{display:flex;gap:5px;margin-top:6px;min-width:210px}
-.password-form .form-control{min-height:32px;padding:5px 7px}
 .status-cell{white-space:nowrap}
 .empty-state{padding:22px!important;text-align:center!important;color:var(--muted);background:#fbfcfe}
 .production-card{margin-top:20px}
@@ -91,7 +89,7 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
 <main class="users-page">
   <header class="page-heading">
     <div><h1>مدیریت کاربران</h1><p>ساخت حساب، تنظیم سطح دسترسی و مدیریت وضعیت کاربران</p></div>
-    <a class="btn btn-primary" href="/admin/login-history">تاریخچه فعالیت کاربران</a>
+    <a class="btn btn-primary" href="/admin/login-history">گزارش ورود و خروج کاربران</a>
   </header>
 
   <div class="users-layout">
@@ -148,7 +146,7 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
                 <td>
                   <div class="action-list">
                     <details class="edit-details">
-                      <summary class="edit-summary">ویرایش اطلاعات و دسترسی</summary>
+                      <summary class="edit-summary">ویرایش دسترسی</summary>
                       <div class="edit-content">
                         <div class="edit-dialog-heading"><strong>ویرایش اطلاعات و دسترسی: {{$u.User.Username}}</strong><button type="button" class="btn btn-outline-secondary close-edit">بستن</button></div>
                         <form method="post" action="/admin/users/edit/{{$u.User.ID}}">
@@ -178,26 +176,29 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
                         </form>
                       </div>
                     </details>
+                    {{if ne $u.User.ID $.CurrentUserID}}
                     <form method="post">
                       <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
                       <button class="btn btn-outline-warning" type="submit">{{if $u.User.IsActive}}غیرفعال کردن{{else}}فعال کردن{{end}}</button>
                     </form>
-                    <form method="post">
-                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{$u.User.ID}}"><input type="hidden" name="role" value="{{if eq $u.User.Role "admin"}}user{{else}}admin{{end}}">
-                      <button class="btn btn-outline-secondary" type="submit">{{if eq $u.User.Role "admin"}}تبدیل به کاربر{{else}}تبدیل به مدیر{{end}}</button>
-                    </form>
-                    <form method="post">
-                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="production_access"><input type="hidden" name="user_id" value="{{$u.User.ID}}"><input type="hidden" name="enabled" value="{{if $u.User.ProductionAccess}}0{{else}}1{{end}}">
-                      <button class="btn btn-outline-primary" type="submit">{{if $u.User.ProductionAccess}}قطع دسترسی تولید{{else}}فعال‌سازی تولید{{end}}</button>
-                    </form>
+                    {{end}}
+                    {{if ne $u.User.ID $.CurrentUserID}}
                     <form method="post" onsubmit="return confirm('این کاربر حذف شود؟');">
                       <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
                       <button class="btn btn-outline-danger" type="submit">حذف</button>
                     </form>
-                    <form method="post" class="password-form">
-                      <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
-                      <input class="form-control" name="password" type="password" minlength="8" required placeholder="رمز جدید"><button class="btn btn-outline-secondary" type="submit">تغییر رمز</button>
-                    </form>
+                    {{end}}
+                    <details class="edit-details password-details">
+                      <summary class="edit-summary">تغییر رمز</summary>
+                      <div class="edit-content">
+                        <div class="edit-dialog-heading"><strong>تغییر رمز «{{$u.User.Username}}»</strong><button type="button" class="btn btn-outline-secondary close-edit">بستن</button></div>
+                        <form method="post">
+                          <input type="hidden" name="csrf_token" value="{{$.CSRF}}"><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="{{$u.User.ID}}">
+                          <div class="form-field"><label class="form-label">رمز عبور جدید</label><input class="form-control" name="password" type="password" minlength="8" autocomplete="new-password" required placeholder="حداقل ۸ کاراکتر"></div>
+                          <button class="btn btn-primary" type="submit">ثبت رمز</button>
+                        </form>
+                      </div>
+                    </details>
                   </div>
                 </td>
               </tr>
