@@ -175,7 +175,29 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				assignees = append(assignees, x.Assignee)
 			}
 		}
-		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames, "Assignees": assignees, "ShowTimeFields": edit && x.Status == "done"})
+		devices := []struct{ Code, Name string }{}
+		deviceRows, deviceErr := db.QueryContext(r.Context(), "SELECT cod,name FROM dbo.dastgahjadid ORDER BY name,cod")
+		if deviceErr != nil {
+			log.Printf("tasks device list query failed: %v", deviceErr)
+			http.Error(w, "device list query failed", 500)
+			return
+		}
+		for deviceRows.Next() {
+			var d struct{ Code, Name string }
+			if scanErr := deviceRows.Scan(&d.Code, &d.Name); scanErr != nil {
+				deviceRows.Close()
+				http.Error(w, "device list read failed", 500)
+				return
+			}
+			devices = append(devices, d)
+		}
+		if scanErr := deviceRows.Err(); scanErr != nil {
+			deviceRows.Close()
+			http.Error(w, "device list read failed", 500)
+			return
+		}
+		deviceRows.Close()
+		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames, "Assignees": assignees, "Devices": devices, "ShowTimeFields": edit && x.Status == "done"})
 		return
 	}
 	if p != "" {
