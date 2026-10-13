@@ -116,10 +116,9 @@ func (h HTTPHandler) MasterLogin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/master/companies", 302)
 		return
 	}
-	csrf := ""
-	if s, e := h.Sessions.Get(r); e == nil {
-		csrf = s.CSRFToken
-	}
+	// Ensure a CSRF token and its session cookie exist before rendering the login form.
+	// Otherwise a first-time visit to /master/login renders an empty token and POST fails.
+	csrf := h.ensureCSRF(w, r)
 	web.Render(w, "master_login.html", map[string]any{"CSRF": csrf})
 }
 
