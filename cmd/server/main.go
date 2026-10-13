@@ -248,10 +248,8 @@ func main() {
 	mux.HandleFunc("/inspections/preventive/export", legacy.PreventiveExport)
 	mux.HandleFunc("/inspections/preventive/", legacy.PreventiveRecord)
 	mux.HandleFunc("/inspections/preventive", legacy.PreventiveList)
-	mux.HandleFunc("/reports/hours", func(w http.ResponseWriter, r *http.Request) {
-		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
-		h.ContractorWork(w, r)
-	})
+	mux.HandleFunc("/reports/hours/export", legacy.ReportsHoursExport)
+	mux.HandleFunc("/reports/hours", legacy.ReportsHours)
 	maintenanceRecommendations := repair.MaintenanceRecommendationHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/maintenance-recommendations", maintenanceRecommendations.ServeHTTP)
 	mux.HandleFunc("/maintenance-recommendations/", maintenanceRecommendations.ServeHTTP)
