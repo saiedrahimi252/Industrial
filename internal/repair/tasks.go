@@ -132,7 +132,37 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/tasks", 303)
 			return
 		}
-		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames})
+		assignees := []string{}
+		assigneeRows, assigneeErr := db.QueryContext(r.Context(), "SELECT name FROM dbo.contractors WHERE NULLIF(LTRIM(RTRIM(name)), '') IS NOT NULL ORDER BY name")
+		if assigneeErr != nil {
+			log.Printf("tasks assignee list query failed: %v", assigneeErr)
+		} else {
+			for assigneeRows.Next() {
+				var name string
+				if scanErr := assigneeRows.Scan(&name); scanErr != nil {
+					log.Printf("tasks assignee list scan failed: %v", scanErr)
+					break
+				}
+				assignees = append(assignees, name)
+			}
+			if closeErr := assigneeRows.Err(); closeErr != nil {
+				log.Printf("tasks assignee list iteration failed: %v", closeErr)
+			}
+			assigneeRows.Close()
+		}
+		if strings.TrimSpace(x.Assignee) != "" {
+			found := false
+			for _, name := range assignees {
+				if strings.EqualFold(strings.TrimSpace(name), strings.TrimSpace(x.Assignee)) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				assignees = append(assignees, x.Assignee)
+			}
+		}
+		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames, "Assignees": assignees})
 		return
 	}
 	if p != "" {
