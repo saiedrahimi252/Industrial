@@ -69,6 +69,13 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Repair stores the responsible person as maintenance_tasks.assignee_user_id.
+	// Industrial must read that canonical field when sharing the same company DB.
+	var hasAssigneeUserID bool
+	if e = db.QueryRowContext(r.Context(), "SELECT CASE WHEN COL_LENGTH('dbo.maintenance_tasks','assignee_user_id') IS NULL THEN 0 ELSE 1 END").Scan(&hasAssigneeUserID); e != nil {
+		http.Error(w, "task schema check failed", 500)
+		return
+	}
 	p := strings.Trim(strings.TrimPrefix(r.URL.Path, "/tasks"), "/")
 	if p == "new" || strings.HasSuffix(p, "/edit") {
 		edit := strings.HasSuffix(p, "/edit")
@@ -82,7 +89,14 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		x := taskItem{Date: jalali.TodayString(), Type: "other"}
 		if edit {
-			e = db.QueryRowContext(r.Context(), "SELECT id,title,task_type,ISNULL(device_code,''),ISNULL(location,''),assignee_name,task_date,status,ISNULL(start_time,''),ISNULL(end_time,''),duration_minutes,ISNULL(notes,'') FROM maintenance_tasks WHERE id=@p1", id).Scan(&x.ID, &x.Title, &x.Type, &x.Device, &x.Location, &x.Assignee, &x.Date, &x.Status, &x.Start, &x.End, &x.Duration, &x.Notes)
+			selectAssignee := "ISNULL(t.assignee_name,'')"
+			fromAssignee := "dbo.maintenance_tasks t"
+			if hasAssigneeUserID {
+				selectAssignee = "COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(u.username)),''), NULLIF(LTRIM(RTRIM(t.assignee_name)),''), '')"
+				fromAssignee += " LEFT JOIN dbo.users u ON u.id=t.assignee_user_id"
+			}
+			query := "SELECT t.id,t.title,t.task_type,ISNULL(t.device_code,''),ISNULL(t.location,'')," + selectAssignee + ",t.task_date,t.status,ISNULL(t.start_time,''),ISNULL(t.end_time,''),t.duration_minutes,ISNULL(t.notes,'') FROM " + fromAssignee + " WHERE t.id=@p1"
+			e = db.QueryRowContext(r.Context(), query, id).Scan(&x.ID, &x.Title, &x.Type, &x.Device, &x.Location, &x.Assignee, &x.Date, &x.Status, &x.Start, &x.End, &x.Duration, &x.Notes)
 			if e == sql.ErrNoRows {
 				http.NotFound(w, r)
 				return
@@ -121,10 +135,33 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "invalid time", 400)
 				return
 			}
+			var assigneeUserID any
+			if hasAssigneeUserID {
+				var resolvedID int64
+				resolveErr := db.QueryRowContext(r.Context(), `
+					SELECT TOP 1 id FROM dbo.users
+					WHERE LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 OR LTRIM(RTRIM(ISNULL(username,'')))=@p1
+					ORDER BY CASE WHEN LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 THEN 0 ELSE 1 END, id
+				`, x.Assignee).Scan(&resolvedID)
+				if resolveErr != nil {
+					log.Printf("tasks assignee resolution failed: name=%q err=%v", x.Assignee, resolveErr)
+					http.Error(w, "selected task assignee could not be matched to a user", 400)
+					return
+				}
+				assigneeUserID = resolvedID
+			}
 			if edit {
-				_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,task_date=@p6,notes=@p7,start_time=@p8,end_time=@p9,duration_minutes=@p10 WHERE id=@p11", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), dur, id)
+				if hasAssigneeUserID {
+					_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,assignee_user_id=@p6,task_date=@p7,notes=@p8,start_time=@p9,end_time=@p10,duration_minutes=@p11 WHERE id=@p12", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), dur, id)
+				} else {
+					_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,task_date=@p6,notes=@p7,start_time=@p8,end_time=@p9,duration_minutes=@p10 WHERE id=@p11", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), dur, id)
+				}
 			} else {
-				_, e = db.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,task_date,notes,created_by_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), s.UserID)
+				if hasAssigneeUserID {
+					_, e = db.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,assignee_user_id,task_date,notes,created_by_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), s.UserID)
+				} else {
+					_, e = db.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,task_date,notes,created_by_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), s.UserID)
+				}
 			}
 			if e != nil {
 				http.Error(w, "save failed", 500)
@@ -272,13 +309,19 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status := r.URL.Query().Get("status")
-	q := "SELECT id,title,task_type,ISNULL(device_code,''),ISNULL(location,''),assignee_name,task_date,status,ISNULL(start_time,''),ISNULL(end_time,''),duration_minutes,ISNULL(notes,'') FROM maintenance_tasks"
+	selectAssignee := "ISNULL(t.assignee_name,'')"
+	fromAssignee := "dbo.maintenance_tasks t"
+	if hasAssigneeUserID {
+		selectAssignee = "COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(u.username)),''), NULLIF(LTRIM(RTRIM(t.assignee_name)),''), '')"
+		fromAssignee += " LEFT JOIN dbo.users u ON u.id=t.assignee_user_id"
+	}
+	q := "SELECT t.id,t.title,t.task_type,ISNULL(t.device_code,''),ISNULL(t.location,'')," + selectAssignee + ",t.task_date,t.status,ISNULL(t.start_time,''),ISNULL(t.end_time,''),t.duration_minutes,ISNULL(t.notes,'') FROM " + fromAssignee
 	args := []any{}
 	if status == "pending" || status == "in_progress" || status == "done" {
-		q += " WHERE status=@p1"
+		q += " WHERE t.status=@p1"
 		args = append(args, status)
 	}
-	q += " ORDER BY id DESC"
+	q += " ORDER BY t.id DESC"
 	rows, e := db.QueryContext(r.Context(), q, args...)
 	if e != nil {
 		log.Printf("tasks list query failed: %v", e)
