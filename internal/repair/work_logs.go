@@ -24,7 +24,7 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := r.URL.Query()
-	q := `SELECT CAST(ISNULL(m.kod_mojri,'') AS NVARCHAR(100)),
+	q := `SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''),
  ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
  ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,'')
  FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE 1=1`
@@ -90,7 +90,7 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	a := r.URL.Query()
-	q := `SELECT CAST(ISNULL(m.kod_mojri,'') AS NVARCHAR(100)),
+	q := `SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''),
  ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
  ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,'')
  FROM mojry m LEFT JOIN data d ON d.id=m.shomare_darkhast WHERE 1=1`
