@@ -1,6 +1,8 @@
 package repair
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"strings"
@@ -64,6 +66,14 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "contractor work query failed", 500)
 		return
 	}
+	_ = rows.Close()
+	taskRows, taskHours, taskErr := completedMaintenanceTaskRows(r.Context(), d, a.Get("name"), a.Get("device"), a.Get("device_name"), a.Get("from"), a.Get("to"))
+	if taskErr != nil {
+		http.Error(w, "completed maintenance tasks query failed", 500)
+		return
+	}
+	out = append(out, taskRows...)
+	totalHours += taskHours
 	web.Render(w, "contractor_work.html", map[string]any{
 		"Rows": out, "Device": a.Get("device"), "DeviceName": a.Get("device_name"),
 		"Name": a.Get("name"), "From": a.Get("from"), "To": a.Get("to"),
@@ -128,6 +138,15 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "contractor work export query failed", 500)
 		return
 	}
+	_ = rows.Close()
+	taskRows, _, taskErr := completedMaintenanceTaskRows(r.Context(), d, a.Get("name"), a.Get("device"), a.Get("device_name"), a.Get("from"), a.Get("to"))
+	if taskErr != nil {
+		http.Error(w, "completed maintenance tasks export query failed", 500)
+		return
+	}
+	for _, x := range taskRows {
+		data = append(data, []string{x.Code, x.Name, x.RequestNumber, x.Date, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone})
+	}
 	xlsx, err := buildPassportXLSX([]string{"کد مجری", "نام مجری", "شماره درخواست", "تاریخ", "نفر ساعت", "کد دستگاه", "نام دستگاه", "کار انجام‌شده"}, data)
 	if err != nil {
 		http.Error(w, "excel generation failed", 500)
@@ -136,6 +155,72 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	w.Header().Set("Content-Disposition", "attachment; filename=contractor_work.xlsx")
 	_, _ = w.Write(xlsx)
+}
+
+// completedMaintenanceTaskRows adds manually registered maintenance tasks to the
+// contractor work report. Stored duration remains in minutes; reports show hours.
+func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, deviceFilter, deviceNameFilter, from, to string) ([]ContractorWorkRow, float64, error) {
+	var exists int
+	if err := d.QueryRowContext(ctx, "SELECT CASE WHEN OBJECT_ID('dbo.maintenance_tasks','U') IS NULL THEN 0 ELSE 1 END").Scan(&exists); err != nil {
+		return nil, 0, err
+	}
+	if exists == 0 {
+		return nil, 0, nil
+	}
+	q := `SELECT t.id, ISNULL(t.title,''), ISNULL(t.assignee_name,''), ISNULL(t.task_date,''),
+		ISNULL(t.device_code,''), ISNULL(dev.name,''), t.duration_minutes, ISNULL(t.notes,'')
+		FROM dbo.maintenance_tasks t
+		LEFT JOIN dbo.dastgahjadid dev ON dev.cod=t.device_code
+		WHERE t.status='done'`
+	args := []any{}
+	if v := strings.TrimSpace(from); v != "" {
+		args = append(args, v)
+		q += fmt.Sprintf(" AND t.task_date >= @p%d", len(args))
+	}
+	if v := strings.TrimSpace(to); v != "" {
+		args = append(args, v)
+		q += fmt.Sprintf(" AND t.task_date <= @p%d", len(args))
+	}
+	q += " ORDER BY t.task_date DESC, t.id DESC"
+	rows, err := d.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	var out []ContractorWorkRow
+	total := 0.0
+	for rows.Next() {
+		var id int64
+		var title, name, date, device, deviceName, notes string
+		var minutes sql.NullInt64
+		if err := rows.Scan(&id, &title, &name, &date, &device, &deviceName, &minutes, &notes); err != nil {
+			return nil, 0, err
+		}
+		if !containsFa(name, nameFilter) || !containsFa(device, deviceFilter) || !containsFa(deviceName, deviceNameFilter) {
+			continue
+		}
+		hours := ""
+		if minutes.Valid {
+			h := float64(minutes.Int64) / 60
+			hours = fmt.Sprintf("%.1f", h)
+			total += h
+		}
+		workDone := strings.TrimSpace(title)
+		if strings.TrimSpace(notes) != "" {
+			if workDone != "" {
+				workDone += " | "
+			}
+			workDone += strings.TrimSpace(notes)
+		}
+		out = append(out, ContractorWorkRow{
+			Code: "", Name: name, RequestNumber: fmt.Sprintf("کار دستی #%d", id),
+			Date: date, Hours: hours, DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return out, total, nil
 }
 
 func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
