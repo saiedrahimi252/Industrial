@@ -205,6 +205,9 @@ func main() {
 		h.New(w, r)
 	})
 	legacy := repair.LegacyPageHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+	tasksHandler := repair.TaskHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/tasks", tasksHandler.ServeHTTP)
+	mux.HandleFunc("/tasks/", tasksHandler.ServeHTTP)
 	mux.HandleFunc("/requests/pending", legacy.Pending)
 	mux.HandleFunc("/inspections/daily/new", legacy.DailyNew)
 	mux.HandleFunc("/inspections/daily", legacy.DailyList)
