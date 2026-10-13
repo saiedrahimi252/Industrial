@@ -167,13 +167,19 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 	if exists == 0 {
 		return nil, 0, nil
 	}
-	q := `SELECT t.id, ISNULL(t.title,''),
-		COALESCE(NULLIF(LTRIM(RTRIM(t.assignee_name)),''), NULLIF(LTRIM(RTRIM(u.full_name)),''), u.username, ''),
-		ISNULL(t.task_date,''), ISNULL(t.device_code,''), ISNULL(dev.name,''), t.duration_minutes, ISNULL(t.notes,'')
-		FROM dbo.maintenance_tasks t
-		LEFT JOIN dbo.dastgahjadid dev ON dev.cod=t.device_code
-		LEFT JOIN dbo.users u ON u.id=t.created_by_user_id
-		WHERE t.status='done'`
+	// Repair stores the person who performed the task in assignee_user_id.
+	// created_by_user_id is only the creator and must not be shown as the executor.
+	var hasAssigneeUserID int
+	if err := d.QueryRowContext(ctx, "SELECT CASE WHEN COL_LENGTH('dbo.maintenance_tasks','assignee_user_id') IS NULL THEN 0 ELSE 1 END").Scan(&hasAssigneeUserID); err != nil {
+		return nil, 0, err
+	}
+	assigneeExpr := "COALESCE(NULLIF(LTRIM(RTRIM(t.assignee_name)),''), NULLIF(LTRIM(RTRIM(creator.full_name)),''), creator.username, '')"
+	joins := "LEFT JOIN dbo.dastgahjadid dev ON dev.cod=t.device_code LEFT JOIN dbo.users creator ON creator.id=t.created_by_user_id"
+	if hasAssigneeUserID == 1 {
+		assigneeExpr = "COALESCE(NULLIF(LTRIM(RTRIM(assignee.full_name)),''), NULLIF(LTRIM(RTRIM(assignee.username)),''), NULLIF(LTRIM(RTRIM(t.assignee_name)),''), NULLIF(LTRIM(RTRIM(creator.full_name)),''), creator.username, '')"
+		joins += " LEFT JOIN dbo.users assignee ON assignee.id=t.assignee_user_id"
+	}
+	q := "SELECT t.id, ISNULL(t.title,''), " + assigneeExpr + ", ISNULL(t.task_date,''), ISNULL(t.device_code,''), ISNULL(dev.name,''), t.duration_minutes, ISNULL(t.notes,'') FROM dbo.maintenance_tasks t " + joins + " WHERE t.status='done'"
 	args := []any{}
 	if v := strings.TrimSpace(from); v != "" {
 		args = append(args, v)
