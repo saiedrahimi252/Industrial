@@ -919,8 +919,17 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		_ = recordRequestEvent(tx, id, s, "edited", fmt.Sprintf("درخواست شماره %d ویرایش شد.", number))
-		_ = auditRequest(tx, id, s, fmt.Sprintf("ویرایش درخواست شماره %d", number))
+		eventType := "edited"
+		eventDescription := fmt.Sprintf("درخواست شماره %d ویرایش شد.", number)
+		if action == "complete" {
+			eventType = "completed"
+			eventDescription = fmt.Sprintf("درخواست شماره %d تکمیل شد.", number)
+		} else if action == "save_progress" {
+			eventType = "review"
+			eventDescription = fmt.Sprintf("بررسی درخواست شماره %d آغاز شد.", number)
+		}
+		_ = recordRequestEvent(tx, id, s, eventType, eventDescription)
+		_ = auditRequest(tx, id, s, eventDescription)
 		if action == "complete" {
 			notifyReviewers(tx, id, number, cod, "تکمیل")
 		} else {
@@ -1017,6 +1026,33 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "request_edit.html", map[string]any{"CSRFToken": s.CSRFToken, "Request": row, "WorkTypes": workTypes, "Statuses": operationalStatuses, "Contractors": cs, "Goods": gs, "ExistingContractors": existingContractors, "ExistingMaterials": existingMaterials, "WorkSelected": workSelected, "Today": jalali.TodayString(), "Now": jalali.NowTimeString()})
 }
 
+func formatRequestEventTime(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "—"
+	}
+	layouts := []string{
+		"2006-01-02T15:04:05.9999999",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04:05.9999999",
+		"2006-01-02 15:04:05",
+	}
+	var parsed time.Time
+	var err error
+	for _, layout := range layouts {
+		parsed, err = time.Parse(layout, value)
+		if err == nil {
+			break
+		}
+	}
+	if err != nil {
+		return value
+	}
+	parsed = parsed.In(time.Local)
+	y, m, d := jalali.GregorianToJalali(parsed.Year(), int(parsed.Month()), parsed.Day())
+	return fmt.Sprintf("%04d/%02d/%02d %s", y, m, d, parsed.Format("15:04:05.0000000"))
+}
+
 func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	d, s, e := h.db(r)
 	if e != nil {
@@ -1091,12 +1127,25 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	type Event struct{ Type, Description, Username, Time string }
 	var evs []Event
-	er, e := d.QueryContext(r.Context(), "SELECT event_type,description,username,CONVERT(nvarchar(30),event_time,126) FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC", id)
+	er, e := d.QueryContext(r.Context(), "SELECT event_type,description,ISNULL(username,''),CONVERT(nvarchar(40),event_time,126) FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC", id)
 	if e == nil {
 		defer er.Close()
 		for er.Next() {
 			var z Event
 			if er.Scan(&z.Type, &z.Description, &z.Username, &z.Time) == nil {
+				switch strings.ToLower(strings.TrimSpace(z.Type)) {
+				case "created", "create", "ثبت":
+					z.Type = "ثبت"
+				case "edited", "edit", "ویرایش":
+					z.Type = "ویرایش"
+				case "completed", "complete", "تکمیل":
+					z.Type = "تکمیل"
+				case "review", "in_progress", "بررسی":
+					z.Type = "شروع بررسی"
+				case "deleted", "delete", "حذف":
+					z.Type = "حذف"
+				}
+				z.Time = formatRequestEventTime(z.Time)
 				evs = append(evs, z)
 			}
 		}
