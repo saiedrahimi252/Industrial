@@ -81,6 +81,30 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 	cw.Flush()
 }
 
+// isRecommendationMachine excludes location/group placeholders from the preventive visit plan.
+func isRecommendationMachine(cod, name string) bool {
+	normalize := func(v string) string {
+		v = strings.ToLower(strings.TrimSpace(v))
+		v = strings.NewReplacer("ي", "ی", "ى", "ی", "ك", "ک", "ة", "ه", "ۀ", "ه").Replace(v)
+		v = strings.Join(strings.Fields(v), " ")
+		return v
+	}
+	cod, name = normalize(cod), normalize(name)
+	if cod == "" || name == "" {
+		return false
+	}
+	excluded := []string{
+		"سالن", "متفرقه", "غیره", "سایر", "عمومی", "نامشخص",
+		"بدون دستگاه", "محوطه", "ساختمان", "کل مجموعه",
+	}
+	for _, word := range excluded {
+		if strings.Contains(name, word) || strings.Contains(cod, word) {
+			return false
+		}
+	}
+	return true
+}
+
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
 	nowJ, ok := jalali.ParseJalaliDate(jalali.TodayString())
 	if !ok {
@@ -186,6 +210,9 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		var avg any
 		if count > 0 {
 			avg = mathRoundRecommendation(avgDays)
+		}
+		if !isRecommendationMachine(d.cod, d.name) {
+			continue
 		}
 		results = append(results, maintenanceRecommendation{Cod: d.cod, Name: d.name, Basis: basis, BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining})
 	}
