@@ -18,7 +18,7 @@ type FeedbackHandler struct {
 }
 
 type feedbackItem struct {
-	ID int64
+	ID                                                                                       int64
 	FullName, Username, Category, Subject, Message, CreatedAt, Status, AdminReply, RepliedAt string
 }
 
