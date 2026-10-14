@@ -9,7 +9,7 @@ body{font-family:Tahoma,Arial,sans-serif;background:#f5f7fa;margin:0;color:#2632
 h1{font-size:1.45rem}.filters{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:12px;align-items:end;background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:16px;margin-bottom:18px}
 .field{position:relative;min-width:0}label{display:block;font-weight:600;margin-bottom:6px;font-size:14px}input,select{box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #cfd6dd;border-radius:8px;background:white;font:inherit}
 .suggest{position:absolute;top:100%;right:0;left:0;background:#fff;border:1px solid #ccd3da;border-top:0;border-radius:0 0 8px 8px;z-index:20;max-height:230px;overflow:auto;box-shadow:0 5px 12px #0001}
-.suggest button{display:block;width:100%;text-align:right;background:#fff;border:0;border-bottom:1px solid #eee;border-radius:0;padding:10px;font:inherit;cursor:pointer}.suggest button:hover{background:#f1f5f8}
+.suggest button{display:block;width:100%;text-align:right;background:#fff;color:#000;border:0;border-bottom:1px solid #eee;border-radius:0;padding:10px;font:inherit;cursor:pointer}.suggest button:hover{background:#f1f5f8}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.actions button{border:0;border-radius:8px;padding:10px 18px;background:#1769aa;color:#fff;font:inherit;cursor:pointer}.actions a{color:#1769aa}
 .table-wrap{overflow:auto;background:#fff;border:1px solid #e1e5ea;border-radius:10px}.table{border-collapse:collapse;width:100%;min-width:700px}.table th,.table td{border-bottom:1px solid #e8ebef;padding:10px;text-align:right}.table th{background:#f4f7fa}.table a{color:#1769aa}
 .table tbody tr.status-completed{background:#e2f5e8;color:#14532d}
@@ -43,7 +43,7 @@ function norm(v){return String(v==null?'':v).normalize('NFKC').trim().toLowerCas
 function hide(box){box.style.display='none';box.innerHTML=''}
 var latestCode=0,latestName=0;
 function showMessage(box,message){
-box.innerHTML='';var item=document.createElement('div');item.style.padding='10px';item.style.color='#9a3412';item.textContent=message;box.appendChild(item);box.style.display='block';
+box.innerHTML='';var item=document.createElement('div');item.style.padding='10px';item.style.color='#000';item.textContent=message;box.appendChild(item);box.style.display='block';
 }
 function search(q,box,which){
 var requestId=which==='code'?++latestCode:++latestName;
