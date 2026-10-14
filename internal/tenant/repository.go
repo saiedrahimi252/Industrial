@@ -344,6 +344,48 @@ func boolInt(v bool) int {
 	return 0
 }
 
+// ensureCompanyDatabaseAccess grants the configured Windows service identity access
+// to a newly created tenant database when integrated authentication is enabled.
+// Permissions are scoped to this tenant database, not granted server-wide.
+func (r Repository) ensureCompanyDatabaseAccess(ctx context.Context, root *sql.DB, databaseName string) error {
+	if !strings.EqualFold(strings.TrimSpace(r.Config.MSSQLTrustedConnection), "true") {
+		// With SQL authentication, the login that creates the database owns it.
+		return nil
+	}
+
+	var principal string
+	if err := root.QueryRowContext(ctx, "SELECT SUSER_SNAME()").Scan(&principal); err != nil {
+		return fmt.Errorf("identify SQL Server service principal: %w", err)
+	}
+	principal = strings.TrimSpace(principal)
+	if principal == "" {
+		return fmt.Errorf("SQL Server returned an empty service principal")
+	}
+
+	// Create an explicit server login only if this Windows principal does not
+	// already have one. QUOTENAME keeps the identifier safely escaped.
+	if _, err := root.ExecContext(ctx, "DECLARE @sql NVARCHAR(4000); IF SUSER_ID(@p1) IS NULL BEGIN SET @sql = N'CREATE LOGIN ' + QUOTENAME(@p1) + N' FROM WINDOWS'; EXEC(@sql); END", principal); err != nil {
+		return fmt.Errorf("ensure Windows login %q: %w", principal, err)
+	}
+
+	quotedPrincipal := "[" + strings.ReplaceAll(principal, "]", "]]") + "]"
+	literalPrincipal := strings.ReplaceAll(principal, "'", "''")
+	quotedDatabase := "[" + strings.ReplaceAll(databaseName, "]", "]]") + "]"
+	// Keep USE, CREATE USER, and role assignment in one batch so connection-pool
+	// behavior cannot move subsequent statements back to the master database.
+	stmt := "USE " + quotedDatabase + "; " +
+		"IF USER_ID(N'" + literalPrincipal + "') IS NULL CREATE USER " + quotedPrincipal + " FOR LOGIN " + quotedPrincipal + "; " +
+		"IF NOT EXISTS (SELECT 1 FROM sys.database_role_members drm " +
+		"JOIN sys.database_principals rolep ON rolep.principal_id = drm.role_principal_id " +
+		"JOIN sys.database_principals memberp ON memberp.principal_id = drm.member_principal_id " +
+		"WHERE rolep.name = N'db_owner' AND memberp.name = N'" + literalPrincipal + "') " +
+		"ALTER ROLE [db_owner] ADD MEMBER " + quotedPrincipal + ";"
+	if _, err := root.ExecContext(ctx, stmt); err != nil {
+		return fmt.Errorf("grant database access to %q: %w", principal, err)
+	}
+	return nil
+}
+
 func (r Repository) CreateCompany(ctx context.Context, name, adminUsername, adminPassword, adminFullName, planCode string) error {
 	if err := r.EnsureMasterDatabase(ctx); err != nil {
 		return err
@@ -400,6 +442,12 @@ func (r Repository) CreateCompany(ctx context.Context, name, adminUsername, admi
 	}
 	if _, err = root.ExecContext(ctx, "CREATE DATABASE ["+strings.ReplaceAll(candidate, "]", "]]")+"]"); err != nil {
 		return err
+	}
+	// The service uses Windows integrated authentication on the server. A newly
+	// created database does not automatically grant that Windows principal access.
+	// Configure the same principal before OpenDatabase attempts to initialize schema.
+	if err := r.ensureCompanyDatabaseAccess(ctx, root, candidate); err != nil {
+		return fmt.Errorf("configure access for company database %q: %w", candidate, err)
 	}
 	companyDB, err := database.OpenDatabase(r.Config, candidate)
 	if err != nil {
