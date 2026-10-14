@@ -11,13 +11,13 @@ body{font-family:Tahoma,Arial,sans-serif;background:#f5f7fb;color:#243044;margin
 <p class="hint">برای گزارش خطا، پیشنهاد بهبود یا درخواست قابلیت جدید، پیام خود را ثبت کنید. نام کاربری و تاریخ ثبت به‌صورت خودکار ذخیره می‌شود.</p>
 {{if .Sent}}<div class="success">پیام شما با موفقیت ثبت شد. ممنون که برای بهتر شدن نرم‌افزار وقت گذاشتید.</div>{{end}}
 {{if .Updated}}<div class="success">وضعیت پیام به‌روزرسانی شد.</div>{{end}}
-<form method="post" action="/feedback">
+<form method="post" action="/feedback"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 <div class="grid"><div><label for="category">نوع پیام</label><select id="category" name="category" required><option value="گزارش مشکل">گزارش مشکل</option><option value="پیشنهاد">پیشنهاد</option><option value="درخواست قابلیت جدید">درخواست قابلیت جدید</option></select>
 <label for="subject">موضوع</label><input id="subject" name="subject" maxlength="200" required></div>
 <div><label for="message">شرح پیام</label><textarea id="message" name="message" maxlength="5000" required placeholder="مشکل کجا رخ داد یا چه پیشنهادی دارید؟"></textarea></div></div>
 <button type="submit">ثبت پیام</button></form>
 </section>
 {{if .IsAdmin}}<section class="panel"><h2>پیام‌های ثبت‌شده</h2><p class="hint">آخرین ۲۰۰ پیام؛ تغییر وضعیت فقط برای مدیر فعال است.</p><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>کاربر</th><th>نوع</th><th>موضوع و شرح</th><th>وضعیت</th></tr></thead><tbody>
-{{range .Items}}<tr><td>{{.CreatedAt}}</td><td>{{.FullName}}<br><small>{{.Username}}</small></td><td>{{.Category}}</td><td><strong>{{.Subject}}</strong><div class="message">{{.Message}}</div></td><td><form class="status-form" method="post" action="/feedback"><input type="hidden" name="action" value="update-status"><input type="hidden" name="id" value="{{.ID}}"><select name="status"><option value="ثبت‌شده" {{if eq .Status "ثبت‌شده"}}selected{{end}}>ثبت‌شده</option><option value="در حال بررسی" {{if eq .Status "در حال بررسی"}}selected{{end}}>در حال بررسی</option><option value="انجام‌شده" {{if eq .Status "انجام‌شده"}}selected{{end}}>انجام‌شده</option></select><button type="submit">ذخیره</button></form></td></tr>{{else}}<tr><td colspan="5">هنوز پیامی ثبت نشده است.</td></tr>{{end}}
+{{range .Items}}<tr><td>{{.CreatedAt}}</td><td>{{.FullName}}<br><small>{{.Username}}</small></td><td>{{.Category}}</td><td><strong>{{.Subject}}</strong><div class="message">{{.Message}}</div></td><td><form class="status-form" method="post" action="/feedback"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="update-status"><input type="hidden" name="id" value="{{.ID}}"><select name="status"><option value="ثبت‌شده" {{if eq .Status "ثبت‌شده"}}selected{{end}}>ثبت‌شده</option><option value="در حال بررسی" {{if eq .Status "در حال بررسی"}}selected{{end}}>در حال بررسی</option><option value="انجام‌شده" {{if eq .Status "انجام‌شده"}}selected{{end}}>انجام‌شده</option></select><button type="submit">ذخیره</button></form></td></tr>{{else}}<tr><td colspan="5">هنوز پیامی ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div></section>{{end}}
 </main></body></html>
