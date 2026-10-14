@@ -497,7 +497,10 @@ func (h RequestHandler) DeviceSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, e := d.QueryContext(r.Context(), "SELECT cod,name FROM dastgahjadid ORDER BY name")
 	if e != nil {
-		http.Error(w, "search failed", 500)
+		log.Printf("device autocomplete SQL error: %v", e)
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]any{"devices": []D{}, "error": "device_query_failed"})
 		return
 	}
 	defer rows.Close()
@@ -510,6 +513,13 @@ func (h RequestHandler) DeviceSearch(w http.ResponseWriter, r *http.Request) {
 		if q == "" || strings.Contains(norm(x.Name), q) || strings.Contains(norm(x.Cod), q) {
 			out = append(out, x)
 		}
+	}
+	if e = rows.Err(); e != nil {
+		log.Printf("device autocomplete rows error: %v", e)
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]any{"devices": []D{}, "error": "device_read_failed"})
+		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(out)
