@@ -41,18 +41,35 @@ h1{font-size:1.45rem}.filters{display:grid;grid-template-columns:repeat(3,minmax
 var form=document.getElementById('requestSearch'),code=document.getElementById('device_code'),name=document.getElementById('device_name'),codeBox=document.getElementById('codeSuggestions'),nameBox=document.getElementById('nameSuggestions'),timer=null;
 function norm(v){return String(v==null?'':v).normalize('NFKC').trim().toLowerCase().replace(/ي/g,'ی').replace(/ى/g,'ی').replace(/ك/g,'ک').replace(/ة/g,'ه').replace(/[أإآ]/g,'ا').replace(/ۀ/g,'ه').replace(/\s+/g,' ')}
 function hide(box){box.style.display='none';box.innerHTML=''}
-function search(q,box){
+var latestCode=0,latestName=0;
+function showMessage(box,message){
+box.innerHTML='';var item=document.createElement('div');item.style.padding='10px';item.style.color='#9a3412';item.textContent=message;box.appendChild(item);box.style.display='block';
+}
+function search(q,box,which){
+var requestId=which==='code'?++latestCode:++latestName;
 if(!q.trim()){hide(box);return}
-fetch('/api/devices-search?q='+encodeURIComponent(q),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json()}).then(function(data){
+fetch('/api/devices-search?q='+encodeURIComponent(q),{credentials:'same-origin',cache:'no-store'}).then(function(r){
+return r.text().then(function(body){
+var data;try{data=JSON.parse(body)}catch(e){throw new Error('پاسخ سرور قابل خواندن نیست (HTTP '+r.status+')')}
+if(!r.ok)throw new Error('خطای سرور در جستجوی دستگاه (HTTP '+r.status+')');
+return data;
+});
+}).then(function(data){
+if(requestId!==(which==='code'?latestCode:latestName))return;
 data=Array.isArray(data)?data:(data&&Array.isArray(data.devices)?data.devices:[]);var nq=norm(q);
 data=data.filter(function(x){return norm(x.cod).indexOf(nq)!==-1||norm(x.name).indexOf(nq)!==-1}).slice(0,20);
-box.innerHTML='';if(!data.length){hide(box);return}
-data.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=x.cod+' — '+x.name;b.addEventListener('click',function(){code.value=x.cod;name.value=x.name;hide(codeBox);hide(nameBox);form.submit()});box.appendChild(b)});
+box.innerHTML='';
+if(!data.length){showMessage(box,'دستگاهی با این کد یا نام پیدا نشد.');return}
+data.forEach(function(x){var b=document.createElement('button');b.type='button';b.textContent=(x.cod||'')+' — '+(x.name||'');b.addEventListener('click',function(){code.value=x.cod||'';name.value=x.name||'';hide(codeBox);hide(nameBox);form.submit()});box.appendChild(b)});
 box.style.display='block';
-}).catch(function(){hide(box)})
+}).catch(function(err){
+if(requestId!==(which==='code'?latestCode:latestName))return;
+console.error('Device autocomplete failed:',err);
+showMessage(box,err.message||'خطا در دریافت فهرست دستگاه‌ها.');
+})
 }
-code.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,codeBox)},100)});
-name.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,nameBox)},100)});
+code.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,codeBox,'code')},100)});
+name.addEventListener('input',function(){clearTimeout(timer);var q=this.value;timer=setTimeout(function(){search(q,nameBox,'name')},100)});
 document.addEventListener('click',function(e){if(!e.target.closest('.field')){hide(codeBox);hide(nameBox)}});
 })();
 </script>
