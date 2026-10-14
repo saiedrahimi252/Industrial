@@ -125,7 +125,7 @@ BEGIN
         full_name NVARCHAR(200) NOT NULL,
         category NVARCHAR(50) NOT NULL,
         subject NVARCHAR(200) NOT NULL,
-        message NVARCHAR(5000) NOT NULL,
+        message NVARCHAR(MAX) NOT NULL,
         created_at DATETIME2 NOT NULL CONSTRAINT DF_feedback_messages_created_at DEFAULT SYSDATETIME(),
         status NVARCHAR(30) NOT NULL CONSTRAINT DF_feedback_messages_status DEFAULT N'ثبت‌شده'
     )
