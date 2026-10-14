@@ -10,7 +10,7 @@
 <div class="panel"><h1>مدیریت دستگاه‌ها</h1><div>{{.CompanyName}} — {{.FullName}}</div></div>
 <div class="panel">
 <h2>{{if .Editing}}ویرایش دستگاه{{else}}ثبت دستگاه جدید{{end}}</h2>
-<form method="post" action="/devices">
+<form method="post" action="/devices" onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true;b.textContent='در حال ذخیره...';} return true;">
 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 {{if .Editing}}<input type="hidden" name="original_cod" value="{{.Edit.Cod}}">{{end}}
 <label>کد دستگاه <input name="cod" value="{{.Edit.Cod}}" {{if .Editing}}readonly{{end}} required></label>
