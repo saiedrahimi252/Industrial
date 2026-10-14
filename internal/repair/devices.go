@@ -21,7 +21,6 @@ type ProductUsageItem struct {
 	Usage string
 }
 
-
 // isDeviceDuplicateError recognizes SQL Server duplicate-key errors without
 // misreporting unrelated insert failures as an already-used device code.
 func isDeviceDuplicateError(err error) bool {
@@ -78,9 +77,9 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 			return x, nil
 		}
 		metricNames := map[string]string{
-			"hadaftedadkharabi": "هدف تعداد خرابی",
-			"pazireshtedadkharabi": "خرابی پذیرفته‌شده",
-			"hadafzamantavaghof": "هدف زمان توقف",
+			"hadaftedadkharabi":     "هدف تعداد خرابی",
+			"pazireshtedadkharabi":  "خرابی پذیرفته‌شده",
+			"hadafzamantavaghof":    "هدف زمان توقف",
 			"pazireshzamantavaghof": "زمان توقف پذیرفته‌شده",
 		}
 		metrics := make(map[string]any, len(metricNames))
