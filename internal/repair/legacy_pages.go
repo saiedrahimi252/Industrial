@@ -1335,5 +1335,5 @@ func (h LegacyPageHandler) Pending(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "request list query failed", 500)
 		return
 	}
-	web.Render(w, "requests_pending.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": rowsData, "Query": qtxt, "Searched": qtxt != ""})
+	web.Render(w, "requests_pending.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": rowsData, "Query": qtxt, "Searched": qtxt != "", "Role": s.Role, "CSRFToken": s.CSRFToken})
 }
