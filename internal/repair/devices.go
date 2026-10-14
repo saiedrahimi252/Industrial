@@ -108,7 +108,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		// The five supplied arguments must match @p1 through @p5. The previous
 		// @p2..@p6 placeholders caused a failure after the device INSERT succeeded.
 		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
-			log.Printf("device passport update failed for cod %q: %v", cod, err);
+			log.Printf("device passport update failed for cod %q: %v", cod, err)
 			http.Error(w, "passport update failed", http.StatusInternalServerError)
 			return
 		}
