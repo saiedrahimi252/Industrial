@@ -250,6 +250,9 @@ func main() {
 	mux.HandleFunc("/inspections/preventive", legacy.PreventiveList)
 	mux.HandleFunc("/reports/hours/export", legacy.ReportsHoursExport)
 	mux.HandleFunc("/reports/hours", legacy.ReportsHours)
+	feedbackHandler := repair.FeedbackHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/feedback", feedbackHandler.ServeHTTP)
+
 	maintenanceRecommendations := repair.MaintenanceRecommendationHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/maintenance-recommendations", maintenanceRecommendations.ServeHTTP)
 	mux.HandleFunc("/maintenance-recommendations/", maintenanceRecommendations.ServeHTTP)
