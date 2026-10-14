@@ -643,7 +643,7 @@ func (h RequestHandler) Search(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "search failed", 500)
 		return
 	}
-	web.Render(w, "request_search.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Rows": rs, "Query": q, "Status": status, "From": from, "To": to, "DeviceCode": deviceCode, "DeviceName": deviceName, "Requester": requester})
+	web.Render(w, "request_search.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Rows": rs, "Query": q, "Status": status, "From": from, "To": to, "DeviceCode": deviceCode, "DeviceName": deviceName, "Requester": requester, "CSRFToken": s.CSRFToken})
 }
 
 func (h RequestHandler) Delete(w http.ResponseWriter, r *http.Request) {
