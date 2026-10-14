@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"github.com/saiedrahimi252/industrial/internal/web"
 )
@@ -82,19 +83,31 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 }
 
 func normalizeReportSearch(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	// Persian and Arabic keyboards can produce different code points for the same letters.
+	value = strings.ToLower(value)
+	// Persian and Arabic keyboards, copied text, and older records may use
+	// different Unicode forms for the same visible name.
 	replacer := strings.NewReplacer(
-		"ي", "ی",
-		"ى", "ی",
+		"ي", "ی", "ى", "ی", "ئ", "ی",
 		"ك", "ک",
-		"\u200c", "",
-		"\u200f", "",
-		"\u200e", "",
+		"أ", "ا", "إ", "ا", "آ", "ا", "ٱ", "ا",
+		"ة", "ه",
+		"\u200c", "", "\u200f", "", "\u200e", "",
+		"\u202a", "", "\u202b", "", "\u202c", "",
+		"\u202d", "", "\u202e", "", "\u2066", "",
+		"\u2067", "", "\u2068", "", "\u2069", "",
 		"\u0640", "",
+		"\u00a0", " ",
 	)
 	value = replacer.Replace(value)
-	return strings.Join(strings.Fields(value), " ")
+	var b strings.Builder
+	for _, r := range value {
+		// Ignore Arabic/Persian vowel marks and other combining marks.
+		if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) || unicode.Is(unicode.Mc, r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
 }
 
 func containsFa(value, filter string) bool {
