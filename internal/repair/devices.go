@@ -21,6 +21,20 @@ type ProductUsageItem struct {
 	Usage string
 }
 
+
+// isDeviceDuplicateError recognizes SQL Server duplicate-key errors without
+// misreporting unrelated insert failures as an already-used device code.
+func isDeviceDuplicateError(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "2627") ||
+		strings.Contains(message, "2601") ||
+		strings.Contains(message, "duplicate key") ||
+		strings.Contains(message, "unique key")
+}
+
 type DeviceHandler struct {
 	Config   config.Config
 	Tenants  tenant.Repository
@@ -51,65 +65,109 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		cod := strings.TrimSpace(r.FormValue("cod"))
 		name := strings.TrimSpace(r.FormValue("name"))
 		original := strings.TrimSpace(r.FormValue("original_cod"))
-		parseFloat := func(k string) any {
+
+		parseFloat := func(k string) (any, error) {
 			v := strings.TrimSpace(r.FormValue(k))
 			if v == "" {
-				return nil
+				return nil, nil
 			}
-			x, e := strconv.ParseFloat(v, 64)
-			if e != nil {
-				return nil
+			x, err := strconv.ParseFloat(v, 64)
+			if err != nil {
+				return nil, err
 			}
-			return x
+			return x, nil
 		}
-		targetFailure := parseFloat("hadaftedadkharabi")
-		targetAccepted := parseFloat("pazireshtedadkharabi")
-		targetDown := parseFloat("hadafzamantavaghof")
-		targetDownAccepted := parseFloat("pazireshzamantavaghof")
+		metricNames := map[string]string{
+			"hadaftedadkharabi": "هدف تعداد خرابی",
+			"pazireshtedadkharabi": "خرابی پذیرفته‌شده",
+			"hadafzamantavaghof": "هدف زمان توقف",
+			"pazireshzamantavaghof": "زمان توقف پذیرفته‌شده",
+		}
+		metrics := make(map[string]any, len(metricNames))
+		for key, label := range metricNames {
+			value, err := parseFloat(key)
+			if err != nil {
+				http.Error(w, "مقدار «"+label+"» معتبر نیست.", http.StatusBadRequest)
+				return
+			}
+			metrics[key] = value
+		}
+		targetFailure := metrics["hadaftedadkharabi"]
+		targetAccepted := metrics["pazireshtedadkharabi"]
+		targetDown := metrics["hadafzamantavaghof"]
+		targetDownAccepted := metrics["pazireshzamantavaghof"]
+
 		if cod == "" || name == "" {
-			http.Error(w, "code and name are required", http.StatusBadRequest)
+			http.Error(w, "کد و نام دستگاه الزامی است.", http.StatusBadRequest)
 			return
 		}
 		if original != "" && original != cod {
-			http.Error(w, "device code cannot be changed", http.StatusBadRequest)
+			http.Error(w, "کد دستگاه هنگام ویرایش قابل تغییر نیست.", http.StatusBadRequest)
 			return
 		}
 		ctx := r.Context()
 		if original != "" {
 			if _, err := db.ExecContext(ctx, "UPDATE dastgahjadid SET name=@p1,hadaftedadkharabi=@p2,pazireshtedadkharabi=@p3,hadafzamantavaghof=@p4,pazireshzamantavaghof=@p5 WHERE cod=@p6", name, targetFailure, targetAccepted, targetDown, targetDownAccepted, original); err != nil {
-				http.Error(w, "device update failed", http.StatusInternalServerError)
+				log.Printf("device update failed for cod %q: %v", cod, err)
+				http.Error(w, "ذخیره تغییرات دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
 				return
 			}
 		} else {
-			// A browser/network retry may arrive after the first request already inserted
-			// the device. Treat the same code + same name as an idempotent retry.
+			// Keep device creation and passport creation in one transaction. If any
+			// step fails, a half-created device is rolled back instead of being left
+			// behind and confusing the next registration attempt.
+			tx, err := db.BeginTx(ctx, nil)
+			if err != nil {
+				log.Printf("begin device registration failed for cod %q: %v", cod, err)
+				http.Error(w, "شروع ثبت دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
+				return
+			}
+			defer tx.Rollback()
+
 			var existingName sql.NullString
-			err := db.QueryRowContext(ctx, "SELECT name FROM dastgahjadid WHERE cod=@p1", cod).Scan(&existingName)
+			err = tx.QueryRowContext(ctx, "SELECT name FROM dastgahjadid WHERE cod=@p1", cod).Scan(&existingName)
 			switch {
 			case err == nil:
 				if !existingName.Valid || !strings.EqualFold(strings.TrimSpace(existingName.String), name) {
-					http.Error(w, "device code already exists", http.StatusConflict)
+					log.Printf("device registration conflict: cod=%q submitted_name=%q existing_name=%q", cod, name, existingName.String)
+					http.Error(w, "کد دستگاه «"+cod+"» قبلاً برای دستگاه «"+strings.TrimSpace(existingName.String)+"» ثبت شده است.", http.StatusConflict)
 					return
 				}
 			case err == sql.ErrNoRows:
-				if _, err := db.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
-					// A concurrent submission can win the insert race. Return a conflict
-					// only for a duplicate key; report other database errors accurately.
-					log.Printf("device creation failed for cod %q: %v", cod, err)
-					http.Error(w, "device creation failed", http.StatusInternalServerError)
+				if _, err := tx.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
+					if isDeviceDuplicateError(err) {
+						log.Printf("device registration duplicate-key race for cod %q: %v", cod, err)
+						http.Error(w, "این کد دستگاه هم‌زمان در درخواست دیگری ثبت شده است. فهرست دستگاه‌ها را تازه‌سازی کنید.", http.StatusConflict)
+						return
+					}
+					log.Printf("device insert failed for cod %q: %v", cod, err)
+					http.Error(w, "ثبت دستگاه در جدول دستگاه‌ها ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
 					return
 				}
 			default:
 				log.Printf("device lookup failed for cod %q: %v", cod, err)
-				http.Error(w, "device lookup failed", http.StatusInternalServerError)
+				http.Error(w, "بررسی تکراری بودن کد دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
 				return
 			}
+
+			if _, err := tx.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
+				log.Printf("device passport insert failed for cod %q; transaction will roll back: %v", cod, err)
+				http.Error(w, "ثبت شناسنامه دستگاه ناموفق بود؛ ثبت دستگاه لغو شد. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
+				return
+			}
+			if err := tx.Commit(); err != nil {
+				log.Printf("device registration commit failed for cod %q: %v", cod, err)
+				http.Error(w, "نهایی‌سازی ثبت دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
+				return
+			}
+			http.Redirect(w, r, "/devices", http.StatusSeeOther)
+			return
 		}
-		// The five supplied arguments must match @p1 through @p5. The previous
-		// @p2..@p6 placeholders caused a failure after the device INSERT succeeded.
+
+		// Existing-device edits keep their established save path.
 		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
 			log.Printf("device passport update failed for cod %q: %v", cod, err)
-			http.Error(w, "passport update failed", http.StatusInternalServerError)
+			http.Error(w, "ذخیره شناسنامه دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
 			return
 		}
 		http.Redirect(w, r, "/devices", http.StatusSeeOther)
