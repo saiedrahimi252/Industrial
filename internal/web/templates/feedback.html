@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نظرات و پیشنهادات</title>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;background:#f5f7fb;color:#243044;margin:0}.page{max-width:1200px;margin:24px auto;padding:16px}.panel{background:#fff;border:1px solid #dce3ec;border-radius:12px;padding:20px;margin-bottom:18px}h1{font-size:24px}.hint{color:#64748b;line-height:1.9;font-size:13px}.grid{display:grid;grid-template-columns:1fr 2fr;gap:14px}label{display:block;font-size:14px;font-weight:bold;margin:12px 0 6px}input,select,textarea{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:11px;font:14px Tahoma,Arial,sans-serif}textarea{min-height:150px;resize:vertical}button,.button{display:inline-block;border:0;border-radius:8px;padding:11px 18px;background:#1677d2;color:#fff;font: bold 14px Tahoma,Arial,sans-serif;cursor:pointer;text-decoration:none;margin-top:12px}.success{background:#e7f7ed;color:#166534;padding:12px;border-radius:8px;margin:12px 0}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:850px}th,td{padding:10px;border-bottom:1px solid #e5eaf0;text-align:right;vertical-align:top}th{background:#f1f5f9}td.message{white-space:pre-wrap;min-width:220px}.status-form{display:flex;gap:6px;align-items:center}.status-form select{min-width:130px}.status-form button{margin:0;padding:8px}@media(max-width:700px){.grid{grid-template-columns:1fr}.page{padding:8px}.panel{padding:12px}}
+</style></head><body>
+{{template "site_header" .}}
+<main class="page">
+<section class="panel">
+<h1>نظرات و پیشنهادات</h1>
+<p class="hint">برای گزارش خطا، پیشنهاد بهبود یا درخواست قابلیت جدید، پیام خود را ثبت کنید. نام کاربری و تاریخ ثبت به‌صورت خودکار ذخیره می‌شود.</p>
+{{if .Sent}}<div class="success">پیام شما با موفقیت ثبت شد. ممنون که برای بهتر شدن نرم‌افزار وقت گذاشتید.</div>{{end}}
+{{if .Updated}}<div class="success">وضعیت پیام به‌روزرسانی شد.</div>{{end}}
+<form method="post" action="/feedback">
+<div class="grid"><div><label for="category">نوع پیام</label><select id="category" name="category" required><option value="گزارش مشکل">گزارش مشکل</option><option value="پیشنهاد">پیشنهاد</option><option value="درخواست قابلیت جدید">درخواست قابلیت جدید</option></select>
+<label for="subject">موضوع</label><input id="subject" name="subject" maxlength="200" required></div>
+<div><label for="message">شرح پیام</label><textarea id="message" name="message" maxlength="5000" required placeholder="مشکل کجا رخ داد یا چه پیشنهادی دارید؟"></textarea></div></div>
+<button type="submit">ثبت پیام</button></form>
+</section>
+{{if .IsAdmin}}<section class="panel"><h2>پیام‌های ثبت‌شده</h2><p class="hint">آخرین ۲۰۰ پیام؛ تغییر وضعیت فقط برای مدیر فعال است.</p><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>کاربر</th><th>نوع</th><th>موضوع و شرح</th><th>وضعیت</th></tr></thead><tbody>
+{{range .Items}}<tr><td>{{.CreatedAt}}</td><td>{{.FullName}}<br><small>{{.Username}}</small></td><td>{{.Category}}</td><td><strong>{{.Subject}}</strong><div class="message">{{.Message}}</div></td><td><form class="status-form" method="post" action="/feedback"><input type="hidden" name="action" value="update-status"><input type="hidden" name="id" value="{{.ID}}"><select name="status"><option value="ثبت‌شده" {{if eq .Status "ثبت‌شده"}}selected{{end}}>ثبت‌شده</option><option value="در حال بررسی" {{if eq .Status "در حال بررسی"}}selected{{end}}>در حال بررسی</option><option value="انجام‌شده" {{if eq .Status "انجام‌شده"}}selected{{end}}>انجام‌شده</option></select><button type="submit">ذخیره</button></form></td></tr>{{else}}<tr><td colspan="5">هنوز پیامی ثبت نشده است.</td></tr>{{end}}
+</tbody></table></div></section>{{end}}
+</main></body></html>
