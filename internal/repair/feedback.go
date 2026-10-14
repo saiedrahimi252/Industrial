@@ -85,7 +85,7 @@ func (h FeedbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "IsAdmin": s.Role == "admin", "Sent": r.URL.Query().Get("sent") == "1", "Updated": r.URL.Query().Get("updated") == "1"}
+	data := map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "IsAdmin": s.Role == "admin", "CSRFToken": s.CSRFToken, "Sent": r.URL.Query().Get("sent") == "1", "Updated": r.URL.Query().Get("updated") == "1"}
 	if s.Role == "admin" {
 		rows, err := db.QueryContext(r.Context(), "SELECT TOP 200 id, ISNULL(full_name,''), ISNULL(username,''), category, subject, message, CONVERT(varchar(19),created_at,120), status FROM dbo.feedback_messages ORDER BY id DESC")
 		if err != nil {
