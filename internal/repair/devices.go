@@ -81,21 +81,34 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			var exists int
-			if err := db.QueryRowContext(ctx, "SELECT COUNT(1) FROM dastgahjadid WHERE cod=@p1", cod).Scan(&exists); err != nil {
+			// A browser/network retry may arrive after the first request already inserted
+			// the device. Treat the same code + same name as an idempotent retry.
+			var existingName sql.NullString
+			err := db.QueryRowContext(ctx, "SELECT name FROM dastgahjadid WHERE cod=@p1", cod).Scan(&existingName)
+			switch {
+			case err == nil:
+				if !existingName.Valid || !strings.EqualFold(strings.TrimSpace(existingName.String), name) {
+					http.Error(w, "device code already exists", http.StatusConflict)
+					return
+				}
+			case err == sql.ErrNoRows:
+				if _, err := db.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
+					// A concurrent submission can win the insert race. Return a conflict
+					// only for a duplicate key; report other database errors accurately.
+					log.Printf("device creation failed for cod %q: %v", cod, err)
+					http.Error(w, "device creation failed", http.StatusInternalServerError)
+					return
+				}
+			default:
+				log.Printf("device lookup failed for cod %q: %v", cod, err)
 				http.Error(w, "device lookup failed", http.StatusInternalServerError)
 				return
 			}
-			if exists > 0 {
-				http.Error(w, "device code already exists", http.StatusConflict)
-				return
-			}
-			if _, err := db.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
-				http.Error(w, "device creation failed", http.StatusInternalServerError)
-				return
-			}
 		}
-		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p2,@p3,@p4,@p5,@p6)", cod, name, name, cod, time.Now().UTC()); err != nil {
+		// The five supplied arguments must match @p1 through @p5. The previous
+		// @p2..@p6 placeholders caused a failure after the device INSERT succeeded.
+		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
+			log.Printf("device passport update failed for cod %q: %v", cod, err);
 			http.Error(w, "passport update failed", http.StatusInternalServerError)
 			return
 		}
