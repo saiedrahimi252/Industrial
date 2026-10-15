@@ -30,13 +30,14 @@ table{width:100%;border-collapse:collapse}th,td{padding:12px 10px;text-align:rig
 <div class="card"><div class="label">دیتابیس‌های متصل</div><div class="value">{{.HealthyDBs}}<span class="muted"> / {{.CheckedDBs}}</span></div></div>
 </section>
 <section class="card">
-<h2 class="section-title">وضعیت شرکت‌ها و دیتابیس‌ها</h2>
+<h2 class="section-title">وضعیت شرکت‌ها، دیتابیس و آخرین بکاپ ثبت‌شده</h2>
 <div class="table-wrap"><table>
-<thead><tr><th>شرکت</th><th>دیتابیس</th><th>وضعیت شرکت</th><th>وضعیت اتصال</th><th>تعداد کاربران</th></tr></thead>
-<tbody>{{range .Companies}}<tr><td>{{.Name}}</td><td>{{.DBName}}</td><td>{{if .Active}}<span class="pill ok">فعال</span>{{else}}<span class="pill off">غیرفعال</span>{{end}}</td><td>{{if eq .DBStatus "متصل"}}<span class="pill ok">{{.DBStatus}}</span>{{else}}<span class="pill bad">{{.DBStatus}}</span>{{end}}</td><td>{{.UserCount}}</td></tr>{{else}}<tr><td colspan="5">هنوز شرکتی ثبت نشده است.</td></tr>{{end}}</tbody>
+<thead><tr><th>شرکت</th><th>دیتابیس</th><th>وضعیت شرکت</th><th>اتصال</th><th>کاربران</th><th>وضعیت بکاپ</th><th>آخرین بکاپ</th><th>نوع</th><th>حجم</th></tr></thead>
+<tbody>{{range .Companies}}<tr><td>{{.Name}}</td><td>{{.DBName}}</td><td>{{if .Active}}<span class="pill ok">فعال</span>{{else}}<span class="pill off">غیرفعال</span>{{end}}</td><td>{{if eq .DBStatus "متصل"}}<span class="pill ok">{{.DBStatus}}</span>{{else}}<span class="pill bad">{{.DBStatus}}</span>{{end}}</td><td>{{.UserCount}}</td><td>{{if eq .BackupStatus "موجود"}}<span class="pill ok">{{.BackupStatus}}</span>{{else}}<span class="pill off">{{.BackupStatus}}</span>{{end}}</td><td>{{.BackupAt}}</td><td>{{.BackupType}}</td><td>{{.BackupSize}}</td></tr>{{else}}<tr><td colspan="9">هنوز شرکتی ثبت نشده است.</td></tr>{{end}}</tbody>
 </table></div>
 <div class="note">
 آمار کاربران از دیتابیس شرکت‌ها خوانده می‌شود؛ {{.UserCountErrors}} مورد از شمارش کاربران ناموفق بود و در جمع لحاظ نشده است.
+از میان دیتابیس‌های شرکت‌ها، برای {{.BackupAvailable}} مورد سابقه بکاپ پیدا شد، برای {{.BackupMissing}} مورد سابقه‌ای ثبت نشده و وضعیت {{.BackupUnknown}} مورد قابل بررسی نبود. سابقه از تاریخچه SQL Server (msdb) خوانده می‌شود؛ این صفحه هنوز فایل بکاپ را اعتبارسنجی یا بازیابی نمی‌کند.
 تعداد درخواست‌های تعمیرات، فضای دیسک سرور و وضعیت سرویس در این نسخه هنوز به منبع قابل‌اعتماد متصل نشده‌اند؛ بنابراین عمداً عدد ساختگی نمایش داده نمی‌شود.
 </div>
 </section>
