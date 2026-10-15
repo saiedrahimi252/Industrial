@@ -108,7 +108,6 @@ func (h HTTPHandler) MasterCompanyUpdate(w http.ResponseWriter, r *http.Request)
 	http.Redirect(w, r, "/master/companies", http.StatusSeeOther)
 }
 
-
 type MasterUserRow struct {
 	CompanyID   int64
 	CompanyName string
