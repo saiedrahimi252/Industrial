@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/web"
 )
 
 func (h HTTPHandler) MasterEnterCompany(w http.ResponseWriter, r *http.Request) {
