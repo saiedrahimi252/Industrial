@@ -45,6 +45,7 @@ func main() {
 	mux.HandleFunc("/master/setup", tenantHandler.MasterSetup)
 	mux.HandleFunc("/master/login", tenantHandler.MasterLogin)
 	mux.HandleFunc("/master/dashboard", tenantHandler.MasterDashboard)
+	mux.HandleFunc("/master/backups", tenantHandler.MasterBackups)
 	mux.HandleFunc("/master/users", tenantHandler.MasterUsers)
 	mux.HandleFunc("/master/logout", tenantHandler.MasterLogout)
 	mux.HandleFunc("/master/companies", tenantHandler.MasterCompanies)
