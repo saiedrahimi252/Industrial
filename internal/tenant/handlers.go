@@ -113,7 +113,7 @@ func (h HTTPHandler) MasterLogin(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "session error", 500)
 			return
 		}
-		http.Redirect(w, r, "/master/companies", 302)
+		http.Redirect(w, r, "/master/dashboard", 302)
 		return
 	}
 	// Ensure a CSRF token and its session cookie exist before rendering the login form.
@@ -148,4 +148,55 @@ func (h HTTPHandler) MasterCompanies(w http.ResponseWriter, r *http.Request) {
 	}
 	csrf := s.CSRFToken
 	web.Render(w, "master_companies.html", map[string]any{"Companies": companies, "Plans": Plans, "CSRF": csrf, "FullName": s.FullName, "Username": s.Username})
+}
+
+
+// MasterDashboard displays cross-company operational health to authenticated master administrators.
+func (h HTTPHandler) MasterDashboard(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s, err := h.Sessions.Get(r)
+	if err != nil || s.Role != "master" {
+		http.Redirect(w, r, "/master/login", http.StatusSeeOther)
+		return
+	}
+	companies, err := h.Repo.ListCompanies(r.Context())
+	if err != nil {
+		http.Error(w, "unable to load master dashboard", http.StatusInternalServerError)
+		return
+	}
+	type companyHealth struct {
+		Name string
+		DBName string
+		Active bool
+		DBStatus string
+		UserCount string
+	}
+	rows := make([]companyHealth, 0, len(companies))
+	activeCount, totalUsers, checkedDBs, healthyDBs, userCountErrors := 0, 0, 0, 0, 0
+	for _, company := range companies {
+		row := companyHealth{Name: company.Name, DBName: company.DBName, Active: company.IsActive, DBStatus: "بررسی ناموفق", UserCount: "نامشخص"}
+		if company.IsActive { activeCount++ }
+		db, dbErr := h.Repo.ConfiguredCompanyDB(r.Context(), company.DBName)
+		if dbErr == nil {
+			checkedDBs++
+			if pingErr := db.PingContext(r.Context()); pingErr == nil {
+				healthyDBs++
+				row.DBStatus = "متصل"
+			} else { row.DBStatus = "قطع" }
+		} else { row.DBStatus = "قطع" }
+		_, count, _, countErr := h.Repo.CompanyLimit(r.Context(), company.ID, "users")
+		if countErr == nil {
+			row.UserCount = strconv.Itoa(count)
+			totalUsers += count
+		} else { userCountErrors++ }
+		rows = append(rows, row)
+	}
+	web.Render(w, "master_dashboard.html", map[string]any{
+		"FullName": s.FullName, "Username": s.Username, "Companies": rows,
+		"CompanyCount": len(companies), "ActiveCount": activeCount, "TotalUsers": totalUsers,
+		"CheckedDBs": checkedDBs, "HealthyDBs": healthyDBs, "UserCountErrors": userCountErrors,
+	})
 }
