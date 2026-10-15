@@ -342,7 +342,11 @@ func (r Repository) UpdateCompany(ctx context.Context, id int64, name, planCode 
 	}
 	var expiry any
 	if expiresAt != nil && strings.TrimSpace(*expiresAt) != "" {
-		expiry = strings.TrimSpace(*expiresAt)
+		value := strings.TrimSpace(*expiresAt)
+		if _, err := time.Parse(time.RFC3339Nano, value); err != nil {
+			return fmt.Errorf("تاریخ انقضا باید با قالب RFC3339 باشد؛ نمونه: 2026-12-31T23:59:59Z")
+		}
+		expiry = value
 	}
 	result, err := db.ExecContext(ctx, "UPDATE companies SET name=@p1,plan_code=@p2,is_active=@p3,expires_at=@p4 WHERE id=@p5", name, planCode, boolInt(active), expiry, id)
 	if err != nil {
