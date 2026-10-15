@@ -344,6 +344,7 @@ func (h HTTPHandler) MasterBackups(w http.ResponseWriter, r *http.Request) {
 	csrf := s.CSRFToken
 	web.Render(w, "master_backups.html", map[string]any{
 		"Companies": companies, "CSRF": csrf, "BackupDir": backupDir,
+		"FullName": s.FullName, "Username": s.Username,
 		"Message": message, "IsError": isError,
 	})
 }
