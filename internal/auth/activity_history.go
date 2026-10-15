@@ -38,10 +38,10 @@ func LoginHistory(w http.ResponseWriter, r *http.Request, audit AuditRepository)
 	defer rows.Close()
 
 	type auditEntry struct {
-		username string
-		action   string
+		username  string
+		action    string
 		eventTime string
-		ip       string
+		ip        string
 	}
 	entries := make([]auditEntry, 0, 100)
 	for rows.Next() {
