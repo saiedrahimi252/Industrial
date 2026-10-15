@@ -32,7 +32,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", 303)
 		return
 	}
-	if s.Role != "admin" && !containsPermission(s.Permissions, "repair.dashboard") {
+	if s.Role != "admin" && !containsPermission(s.Permissions, "repair.tasks") {
 		http.Error(w, "forbidden", 403)
 		return
 	}
