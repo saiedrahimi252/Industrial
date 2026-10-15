@@ -270,7 +270,6 @@ func (h HTTPHandler) MasterUsers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-
 // MasterBackups provides an explicit, audited-by-result manual database backup action.
 // BACKUP_DIR must point to a directory writable by the SQL Server service account.
 func (h HTTPHandler) MasterBackups(w http.ResponseWriter, r *http.Request) {
