@@ -318,23 +318,44 @@ func (r Repository) RecordMasterAccess(ctx context.Context, masterUserID, compan
 	return err
 }
 
-func (r Repository) UpdateCompany(ctx context.Context, id int64, planCode string, active bool, expiresAt *string) error {
+func (r Repository) UpdateCompany(ctx context.Context, id int64, name, planCode string, active bool, expiresAt *string) error {
 	if err := r.EnsureMasterDatabase(ctx); err != nil {
 		return err
 	}
+	name = strings.TrimSpace(name)
+	if id <= 0 || name == "" {
+		return fmt.Errorf("شناسه و نام شرکت الزامی است.")
+	}
 	if _, ok := Plans[planCode]; !ok {
-		return fmt.Errorf("invalid plan")
+		return fmt.Errorf("پلن نامعتبر است.")
 	}
 	db, err := r.MasterDB(ctx)
 	if err != nil {
 		return err
 	}
+	var duplicate int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM companies WHERE name=@p1 AND id<>@p2", name, id).Scan(&duplicate); err != nil {
+		return err
+	}
+	if duplicate > 0 {
+		return fmt.Errorf("نام این شرکت قبلاً برای شرکت دیگری ثبت شده است.")
+	}
 	var expiry any
 	if expiresAt != nil && strings.TrimSpace(*expiresAt) != "" {
 		expiry = strings.TrimSpace(*expiresAt)
 	}
-	_, err = db.ExecContext(ctx, "UPDATE companies SET plan_code=@p1,is_active=@p2,expires_at=@p3 WHERE id=@p4", planCode, boolInt(active), expiry, id)
-	return err
+	result, err := db.ExecContext(ctx, "UPDATE companies SET name=@p1,plan_code=@p2,is_active=@p3,expires_at=@p4 WHERE id=@p5", name, planCode, boolInt(active), expiry, id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return fmt.Errorf("شرکت موردنظر پیدا نشد.")
+	}
+	return nil
 }
 
 func boolInt(v bool) int {
