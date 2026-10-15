@@ -150,7 +150,6 @@ func (h HTTPHandler) MasterCompanies(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "master_companies.html", map[string]any{"Companies": companies, "Plans": Plans, "CSRF": csrf, "FullName": s.FullName, "Username": s.Username})
 }
 
-
 // MasterDashboard displays cross-company operational health to authenticated master administrators.
 func (h HTTPHandler) MasterDashboard(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -168,30 +167,38 @@ func (h HTTPHandler) MasterDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type companyHealth struct {
-		Name string
-		DBName string
-		Active bool
-		DBStatus string
+		Name      string
+		DBName    string
+		Active    bool
+		DBStatus  string
 		UserCount string
 	}
 	rows := make([]companyHealth, 0, len(companies))
 	activeCount, totalUsers, checkedDBs, healthyDBs, userCountErrors := 0, 0, 0, 0, 0
 	for _, company := range companies {
 		row := companyHealth{Name: company.Name, DBName: company.DBName, Active: company.IsActive, DBStatus: "بررسی ناموفق", UserCount: "نامشخص"}
-		if company.IsActive { activeCount++ }
+		if company.IsActive {
+			activeCount++
+		}
 		db, dbErr := h.Repo.ConfiguredCompanyDB(r.Context(), company.DBName)
 		if dbErr == nil {
 			checkedDBs++
 			if pingErr := db.PingContext(r.Context()); pingErr == nil {
 				healthyDBs++
 				row.DBStatus = "متصل"
-			} else { row.DBStatus = "قطع" }
-		} else { row.DBStatus = "قطع" }
+			} else {
+				row.DBStatus = "قطع"
+			}
+		} else {
+			row.DBStatus = "قطع"
+		}
 		_, count, _, countErr := h.Repo.CompanyLimit(r.Context(), company.ID, "users")
 		if countErr == nil {
 			row.UserCount = strconv.Itoa(count)
 			totalUsers += count
-		} else { userCountErrors++ }
+		} else {
+			userCountErrors++
+		}
 		rows = append(rows, row)
 	}
 	web.Render(w, "master_dashboard.html", map[string]any{
