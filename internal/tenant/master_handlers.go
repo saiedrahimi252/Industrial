@@ -79,12 +79,21 @@ func (h HTTPHandler) MasterReturn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h HTTPHandler) MasterCompanyUpdate(w http.ResponseWriter, r *http.Request) {
-	s, err := h.Sessions.Get(r)
-	if err != nil || s.Role != "master" {
-		http.Redirect(w, r, "/master/login", 302)
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	id, _ := strconv.ParseInt(r.PathValue("company_id"), 10, 64)
+	s, err := h.Sessions.Get(r)
+	if err != nil || s.Role != "master" {
+		http.Redirect(w, r, "/master/login", http.StatusSeeOther)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("company_id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "شناسه شرکت نامعتبر است.", http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(r.FormValue("name"))
 	plan := strings.TrimSpace(r.FormValue("plan_code"))
 	active := r.FormValue("is_active") == "1"
 	expiry := strings.TrimSpace(r.FormValue("expires_at"))
@@ -92,9 +101,9 @@ func (h HTTPHandler) MasterCompanyUpdate(w http.ResponseWriter, r *http.Request)
 	if expiry != "" {
 		ep = &expiry
 	}
-	if err := h.Repo.UpdateCompany(r.Context(), id, plan, active, ep); err != nil {
-		http.Error(w, err.Error(), 400)
+	if err := h.Repo.UpdateCompany(r.Context(), id, name, plan, active, ep); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	http.Redirect(w, r, "/master/companies", 302)
+	http.Redirect(w, r, "/master/companies", http.StatusSeeOther)
 }
