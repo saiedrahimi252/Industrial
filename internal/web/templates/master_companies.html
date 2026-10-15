@@ -17,7 +17,7 @@ button{background:#155e75;color:white;border:0;cursor:pointer;width:auto;padding
 <body><main class="wrap">
 <section class="card"><h1>مدیریت شرکت‌ها</h1>
 <div class="muted">مدیر اصلی: {{.FullName}} ({{.Username}})</div>
-<nav class="nav"><a href="/master/dashboard">داشبورد مدیر اصلی</a><a href="/select-company">انتخاب شرکت</a><a href="/master/logout">خروج</a></nav></section>
+<nav class="nav"><a href="/master/dashboard">داشبورد مدیر اصلی</a><a href="/master/users">مدیریت کاربران</a><a href="/select-company">انتخاب شرکت</a><a href="/master/logout">خروج</a></nav></section>
 <section class="card"><h2>معرفی شرکت جدید</h2>
 <form method="post" action="/master/companies" class="create">
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">
