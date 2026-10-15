@@ -1,6 +1,8 @@
 package tenant
 
 import (
+	"database/sql"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -167,16 +169,25 @@ func (h HTTPHandler) MasterDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type companyHealth struct {
-		Name      string
-		DBName    string
-		Active    bool
-		DBStatus  string
-		UserCount string
+		Name         string
+		DBName       string
+		Active       bool
+		DBStatus     string
+		UserCount    string
+		BackupStatus string
+		BackupAt     string
+		BackupSize   string
+		BackupType   string
 	}
 	rows := make([]companyHealth, 0, len(companies))
 	activeCount, totalUsers, checkedDBs, healthyDBs, userCountErrors := 0, 0, 0, 0, 0
+	backupAvailable, backupMissing, backupUnknown := 0, 0, 0
 	for _, company := range companies {
-		row := companyHealth{Name: company.Name, DBName: company.DBName, Active: company.IsActive, DBStatus: "بررسی ناموفق", UserCount: "نامشخص"}
+		row := companyHealth{
+			Name: company.Name, DBName: company.DBName, Active: company.IsActive,
+			DBStatus: "بررسی ناموفق", UserCount: "نامشخص",
+			BackupStatus: "نامشخص", BackupAt: "-", BackupSize: "-", BackupType: "-",
+		}
 		if company.IsActive {
 			activeCount++
 		}
@@ -186,11 +197,49 @@ func (h HTTPHandler) MasterDashboard(w http.ResponseWriter, r *http.Request) {
 			if pingErr := db.PingContext(r.Context()); pingErr == nil {
 				healthyDBs++
 				row.DBStatus = "متصل"
+				var backupAt sql.NullTime
+				var backupSize sql.NullInt64
+				var backupType sql.NullString
+				backupErr := db.QueryRowContext(r.Context(), `SELECT TOP 1 backup_finish_date, backup_size, type
+					FROM msdb.dbo.backupset WHERE database_name = DB_NAME()
+					ORDER BY backup_finish_date DESC`).Scan(&backupAt, &backupSize, &backupType)
+				switch {
+				case backupErr == sql.ErrNoRows:
+					row.BackupStatus = "بکاپ ثبت نشده"
+					backupMissing++
+				case backupErr != nil:
+					row.BackupStatus = "اطلاعات در دسترس نیست"
+					backupUnknown++
+				case !backupAt.Valid:
+					row.BackupStatus = "اطلاعات ناقص"
+					backupUnknown++
+				default:
+					row.BackupStatus = "موجود"
+					row.BackupAt = backupAt.Time.Format("2006-01-02 15:04")
+					if backupSize.Valid && backupSize.Int64 >= 0 {
+						row.BackupSize = fmt.Sprintf("%.1f MB", float64(backupSize.Int64)/1024/1024)
+					}
+					switch backupType.String {
+					case "D":
+						row.BackupType = "کامل"
+					case "I":
+						row.BackupType = "تفاضلی"
+					case "L":
+						row.BackupType = "لاگ"
+					default:
+						row.BackupType = backupType.String
+					}
+					backupAvailable++
+				}
 			} else {
 				row.DBStatus = "قطع"
+				row.BackupStatus = "بررسی نشد"
+				backupUnknown++
 			}
 		} else {
 			row.DBStatus = "قطع"
+			row.BackupStatus = "بررسی نشد"
+			backupUnknown++
 		}
 		_, count, _, countErr := h.Repo.CompanyLimit(r.Context(), company.ID, "users")
 		if countErr == nil {
@@ -205,5 +254,6 @@ func (h HTTPHandler) MasterDashboard(w http.ResponseWriter, r *http.Request) {
 		"FullName": s.FullName, "Username": s.Username, "Companies": rows,
 		"CompanyCount": len(companies), "ActiveCount": activeCount, "TotalUsers": totalUsers,
 		"CheckedDBs": checkedDBs, "HealthyDBs": healthyDBs, "UserCountErrors": userCountErrors,
+		"BackupAvailable": backupAvailable, "BackupMissing": backupMissing, "BackupUnknown": backupUnknown,
 	})
 }
