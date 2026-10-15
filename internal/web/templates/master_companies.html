@@ -1,1 +1,43 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>مدیریت شرکت‌ها</title><style>body{font-family:Tahoma;background:#f1f5f9;padding:24px}.card{background:white;border-radius:14px;padding:20px;margin-bottom:20px}input,select,button{padding:9px;margin:4px;border-radius:8px;border:1px solid #ddd}button{background:#155e75;color:white;border:0}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #eee;text-align:center}</style><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css"><style>body,input,button,select,textarea,option,table{font-family:Vazirmatn,Tahoma,sans-serif!important}</style></head><body><div class="card"><h2>مدیریت شرکت‌ها</h2><p>مدیر اصلی: {{.FullName}} | <a href="/master/dashboard">داشبورد</a> | <a href="/master/logout">خروج</a></p></div><div class="card"><h3>معرفی شرکت جدید</h3><form method="post"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input name="name" placeholder="نام شرکت" required><input name="admin_full_name" placeholder="نام مدیر"><input name="admin_username" placeholder="نام کاربری مدیر" required><input type="password" name="admin_password" placeholder="رمز مدیر" required minlength="8"><select name="plan_code">{{range $code,$p:=.Plans}}<option value="{{$code}}">{{$p.Name}}</option>{{end}}</select><button>ایجاد شرکت</button></form></div><div class="card"><h3>شرکت‌ها</h3><table><tr><th>شرکت</th><th>پلن</th><th>وضعیت</th><th>ورود</th><th>ذخیره</th></tr>{{range .Companies}}{{$c := .}}<tr><form method="post" action="/master/companies/{{$c.ID}}/update"><td>{{$c.Name}}</td><td><select name="plan_code">{{range $code,$p:=$.Plans}}<option value="{{$code}}" {{if eq $c.PlanCode $code}}selected{{end}}>{{$p.Name}}</option>{{end}}</select></td><td><input name="expires_at" placeholder="انقضا (RFC3339)" value="{{if $c.ExpiresAt.Valid}}{{$c.ExpiresAt.String}}{{end}}"><select name="is_active"><option value="1" {{if $c.IsActive}}selected{{end}}>فعال</option><option value="0" {{if not $c.IsActive}}selected{{end}}>غیرفعال</option></select></td><td><a href="/master/companies/{{$c.ID}}/enter">ورود برای مشاهده</a></td><td><input type="hidden" name="csrf_token" value="{{$.CSRF}}"><button>ذخیره</button></td></form></tr>{{end}}</table></div></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت شرکت‌ها | Industrial</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#f1f5f9;color:#172033;font-family:Vazirmatn,Tahoma,sans-serif}
+.wrap{max-width:1200px;margin:auto}.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-bottom:18px}
+h1{font-size:23px;margin:0 0 8px}h2{font-size:18px;margin:0 0 14px}.muted{color:#64748b;font-size:13px}.nav{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+a{color:#0e7490;text-decoration:none}.create{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+input,select,button{font:inherit;padding:9px;border:1px solid #cbd5e1;border-radius:8px;min-width:0;width:100%}
+button{background:#155e75;color:white;border:0;cursor:pointer;width:auto;padding:9px 16px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:900px}td,th{padding:10px;border-bottom:1px solid #e8edf3;text-align:right;font-size:13px;vertical-align:middle}th{background:#f8fafc;color:#475569}
+@media(max-width:800px){.create{grid-template-columns:1fr 1fr}}@media(max-width:480px){body{padding:12px}.create{grid-template-columns:1fr}}
+</style></head>
+<body><main class="wrap">
+<section class="card"><h1>مدیریت شرکت‌ها</h1>
+<div class="muted">مدیر اصلی: {{.FullName}} ({{.Username}})</div>
+<nav class="nav"><a href="/master/dashboard">داشبورد مدیر اصلی</a><a href="/select-company">انتخاب شرکت</a><a href="/master/logout">خروج</a></nav></section>
+<section class="card"><h2>معرفی شرکت جدید</h2>
+<form method="post" action="/master/companies" class="create">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<input name="name" placeholder="نام شرکت" required maxlength="255">
+<input name="admin_full_name" placeholder="نام مدیر شرکت">
+<input name="admin_username" placeholder="نام کاربری مدیر" required>
+<input type="password" name="admin_password" placeholder="رمز مدیر، حداقل ۸ کاراکتر" required minlength="8">
+<select name="plan_code" aria-label="پلن شرکت">{{range $code,$p:=.Plans}}<option value="{{$code}}">{{$p.Name}}</option>{{end}}</select>
+<button type="submit">ایجاد شرکت</button></form></section>
+<section class="card"><h2>شرکت‌های ثبت‌شده</h2><div class="table-wrap"><table>
+<thead><tr><th>شناسه</th><th>نام و دیتابیس</th><th>پلن</th><th>انقضا (RFC3339)</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+{{range .Companies}}{{$c := .}}<tr><td>{{$c.ID}}</td><td>
+<form id="company-{{$c.ID}}" method="post" action="/master/companies/{{$c.ID}}/update"><input type="hidden" name="csrf_token" value="{{$.CSRF}}"></form>
+<input form="company-{{$c.ID}}" name="name" value="{{$c.Name}}" required maxlength="255" aria-label="نام شرکت">
+<div class="muted">دیتابیس: {{$c.DBName}} (نام دیتابیس از این صفحه تغییر نمی‌کند.)</div></td>
+<td><select form="company-{{$c.ID}}" name="plan_code">{{range $code,$p:=$.Plans}}<option value="{{$code}}" {{if eq $c.PlanCode $code}}selected{{end}}>{{$p.Name}}</option>{{end}}</select></td>
+<td><input form="company-{{$c.ID}}" name="expires_at" placeholder="خالی = بدون انقضا" value="{{if $c.ExpiresAt.Valid}}{{$c.ExpiresAt.String}}{{end}}" aria-label="تاریخ انقضا"></td>
+<td><select form="company-{{$c.ID}}" name="is_active"><option value="1" {{if $c.IsActive}}selected{{end}}>فعال</option><option value="0" {{if not $c.IsActive}}selected{{end}}>غیرفعال</option></select></td>
+<td><button form="company-{{$c.ID}}" type="submit">ذخیره</button><div class="nav"><a href="/master/companies/{{$c.ID}}/enter">ورود برای مشاهده</a></div></td></tr>
+{{else}}<tr><td colspan="6">هنوز شرکتی ثبت نشده است.</td></tr>{{end}}
+</tbody></table></div>
+<p class="muted">غیرفعال‌کردن شرکت، ورود کاربران آن را مسدود می‌کند. برای جلوگیری از قطع ارتباط داده‌ها، نام دیتابیس در این صفحه قابل تغییر نیست.</p>
+</section></main></body></html>
