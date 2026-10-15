@@ -1,7 +1,11 @@
 package tenant
 
 import (
+	"context"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -263,5 +267,83 @@ func (h HTTPHandler) MasterUsers(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "master_users.html", map[string]any{
 		"Rows": rows, "Companies": companies, "CompanyFilter": companyFilter, "Query": query,
 		"CompanyErrors": companyErrors, "FullName": s.FullName, "Username": s.Username, "CSRF": s.CSRFToken,
+	})
+}
+
+
+// MasterBackups provides an explicit, audited-by-result manual database backup action.
+// BACKUP_DIR must point to a directory writable by the SQL Server service account.
+func (h HTTPHandler) MasterBackups(w http.ResponseWriter, r *http.Request) {
+	s, err := h.Sessions.Get(r)
+	if err != nil || s.Role != "master" {
+		http.Redirect(w, r, "/master/login", http.StatusSeeOther)
+		return
+	}
+	companies, err := h.Repo.ListCompanies(r.Context())
+	if err != nil {
+		http.Error(w, "unable to load companies", http.StatusInternalServerError)
+		return
+	}
+	backupDir := strings.TrimSpace(os.Getenv("BACKUP_DIR"))
+	message := ""
+	isError := false
+	if r.Method == http.MethodPost {
+		if backupDir == "" {
+			message = "متغیر محیطی BACKUP_DIR روی سرور تنظیم نشده است؛ هیچ بکاپی ساخته نشد."
+			isError = true
+		} else {
+			companyID, parseErr := strconv.ParseInt(r.FormValue("company_id"), 10, 64)
+			var selected *Company
+			if parseErr == nil && companyID > 0 {
+				for i := range companies {
+					if companies[i].ID == companyID {
+						selected = &companies[i]
+						break
+					}
+				}
+			}
+			if selected == nil {
+				message = "شرکت انتخاب‌شده معتبر نیست."
+				isError = true
+			} else if filepath.Clean(backupDir) == "." || !filepath.IsAbs(backupDir) {
+				message = "BACKUP_DIR باید یک مسیر مطلق روی سرور باشد."
+				isError = true
+			} else {
+				if mkErr := os.MkdirAll(backupDir, 0750); mkErr != nil {
+					message = "ساخت مسیر بکاپ ناموفق بود: " + mkErr.Error()
+					isError = true
+				} else {
+					stamp := time.Now().Format("20060102_150405")
+					fileName := selected.DBName + "_" + stamp + ".bak"
+					filePath := filepath.Join(backupDir, fileName)
+					db, dbErr := h.Repo.ConfiguredCompanyDB(r.Context(), selected.DBName)
+					if dbErr != nil {
+						message = "اتصال به دیتابیس شرکت برقرار نشد."
+						isError = true
+					} else {
+						ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
+						quotedDB := "[" + strings.ReplaceAll(selected.DBName, "]", "]]") + "]"
+						// The database name comes from the master registry and is escaped as a SQL identifier.
+						// The file path is passed as a parameter, not interpolated into SQL.
+						_, backupErr := db.ExecContext(ctx, "DECLARE @backup_path NVARCHAR(4000) = @p1; BACKUP DATABASE "+quotedDB+" TO DISK = @backup_path WITH COPY_ONLY, COMPRESSION, CHECKSUM, STATS = 5;", filePath)
+						cancel()
+						if backupErr != nil {
+							message = "تهیه بکاپ ناموفق بود. دسترسی نوشتن حساب سرویس SQL Server به مسیر بکاپ و پشتیبانی از فشرده‌سازی را بررسی کنید. جزئیات: " + backupErr.Error()
+							isError = true
+						} else if info, statErr := os.Stat(filePath); statErr != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+							message = "دستور بکاپ اجرا شد اما فایل بکاپ قابل تأیید نیست؛ وضعیت فایل را روی سرور بررسی کنید."
+							isError = true
+						} else {
+							message = fmt.Sprintf("بکاپ دیتابیس %s با موفقیت ساخته شد؛ حجم فایل %.1f مگابایت است. این نتیجه هنوز جایگزین آزمون بازیابی نیست.", selected.DBName, float64(info.Size())/1024/1024)
+						}
+					}
+				}
+			}
+		}
+	}
+	csrf := s.CSRFToken
+	web.Render(w, "master_backups.html", map[string]any{
+		"Companies": companies, "CSRF": csrf, "BackupDir": backupDir,
+		"Message": message, "IsError": isError,
 	})
 }
