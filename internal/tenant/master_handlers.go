@@ -324,10 +324,17 @@ func (h HTTPHandler) MasterBackups(w http.ResponseWriter, r *http.Request) {
 						quotedDB := "[" + strings.ReplaceAll(selected.DBName, "]", "]]") + "]"
 						// The database name comes from the master registry and is escaped as a SQL identifier.
 						// The file path is passed as a parameter, not interpolated into SQL.
-						_, backupErr := db.ExecContext(ctx, "DECLARE @backup_path NVARCHAR(4000) = @p1; BACKUP DATABASE "+quotedDB+" TO DISK = @backup_path WITH COPY_ONLY, COMPRESSION, CHECKSUM, STATS = 5;", filePath)
+						var backupOK int
+						var backupMessage string
+						var backupNumber int
+						backupSQL := "DECLARE @backup_path NVARCHAR(4000) = @p1; BEGIN TRY BACKUP DATABASE " + quotedDB + " TO DISK = @backup_path WITH COPY_ONLY, CHECKSUM, STATS = 5; SELECT CAST(1 AS INT), CAST(N'' AS NVARCHAR(4000)), CAST(0 AS INT); END TRY BEGIN CATCH SELECT CAST(0 AS INT), ERROR_MESSAGE(), ERROR_NUMBER(); END CATCH;"
+						backupErr := db.QueryRowContext(ctx, backupSQL, filePath).Scan(&backupOK, &backupMessage, &backupNumber)
 						cancel()
 						if backupErr != nil {
-							message = "تهیه بکاپ ناموفق بود. دسترسی نوشتن حساب سرویس SQL Server به مسیر بکاپ و پشتیبانی از فشرده‌سازی را بررسی کنید. جزئیات: " + backupErr.Error()
+							message = "اجرای دستور بکاپ ناموفق بود؛ خطای ارتباط با SQL Server: " + backupErr.Error()
+							isError = true
+						} else if backupOK != 1 {
+							message = fmt.Sprintf("بکاپ ناموفق بود. خطای SQL Server شماره %d: %s", backupNumber, backupMessage)
 							isError = true
 						} else if info, statErr := os.Stat(filePath); statErr != nil || !info.Mode().IsRegular() || info.Size() == 0 {
 							message = "دستور بکاپ اجرا شد اما فایل بکاپ قابل تأیید نیست؛ وضعیت فایل را روی سرور بررسی کنید."
