@@ -815,25 +815,34 @@ func reportHoursRows(r *http.Request, db *sql.DB) ([]reportHoursRow, float64, er
 	}
 	rows.Close()
 
-	total := 0.0
-	for i := range list {
-		workRows, err := db.QueryContext(r.Context(), "SELECT saat FROM mojry WHERE shomare_darkhast=@p1", list[i].ID)
+	// Fetch all matching executor-hour entries in one query instead of issuing
+	// one additional SQL query for every request in the report.
+	hoursByRequest := make(map[int64]float64, len(list))
+	if len(list) > 0 {
+		hoursQuery := "SELECT d.id, ISNULL(CAST(m.saat AS NVARCHAR(100)),'') FROM data d INNER JOIN mojry m ON m.shomare_darkhast=d.id WHERE " + strings.Join(where, " AND ")
+		workRows, err := db.QueryContext(r.Context(), hoursQuery, args...)
 		if err != nil {
 			return nil, 0, err
 		}
 		for workRows.Next() {
-			var v sql.NullString
-			if err := workRows.Scan(&v); err != nil {
+			var id int64
+			var value sql.NullString
+			if err := workRows.Scan(&id, &value); err != nil {
 				workRows.Close()
 				return nil, 0, err
 			}
-			list[i].Hours += parseLegacyHours(v.String)
+			hoursByRequest[id] += parseLegacyHours(value.String)
 		}
 		if err := workRows.Err(); err != nil {
 			workRows.Close()
 			return nil, 0, err
 		}
 		workRows.Close()
+	}
+
+	total := 0.0
+	for i := range list {
+		list[i].Hours = hoursByRequest[list[i].ID]
 		total += list[i].Hours
 		list[i].Hours = math.Round(list[i].Hours*10) / 10
 		list[i].HoursText = strconv.FormatFloat(list[i].Hours, 'f', -1, 64)
