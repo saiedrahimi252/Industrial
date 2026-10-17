@@ -834,18 +834,23 @@ func (h RequestHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, auth.SafeNextURL(r.FormValue("next"), "/requests"), http.StatusSeeOther)
 }
 
-const requestEditLockLeaseSeconds = 45
+const requestEditLockLeaseSeconds = 90
 
 func ensureRequestEditLockTable(db *sql.DB) error {
 	_, err := db.Exec(`IF OBJECT_ID('dbo.repair_request_locks','U') IS NULL
 	BEGIN
-		CREATE TABLE dbo.repair_request_locks (
-			request_id BIGINT NOT NULL PRIMARY KEY,
-			user_id BIGINT NOT NULL,
-			username NVARCHAR(255) NOT NULL,
-			lock_token NVARCHAR(128) NOT NULL,
-			expires_at DATETIME2 NOT NULL
-		)
+		BEGIN TRY
+			CREATE TABLE dbo.repair_request_locks (
+				request_id BIGINT NOT NULL PRIMARY KEY,
+				user_id BIGINT NOT NULL,
+				username NVARCHAR(255) NOT NULL,
+				lock_token NVARCHAR(128) NOT NULL,
+				expires_at DATETIME2 NOT NULL
+			)
+		END TRY
+		BEGIN CATCH
+			IF OBJECT_ID('dbo.repair_request_locks','U') IS NULL THROW;
+		END CATCH
 	END`)
 	return err
 }
