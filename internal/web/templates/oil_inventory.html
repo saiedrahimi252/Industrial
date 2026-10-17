@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت روغن و سیالات</title>
+<style>
+body{margin:0;background:#f4f7fa;color:#263238;font-family:Tahoma,Arial,sans-serif}.page{max-width:1250px;margin:24px auto;padding:0 14px}.panel{background:#fff;border:1px solid #e1e7ed;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a08}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field label{display:block;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd5de;border-radius:8px;font:inherit;background:#fff}.btn{border:0;border-radius:8px;padding:10px 16px;background:#0f766e;color:white;font:inherit;cursor:pointer}.btn.secondary{background:#475569}.btn.danger{background:#b91c1c;padding:6px 10px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs a{padding:8px 12px;border-radius:8px;background:#e6f4f1;color:#115e59;text-decoration:none}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:right;border-bottom:1px solid #e8edf2;white-space:nowrap}th{background:#f1f5f9}.muted{color:#64748b;font-size:13px}.inactive{color:#9f1239}.actions form{display:inline}.section-title{margin-top:0}@media(max-width:800px){.grid{grid-template-columns:1fr}.page{margin:14px auto}.panel{padding:12px}}
+</style>
+</head><body>
+{{template "site_header" .}}
+<main class="page">
+<h1>مدیریت روغن و سیالات</h1>
+<p class="muted">تعریف انواع روغن و تأمین‌کننده، ثبت ورود به انبار مرکزی و ثبت مصرف. موجودی از روی گردش انبار محاسبه می‌شود.</p>
+<div class="tabs"><a href="#items">تعریف روغن‌ها</a><a href="#suppliers">تأمین‌کنندگان</a><a href="#in">ورود به انبار</a><a href="#out">ثبت مصرف</a><a href="#history">گردش انبار</a></div>
+<section class="panel" id="items"><h2 class="section-title">تعریف روغن و سیال</h2>
+<form method="post" class="grid"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="add_item">
+<div class="field"><label>نام روغن یا سیال</label><input name="name" required maxlength="255" placeholder="مثلاً روغن هیدرولیک ۶۸"></div>
+<div class="field"><label>دسته‌بندی</label><select name="category"><option>روغن هیدرولیک</option><option>روغن روانکار</option><option>روغن دنده</option><option>آب‌صابون / سیال خنک‌کاری</option><option>سایر</option></select></div>
+<div class="field"><label>واحد اندازه‌گیری</label><select name="unit"><option>لیتر</option><option>کیلوگرم</option><option>بشکه</option><option>عدد</option></select></div>
+<div><button class="btn">افزودن روغن</button></div></form>
+<div class="table-wrap"><table><thead><tr><th>نام</th><th>دسته‌بندی</th><th>واحد</th><th>موجودی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>{{range .Items}}<tr><td>{{.Name}}</td><td>{{.Category}}</td><td>{{.Unit}}</td><td>{{printf "%.3f" .Stock}}</td><td>{{if .Active}}فعال{{else}}<span class="inactive">غیرفعال</span>{{end}}</td><td>{{if .Active}}<form method="post" onsubmit="return confirm('این روغن از فهرست انتخاب خارج شود؟ سوابق آن باقی می‌ماند.');"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="deactivate_item"><input type="hidden" name="item_id" value="{{.ID}}"><button class="btn danger">غیرفعال‌کردن</button></form>{{end}}</td></tr>{{else}}<tr><td colspan="6">هنوز روغنی ثبت نشده است.</td></tr>{{end}}</tbody></table></div>
+</section>
+<section class="panel" id="suppliers"><h2 class="section-title">شرکت‌های تأمین‌کننده</h2><form method="post" class="grid"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="add_supplier"><div class="field"><label>نام شرکت فروشنده</label><input name="supplier_name" required maxlength="255" placeholder="نام شرکت تأمین‌کننده"></div><div><button class="btn">افزودن شرکت</button></div></form>
+<div class="table-wrap"><table><thead><tr><th>نام شرکت</th><th>وضعیت</th></tr></thead><tbody>{{range .Suppliers}}<tr><td>{{.Name}}</td><td>{{if .Active}}فعال{{else}}غیرفعال{{end}}</td></tr>{{else}}<tr><td colspan="2">شرکتی ثبت نشده است.</td></tr>{{end}}</tbody></table></div></section>
+<section class="panel" id="in"><h2 class="section-title">ثبت ورود به انبار مرکزی</h2><form method="post" class="grid"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="stock_in">
+<div class="field"><label>روغن / سیال</label><select name="item_id" required>{{range .Items}}{{if .Active}}<option value="{{.ID}}">{{.Name}} ({{.Unit}})</option>{{end}}{{end}}</select></div>
+<div class="field"><label>شرکت فروشنده</label><select name="supplier_id" required>{{range .Suppliers}}{{if .Active}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select></div>
+<div class="field"><label>مقدار ورودی</label><input type="number" name="qty" min="0.001" step="any" required></div>
+<div class="field"><label>تاریخ ورود</label><input name="date" value="{{.Today}}" placeholder="۱۴۰۵۰۷۲۵" required></div>
+<div class="field"><label>توضیحات / شماره فاکتور</label><input name="reason" maxlength="500" placeholder="اختیاری"></div>
+<div><button class="btn">ثبت ورود و افزایش موجودی</button></div></form></section>
+<section class="panel" id="out"><h2 class="section-title">ثبت مصرف</h2><form method="post" class="grid"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="consume">
+<div class="field"><label>روغن / سیال</label><select name="item_id" required>{{range .Items}}{{if .Active}}<option value="{{.ID}}">{{.Name}} (موجودی: {{printf "%.3f" .Stock}} {{.Unit}})</option>{{end}}{{end}}</select></div>
+<div class="field"><label>دستگاه مصرف‌کننده</label><select name="device_code" required><option value="">انتخاب دستگاه</option>{{range .Devices}}<option value="{{.Code}}">{{.Code}} - {{.Name}}</option>{{end}}</select></div>
+<div class="field"><label>مقدار مصرف</label><input type="number" name="qty" min="0.001" step="any" required></div>
+<div class="field"><label>تاریخ مصرف</label><input name="date" value="{{.Today}}" placeholder="۱۴۰۵۰۷۲۵" required></div>
+<div class="field"><label>علت مصرف</label><select name="reason"><option>تعویض دوره‌ای</option><option>تکمیل سطح</option><option>نشتی</option><option>تعمیرات</option><option>شارژ اولیه</option><option>سایر</option></select></div>
+<div><button class="btn">ثبت مصرف و کسر از موجودی</button></div></form><p class="muted">مصرف بیشتر از موجودی مجاز نیست. برای حذف از فهرست، روغن را غیرفعال کنید؛ سوابق قبلی حفظ می‌شوند.</p></section>
+<section class="panel" id="history"><h2 class="section-title">آخرین گردش‌های انبار</h2><div class="table-wrap"><table><thead><tr><th>شماره</th><th>تاریخ</th><th>نوع عملیات</th><th>روغن</th><th>شرکت تأمین‌کننده</th><th>مقدار</th><th>دستگاه</th><th>توضیحات / علت</th><th>ثبت‌کننده</th></tr></thead><tbody>{{range .Movements}}<tr><td>{{.ID}}</td><td>{{.Date}}</td><td>{{.Type}}</td><td>{{.Item}}</td><td>{{.Supplier}}</td><td>{{.Qty}} {{.Unit}}</td><td>{{.Device}}</td><td>{{.Reason}}</td><td>{{.User}}</td></tr>{{else}}<tr><td colspan="9">گردشی ثبت نشده است.</td></tr>{{end}}</tbody></table></div></section>
+</main></body></html>

@@ -270,6 +270,9 @@ func main() {
 	mux.HandleFunc("/contractors", legacy.Contractors)
 	mux.HandleFunc("/goods", legacy.Goods)
 	mux.HandleFunc("/goods/", legacy.Goods)
+	oilInventory := repair.OilInventoryHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/oil-inventory", oilInventory.ServeHTTP)
+	mux.HandleFunc("/oil-inventory/", oilInventory.ServeHTTP)
 	mux.HandleFunc("/requests", func(w http.ResponseWriter, r *http.Request) {
 		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.Search(w, r)

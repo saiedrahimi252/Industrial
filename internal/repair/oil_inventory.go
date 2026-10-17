@@ -1,0 +1,240 @@
+package repair
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/jalali"
+	"github.com/saiedrahimi252/industrial/internal/tenant"
+	"github.com/saiedrahimi252/industrial/internal/web"
+)
+
+type OilInventoryHandler struct {
+	Tenants  tenant.Repository
+	Sessions *auth.SessionManager
+}
+
+type oilItem struct {
+	ID int64
+	Name, Category, Unit string
+	Stock float64
+	Active bool
+}
+type oilSupplier struct {
+	ID int64
+	Name string
+	Active bool
+}
+type oilDevice struct { Code, Name string }
+type oilMovement struct {
+	ID int64
+	Date, Type, Item, Supplier, Qty, Unit, Device, Reason, User string
+}
+
+func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s, err := h.Sessions.Get(r)
+	if err != nil || s.UserID == 0 || s.CompanyDB == "" {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	if s.Role != "admin" && !containsPermission(s.Permissions, "repair.materials") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	db, err := h.Tenants.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	if err := ensureOilInventorySchema(r, db); err != nil {
+		log.Printf("oil inventory schema failed: %v", err)
+		http.Error(w, "آماده‌سازی بخش روغن و سیالات ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+
+	if r.Method == http.MethodPost {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "اطلاعات فرم معتبر نیست", http.StatusBadRequest)
+			return
+		}
+		action := strings.TrimSpace(r.FormValue("action"))
+		switch action {
+		case "add_item":
+			name := strings.TrimSpace(r.FormValue("name"))
+			category := strings.TrimSpace(r.FormValue("category"))
+			unit := strings.TrimSpace(r.FormValue("unit"))
+			if name == "" || unit == "" {
+				http.Error(w, "نام روغن و واحد اندازه‌گیری الزامی است", http.StatusBadRequest)
+				return
+			}
+			if category == "" { category = "سایر" }
+			if _, err := db.ExecContext(r.Context(), "INSERT INTO dbo.oil_items(name,category,unit,is_active,created_at) VALUES(@p1,@p2,@p3,1,SYSUTCDATETIME())", name, category, unit); err != nil {
+				if isDeviceDuplicateError(err) {
+					http.Error(w, "این نام روغن قبلاً ثبت شده است", http.StatusConflict)
+					return
+				}
+				log.Printf("oil item insert failed: %v", err)
+				http.Error(w, "ثبت روغن ناموفق بود؛ نام تکراری نباشد", http.StatusInternalServerError)
+				return
+			}
+		case "add_supplier":
+			name := strings.TrimSpace(r.FormValue("supplier_name"))
+			if name == "" {
+				http.Error(w, "نام شرکت تأمین‌کننده الزامی است", http.StatusBadRequest)
+				return
+			}
+			if _, err := db.ExecContext(r.Context(), "INSERT INTO dbo.oil_suppliers(name,is_active,created_at) VALUES(@p1,1,SYSUTCDATETIME())", name); err != nil {
+				if isDeviceDuplicateError(err) {
+					http.Error(w, "این شرکت قبلاً ثبت شده است", http.StatusConflict)
+					return
+				}
+				log.Printf("oil supplier insert failed: %v", err)
+				http.Error(w, "ثبت شرکت تأمین‌کننده ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+		case "deactivate_item":
+			id, err := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
+			if err != nil || id <= 0 {
+				http.Error(w, "شناسه روغن معتبر نیست", http.StatusBadRequest)
+				return
+			}
+			if _, err := db.ExecContext(r.Context(), "UPDATE dbo.oil_items SET is_active=0 WHERE id=@p1", id); err != nil {
+				http.Error(w, "غیرفعال‌کردن روغن ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+		case "stock_in", "consume":
+			itemID, e1 := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
+			qty, e2 := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(r.FormValue("qty")), ",", "."), 64)
+			date := strings.TrimSpace(r.FormValue("date"))
+			supplierID, _ := strconv.ParseInt(r.FormValue("supplier_id"), 10, 64)
+			deviceCode := strings.TrimSpace(r.FormValue("device_code"))
+			reason := strings.TrimSpace(r.FormValue("reason"))
+			if e1 != nil || itemID <= 0 || e2 != nil || qty <= 0 || math.IsNaN(qty) || math.IsInf(qty, 0) || date == "" {
+				http.Error(w, "روغن، مقدار مثبت و تاریخ معتبر الزامی است", http.StatusBadRequest)
+				return
+			}
+			if action == "stock_in" && supplierID <= 0 {
+				http.Error(w, "انتخاب شرکت تأمین‌کننده برای ورود کالا الزامی است", http.StatusBadRequest)
+				return
+			}
+			if action == "consume" && deviceCode == "" {
+				http.Error(w, "انتخاب دستگاه مصرف‌کننده الزامی است", http.StatusBadRequest)
+				return
+			}
+			tx, err := db.BeginTx(r.Context(), nil)
+			if err != nil {
+				http.Error(w, "شروع عملیات انبار ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+			defer tx.Rollback()
+			var active int
+			if err := tx.QueryRowContext(r.Context(), "SELECT is_active FROM dbo.oil_items WITH (UPDLOCK,HOLDLOCK) WHERE id=@p1", itemID).Scan(&active); err != nil || active != 1 {
+				http.Error(w, "روغن انتخاب‌شده فعال نیست", http.StatusBadRequest)
+				return
+			}
+			movementType := "in"
+			if action == "consume" {
+				movementType = "out"
+				var stock float64
+				err = tx.QueryRowContext(r.Context(), "SELECT ISNULL(SUM(CASE WHEN movement_type='in' THEN qty ELSE -qty END),0) FROM dbo.oil_movements WITH (UPDLOCK,HOLDLOCK) WHERE item_id=@p1", itemID).Scan(&stock)
+				if err != nil {
+					http.Error(w, "خواندن موجودی ناموفق بود", http.StatusInternalServerError)
+					return
+				}
+				if qty > stock+0.000001 {
+					http.Error(w, fmt.Sprintf("موجودی کافی نیست؛ موجودی فعلی %.3f است", stock), http.StatusConflict)
+					return
+				}
+			}
+			var supplier any
+			if action == "stock_in" { supplier = supplierID }
+			var device any
+			if action == "consume" { device = deviceCode }
+			user := strings.TrimSpace(s.FullName)
+			if user == "" { user = s.Username }
+			_, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.oil_movements(item_id,supplier_id,movement_type,qty,device_code,reason,movement_date,user_id,username,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,SYSUTCDATETIME())", itemID, supplier, movementType, qty, device, reason, date, s.UserID, user)
+			if err != nil {
+				log.Printf("oil movement insert failed: %v", err)
+				http.Error(w, "ثبت گردش انبار ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+			if err := tx.Commit(); err != nil {
+				http.Error(w, "نهایی‌سازی عملیات انبار ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+		default:
+			http.Error(w, "عملیات ناشناخته است", http.StatusBadRequest)
+			return
+		}
+		http.Redirect(w, r, "/oil-inventory", http.StatusSeeOther)
+		return
+	}
+
+	items := []oilItem{}
+	itemRows, err := db.QueryContext(r.Context(), "SELECT i.id,i.name,i.category,i.unit,i.is_active,ISNULL(SUM(CASE WHEN m.movement_type='in' THEN m.qty WHEN m.movement_type='out' THEN -m.qty ELSE 0 END),0) AS stock FROM dbo.oil_items i LEFT JOIN dbo.oil_movements m ON m.item_id=i.id GROUP BY i.id,i.name,i.category,i.unit,i.is_active ORDER BY i.is_active DESC,i.name")
+	if err != nil { http.Error(w, "خواندن فهرست روغن‌ها ناموفق بود", 500); return }
+	for itemRows.Next() {
+		var x oilItem
+		var active int
+		if err := itemRows.Scan(&x.ID,&x.Name,&x.Category,&x.Unit,&active,&x.Stock); err != nil { itemRows.Close(); http.Error(w,"خواندن موجودی ناموفق بود",500); return }
+		x.Active = active == 1
+		items = append(items,x)
+	}
+	if err := itemRows.Err(); err != nil { itemRows.Close(); http.Error(w,"خواندن موجودی ناموفق بود",500); return }
+	itemRows.Close()
+
+	suppliers := []oilSupplier{}
+	supplierRows, err := db.QueryContext(r.Context(), "SELECT id,name,is_active FROM dbo.oil_suppliers ORDER BY is_active DESC,name")
+	if err != nil { http.Error(w,"خواندن شرکت‌های تأمین‌کننده ناموفق بود",500); return }
+	for supplierRows.Next() {
+		var x oilSupplier; var active int
+		if err := supplierRows.Scan(&x.ID,&x.Name,&active); err != nil { supplierRows.Close(); http.Error(w,"خواندن شرکت‌ها ناموفق بود",500); return }
+		x.Active = active == 1; suppliers = append(suppliers,x)
+	}
+	if err := supplierRows.Err(); err != nil { supplierRows.Close(); http.Error(w,"خواندن شرکت‌ها ناموفق بود",500); return }
+	supplierRows.Close()
+
+	devices := []oilDevice{}
+	deviceRows, err := db.QueryContext(r.Context(), "SELECT cod,name FROM dbo.dastgahjadid ORDER BY cod")
+	if err == nil {
+		for deviceRows.Next() { var d oilDevice; if deviceRows.Scan(&d.Code,&d.Name)==nil { devices=append(devices,d) } }
+		deviceRows.Close()
+	}
+	movements := []oilMovement{}
+	movementRows, err := db.QueryContext(r.Context(), "SELECT TOP 100 m.id,m.movement_date,m.movement_type,i.name,ISNULL(s.name,''),m.qty,i.unit,ISNULL(m.device_code,''),ISNULL(m.reason,''),ISNULL(m.username,'') FROM dbo.oil_movements m INNER JOIN dbo.oil_items i ON i.id=m.item_id LEFT JOIN dbo.oil_suppliers s ON s.id=m.supplier_id ORDER BY m.id DESC")
+	if err != nil { http.Error(w,"خواندن گردش انبار ناموفق بود",500); return }
+	for movementRows.Next() {
+		var x oilMovement; var qty float64
+		if err := movementRows.Scan(&x.ID,&x.Date,&x.Type,&x.Item,&x.Supplier,&qty,&x.Unit,&x.Device,&x.Reason,&x.User); err != nil { movementRows.Close(); http.Error(w,"خواندن گردش انبار ناموفق بود",500); return }
+		x.Qty = strconv.FormatFloat(qty,'f',-1,64)
+		if x.Type == "in" { x.Type = "ورود" } else { x.Type = "مصرف" }
+		movements = append(movements,x)
+	}
+	if err := movementRows.Err(); err != nil { movementRows.Close(); http.Error(w,"خواندن گردش انبار ناموفق بود",500); return }
+	movementRows.Close()
+
+	web.Render(w,"oil_inventory.html",map[string]any{
+		"CompanyName":s.CompanyName,"FullName":s.FullName,"CSRFToken":s.CSRFToken,
+		"Today":jalali.TodayString(),"Items":items,"Suppliers":suppliers,"Devices":devices,"Movements":movements,
+	})
+}
+
+func ensureOilInventorySchema(r *http.Request, db *sql.DB) error {
+	statements := []string{
+		"IF OBJECT_ID('dbo.oil_items','U') IS NULL BEGIN CREATE TABLE dbo.oil_items (id INT IDENTITY(1,1) PRIMARY KEY,name NVARCHAR(255) NOT NULL UNIQUE,category NVARCHAR(100) NOT NULL,unit NVARCHAR(30) NOT NULL,is_active BIT NOT NULL DEFAULT 1,created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()) END",
+		"IF OBJECT_ID('dbo.oil_suppliers','U') IS NULL BEGIN CREATE TABLE dbo.oil_suppliers (id INT IDENTITY(1,1) PRIMARY KEY,name NVARCHAR(255) NOT NULL UNIQUE,is_active BIT NOT NULL DEFAULT 1,created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()) END",
+		"IF OBJECT_ID('dbo.oil_movements','U') IS NULL BEGIN CREATE TABLE dbo.oil_movements (id BIGINT IDENTITY(1,1) PRIMARY KEY,item_id INT NOT NULL,supplier_id INT NULL,movement_type NVARCHAR(10) NOT NULL CHECK (movement_type IN ('in','out')),qty FLOAT NOT NULL CHECK(qty>0),device_code NVARCHAR(255) NULL,reason NVARCHAR(500) NULL,movement_date NVARCHAR(30) NOT NULL,user_id INT NULL,username NVARCHAR(255) NULL,created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),CONSTRAINT FK_oil_movements_item FOREIGN KEY(item_id) REFERENCES dbo.oil_items(id),CONSTRAINT FK_oil_movements_supplier FOREIGN KEY(supplier_id) REFERENCES dbo.oil_suppliers(id)) END",
+		"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_oil_movements_item' AND object_id=OBJECT_ID('dbo.oil_movements')) CREATE INDEX IX_oil_movements_item ON dbo.oil_movements(item_id,id)",
+	}
+	for _, stmt := range statements {
+		if _, err := db.ExecContext(r.Context(),stmt); err != nil { return err }
+	}
+	return nil
+}
