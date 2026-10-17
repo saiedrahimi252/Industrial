@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ثبت مصرف روغن</title>
+<style>
+body{margin:0;background:#f4f7fa;color:#263238;font-family:Tahoma,Arial,sans-serif}.page{max-width:1050px;margin:24px auto;padding:0 14px}.panel{background:#fff;border:1px solid #e1e7ed;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a08}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field label{display:block;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #ccd5de;border-radius:8px;font:inherit;background:#fff}.btn{border:0;border-radius:8px;padding:11px 18px;background:#0f766e;color:white;font:inherit;cursor:pointer}.muted{color:#64748b;font-size:13px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:right;border-bottom:1px solid #e8edf2}th{background:#f1f5f9}.stock{font-weight:700;color:#0f766e}@media(max-width:700px){.grid{grid-template-columns:1fr}.page{margin:14px auto}.panel{padding:13px}}
+</style>
+</head>
+<body>
+{{template "site_header" .}}
+<main class="page">
+<h1>ثبت مصرف روغن و سیالات</h1>
+<p class="muted">فرم اپراتور برای ثبت مصرف دستگاه. موجودی انبار پس از ثبت به‌صورت خودکار کسر می‌شود.</p>
+<section class="panel">
+<form method="post" class="grid">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+<input type="hidden" name="action" value="consume">
+<div class="field"><label>روغن / سیال</label><select name="item_id" required><option value="">انتخاب روغن</option>{{range .Items}}{{if .Active}}<option value="{{.ID}}">{{.Name}} | موجودی: {{printf "%.3f" .Stock}} {{.Unit}}</option>{{end}}{{end}}</select></div>
+<div class="field"><label>دستگاه مصرف‌کننده</label><select name="device_code" required><option value="">انتخاب دستگاه</option>{{range .Devices}}<option value="{{.Code}}">{{.Code}} - {{.Name}}</option>{{end}}</select></div>
+<div class="field"><label>مقدار مصرف</label><input type="number" name="qty" min="0.001" step="any" required></div>
+<div class="field"><label>تاریخ مصرف</label><input name="date" value="{{.Today}}" placeholder="۱۴۰۵۰۷۲۵" required></div>
+<div class="field"><label>علت مصرف</label><select name="reason"><option>تعویض دوره‌ای</option><option>تکمیل سطح</option><option>نشتی</option><option>تعمیرات</option><option>شارژ اولیه</option><option>سایر</option></select></div>
+<div style="display:flex;align-items:end"><button class="btn">ثبت مصرف و کسر از موجودی</button></div>
+</form>
+<p class="muted">ثبت مصرف بیشتر از موجودی فعلی مجاز نیست.</p>
+</section>
+<section class="panel"><h2>موجودی قابل مصرف</h2><div class="table-wrap"><table><thead><tr><th>روغن / سیال</th><th>دسته‌بندی</th><th>موجودی فعلی</th><th>واحد</th></tr></thead><tbody>{{range .Items}}{{if .Active}}<tr><td>{{.Name}}</td><td>{{.Category}}</td><td class="stock">{{printf "%.3f" .Stock}}</td><td>{{.Unit}}</td></tr>{{end}}{{else}}<tr><td colspan="4">هنوز روغنی ثبت نشده است.</td></tr>{{end}}</tbody></table></div></section>
+</main>
+</body></html>
