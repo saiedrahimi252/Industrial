@@ -10,8 +10,8 @@ body{margin:0;background:#f4f7fa;color:#263238;font-family:Tahoma,Arial,sans-ser
 {{template "site_header" .}}
 <main class="page">
 <h1>مدیریت روغن و سیالات</h1>
-<p class="muted">تعریف انواع روغن و تأمین‌کننده، ثبت ورود به انبار مرکزی و ثبت مصرف. موجودی از روی گردش انبار محاسبه می‌شود.</p>
-<div class="tabs"><a href="#items">تعریف روغن‌ها</a><a href="#suppliers">تأمین‌کنندگان</a><a href="#in">ورود به انبار</a><a href="#out">ثبت مصرف</a><a href="#history">گردش انبار</a></div>
+<p class="muted">تعریف انواع روغن و تأمین‌کننده و ثبت ورود به انبار مرکزی. ثبت مصرف در صفحه مستقل اپراتورها انجام می‌شود.</p>
+<div class="tabs"><a href="#items">تعریف روغن‌ها</a><a href="#suppliers">تأمین‌کنندگان</a><a href="#in">ورود به انبار</a><a href="/oil-consumption">صفحه ثبت مصرف</a><a href="#history">گردش انبار</a></div>
 <section class="panel" id="items"><h2 class="section-title">تعریف روغن و سیال</h2>
 <form method="post" class="grid"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="add_item">
 <div class="field"><label>نام روغن یا سیال</label><input name="name" required maxlength="255" placeholder="مثلاً روغن هیدرولیک ۶۸"></div>
@@ -29,12 +29,6 @@ body{margin:0;background:#f4f7fa;color:#263238;font-family:Tahoma,Arial,sans-ser
 <div class="field"><label>تاریخ ورود</label><input name="date" value="{{.Today}}" placeholder="۱۴۰۵۰۷۲۵" required></div>
 <div class="field"><label>توضیحات / شماره فاکتور</label><input name="reason" maxlength="500" placeholder="اختیاری"></div>
 <div><button class="btn">ثبت ورود و افزایش موجودی</button></div></form></section>
-<section class="panel" id="out"><h2 class="section-title">ثبت مصرف</h2><form method="post" class="grid"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="consume">
-<div class="field"><label>روغن / سیال</label><select name="item_id" required>{{range .Items}}{{if .Active}}<option value="{{.ID}}">{{.Name}} (موجودی: {{printf "%.3f" .Stock}} {{.Unit}})</option>{{end}}{{end}}</select></div>
-<div class="field"><label>دستگاه مصرف‌کننده</label><select name="device_code" required><option value="">انتخاب دستگاه</option>{{range .Devices}}<option value="{{.Code}}">{{.Code}} - {{.Name}}</option>{{end}}</select></div>
-<div class="field"><label>مقدار مصرف</label><input type="number" name="qty" min="0.001" step="any" required></div>
-<div class="field"><label>تاریخ مصرف</label><input name="date" value="{{.Today}}" placeholder="۱۴۰۵۰۷۲۵" required></div>
-<div class="field"><label>علت مصرف</label><select name="reason"><option>تعویض دوره‌ای</option><option>تکمیل سطح</option><option>نشتی</option><option>تعمیرات</option><option>شارژ اولیه</option><option>سایر</option></select></div>
-<div><button class="btn">ثبت مصرف و کسر از موجودی</button></div></form><p class="muted">مصرف بیشتر از موجودی مجاز نیست. برای حذف از فهرست، روغن را غیرفعال کنید؛ سوابق قبلی حفظ می‌شوند.</p></section>
+
 <section class="panel" id="history"><h2 class="section-title">آخرین گردش‌های انبار</h2><div class="table-wrap"><table><thead><tr><th>شماره</th><th>تاریخ</th><th>نوع عملیات</th><th>روغن</th><th>شرکت تأمین‌کننده</th><th>مقدار</th><th>دستگاه</th><th>توضیحات / علت</th><th>ثبت‌کننده</th></tr></thead><tbody>{{range .Movements}}<tr><td>{{.ID}}</td><td>{{.Date}}</td><td>{{.Type}}</td><td>{{.Item}}</td><td>{{.Supplier}}</td><td>{{.Qty}} {{.Unit}}</td><td>{{.Device}}</td><td>{{.Reason}}</td><td>{{.User}}</td></tr>{{else}}<tr><td colspan="9">گردشی ثبت نشده است.</td></tr>{{end}}</tbody></table></div></section>
 </main></body></html>
