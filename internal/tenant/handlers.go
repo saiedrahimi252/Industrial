@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/saiedrahimi252/industrial/internal/web"
 	"github.com/saiedrahimi252/industrial/internal/version"
+	"github.com/saiedrahimi252/industrial/internal/web"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 )
