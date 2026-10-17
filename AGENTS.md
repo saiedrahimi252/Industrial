@@ -10,6 +10,7 @@ This document is the working plan for the AI coding agent. Implement the roadmap
 - Protect destructive operations with authorization, confirmation, audit logs, and safe failure handling.
 - Never expose passwords, session secrets, connection strings, or other credentials in UI or logs.
 - The user wants to progress through the work one feature at a time. Do not implement the whole roadmap in one commit.
+- **Mandatory versioning rule:** after every approved code correction or feature change, update the central version in `internal/version/version.go` and add a matching dated entry to `CHANGELOG.md` in the same change/commit series. Never finish a code change without recording its version. Use semantic versioning: patch for bug fixes/small corrections (e.g. `1.0.0` → `1.0.1`), minor for backward-compatible features (e.g. `1.0.0` → `1.1.0`), and major for breaking changes (e.g. `1.0.0` → `2.0.0`). The version shown in the company-selection page must come from the central version constant, not a hard-coded template value.
 
 ## Roadmap: master administrator area before company selection
 
