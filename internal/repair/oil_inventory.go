@@ -16,8 +16,9 @@ import (
 )
 
 type OilInventoryHandler struct {
-	Tenants  tenant.Repository
-	Sessions *auth.SessionManager
+	Tenants         tenant.Repository
+	Sessions        *auth.SessionManager
+	ConsumptionOnly bool
 }
 
 type oilItem struct {
@@ -43,7 +44,11 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	if s.Role != "admin" && !containsPermission(s.Permissions, "repair.materials") {
+	requiredPermission := "oil.manage"
+	if h.ConsumptionOnly {
+		requiredPermission = "oil.consume"
+	}
+	if s.Role != "admin" && !containsPermission(s.Permissions, requiredPermission) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -64,6 +69,18 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		action := strings.TrimSpace(r.FormValue("action"))
+		if h.ConsumptionOnly && action != "consume" {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		if !h.ConsumptionOnly && action == "consume" {
+			http.Error(w, "ثبت مصرف از صفحه مستقل انجام می‌شود", http.StatusForbidden)
+			return
+		}
+		if s.Role != "admin" && s.PermissionModes[requiredPermission] == "view" {
+			http.Error(w, "این دسترسی فقط مشاهده است", http.StatusForbidden)
+			return
+		}
 		switch action {
 		case "add_item":
 			name := strings.TrimSpace(r.FormValue("name"))
@@ -180,7 +197,11 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "عملیات ناشناخته است", http.StatusBadRequest)
 			return
 		}
-		http.Redirect(w, r, "/oil-inventory", http.StatusSeeOther)
+		target := "/oil-inventory"
+		if h.ConsumptionOnly {
+			target = "/oil-consumption"
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
 	}
 
@@ -272,7 +293,11 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	movementRows.Close()
 
-	web.Render(w, "oil_inventory.html", map[string]any{
+	templateName := "oil_inventory.html"
+	if h.ConsumptionOnly {
+		templateName = "oil_consumption.html"
+	}
+	web.Render(w, templateName, map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
 		"Today": jalali.TodayString(), "Items": items, "Suppliers": suppliers, "Devices": devices, "Movements": movements,
 	})
