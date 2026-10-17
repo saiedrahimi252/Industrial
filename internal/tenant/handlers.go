@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/web"
+	"github.com/saiedrahimi252/industrial/internal/version"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 )
@@ -56,7 +57,7 @@ func (h HTTPHandler) SelectCompany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	csrf := h.ensureCSRF(w, r)
-	web.Render(w, "select_company.html", map[string]any{"Companies": companies, "CSRF": csrf})
+	web.Render(w, "select_company.html", map[string]any{"Companies": companies, "CSRF": csrf, "Version": version.Current})
 }
 
 func (h HTTPHandler) MasterSetup(w http.ResponseWriter, r *http.Request) {
