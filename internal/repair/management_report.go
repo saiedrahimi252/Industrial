@@ -402,6 +402,6 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			}
 			return 0
 		}(),
-		"Rows": all, "ShowRows": q.Get("view") == "requests", "DeviceRows": deviceRows, "AllDeviceRows": allDeviceRows, "RepeatedDevices": repeatedDevices, "DowntimeDevices": downtimeDevices, "Monthly": monthly, "Month": monthFilter, "StatusChart": statusChart, "OperationalChart": operationalChart, "DeviceChart": deviceChart, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL, "MonthlyExportURL": "/reports/management/monthly/export?" + q.Encode(), "RequestExportURL": "/reports/management/requests/export?" + q.Encode(), "MonthURL": monthURL,
+		"Rows": all, "ShowRows": q.Get("view") == "requests", "ReportReturnURL": "/reports/management?" + q.Encode(), "DeviceRows": deviceRows, "AllDeviceRows": allDeviceRows, "RepeatedDevices": repeatedDevices, "DowntimeDevices": downtimeDevices, "Monthly": monthly, "Month": monthFilter, "StatusChart": statusChart, "OperationalChart": operationalChart, "DeviceChart": deviceChart, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL, "MonthlyExportURL": "/reports/management/monthly/export?" + q.Encode(), "RequestExportURL": "/reports/management/requests/export?" + q.Encode(), "MonthURL": monthURL,
 	})
 }
