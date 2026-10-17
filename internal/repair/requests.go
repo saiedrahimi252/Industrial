@@ -834,7 +834,6 @@ func (h RequestHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, auth.SafeNextURL(r.FormValue("next"), "/requests"), http.StatusSeeOther)
 }
 
-
 const requestEditLockLeaseSeconds = 45
 
 func ensureRequestEditLockTable(db *sql.DB) error {
@@ -873,30 +872,46 @@ func acquireRequestEditLock(db *sql.DB, requestID int64, s *auth.Session) (strin
 		Scan(&userID, &owner, &token, &active)
 	if err == sql.ErrNoRows {
 		owner = strings.TrimSpace(s.FullName)
-		if owner == "" { owner = s.Username }
+		if owner == "" {
+			owner = s.Username
+		}
 		_, err = tx.Exec(`INSERT INTO dbo.repair_request_locks(request_id,user_id,username,lock_token,expires_at)
 			VALUES(@p1,@p2,@p3,@p4,DATEADD(SECOND,@p5,SYSUTCDATETIME()))`,
 			requestID, s.UserID, owner, s.CSRFToken, requestEditLockLeaseSeconds)
-		if err != nil { return "", err }
+		if err != nil {
+			return "", err
+		}
 		return "", tx.Commit()
 	}
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	if active == 0 || (userID == s.UserID && token == s.CSRFToken) {
 		owner = strings.TrimSpace(s.FullName)
-		if owner == "" { owner = s.Username }
+		if owner == "" {
+			owner = s.Username
+		}
 		_, err = tx.Exec(`UPDATE dbo.repair_request_locks SET user_id=@p2, username=@p3, lock_token=@p4,
 			expires_at=DATEADD(SECOND,@p5,SYSUTCDATETIME()) WHERE request_id=@p1`,
 			requestID, s.UserID, owner, s.CSRFToken, requestEditLockLeaseSeconds)
-		if err != nil { return "", err }
+		if err != nil {
+			return "", err
+		}
 		return "", tx.Commit()
 	}
-	if err = tx.Commit(); err != nil { return "", err }
-	if strings.TrimSpace(owner) == "" { owner = "کاربر دیگر" }
+	if err = tx.Commit(); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(owner) == "" {
+		owner = "کاربر دیگر"
+	}
 	return owner, nil
 }
 
 func ownsRequestEditLock(db *sql.DB, requestID int64, s *auth.Session) (bool, error) {
-	if err := ensureRequestEditLockTable(db); err != nil { return false, err }
+	if err := ensureRequestEditLockTable(db); err != nil {
+		return false, err
+	}
 	var n int
 	err := db.QueryRow(`SELECT COUNT(1) FROM dbo.repair_request_locks
 		WHERE request_id=@p1 AND user_id=@p2 AND lock_token=@p3 AND expires_at > SYSUTCDATETIME()`,
@@ -905,7 +920,9 @@ func ownsRequestEditLock(db *sql.DB, requestID int64, s *auth.Session) (bool, er
 }
 
 func releaseRequestEditLock(db *sql.DB, requestID int64, s *auth.Session) error {
-	if err := ensureRequestEditLockTable(db); err != nil { return err }
+	if err := ensureRequestEditLockTable(db); err != nil {
+		return err
+	}
 	_, err := db.Exec(`DELETE FROM dbo.repair_request_locks WHERE request_id=@p1 AND user_id=@p2 AND lock_token=@p3`,
 		requestID, s.UserID, s.CSRFToken)
 	return err
