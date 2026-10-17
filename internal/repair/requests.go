@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -703,11 +704,35 @@ func (h RequestHandler) Search(w http.ResponseWriter, r *http.Request) {
 		sqlq += " AND (status=? OR is_completed=1)"
 		p = append(p, status)
 	}
-	sqlq += " ORDER BY id DESC"
+	countSQL := strings.Replace(sqlq, "SELECT id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,CASE WHEN ISNULL(is_completed,0)=1 OR status='completed' THEN 'completed' WHEN status='in_progress' THEN 'in_progress' ELSE 'pending' END AS display_status FROM data WHERE 1=1", "SELECT COUNT_BIG(1) FROM data WHERE 1=1", 1)
+	for i := 1; strings.Contains(countSQL, "?"); i++ {
+		countSQL = strings.Replace(countSQL, "?", fmt.Sprintf("@p%d", i), 1)
+	}
+	var total int64
+	if e = d.QueryRowContext(r.Context(), countSQL, p...).Scan(&total); e != nil {
+		log.Printf("request search count SQL error: %v | query=%s | params=%v", e, countSQL, p)
+		http.Error(w, "search failed", 500)
+		return
+	}
+	const pageSize = 100
+	page, _ := strconv.Atoi(a.Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	totalPages := int((total + pageSize - 1) / pageSize)
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	if page > totalPages {
+		page = totalPages
+	}
+	offset := (page - 1) * pageSize
+	queryArgs := append(append([]any{}, p...), offset, pageSize)
+	sqlq += " ORDER BY id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY"
 	for i := 1; strings.Contains(sqlq, "?"); i++ {
 		sqlq = strings.Replace(sqlq, "?", fmt.Sprintf("@p%d", i), 1)
 	}
-	rows, e := d.QueryContext(r.Context(), sqlq, p...)
+	rows, e := d.QueryContext(r.Context(), sqlq, queryArgs...)
 	if e != nil {
 		log.Printf("request search SQL error: %v | query=%s | params=%v", e, sqlq, p)
 		http.Error(w, "search failed", 500)
@@ -733,7 +758,24 @@ func (h RequestHandler) Search(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "search failed", 500)
 		return
 	}
-	web.Render(w, "request_search.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Rows": rs, "Query": q, "Status": status, "From": from, "To": to, "DeviceCode": deviceCode, "DeviceName": deviceName, "Requester": requester, "CSRFToken": s.CSRFToken})
+	prevURL, nextURL := "", ""
+	values := url.Values{}
+	for key, vals := range a {
+		if key != "page" {
+			for _, value := range vals {
+				values.Add(key, value)
+			}
+		}
+	}
+	if page > 1 {
+		values.Set("page", strconv.Itoa(page-1))
+		prevURL = "/requests/search?" + values.Encode()
+	}
+	if page < totalPages {
+		values.Set("page", strconv.Itoa(page+1))
+		nextURL = "/requests/search?" + values.Encode()
+	}
+	web.Render(w, "request_search.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Rows": rs, "Query": q, "Status": status, "From": from, "To": to, "DeviceCode": deviceCode, "DeviceName": deviceName, "Requester": requester, "CSRFToken": s.CSRFToken, "Page": page, "PageSize": pageSize, "Total": total, "TotalPages": totalPages, "PrevURL": prevURL, "NextURL": nextURL})
 }
 
 func (h RequestHandler) Delete(w http.ResponseWriter, r *http.Request) {
