@@ -664,7 +664,7 @@ func (h RequestHandler) Search(w http.ResponseWriter, r *http.Request) {
 	deviceName := strings.TrimSpace(a.Get("device_name"))
 	requester := strings.TrimSpace(a.Get("requester"))
 	requestType := strings.TrimSpace(a.Get("type"))
-	sqlq := "SELECT TOP 100 id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,CASE WHEN ISNULL(is_completed,0)=1 OR status='completed' THEN 'completed' WHEN status='in_progress' THEN 'in_progress' ELSE 'pending' END AS display_status FROM data WHERE 1=1"
+	sqlq := "SELECT id,shomare_darkhast,codedastgah,namdastgah,tarikhdarkhast,sharhenaghs,CASE WHEN ISNULL(is_completed,0)=1 OR status='completed' THEN 'completed' WHEN status='in_progress' THEN 'in_progress' ELSE 'pending' END AS display_status FROM data WHERE 1=1"
 	p := []any{}
 	// The dashboard's repeated-failure link must show only requests explicitly
 	// marked as repeated in the database, matching the dashboard counter.
