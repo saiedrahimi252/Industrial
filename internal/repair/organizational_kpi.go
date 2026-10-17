@@ -3,6 +3,7 @@ package repair
 import (
 	"database/sql"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -91,7 +92,7 @@ func (h OrganizationalKPIHandler) load(r *http.Request, db *sql.DB, year int) ([
 		m := organizationalMonth{Month: i, MonthName: jalali.MonthNamesFA[i-1], Cost: costs[i]}
 		prefix := fmt.Sprintf("%04d/%02d/%%", year, i)
 		rows, err := db.QueryContext(r.Context(),
-			"SELECT ISNULL(codedastgah,''),ISNULL(CONVERT(nvarchar(100),timetavaghofdastgah),'') FROM dbo.data WHERE ISNULL(etefaghi,0)=1 AND tarikhdarkhast LIKE @p1",
+			"SELECT ISNULL(codedastgah,''),ISNULL(CONVERT(nvarchar(100),timetavaghofdastgah),'') FROM dbo.data WHERE (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1) AND tarikhdarkhast LIKE @p1",
 			prefix)
 		if err != nil {
 			return nil, err
@@ -133,8 +134,9 @@ func (h OrganizationalKPIHandler) load(r *http.Request, db *sql.DB, year int) ([
 				continue
 			}
 			deviceCount++
-			sumMTTR += d.downtime / float64(d.count)
-			sumMTBF += (475.0 - d.downtime) / float64(d.count)
+			mttr, mtbf := organizationalDeviceMetrics(d.downtime, d.count)
+			sumMTTR += mttr
+			sumMTBF += mtbf
 		}
 		if deviceCount > 0 {
 			m.MTTR = sql.NullFloat64{Float64: roundKPI(sumMTTR/float64(deviceCount), 4), Valid: true}
@@ -148,6 +150,18 @@ func (h OrganizationalKPIHandler) load(r *http.Request, db *sql.DB, year int) ([
 		months[i-1] = m
 	}
 	return months, nil
+}
+
+// organizationalDeviceMetrics returns per-device monthly MTTR and MTBF.
+ // The organizational report uses a fixed 475-hour monthly availability baseline.
+ // MTBF cannot be negative when recorded downtime exceeds the baseline.
+func organizationalDeviceMetrics(downtime float64, failures int) (mttr, mtbf float64) {
+	if failures <= 0 {
+		return 0, 0
+	}
+	mttr = downtime / float64(failures)
+	mtbf = math.Max(0, 475.0-downtime) / float64(failures)
+	return mttr, mtbf
 }
 
 func roundKPI(v float64, places int) float64 {
