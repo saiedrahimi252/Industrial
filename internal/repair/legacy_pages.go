@@ -1114,7 +1114,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		if count > 0 {
 			mttr = roundN(downtime/float64(count), 2)
 			if hasAvailable {
-				mtbf = roundN((availableHours-downtime)/float64(count), 2)
+				mtbf = roundN(math.Max(0, availableHours-downtime)/float64(count), 2)
 			} else {
 				mtbf = "-"
 				mtbfStatus = "ساعت کارکرد تعریف نشده"
