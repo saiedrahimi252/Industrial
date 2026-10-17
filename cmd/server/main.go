@@ -182,6 +182,13 @@ func main() {
 			http.Error(w, "repair access denied", http.StatusForbidden)
 			return
 		}
+		if section == "repair" && next == "/" && !has("repair.dashboard") {
+			if has("oil.manage") {
+				next = "/oil-inventory"
+			} else if has("oil.consume") {
+				next = "/oil-consumption"
+			}
+		}
 		if section == "production" || section == "repair" {
 			s.AppSection = section
 			if err := sessions.Set(w, s); err != nil {
