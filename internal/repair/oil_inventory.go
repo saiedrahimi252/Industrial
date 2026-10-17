@@ -22,19 +22,19 @@ type OilInventoryHandler struct {
 }
 
 type oilItem struct {
-	ID int64
+	ID                   int64
 	Name, Category, Unit string
-	Stock float64
-	Active bool
+	Stock                float64
+	Active               bool
 }
 type oilSupplier struct {
-	ID int64
-	Name string
+	ID     int64
+	Name   string
 	Active bool
 }
-type oilDevice struct { Code, Name string }
+type oilDevice struct{ Code, Name string }
 type oilMovement struct {
-	ID int64
+	ID                                                          int64
 	Date, Type, Item, Supplier, Qty, Unit, Device, Reason, User string
 }
 
@@ -74,7 +74,9 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "نام روغن و واحد اندازه‌گیری الزامی است", http.StatusBadRequest)
 				return
 			}
-			if category == "" { category = "سایر" }
+			if category == "" {
+				category = "سایر"
+			}
 			if _, err := db.ExecContext(r.Context(), "INSERT INTO dbo.oil_items(name,category,unit,is_active,created_at) VALUES(@p1,@p2,@p3,1,SYSUTCDATETIME())", name, category, unit); err != nil {
 				if isDeviceDuplicateError(err) {
 					http.Error(w, "این نام روغن قبلاً ثبت شده است", http.StatusConflict)
@@ -154,11 +156,17 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			var supplier any
-			if action == "stock_in" { supplier = supplierID }
+			if action == "stock_in" {
+				supplier = supplierID
+			}
 			var device any
-			if action == "consume" { device = deviceCode }
+			if action == "consume" {
+				device = deviceCode
+			}
 			user := strings.TrimSpace(s.FullName)
-			if user == "" { user = s.Username }
+			if user == "" {
+				user = s.Username
+			}
 			_, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.oil_movements(item_id,supplier_id,movement_type,qty,device_code,reason,movement_date,user_id,username,created_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,SYSUTCDATETIME())", itemID, supplier, movementType, qty, device, reason, date, s.UserID, user)
 			if err != nil {
 				log.Printf("oil movement insert failed: %v", err)
@@ -179,50 +187,95 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	items := []oilItem{}
 	itemRows, err := db.QueryContext(r.Context(), "SELECT i.id,i.name,i.category,i.unit,i.is_active,ISNULL(SUM(CASE WHEN m.movement_type='in' THEN m.qty WHEN m.movement_type='out' THEN -m.qty ELSE 0 END),0) AS stock FROM dbo.oil_items i LEFT JOIN dbo.oil_movements m ON m.item_id=i.id GROUP BY i.id,i.name,i.category,i.unit,i.is_active ORDER BY i.is_active DESC,i.name")
-	if err != nil { http.Error(w, "خواندن فهرست روغن‌ها ناموفق بود", 500); return }
+	if err != nil {
+		http.Error(w, "خواندن فهرست روغن‌ها ناموفق بود", 500)
+		return
+	}
 	for itemRows.Next() {
 		var x oilItem
 		var active int
-		if err := itemRows.Scan(&x.ID,&x.Name,&x.Category,&x.Unit,&active,&x.Stock); err != nil { itemRows.Close(); http.Error(w,"خواندن موجودی ناموفق بود",500); return }
+		if err := itemRows.Scan(&x.ID, &x.Name, &x.Category, &x.Unit, &active, &x.Stock); err != nil {
+			itemRows.Close()
+			http.Error(w, "خواندن موجودی ناموفق بود", 500)
+			return
+		}
 		x.Active = active == 1
-		items = append(items,x)
+		items = append(items, x)
 	}
-	if err := itemRows.Err(); err != nil { itemRows.Close(); http.Error(w,"خواندن موجودی ناموفق بود",500); return }
+	if err := itemRows.Err(); err != nil {
+		itemRows.Close()
+		http.Error(w, "خواندن موجودی ناموفق بود", 500)
+		return
+	}
 	itemRows.Close()
 
 	suppliers := []oilSupplier{}
 	supplierRows, err := db.QueryContext(r.Context(), "SELECT id,name,is_active FROM dbo.oil_suppliers ORDER BY is_active DESC,name")
-	if err != nil { http.Error(w,"خواندن شرکت‌های تأمین‌کننده ناموفق بود",500); return }
-	for supplierRows.Next() {
-		var x oilSupplier; var active int
-		if err := supplierRows.Scan(&x.ID,&x.Name,&active); err != nil { supplierRows.Close(); http.Error(w,"خواندن شرکت‌ها ناموفق بود",500); return }
-		x.Active = active == 1; suppliers = append(suppliers,x)
+	if err != nil {
+		http.Error(w, "خواندن شرکت‌های تأمین‌کننده ناموفق بود", 500)
+		return
 	}
-	if err := supplierRows.Err(); err != nil { supplierRows.Close(); http.Error(w,"خواندن شرکت‌ها ناموفق بود",500); return }
+	for supplierRows.Next() {
+		var x oilSupplier
+		var active int
+		if err := supplierRows.Scan(&x.ID, &x.Name, &active); err != nil {
+			supplierRows.Close()
+			http.Error(w, "خواندن شرکت‌ها ناموفق بود", 500)
+			return
+		}
+		x.Active = active == 1
+		suppliers = append(suppliers, x)
+	}
+	if err := supplierRows.Err(); err != nil {
+		supplierRows.Close()
+		http.Error(w, "خواندن شرکت‌ها ناموفق بود", 500)
+		return
+	}
 	supplierRows.Close()
 
 	devices := []oilDevice{}
 	deviceRows, err := db.QueryContext(r.Context(), "SELECT cod,name FROM dbo.dastgahjadid ORDER BY cod")
 	if err == nil {
-		for deviceRows.Next() { var d oilDevice; if deviceRows.Scan(&d.Code,&d.Name)==nil { devices=append(devices,d) } }
+		for deviceRows.Next() {
+			var d oilDevice
+			if deviceRows.Scan(&d.Code, &d.Name) == nil {
+				devices = append(devices, d)
+			}
+		}
 		deviceRows.Close()
 	}
 	movements := []oilMovement{}
 	movementRows, err := db.QueryContext(r.Context(), "SELECT TOP 100 m.id,m.movement_date,m.movement_type,i.name,ISNULL(s.name,''),m.qty,i.unit,ISNULL(m.device_code,''),ISNULL(m.reason,''),ISNULL(m.username,'') FROM dbo.oil_movements m INNER JOIN dbo.oil_items i ON i.id=m.item_id LEFT JOIN dbo.oil_suppliers s ON s.id=m.supplier_id ORDER BY m.id DESC")
-	if err != nil { http.Error(w,"خواندن گردش انبار ناموفق بود",500); return }
-	for movementRows.Next() {
-		var x oilMovement; var qty float64
-		if err := movementRows.Scan(&x.ID,&x.Date,&x.Type,&x.Item,&x.Supplier,&qty,&x.Unit,&x.Device,&x.Reason,&x.User); err != nil { movementRows.Close(); http.Error(w,"خواندن گردش انبار ناموفق بود",500); return }
-		x.Qty = strconv.FormatFloat(qty,'f',-1,64)
-		if x.Type == "in" { x.Type = "ورود" } else { x.Type = "مصرف" }
-		movements = append(movements,x)
+	if err != nil {
+		http.Error(w, "خواندن گردش انبار ناموفق بود", 500)
+		return
 	}
-	if err := movementRows.Err(); err != nil { movementRows.Close(); http.Error(w,"خواندن گردش انبار ناموفق بود",500); return }
+	for movementRows.Next() {
+		var x oilMovement
+		var qty float64
+		if err := movementRows.Scan(&x.ID, &x.Date, &x.Type, &x.Item, &x.Supplier, &qty, &x.Unit, &x.Device, &x.Reason, &x.User); err != nil {
+			movementRows.Close()
+			http.Error(w, "خواندن گردش انبار ناموفق بود", 500)
+			return
+		}
+		x.Qty = strconv.FormatFloat(qty, 'f', -1, 64)
+		if x.Type == "in" {
+			x.Type = "ورود"
+		} else {
+			x.Type = "مصرف"
+		}
+		movements = append(movements, x)
+	}
+	if err := movementRows.Err(); err != nil {
+		movementRows.Close()
+		http.Error(w, "خواندن گردش انبار ناموفق بود", 500)
+		return
+	}
 	movementRows.Close()
 
-	web.Render(w,"oil_inventory.html",map[string]any{
-		"CompanyName":s.CompanyName,"FullName":s.FullName,"CSRFToken":s.CSRFToken,
-		"Today":jalali.TodayString(),"Items":items,"Suppliers":suppliers,"Devices":devices,"Movements":movements,
+	web.Render(w, "oil_inventory.html", map[string]any{
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
+		"Today": jalali.TodayString(), "Items": items, "Suppliers": suppliers, "Devices": devices, "Movements": movements,
 	})
 }
 
@@ -234,7 +287,9 @@ func ensureOilInventorySchema(r *http.Request, db *sql.DB) error {
 		"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_oil_movements_item' AND object_id=OBJECT_ID('dbo.oil_movements')) CREATE INDEX IX_oil_movements_item ON dbo.oil_movements(item_id,id)",
 	}
 	for _, stmt := range statements {
-		if _, err := db.ExecContext(r.Context(),stmt); err != nil { return err }
+		if _, err := db.ExecContext(r.Context(), stmt); err != nil {
+			return err
+		}
 	}
 	return nil
 }
