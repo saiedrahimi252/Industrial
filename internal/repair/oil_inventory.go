@@ -135,8 +135,8 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			defer tx.Rollback()
-			var active int
-			if err := tx.QueryRowContext(r.Context(), "SELECT is_active FROM dbo.oil_items WITH (UPDLOCK,HOLDLOCK) WHERE id=@p1", itemID).Scan(&active); err != nil || active != 1 {
+			var active bool
+			if err := tx.QueryRowContext(r.Context(), "SELECT is_active FROM dbo.oil_items WITH (UPDLOCK,HOLDLOCK) WHERE id=@p1", itemID).Scan(&active); err != nil || !active {
 				http.Error(w, "روغن انتخاب‌شده فعال نیست", http.StatusBadRequest)
 				return
 			}
@@ -192,13 +192,13 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for itemRows.Next() {
 		var x oilItem
-		var active int
+		var active bool
 		if err := itemRows.Scan(&x.ID, &x.Name, &x.Category, &x.Unit, &active, &x.Stock); err != nil {
 			itemRows.Close()
 			http.Error(w, "خواندن موجودی ناموفق بود", 500)
 			return
 		}
-		x.Active = active == 1
+		x.Active = active
 		items = append(items, x)
 	}
 	if err := itemRows.Err(); err != nil {
@@ -216,7 +216,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for supplierRows.Next() {
 		var x oilSupplier
-		var active int
+		var active bool
 		if err := supplierRows.Scan(&x.ID, &x.Name, &active); err != nil {
 			supplierRows.Close()
 			http.Error(w, "خواندن شرکت‌ها ناموفق بود", 500)
