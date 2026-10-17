@@ -153,8 +153,8 @@ func (h OrganizationalKPIHandler) load(r *http.Request, db *sql.DB, year int) ([
 }
 
 // organizationalDeviceMetrics returns per-device monthly MTTR and MTBF.
- // The organizational report uses a fixed 475-hour monthly availability baseline.
- // MTBF cannot be negative when recorded downtime exceeds the baseline.
+// The organizational report uses a fixed 475-hour monthly availability baseline.
+// MTBF cannot be negative when recorded downtime exceeds the baseline.
 func organizationalDeviceMetrics(downtime float64, failures int) (mttr, mtbf float64) {
 	if failures <= 0 {
 		return 0, 0
