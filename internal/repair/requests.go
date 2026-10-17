@@ -958,7 +958,7 @@ func (h RequestHandler) RequestEditLock(w http.ResponseWriter, r *http.Request) 
 		}
 		w.WriteHeader(http.StatusNoContent)
 	case "release":
-		if err = releaseRequestEditLock(db, id, &s); err != nil {
+		if err = releaseRequestEditLock(db, id, s); err != nil {
 			http.Error(w, "lock release failed", http.StatusInternalServerError)
 			return
 		}
@@ -1006,7 +1006,7 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	}
 	id = resolvedID
 	if r.Method == http.MethodGet {
-		owner, lockErr := acquireRequestEditLock(d, id, &s)
+		owner, lockErr := acquireRequestEditLock(d, id, s)
 		if lockErr != nil {
 			log.Printf("request edit lock acquire failed: request_id=%d err=%v", id, lockErr)
 			http.Error(w, "قفل درخواست ایجاد نشد؛ دوباره تلاش کنید.", http.StatusInternalServerError)
@@ -1017,7 +1017,7 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else if r.Method == http.MethodPost {
-		owned, lockErr := ownsRequestEditLock(d, id, &s)
+		owned, lockErr := ownsRequestEditLock(d, id, s)
 		if lockErr != nil {
 			http.Error(w, "بررسی قفل درخواست ناموفق بود.", http.StatusInternalServerError)
 			return
@@ -1257,7 +1257,7 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Printf("request saved successfully: internal_id=%d request_number=%d action=%s", id, number, action)
 		if action == "complete" {
-			if releaseErr := releaseRequestEditLock(d, id, &s); releaseErr != nil {
+			if releaseErr := releaseRequestEditLock(d, id, s); releaseErr != nil {
 				log.Printf("request edit lock release after completion failed: request_id=%d err=%v", id, releaseErr)
 			}
 		}
@@ -1288,7 +1288,7 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if row.Status == "completed" && isCompletePath {
-		_ = releaseRequestEditLock(d, id, &s)
+		_ = releaseRequestEditLock(d, id, s)
 		http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 		return
 	}
