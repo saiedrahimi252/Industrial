@@ -43,3 +43,20 @@ func TestLegacyMTBFHistoricalBaselineWithoutDailyHours(t *testing.T) {
 		t.Fatalf("MTBF should not be calculated without daily hours: %+v", got)
 	}
 }
+
+func TestOrganizationalDeviceMetricsClampsNegativeMTBF(t *testing.T) {
+	mttr, mtbf := organizationalDeviceMetrics(500, 2)
+	if math.Abs(mttr-250) > 0.001 {
+		t.Fatalf("MTTR = %.3f, want 250", mttr)
+	}
+	if mtbf != 0 {
+		t.Fatalf("MTBF = %.3f, want 0 when downtime exceeds monthly availability", mtbf)
+	}
+}
+
+func TestOrganizationalDeviceMetricsNoFailures(t *testing.T) {
+	mttr, mtbf := organizationalDeviceMetrics(0, 0)
+	if mttr != 0 || mtbf != 0 {
+		t.Fatalf("metrics without failures = %.3f, %.3f, want 0, 0", mttr, mtbf)
+	}
+}
