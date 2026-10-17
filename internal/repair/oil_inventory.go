@@ -222,7 +222,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "خواندن شرکت‌ها ناموفق بود", 500)
 			return
 		}
-		x.Active = active == 1
+		x.Active = active
 		suppliers = append(suppliers, x)
 	}
 	if err := supplierRows.Err(); err != nil {
