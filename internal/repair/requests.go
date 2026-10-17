@@ -833,6 +833,140 @@ func (h RequestHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, auth.SafeNextURL(r.FormValue("next"), "/requests"), http.StatusSeeOther)
 }
 
+
+const requestEditLockLeaseSeconds = 45
+
+func ensureRequestEditLockTable(db *sql.DB) error {
+	_, err := db.Exec(`IF OBJECT_ID('dbo.repair_request_locks','U') IS NULL
+	BEGIN
+		CREATE TABLE dbo.repair_request_locks (
+			request_id BIGINT NOT NULL PRIMARY KEY,
+			user_id BIGINT NOT NULL,
+			username NVARCHAR(255) NOT NULL,
+			lock_token NVARCHAR(128) NOT NULL,
+			expires_at DATETIME2 NOT NULL
+		)
+	END`)
+	return err
+}
+
+func acquireRequestEditLock(db *sql.DB, requestID int64, s *auth.Session) (string, error) {
+	if strings.TrimSpace(s.CSRFToken) == "" {
+		return "", fmt.Errorf("session lock token unavailable")
+	}
+	if err := ensureRequestEditLockTable(db); err != nil {
+		return "", err
+	}
+	tx, err := db.BeginTx(context.Background(), &sql.TxOptions{Isolation: sql.LevelSerializable})
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
+	var owner, token string
+	var userID int64
+	var active int
+	err = tx.QueryRow(`SELECT user_id, username, lock_token,
+		CASE WHEN expires_at > SYSUTCDATETIME() THEN 1 ELSE 0 END
+		FROM dbo.repair_request_locks WITH (UPDLOCK,HOLDLOCK) WHERE request_id=@p1`, requestID).
+		Scan(&userID, &owner, &token, &active)
+	if err == sql.ErrNoRows {
+		owner = strings.TrimSpace(s.FullName)
+		if owner == "" { owner = s.Username }
+		_, err = tx.Exec(`INSERT INTO dbo.repair_request_locks(request_id,user_id,username,lock_token,expires_at)
+			VALUES(@p1,@p2,@p3,@p4,DATEADD(SECOND,@p5,SYSUTCDATETIME()))`,
+			requestID, s.UserID, owner, s.CSRFToken, requestEditLockLeaseSeconds)
+		if err != nil { return "", err }
+		return "", tx.Commit()
+	}
+	if err != nil { return "", err }
+	if active == 0 || (userID == s.UserID && token == s.CSRFToken) {
+		owner = strings.TrimSpace(s.FullName)
+		if owner == "" { owner = s.Username }
+		_, err = tx.Exec(`UPDATE dbo.repair_request_locks SET user_id=@p2, username=@p3, lock_token=@p4,
+			expires_at=DATEADD(SECOND,@p5,SYSUTCDATETIME()) WHERE request_id=@p1`,
+			requestID, s.UserID, owner, s.CSRFToken, requestEditLockLeaseSeconds)
+		if err != nil { return "", err }
+		return "", tx.Commit()
+	}
+	if err = tx.Commit(); err != nil { return "", err }
+	if strings.TrimSpace(owner) == "" { owner = "کاربر دیگر" }
+	return owner, nil
+}
+
+func ownsRequestEditLock(db *sql.DB, requestID int64, s *auth.Session) (bool, error) {
+	if err := ensureRequestEditLockTable(db); err != nil { return false, err }
+	var n int
+	err := db.QueryRow(`SELECT COUNT(1) FROM dbo.repair_request_locks
+		WHERE request_id=@p1 AND user_id=@p2 AND lock_token=@p3 AND expires_at > SYSUTCDATETIME()`,
+		requestID, s.UserID, s.CSRFToken).Scan(&n)
+	return n == 1, err
+}
+
+func releaseRequestEditLock(db *sql.DB, requestID int64, s *auth.Session) error {
+	if err := ensureRequestEditLockTable(db); err != nil { return err }
+	_, err := db.Exec(`DELETE FROM dbo.repair_request_locks WHERE request_id=@p1 AND user_id=@p2 AND lock_token=@p3`,
+		requestID, s.UserID, s.CSRFToken)
+	return err
+}
+
+// RequestEditLock handles the lease heartbeat and best-effort release sent when
+// the editor navigates away or the browser closes. Expiration is the fallback.
+func (h RequestHandler) RequestEditLock(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusUnauthorized)
+		return
+	}
+	if !allowed(s, "repair.request_review", "repair.request_search") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if err = r.ParseForm(); err != nil || !auth.ValidCSRFToken(s.CSRFToken, r.FormValue("csrf_token")) {
+		http.Error(w, "invalid csrf token", http.StatusForbidden)
+		return
+	}
+	idText := strings.TrimPrefix(r.URL.Path, "/api/request-lock/")
+	id, err := strconv.ParseInt(strings.TrimSuffix(idText, "/"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "invalid request id", http.StatusBadRequest)
+		return
+	}
+	switch r.FormValue("action") {
+	case "heartbeat":
+		if err = ensureRequestEditLockTable(db); err != nil {
+			http.Error(w, "lock storage unavailable", http.StatusInternalServerError)
+			return
+		}
+		res, e := db.ExecContext(r.Context(), `UPDATE dbo.repair_request_locks
+			SET expires_at=DATEADD(SECOND,@p4,SYSUTCDATETIME())
+			WHERE request_id=@p1 AND user_id=@p2 AND lock_token=@p3 AND expires_at > SYSUTCDATETIME()`,
+			id, s.UserID, s.CSRFToken, requestEditLockLeaseSeconds)
+		if e != nil {
+			http.Error(w, "lock heartbeat failed", http.StatusInternalServerError)
+			return
+		}
+		n, _ := res.RowsAffected()
+		if n != 1 {
+			http.Error(w, "قفل این درخواست منقضی شده است؛ صفحه را دوباره باز کنید.", http.StatusConflict)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case "release":
+		if err = releaseRequestEditLock(db, id, &s); err != nil {
+			http.Error(w, "lock release failed", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		http.Error(w, "invalid lock action", http.StatusBadRequest)
+	}
+}
+
 func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	d, s, e := h.db(r)
 	if e != nil {
@@ -870,6 +1004,31 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id = resolvedID
+	if r.Method == http.MethodGet {
+		owner, lockErr := acquireRequestEditLock(d, id, &s)
+		if lockErr != nil {
+			log.Printf("request edit lock acquire failed: request_id=%d err=%v", id, lockErr)
+			http.Error(w, "قفل درخواست ایجاد نشد؛ دوباره تلاش کنید.", http.StatusInternalServerError)
+			return
+		}
+		if owner != "" {
+			http.Error(w, "این درخواست در اختیار کاربر دیگری است: "+owner, http.StatusConflict)
+			return
+		}
+	} else if r.Method == http.MethodPost {
+		owned, lockErr := ownsRequestEditLock(d, id, &s)
+		if lockErr != nil {
+			http.Error(w, "بررسی قفل درخواست ناموفق بود.", http.StatusInternalServerError)
+			return
+		}
+		if !owned {
+			http.Error(w, "قفل ویرایش این درخواست منقضی شده یا متعلق به این نشست نیست. صفحه را دوباره باز کنید.", http.StatusConflict)
+			return
+		}
+	} else {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	if r.Method == "POST" {
 		if e = r.ParseForm(); e != nil {
 			http.Error(w, "invalid form", 400)
@@ -1096,6 +1255,11 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("request saved successfully: internal_id=%d request_number=%d action=%s", id, number, action)
+		if action == "complete" {
+			if releaseErr := releaseRequestEditLock(d, id, &s); releaseErr != nil {
+				log.Printf("request edit lock release after completion failed: request_id=%d err=%v", id, releaseErr)
+			}
+		}
 		if action == "save_progress" {
 			http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10)+"/edit", http.StatusSeeOther)
 			return
@@ -1123,6 +1287,7 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if row.Status == "completed" && isCompletePath {
+		_ = releaseRequestEditLock(d, id, &s)
 		http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 		return
 	}
@@ -1178,7 +1343,7 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	workSelected := map[string]bool{"etefaghi": row.EtE != 0, "pishgirane": row.Pi != 0, "asasy": row.As != 0, "tekrary": row.Te != 0, "sayer": row.Sa != 0}
-	web.Render(w, "request_edit.html", map[string]any{"CSRFToken": s.CSRFToken, "Request": row, "WorkTypes": workTypes, "Statuses": operationalStatuses, "Contractors": cs, "Goods": gs, "ExistingContractors": existingContractors, "ExistingMaterials": existingMaterials, "WorkSelected": workSelected, "Today": jalali.TodayString(), "Now": jalali.NowTimeString()})
+	web.Render(w, "request_edit.html", map[string]any{"CSRFToken": s.CSRFToken, "Request": row, "WorkTypes": workTypes, "Statuses": operationalStatuses, "Contractors": cs, "Goods": gs, "ExistingContractors": existingContractors, "ExistingMaterials": existingMaterials, "WorkSelected": workSelected, "Today": jalali.TodayString(), "Now": jalali.NowTimeString(), "LockRequestID": id})
 }
 
 func formatRequestEventTime(value string) string {
