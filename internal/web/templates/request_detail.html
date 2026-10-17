@@ -36,7 +36,7 @@ h1{font-size:24px;margin:20px 0 14px}
 </section>
 {{end}}
 <h1 id="request-details">جزئیات درخواست شماره {{.Request.Number}}</h1>
-<div class="actions"><a href="/requests/{{.Request.ID}}/edit">ویرایش / بررسی</a> <a href="/requests">بازگشت به جستجو</a>{{if eq .Request.Status "pending"}} <a href="/requests/{{.Request.ID}}/complete">شروع بررسی</a>{{end}}</div>
+<div class="actions"><a href="/requests/{{.Request.ID}}/edit">ویرایش / بررسی</a> {{if .ReturnTo}}<a href="{{.ReturnTo}}">بازگشت به گزارش مدیریتی</a>{{else}}<a href="/requests">بازگشت به جستجو</a>{{end}}{{if eq .Request.Status "pending"}} <a href="/requests/{{.Request.ID}}/complete">شروع بررسی</a>{{end}}</div>
 <table class="table"><tbody>
 <tr><th>شماره درخواست</th><td>{{.Request.Number}}</td></tr><tr><th>وضعیت</th><td>{{.Request.StatusFa}}</td></tr><tr><th>تاریخ درخواست</th><td>{{.Request.Date}} {{.Request.Time}}</td></tr><tr><th>درخواست کننده</th><td>{{.Request.Requester}}</td></tr><tr><th>کد دستگاه</th><td>{{.Request.Code}}</td></tr><tr><th>نام دستگاه</th><td>{{.Request.Name}}</td></tr><tr><th>شرح نقص</th><td>{{.Request.Desc}}</td></tr><tr><th>وضعیت دستگاه هنگام ثبت درخواست</th><td>{{.Request.Operational}}</td></tr><tr><th>شرح کار انجام شده</th><td>{{.Request.Work}}</td></tr><tr><th>تاریخ شروع</th><td>{{.Request.DateStart}} {{.Request.TimeStart}}</td></tr><tr><th>تاریخ اتمام</th><td>{{.Request.DateEnd}} {{.Request.TimeEnd}}</td></tr><tr><th>میزان ساعت توقف دستگاه</th><td>{{.Request.Downtime}}</td></tr><tr><th>توضیحات</th><td>{{.Request.Notes}}</td></tr>
 </tbody></table>
