@@ -41,4 +41,48 @@ document.querySelectorAll('[data-mask]').forEach(function(el){applyInputMask(el)
 document.addEventListener('input',function(e){var el=e.target;if(!el||el.tagName!=='INPUT'||el.dataset.mask)return;if(el.name==='contractor_date[]')el.dataset.mask='date';else if(el.name==='contractor_hours[]')el.dataset.mask='time';else return;applyInputMask(el)});
 document.getElementById('materialSelect').addEventListener('input',function(){var opt=selectedMaterial();document.getElementById('materialUnit').value=opt?(opt.dataset.vahed||''):''});
 document.querySelectorAll('table tbody').forEach(function(b){if(!b.children.length){var tr=document.createElement('tr');tr.innerHTML='<td class="empty" colspan="5">هنوز موردی اضافه نشده است.</td>';b.appendChild(tr)}});
+</script><script>
+(function(){
+  var requestId = "{{.LockRequestID}}";
+  var csrf = document.querySelector('input[name="csrf_token"]')?.value || "";
+  var endpoint = "/api/request-lock/" + encodeURIComponent(requestId);
+  var leaving = false, submitting = false, lost = false;
+  function send(action, beacon) {
+    var body = new URLSearchParams({action:action, csrf_token:csrf});
+    if (beacon && navigator.sendBeacon) {
+      try { return navigator.sendBeacon(endpoint, body); } catch(e) {}
+    }
+    return fetch(endpoint, {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}, body:body.toString(), keepalive:!!beacon})
+      .then(function(res){ if(!res.ok) throw new Error("lock request failed"); return res; });
+  }
+  var timer = setInterval(function(){
+    if (leaving || submitting || lost) return;
+    send("heartbeat", false).catch(function(){
+      lost = true;
+      var form = document.getElementById("editRequestForm");
+      if (form) form.querySelectorAll("button[type=submit],input[type=submit]").forEach(function(b){b.disabled=true;});
+      var note = document.createElement("div");
+      note.style.cssText="position:sticky;top:8px;z-index:9999;padding:12px;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:8px;margin:10px 0";
+      note.textContent="ارتباط با قفل درخواست قطع شده است. برای جلوگیری از تداخل، ذخیره‌سازی غیرفعال شد؛ صفحه را دوباره باز کنید.";
+      document.body.prepend(note);
+      clearInterval(timer);
+    });
+  }, 10000);
+  document.getElementById("editRequestForm")?.addEventListener("submit", function(){submitting=true;});
+  window.addEventListener("pagehide", function(){
+    if (submitting || leaving) return;
+    leaving = true;
+    clearInterval(timer);
+    send("release", true);
+  });
+  document.addEventListener("click", function(e){
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a || a.target==="_blank" || a.origin!==location.origin) return;
+    var url = new URL(a.href);
+    if (url.pathname === location.pathname && url.search === location.search) return;
+    leaving = true;
+    clearInterval(timer);
+    send("release", true);
+  }, true);
+})();
 </script></body></html>
