@@ -64,6 +64,96 @@ func validStatus(v string) bool {
 	}
 	return false
 }
+
+func normalizeDigits(value string) string {
+	return strings.NewReplacer(
+		"۰", "0", "۱", "1", "۲", "2", "۳", "3", "۴", "4",
+		"۵", "5", "۶", "6", "۷", "7", "۸", "8", "۹", "9",
+		"٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4",
+		"٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9",
+	).Replace(strings.TrimSpace(value))
+}
+
+func parseClock(value string) (int, bool) {
+	value = normalizeDigits(value)
+	if len(value) != 5 || value[2] != ':' {
+		return 0, false
+	}
+	t, err := time.Parse("15:04", value)
+	if err != nil {
+		return 0, false
+	}
+	return t.Hour()*60 + t.Minute(), true
+}
+
+func parseDowntime(value string) (int, bool) {
+	value = normalizeDigits(value)
+	parts := strings.Split(value, ":")
+	if len(parts) != 2 || parts[0] == "" || len(parts[1]) != 2 {
+		return 0, false
+	}
+	hours, errH := strconv.Atoi(parts[0])
+	minutes, errM := strconv.Atoi(parts[1])
+	if errH != nil || errM != nil || hours < 0 || minutes < 0 || minutes > 59 {
+		return 0, false
+	}
+	return hours*60 + minutes, true
+}
+
+func validateCompletionReportFields(r *http.Request) string {
+	missing := []string{}
+	requestDate := strings.TrimSpace(r.FormValue("tarikhdarkhast"))
+	requestTime := strings.TrimSpace(r.FormValue("timedarkhast"))
+	if strings.TrimSpace(r.FormValue("darkhastkonande")) == "" {
+		missing = append(missing, "نام درخواست‌کننده")
+	}
+	if _, ok := jalali.ParseJalaliDate(requestDate); !ok {
+		missing = append(missing, "تاریخ درخواست معتبر")
+	}
+	if _, ok := parseClock(requestTime); !ok {
+		missing = append(missing, "ساعت درخواست با قالب 08:30")
+	}
+	if strings.TrimSpace(r.FormValue("sharhekareanjamshode")) == "" {
+		missing = append(missing, "شرح کار انجام‌شده")
+	}
+
+	startDate, startOK := jalali.ParseJalaliDate(r.FormValue("tarikhstart"))
+	endDate, endOK := jalali.ParseJalaliDate(r.FormValue("tarikhend"))
+	startMinutes, startTimeOK := parseClock(r.FormValue("timestart"))
+	endMinutes, endTimeOK := parseClock(r.FormValue("timeEnd"))
+	if !startOK || !startTimeOK {
+		missing = append(missing, "تاریخ و ساعت شروع تعمیر معتبر")
+	}
+	if !endOK || !endTimeOK {
+		missing = append(missing, "تاریخ و ساعت پایان تعمیر معتبر")
+	}
+	if startOK && startTimeOK && endOK && endTimeOK {
+		startAt := startDate.Add(time.Duration(startMinutes) * time.Minute)
+		endAt := endDate.Add(time.Duration(endMinutes) * time.Minute)
+		if !endAt.After(startAt) {
+			missing = append(missing, "پایان تعمیر بعد از شروع تعمیر")
+		}
+	}
+	downtime, downtimeOK := parseDowntime(r.FormValue("timetavaghofdastgah"))
+	if !downtimeOK || downtime <= 0 {
+		missing = append(missing, "مدت توقف معتبر با قالب ساعت:دقیقه، مانند 02:30")
+	}
+
+	hasDepartment := false
+	for _, key := range []string{"barghi", "mekanik", "abzarsazi", "taminghate", "kontrol", "tasisat", "tolid", "sayertakhir"} {
+		if r.FormValue("dep_"+key) != "" {
+			hasDepartment = true
+			break
+		}
+	}
+	if !hasDepartment {
+		missing = append(missing, "حداقل یک واحد مرتبط یا علت تأخیر")
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	return "برای تکمیل نهایی، این موارد را اصلاح یا تکمیل کنید: " + strings.Join(missing, "، ") + "."
+}
 func norm(s string) string {
 	r := strings.NewReplacer("ي", "ی", "ى", "ی", "ك", "ک", "ة", "ه", "ۀ", "ه", "ؤ", "و", "إ", "ا", "أ", "ا", "‌", " ")
 	return strings.ToLower(strings.TrimSpace(r.Replace(s)))
@@ -787,7 +877,6 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "فقط درخواست‌های در انتظار بررسی یا در حال بررسی قابل انتقال به مرحله بررسی هستند.", 400)
 			return
 		}
-		workDescription := strings.TrimSpace(r.FormValue("sharhekareanjamshode"))
 		cods, names, dates, hours := r.Form["contractor_cod[]"], r.Form["contractor_name[]"], r.Form["contractor_date[]"], r.Form["contractor_hours[]"]
 		if len(cods) != len(names) || len(cods) != len(dates) || len(cods) != len(hours) {
 			http.Error(w, "ساختار اطلاعات مجری‌ها نامعتبر است.", 400)
@@ -814,8 +903,8 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 			validContractors++
 		}
 		if action == "complete" {
-			if workDescription == "" {
-				http.Error(w, "برای تکمیل درخواست، شرح کار انجام‌شده الزامی است.", 400)
+			if message := validateCompletionReportFields(r); message != "" {
+				http.Error(w, message, http.StatusBadRequest)
 				return
 			}
 			if validContractors == 0 {
