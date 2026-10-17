@@ -26,6 +26,7 @@ type oilItem struct {
 	Name, Category, Unit string
 	Stock                float64
 	Active               bool
+	HasMovements         bool
 }
 type oilSupplier struct {
 	ID     int64
@@ -232,7 +233,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	items := []oilItem{}
-	itemRows, err := db.QueryContext(r.Context(), "SELECT i.id,i.name,i.category,i.unit,i.is_active,ISNULL(SUM(CASE WHEN m.movement_type='in' THEN m.qty WHEN m.movement_type='out' THEN -m.qty ELSE 0 END),0) AS stock FROM dbo.oil_items i LEFT JOIN dbo.oil_movements m ON m.item_id=i.id GROUP BY i.id,i.name,i.category,i.unit,i.is_active ORDER BY i.is_active DESC,i.name")
+	itemRows, err := db.QueryContext(r.Context(), "SELECT i.id,i.name,i.category,i.unit,i.is_active,ISNULL(SUM(CASE WHEN m.movement_type='in' THEN m.qty WHEN m.movement_type='out' THEN -m.qty ELSE 0 END),0) AS stock,CASE WHEN COUNT(m.id)>0 THEN 1 ELSE 0 END AS has_movements FROM dbo.oil_items i LEFT JOIN dbo.oil_movements m ON m.item_id=i.id GROUP BY i.id,i.name,i.category,i.unit,i.is_active ORDER BY i.is_active DESC,i.name")
 	if err != nil {
 		http.Error(w, "خواندن فهرست روغن‌ها ناموفق بود", 500)
 		return
@@ -240,7 +241,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for itemRows.Next() {
 		var x oilItem
 		var active bool
-		if err := itemRows.Scan(&x.ID, &x.Name, &x.Category, &x.Unit, &active, &x.Stock); err != nil {
+		if err := itemRows.Scan(&x.ID, &x.Name, &x.Category, &x.Unit, &active, &x.Stock, &x.HasMovements); err != nil {
 			itemRows.Close()
 			http.Error(w, "خواندن موجودی ناموفق بود", 500)
 			return
