@@ -117,6 +117,32 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "ثبت شرکت تأمین‌کننده ناموفق بود", http.StatusInternalServerError)
 				return
 			}
+		case "delete_item":
+			id, err := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
+			if err != nil || id <= 0 {
+				http.Error(w, "شناسه روغن معتبر نیست", http.StatusBadRequest)
+				return
+			}
+			var movementCount int
+			if err := db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM dbo.oil_movements WHERE item_id=@p1", id).Scan(&movementCount); err != nil {
+				http.Error(w, "بررسی سوابق روغن ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+			if movementCount > 0 {
+				if _, err := db.ExecContext(r.Context(), "UPDATE dbo.oil_items SET is_active=0 WHERE id=@p1", id); err != nil {
+					http.Error(w, "غیرفعال‌کردن روغن دارای سابقه ناموفق بود", http.StatusInternalServerError)
+					return
+				}
+				http.Redirect(w, r, "/oil-inventory?oil_action=inactive", http.StatusSeeOther)
+				return
+			}
+			if _, err := db.ExecContext(r.Context(), "DELETE FROM dbo.oil_items WHERE id=@p1", id); err != nil {
+				log.Printf("oil item delete failed: %v", err)
+				http.Error(w, "حذف روغن ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+			http.Redirect(w, r, "/oil-inventory?oil_action=deleted", http.StatusSeeOther)
+			return
 		case "deactivate_item":
 			id, err := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
 			if err != nil || id <= 0 {
@@ -297,8 +323,14 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.ConsumptionOnly {
 		templateName = "oil_consumption.html"
 	}
+	notice := ""
+	if r.URL.Query().Get("oil_action") == "deleted" {
+		notice = "نوع روغن حذف شد."
+	} else if r.URL.Query().Get("oil_action") == "inactive" {
+		notice = "این روغن سابقه گردش دارد؛ برای حفظ گزارش‌ها غیرفعال شد و حذف فیزیکی نشد."
+	}
 	web.Render(w, templateName, map[string]any{
-		"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
+		"Notice": notice, "CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
 		"Today": jalali.TodayString(), "Items": items, "Suppliers": suppliers, "Devices": devices, "Movements": movements,
 	})
 }
