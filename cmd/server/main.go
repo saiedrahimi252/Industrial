@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"context"
 	"database/sql"
 	"log"
@@ -40,6 +41,18 @@ func main() {
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/my-permissions", func(w http.ResponseWriter, r *http.Request) {
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(struct {
+			Role string `json:"role"`
+			Permissions []string `json:"permissions"`
+		}{Role: s.Role, Permissions: s.Permissions})
+	})
 	mux.HandleFunc("/select-company", tenantHandler.SelectCompany)
 	mux.HandleFunc("/setup", tenantHandler.MasterSetup)
 	mux.HandleFunc("/master/setup", tenantHandler.MasterSetup)
