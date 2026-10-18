@@ -168,9 +168,9 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	type Entry struct {
-		ID                              int64
+		ID                                    int64
 		Cod, Name, Date, Time, Visitor, Notes string
-		Problems                        []string
+		Problems                              []string
 	}
 	var entries []Entry
 	labels := []struct{ Name string }{{"روانکاری"}, {"صدای غیرعادی"}, {"نشتی"}, {"حفاظ ایمنی"}, {"سیم‌کشی برق"}, {"تمیزی محیط"}, {"فشار هوا/روغن"}, {"استاپ اضطراری"}, {"ابزار جانبی"}, {"دمای دستگاه"}}
