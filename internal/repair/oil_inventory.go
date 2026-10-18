@@ -35,8 +35,8 @@ type oilSupplier struct {
 }
 type oilDevice struct{ Code, Name string }
 type oilMovement struct {
-	ID                                                          int64
-	Date, Type, Item, Supplier, Qty, Unit, Device, Reason, User string
+	ID, ItemID, SupplierID int64
+	Date, Type, Kind, Item, Supplier, Qty, Unit, Device, Reason, User string
 }
 
 func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +76,10 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if !h.ConsumptionOnly && action == "consume" {
 			http.Error(w, "ثبت مصرف از صفحه مستقل انجام می‌شود", http.StatusForbidden)
+			return
+		}
+		if (action == "delete_item" || action == "delete_movement") && s.Role != "admin" {
+			http.Error(w, "حذف فقط برای مدیر مجاز است", http.StatusForbidden)
 			return
 		}
 		if s.Role != "admin" && s.PermissionModes[requiredPermission] == "view" {
@@ -144,6 +148,64 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			http.Redirect(w, r, "/oil-inventory?oil_action=deleted", http.StatusSeeOther)
 			return
+		case "edit_item":
+			id, e1 := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
+			name := strings.TrimSpace(r.FormValue("name"))
+			category := strings.TrimSpace(r.FormValue("category"))
+			unit := strings.TrimSpace(r.FormValue("unit"))
+			if e1 != nil || id <= 0 || name == "" || category == "" || unit == "" { http.Error(w, "مشخصات روغن معتبر نیست", http.StatusBadRequest); return }
+			if _, err := db.ExecContext(r.Context(), "UPDATE dbo.oil_items SET name=@p1,category=@p2,unit=@p3 WHERE id=@p4", name, category, unit, id); err != nil {
+				if isDeviceDuplicateError(err) { http.Error(w, "این نام روغن قبلاً ثبت شده است", http.StatusConflict); return }
+				log.Printf("oil item update failed: %v", err)
+				http.Error(w, "ویرایش روغن ناموفق بود", http.StatusInternalServerError); return
+			}
+			http.Redirect(w, r, "/oil-inventory?oil_action=item_updated", http.StatusSeeOther); return
+		case "delete_movement":
+			id, err := strconv.ParseInt(r.FormValue("movement_id"), 10, 64)
+			if err != nil || id <= 0 { http.Error(w, "شناسه گردش معتبر نیست", http.StatusBadRequest); return }
+			tx, err := db.BeginTx(r.Context(), nil)
+			if err != nil { http.Error(w, "شروع عملیات حذف گردش ناموفق بود", http.StatusInternalServerError); return }
+			defer tx.Rollback()
+			var itemID int64
+			if err := tx.QueryRowContext(r.Context(), "SELECT item_id FROM dbo.oil_movements WITH (UPDLOCK,HOLDLOCK) WHERE id=@p1", id).Scan(&itemID); err != nil { http.Error(w, "گردش انبار پیدا نشد", http.StatusNotFound); return }
+			var stock float64
+			if err := tx.QueryRowContext(r.Context(), "SELECT ISNULL(SUM(CASE WHEN movement_type=@p3 THEN qty ELSE -qty END),0) FROM dbo.oil_movements WITH (UPDLOCK,HOLDLOCK) WHERE item_id=@p1 AND id<>@p2", itemID, id, "in").Scan(&stock); err != nil { http.Error(w, "بررسی موجودی پس از حذف ناموفق بود", http.StatusInternalServerError); return }
+			if stock < -0.000001 { http.Error(w, "حذف این گردش موجودی را منفی می‌کند؛ ابتدا گردش‌های مرتبط را اصلاح کنید", http.StatusConflict); return }
+			if _, err := tx.ExecContext(r.Context(), "DELETE FROM dbo.oil_movements WHERE id=@p1", id); err != nil { http.Error(w, "حذف گردش انبار ناموفق بود", http.StatusInternalServerError); return }
+			if err := tx.Commit(); err != nil { http.Error(w, "نهایی‌سازی حذف گردش ناموفق بود", http.StatusInternalServerError); return }
+			http.Redirect(w, r, "/oil-inventory?oil_action=movement_deleted", http.StatusSeeOther); return
+		case "edit_movement":
+			id, e1 := strconv.ParseInt(r.FormValue("movement_id"), 10, 64)
+			itemID, e2 := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
+			supplierID, _ := strconv.ParseInt(r.FormValue("supplier_id"), 10, 64)
+			kind := strings.TrimSpace(r.FormValue("movement_type"))
+			qty, e3 := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(r.FormValue("qty")), ",", "."), 64)
+			date := strings.TrimSpace(r.FormValue("date"))
+			deviceCode := strings.TrimSpace(r.FormValue("device_code"))
+			reason := strings.TrimSpace(r.FormValue("reason"))
+			if e1 != nil || id <= 0 || e2 != nil || itemID <= 0 || (kind != "in" && kind != "out") || e3 != nil || qty <= 0 || math.IsNaN(qty) || math.IsInf(qty, 0) || date == "" { http.Error(w, "اطلاعات گردش انبار معتبر نیست", http.StatusBadRequest); return }
+			tx, err := db.BeginTx(r.Context(), nil)
+			if err != nil { http.Error(w, "شروع ویرایش گردش ناموفق بود", http.StatusInternalServerError); return }
+			defer tx.Rollback()
+			var oldItemID int64
+			if err := tx.QueryRowContext(r.Context(), "SELECT item_id FROM dbo.oil_movements WITH (UPDLOCK,HOLDLOCK) WHERE id=@p1", id).Scan(&oldItemID); err != nil { http.Error(w, "گردش انبار پیدا نشد", http.StatusNotFound); return }
+			var oldStock float64
+			if err := tx.QueryRowContext(r.Context(), "SELECT ISNULL(SUM(CASE WHEN movement_type=@p3 THEN qty ELSE -qty END),0) FROM dbo.oil_movements WITH (UPDLOCK,HOLDLOCK) WHERE item_id=@p1 AND id<>@p2", oldItemID, id, "in").Scan(&oldStock); err != nil { http.Error(w, "بررسی موجودی قبلی ناموفق بود", http.StatusInternalServerError); return }
+			if oldStock < -0.000001 { http.Error(w, "ویرایش این گردش موجودی روغن قبلی را منفی می‌کند", http.StatusConflict); return }
+			newBase := oldStock
+			if itemID != oldItemID {
+				if err := tx.QueryRowContext(r.Context(), "SELECT ISNULL(SUM(CASE WHEN movement_type=@p2 THEN qty ELSE -qty END),0) FROM dbo.oil_movements WITH (UPDLOCK,HOLDLOCK) WHERE item_id=@p1", itemID, "in").Scan(&newBase); err != nil { http.Error(w, "بررسی موجودی روغن جدید ناموفق بود", http.StatusInternalServerError); return }
+			}
+			signedQty := qty
+			if kind == "out" { signedQty = -qty }
+			if newBase+signedQty < -0.000001 { http.Error(w, "این ویرایش موجودی روغن را منفی می‌کند", http.StatusConflict); return }
+			var supplier any
+			if supplierID > 0 { supplier = supplierID }
+			var device any
+			if deviceCode != "" { device = deviceCode }
+			if _, err := tx.ExecContext(r.Context(), "UPDATE dbo.oil_movements SET item_id=@p1,supplier_id=@p2,movement_type=@p3,qty=@p4,device_code=@p5,reason=@p6,movement_date=@p7 WHERE id=@p8", itemID, supplier, kind, qty, device, reason, date, id); err != nil { log.Printf("oil movement update failed: %v", err); http.Error(w, "ویرایش گردش انبار ناموفق بود", http.StatusInternalServerError); return }
+			if err := tx.Commit(); err != nil { http.Error(w, "نهایی‌سازی ویرایش گردش ناموفق بود", http.StatusInternalServerError); return }
+			http.Redirect(w, r, "/oil-inventory?oil_action=movement_updated", http.StatusSeeOther); return
 		case "deactivate_item":
 			id, err := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
 			if err != nil || id <= 0 {
@@ -292,7 +354,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deviceRows.Close()
 	}
 	movements := []oilMovement{}
-	movementRows, err := db.QueryContext(r.Context(), "SELECT TOP 100 m.id,m.movement_date,m.movement_type,i.name,ISNULL(s.name,''),m.qty,i.unit,ISNULL(m.device_code,''),ISNULL(m.reason,''),ISNULL(m.username,'') FROM dbo.oil_movements m INNER JOIN dbo.oil_items i ON i.id=m.item_id LEFT JOIN dbo.oil_suppliers s ON s.id=m.supplier_id ORDER BY m.id DESC")
+	movementRows, err := db.QueryContext(r.Context(), "SELECT TOP 100 m.id,m.item_id,ISNULL(m.supplier_id,0),m.movement_date,m.movement_type,i.name,ISNULL(s.name,''),m.qty,i.unit,ISNULL(m.device_code,''),ISNULL(m.reason,''),ISNULL(m.username,'') FROM dbo.oil_movements m INNER JOIN dbo.oil_items i ON i.id=m.item_id LEFT JOIN dbo.oil_suppliers s ON s.id=m.supplier_id ORDER BY m.id DESC")
 	if err != nil {
 		http.Error(w, "خواندن گردش انبار ناموفق بود", 500)
 		return
@@ -300,13 +362,13 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for movementRows.Next() {
 		var x oilMovement
 		var qty float64
-		if err := movementRows.Scan(&x.ID, &x.Date, &x.Type, &x.Item, &x.Supplier, &qty, &x.Unit, &x.Device, &x.Reason, &x.User); err != nil {
+		if err := movementRows.Scan(&x.ID, &x.ItemID, &x.SupplierID, &x.Date, &x.Kind, &x.Item, &x.Supplier, &qty, &x.Unit, &x.Device, &x.Reason, &x.User); err != nil {
 			movementRows.Close()
 			http.Error(w, "خواندن گردش انبار ناموفق بود", 500)
 			return
 		}
 		x.Qty = strconv.FormatFloat(qty, 'f', -1, 64)
-		if x.Type == "in" {
+		if x.Kind == "in" {
 			x.Type = "ورود"
 		} else {
 			x.Type = "مصرف"
@@ -329,10 +391,16 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		notice = "نوع روغن حذف شد."
 	} else if r.URL.Query().Get("oil_action") == "inactive" {
 		notice = "این روغن سابقه گردش دارد؛ برای حفظ گزارش‌ها غیرفعال شد و حذف فیزیکی نشد."
+	} else if r.URL.Query().Get("oil_action") == "movement_deleted" {
+		notice = "گردش انبار حذف شد و موجودی بر اساس گردش‌های باقی‌مانده محاسبه شد."
+	} else if r.URL.Query().Get("oil_action") == "movement_updated" {
+		notice = "گردش انبار و موجودی بر اساس اطلاعات جدید به‌روزرسانی شد."
+	} else if r.URL.Query().Get("oil_action") == "item_updated" {
+		notice = "مشخصات روغن ویرایش شد."
 	}
 	web.Render(w, templateName, map[string]any{
 		"Notice": notice, "CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
-		"Today": jalali.TodayString(), "Items": items, "Suppliers": suppliers, "Devices": devices, "Movements": movements,
+		"Today": jalali.TodayString(), "Items": items, "Suppliers": suppliers, "Devices": devices, "Movements": movements, "IsAdmin": s.Role == "admin", "CanEdit": !h.ConsumptionOnly && (s.Role == "admin" || (containsPermission(s.Permissions, requiredPermission) && s.PermissionModes[requiredPermission] != "view")),
 	})
 }
 
