@@ -119,7 +119,7 @@ func (r Repository) ReleaseSessionVersion(ctx context.Context, userID, version i
 }
 
 func (r Repository) IncrementSessionVersion(ctx context.Context, userID int64) error {
-	_, err := r.DB.ExecContext(ctx, "UPDATE users SET session_version=ISNULL(session_version,0)+1 WHERE id=@p1", userID)
+	_, err := r.DB.ExecContext(ctx, "UPDATE users SET session_version=ISNULL(session_version,0)+1, active_session_version=0, active_session_until=NULL WHERE id=@p1", userID)
 	return err
 }
 
