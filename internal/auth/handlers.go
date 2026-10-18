@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log"
 	"net/http"
@@ -127,14 +128,25 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 		http.Error(w, "unable to create session", http.StatusInternalServerError)
 		return
 	}
+	activeVersion, err := h.Service.Repo.ActivateSessionVersion(r.Context(), user.ID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			renderError(http.StatusConflict, "این حساب هم‌اکنون در برنامه وارد شده است. ابتدا باید از حساب قبلی خارج شوید.")
+			return
+		}
+		log.Printf("activate login session failed: user_id=%d err=%v", user.ID, err)
+		renderError(http.StatusInternalServerError, "ثبت نشست ورود انجام نشد؛ لطفاً دوباره تلاش کنید.")
+		return
+	}
 	s := Session{
 		UserID: user.ID, Username: user.Username, FullName: user.FullName,
 		Role: user.Role, ProductionAccess: user.ProductionAccess,
-		Permissions: perms, PermissionModes: modes, SessionVersion: user.SessionVersion,
+		Permissions: perms, PermissionModes: modes, SessionVersion: activeVersion,
 		CompanyID: companyID, CompanyDB: companyDB, CompanyName: companyName,
 		CSRFToken: csrf,
 	}
 	if err := h.Service.Sessions.Set(w, s); err != nil {
+		_ = h.Service.Repo.ReleaseSessionVersion(r.Context(), user.ID, activeVersion)
 		http.Error(w, "unable to create session", http.StatusInternalServerError)
 		return
 	}
@@ -147,8 +159,15 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 
 func (h HTTPHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	if h.Service.Sessions != nil {
-		if s, err := h.Service.Sessions.Get(r); err == nil && h.Audit.DB != nil {
-			_ = h.Audit.Record(context.Background(), s.UserID, s.Username, "logout", r)
+		if s, err := h.Service.Sessions.Get(r); err == nil {
+			if h.Audit.DB != nil {
+				_ = h.Audit.Record(context.Background(), s.UserID, s.Username, "logout", r)
+			}
+			if h.Service.Repo.DB != nil && s.UserID > 0 && s.SessionVersion > 0 {
+				if err := h.Service.Repo.ReleaseSessionVersion(r.Context(), s.UserID, s.SessionVersion); err != nil {
+					log.Printf("release login session failed: user_id=%d err=%v", s.UserID, err)
+				}
+			}
 		}
 		h.Service.Sessions.Clear(w)
 	}
