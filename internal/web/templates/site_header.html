@@ -150,7 +150,20 @@
    });
    document.querySelector('.app-nav').style.visibility='visible';
   }).catch(function(){
-   document.querySelector('.app-nav').style.visibility='hidden';
+   /* If permission lookup fails, keep the header usable but expose only daily inspection links. */
+   var nav=document.querySelector('.app-nav');
+   nav.querySelectorAll('a').forEach(function(a){
+    var p=pathOf(a);
+    a.style.display=(p==='/inspections/daily/new'||p==='/inspections/daily')?'block':'none';
+   });
+   nav.querySelectorAll('.app-menu').forEach(function(menu){
+    var links=menu.querySelectorAll('.app-menu-items a'), any=false;
+    links.forEach(function(a){if(a.style.display!=='none')any=true;});
+    menu.style.display=any?'':'none';
+   });
+   var brand=document.querySelector('.app-brand');
+   if(brand)brand.href='/inspections/daily/new';
+   nav.style.visibility='visible';
   });
 })();
 </script>
