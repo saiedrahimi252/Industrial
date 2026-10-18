@@ -576,7 +576,7 @@ func (h RequestHandler) DeviceSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// pooled: do not close company DB
-	if !allowed(s, "repair.request_create", "repair.request_search") {
+	if !allowed(s, "repair.request_create", "repair.request_search", "repair.daily_inspection") {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]any{"devices": []any{}, "error": "forbidden"})
