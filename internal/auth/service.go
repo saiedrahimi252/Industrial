@@ -44,6 +44,33 @@ func (s Service) Authenticate(ctx context.Context, username, password string) (*
 	return u, perms, modes, nil
 }
 
+// SessionVersionMiddleware rejects cookies that do not own the account's active login slot.
+func SessionVersionMiddleware(sessions *SessionManager, resolveDB func(context.Context, string) (*sql.DB, error), next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sess, err := sessions.Get(r)
+		if err != nil || sess.UserID <= 0 || strings.TrimSpace(sess.CompanyDB) == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		db, err := resolveDB(r.Context(), sess.CompanyDB)
+		if err != nil {
+			http.Error(w, "بررسی نشست کاربر انجام نشد؛ دوباره تلاش کنید.", http.StatusServiceUnavailable)
+			return
+		}
+		version, err := (Repository{DB: db}).CurrentSessionVersion(r.Context(), sess.UserID)
+		if err != nil {
+			http.Error(w, "بررسی نشست کاربر انجام نشد؛ دوباره تلاش کنید.", http.StatusServiceUnavailable)
+			return
+		}
+		if version == 0 || version != sess.SessionVersion {
+			sessions.Clear(w)
+			http.Redirect(w, r, "/login?session_expired=1", http.StatusFound)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (s Service) SessionFromRequest(ctx context.Context, r *http.Request) (*Session, error) {
 	if s.Sessions == nil {
 		return nil, ErrInvalidCredentials
