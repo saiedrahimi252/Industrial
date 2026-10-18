@@ -160,7 +160,7 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "tarikh<=?")
 		args = append(args, v)
 	}
-	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,CONVERT(VARCHAR(40),created_at,126) FROM bazdid_rozane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		http.Error(w, "خطا در خواندن بازدیدها", 500)
@@ -169,7 +169,7 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	type Entry struct {
 		ID                              int64
-		Cod, Name, Date, Visitor, Notes string
+		Cod, Name, Date, Time, Visitor, Notes string
 		Problems                        []string
 	}
 	var entries []Entry
@@ -177,7 +177,8 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var e Entry
 		var flags [10]int64
-		if err := rows.Scan(&e.ID, &e.Cod, &e.Name, &e.Date, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &e.Visitor, &e.Notes); err != nil {
+		var createdAt sql.NullString
+		if err := rows.Scan(&e.ID, &e.Cod, &e.Name, &e.Date, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &e.Visitor, &e.Notes, &createdAt); err != nil {
 			http.Error(w, "خطا در خواندن بازدیدها", 500)
 			return
 		}
@@ -186,9 +187,38 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 				e.Problems = append(e.Problems, labels[i].Name)
 			}
 		}
+		e.Time = formatDailyInspectionTime(createdAt)
 		entries = append(entries, e)
 	}
 	web.Render(w, "daily_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
+}
+
+func formatDailyInspectionTime(value sql.NullString) string {
+	if !value.Valid || strings.TrimSpace(value.String) == "" {
+		return "-"
+	}
+	raw := strings.TrimSpace(value.String)
+	layouts := []string{time.RFC3339Nano, time.RFC3339, "2006-01-02T15:04:05.9999999", "2006-01-02T15:04:05", "2006-01-02 15:04:05.9999999", "2006-01-02 15:04:05"}
+	var parsed time.Time
+	var err error
+	for _, layout := range layouts {
+		parsed, err = time.Parse(layout, raw)
+		if err == nil {
+			break
+		}
+	}
+	if err != nil {
+		for _, layout := range layouts[2:] {
+			parsed, err = time.ParseInLocation(layout, raw, time.UTC)
+			if err == nil {
+				break
+			}
+		}
+	}
+	if err != nil {
+		return "-"
+	}
+	return parsed.In(time.FixedZone("Iran", 3*60*60+30*60)).Format("15:04:05")
 }
 
 func (h LegacyPageHandler) DailyDelete(w http.ResponseWriter, r *http.Request) {
