@@ -83,12 +83,14 @@ func main() {
 	mux.HandleFunc("/logout", func(w http.ResponseWriter, r *http.Request) {
 		s, _ := sessions.Get(r)
 		var audit auth.AuditRepository
+		var repo auth.Repository
 		if s.UserID > 0 && s.CompanyDB != "" {
 			if db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB); err == nil {
 				audit = auth.AuditRepository{DB: db}
+				repo = auth.Repository{DB: db}
 			}
 		}
-		h := auth.HTTPHandler{Service: auth.Service{Sessions: sessions}, Audit: audit}
+		h := auth.HTTPHandler{Service: auth.Service{Sessions: sessions, Repo: repo}, Audit: audit}
 		h.Logout(w, r)
 	})
 	mux.HandleFunc("/admin/users/edit/", func(w http.ResponseWriter, r *http.Request) {
@@ -404,6 +406,9 @@ func main() {
 	handler := auth.SecurityHeaders(auth.CSRFMiddleware(sessions, tenant.AppMiddleware(tenantRepo, sessions, auth.ActivityMiddleware(sessions, func(r *http.Request, name string) (*sql.DB, error) {
 		return tenantRepo.ConfiguredCompanyDB(r.Context(), name)
 	}, mux))))
+	handler = auth.SessionVersionMiddleware(sessions, func(ctx context.Context, name string) (*sql.DB, error) {
+		return tenantRepo.ConfiguredCompanyDB(ctx, name)
+	}, handler)
 	server := &http.Server{Addr: cfg.HTTPAddr, Handler: handler}
 	log.Printf("Go application listening on %s", cfg.HTTPAddr)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
