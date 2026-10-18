@@ -109,7 +109,7 @@ func (r Repository) CurrentSessionVersion(ctx context.Context, userID int64) (in
 // The monotonically increasing version prevents an old cookie from becoming valid again.
 func (r Repository) ActivateSessionVersion(ctx context.Context, userID int64) (int64, error) {
 	var v int64
-	err := r.DB.QueryRowContext(ctx, "UPDATE dbo.users SET session_version=ISNULL(session_version,0)+1, active_session_version=ISNULL(session_version,0)+1, active_session_until=DATEADD(hour,12,SYSUTCDATETIME()) OUTPUT inserted.session_version WHERE id=@p1 AND (ISNULL(active_session_version,0)=0 OR active_session_until<=SYSUTCDATETIME() OR active_session_until IS NULL)", userID).Scan(&v)
+	err := r.DB.QueryRowContext(ctx, "UPDATE dbo.users SET session_version=ISNULL(session_version,0)+1, active_session_version=ISNULL(session_version,0)+1, active_session_until=DATEADD(second,20,SYSUTCDATETIME()) OUTPUT inserted.session_version WHERE id=@p1 AND (ISNULL(active_session_version,0)=0 OR active_session_until<=SYSUTCDATETIME() OR active_session_until IS NULL)", userID).Scan(&v)
 	return v, err
 }
 
