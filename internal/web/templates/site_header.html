@@ -113,7 +113,42 @@
 })();
 </script>
 
-<div class="app-nav">
+<div class="app-nav" style="visibility:hidden">
+<script>
+(function(){
+ var access={
+  '/':'repair.dashboard','/requests/new':'repair.request_create','/tasks':'repair.tasks','/tasks/new':'repair.tasks',
+  '/inspections/daily/new':'repair.daily_inspection','/inspections/daily':'repair.daily_inspection',
+  '/inspections/preventive/new':'repair.preventive','/inspections/preventive':'repair.preventive',
+  '/devices':'repair.devices','/contractors':'repair.contractors','/goods':'repair.materials',
+  '/oil-inventory':'oil.manage','/oil-consumption':'oil.consume',
+  '/requests/pending':'repair.request_review','/requests':'repair.request_search',
+  '/contractor-work':'repair.request_search','/consumables':'repair.request_search',
+  '/reports/management':'repair.reports','/reports/hours':'repair.reports','/reports/mtbf':'repair.reports',
+  '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance'
+ };
+ function pathOf(a){try{return new URL(a.href,location.origin).pathname.replace(/\\/$/,'')||'/';}catch(e){return '';}}
+ fetch('/api/my-permissions',{credentials:'same-origin',cache:'no-store'})
+  .then(function(r){if(!r.ok)throw new Error('permissions unavailable');return r.json();})
+  .then(function(data){
+   var admin=data.role==='admin', allowed=data.permissions||[];
+   document.querySelectorAll('.app-nav a').forEach(function(a){
+    var p=pathOf(a), key=access[p];
+    var visible=admin || (!!key && allowed.indexOf(key)!==-1);
+    if(p==='/admin/users'||p==='/feedback')visible=admin;
+    a.style.display=visible?'block':'none';
+   });
+   document.querySelectorAll('.app-nav .app-menu').forEach(function(menu){
+    var links=menu.querySelectorAll('.app-menu-items a'), any=false;
+    links.forEach(function(a){if(a.style.display!=='none')any=true;});
+    menu.style.display=any?'':'none';
+   });
+   document.querySelector('.app-nav').style.visibility='visible';
+  }).catch(function(){
+   document.querySelector('.app-nav').style.visibility='hidden';
+  });
+})();
+</script>
 <div class="app-menu">
 <span class="app-nav-label">✎ ثبت ▾</span>
 <div class="app-menu-items">
