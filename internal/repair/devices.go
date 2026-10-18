@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -159,7 +160,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "نهایی‌سازی ثبت دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
 				return
 			}
-			http.Redirect(w, r, "/devices", http.StatusSeeOther)
+			http.Redirect(w, r, "/devices?created="+url.QueryEscape(cod), http.StatusSeeOther)
 			return
 		}
 
@@ -207,7 +208,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	web.Render(w, "devices.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Devices": devices, "Edit": current, "Editing": edit != "" && current.Cod != ""})
+	web.Render(w, "devices.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Devices": devices, "Edit": current, "Editing": edit != "" && current.Cod != "", "CreatedCode": strings.TrimSpace(r.URL.Query().Get("created"))})
 }
 
 func (h DeviceHandler) Delete(w http.ResponseWriter, r *http.Request) {
