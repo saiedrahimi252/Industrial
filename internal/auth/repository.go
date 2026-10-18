@@ -34,6 +34,7 @@ func (r Repository) EnsureSchema(ctx context.Context) error {
 		"IF COL_LENGTH('dbo.users', 'production_access') IS NULL BEGIN ALTER TABLE dbo.users ADD production_access BIT NOT NULL CONSTRAINT DF_users_production_access_auth DEFAULT 0 END",
 		"IF OBJECT_ID('dbo.permission_migration_state','U') IS NULL BEGIN CREATE TABLE dbo.permission_migration_state (migration_key NVARCHAR(100) PRIMARY KEY, applied_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()) END",
 		"IF COL_LENGTH('dbo.users', 'session_version') IS NULL BEGIN ALTER TABLE dbo.users ADD session_version INT NOT NULL CONSTRAINT DF_users_session_version DEFAULT 0 END",
+		"IF COL_LENGTH('dbo.users', 'active_session_version') IS NULL BEGIN ALTER TABLE dbo.users ADD active_session_version INT NOT NULL CONSTRAINT DF_users_active_session_version DEFAULT 0 END",
 		"IF OBJECT_ID('dbo.user_permissions','U') IS NULL BEGIN CREATE TABLE dbo.user_permissions (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permissions UNIQUE(user_id, permission_key)) END",
 		"IF OBJECT_ID('dbo.user_permission_modes','U') IS NULL BEGIN CREATE TABLE dbo.user_permission_modes (id INT IDENTITY(1,1) PRIMARY KEY, user_id INT NOT NULL, permission_key NVARCHAR(100) NOT NULL, access_mode NVARCHAR(10) NOT NULL DEFAULT 'write', created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CONSTRAINT UQ_user_permission_modes UNIQUE(user_id, permission_key), CONSTRAINT CK_user_permission_modes_access_mode CHECK (access_mode IN ('view','write'))) END",
 	}
@@ -99,8 +100,21 @@ func (r Repository) PermissionModes(ctx context.Context, userID int64) (map[stri
 
 func (r Repository) CurrentSessionVersion(ctx context.Context, userID int64) (int64, error) {
 	var v int64
-	err := r.DB.QueryRowContext(ctx, "SELECT ISNULL(session_version,0) FROM users WHERE id=@p1", userID).Scan(&v)
+	err := r.DB.QueryRowContext(ctx, "SELECT ISNULL(active_session_version,0) FROM users WHERE id=@p1", userID).Scan(&v)
 	return v, err
+}
+
+// ActivateSessionVersion atomically reserves the account for one active login.
+// The monotonically increasing version prevents an old cookie from becoming valid again.
+func (r Repository) ActivateSessionVersion(ctx context.Context, userID int64) (int64, error) {
+	var v int64
+	err := r.DB.QueryRowContext(ctx, "UPDATE dbo.users SET session_version=ISNULL(session_version,0)+1, active_session_version=ISNULL(session_version,0)+1 OUTPUT inserted.session_version WHERE id=@p1 AND ISNULL(active_session_version,0)=0", userID).Scan(&v)
+	return v, err
+}
+
+func (r Repository) ReleaseSessionVersion(ctx context.Context, userID, version int64) error {
+	_, err := r.DB.ExecContext(ctx, "UPDATE dbo.users SET active_session_version=0 WHERE id=@p1 AND active_session_version=@p2", userID, version)
+	return err
 }
 
 func (r Repository) IncrementSessionVersion(ctx context.Context, userID int64) error {
