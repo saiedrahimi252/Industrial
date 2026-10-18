@@ -127,7 +127,7 @@
   '/reports/management':'repair.reports','/reports/hours':'repair.reports','/reports/mtbf':'repair.reports',
   '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance'
  };
- function pathOf(a){try{return new URL(a.href,location.origin).pathname.replace(/\\/$/,'')||'/';}catch(e){return '';}}
+ function pathOf(a){try{return new URL(a.href,location.origin).pathname.replace(/\/$/,'')||'/';}catch(e){return '';}}
  fetch('/api/my-permissions',{credentials:'same-origin',cache:'no-store'})
   .then(function(r){if(!r.ok)throw new Error('permissions unavailable');return r.json();})
   .then(function(data){
