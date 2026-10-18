@@ -1,9 +1,9 @@
 package main
 
 import (
-	"encoding/json"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"log"
 	"net/http"
 	"net/url"
@@ -49,7 +49,7 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(struct {
-			Role string `json:"role"`
+			Role        string   `json:"role"`
 			Permissions []string `json:"permissions"`
 		}{Role: s.Role, Permissions: s.Permissions})
 	})
