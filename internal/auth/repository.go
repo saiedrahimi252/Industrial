@@ -113,6 +113,12 @@ func (r Repository) ActivateSessionVersion(ctx context.Context, userID int64) (i
 	return v, err
 }
 
+// TouchSessionVersion keeps an actively used login reserved for another 20 seconds.
+func (r Repository) TouchSessionVersion(ctx context.Context, userID, version int64) error {
+	_, err := r.DB.ExecContext(ctx, "UPDATE dbo.users SET active_session_until=DATEADD(second,20,SYSUTCDATETIME()) WHERE id=@p1 AND active_session_version=@p2 AND active_session_until>SYSUTCDATETIME()", userID, version)
+	return err
+}
+
 func (r Repository) ReleaseSessionVersion(ctx context.Context, userID, version int64) error {
 	_, err := r.DB.ExecContext(ctx, "UPDATE dbo.users SET active_session_version=0, active_session_until=NULL WHERE id=@p1 AND active_session_version=@p2", userID, version)
 	return err
