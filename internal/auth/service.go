@@ -67,6 +67,10 @@ func SessionVersionMiddleware(sessions *SessionManager, resolveDB func(context.C
 			http.Redirect(w, r, "/login?session_expired=1", http.StatusFound)
 			return
 		}
+		if err := (Repository{DB: db}).TouchSessionVersion(r.Context(), sess.UserID, sess.SessionVersion); err != nil {
+			http.Error(w, "تمدید نشست کاربر انجام نشد؛ دوباره وارد شوید.", http.StatusServiceUnavailable)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
