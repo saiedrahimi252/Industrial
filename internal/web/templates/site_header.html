@@ -135,7 +135,7 @@
    var admin=data.role==='admin', allowed=data.permissions||[];
    var brand=document.querySelector('.app-brand');
    if(brand&&!admin&&allowed.indexOf('repair.dashboard')===-1){
-    var home=[['repair.tasks','/tasks'],['repair.request_create','/requests/new'],['repair.request_review','/requests/pending'],['repair.request_search','/requests'],['repair.daily_inspection','/inspections/daily'],['repair.preventive','/inspections/preventive'],['repair.devices','/devices']];
+    var home=[['repair.tasks','/tasks'],['repair.request_create','/requests/new'],['repair.request_review','/requests/pending'],['repair.request_search','/requests'],['repair.daily_inspection','/inspections/daily'],['repair.preventive','/inspections/preventive'],['repair.devices','/devices'],['repair.work_hours_report','/reports/employee-hours']];
     for(var i=0;i<home.length;i++){if(allowed.indexOf(home[i][0])!==-1){brand.href=home[i][1];break;}}
    }
    document.querySelectorAll('.app-nav a').forEach(function(a){
