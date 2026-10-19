@@ -187,7 +187,7 @@ func main() {
 			}
 			return false
 		}
-		canRepair := s.Role == "admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials") || has("repair.tasks") || has("oil.manage") || has("oil.consume")
+		canRepair := s.Role == "admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials") || has("repair.tasks") || has("repair.work_hours_report") || has("oil.manage") || has("oil.consume")
 		canProduction := s.Role == "admin" || has("production.dashboard") || has("production.plans") || has("production.entries") || has("production.stops") || has("production.waste") || has("production.attendance") || has("production.control") || has("production.performance_quality") || has("production.oee") || has("production.planned_time") || has("production.work_calendar") || has("production.master_data") || has("production.import") || has("production.records")
 		if section == "production" && !canProduction {
 			http.Error(w, "production access denied", http.StatusForbidden)
@@ -202,6 +202,8 @@ func main() {
 				next = "/oil-inventory"
 			} else if has("oil.consume") {
 				next = "/oil-consumption"
+			} else if has("repair.work_hours_report") {
+				next = "/reports/employee-hours"
 			}
 		}
 		if section == "production" || section == "repair" {
@@ -275,6 +277,9 @@ func main() {
 	mux.HandleFunc("/inspections/preventive", legacy.PreventiveList)
 	mux.HandleFunc("/reports/hours/export", legacy.ReportsHoursExport)
 	mux.HandleFunc("/reports/hours", legacy.ReportsHours)
+	workHoursHandler := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/reports/employee-hours/export", workHoursHandler.EmployeeHoursExport)
+	mux.HandleFunc("/reports/employee-hours", workHoursHandler.EmployeeHours)
 	feedbackHandler := repair.FeedbackHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/feedback", feedbackHandler.ServeHTTP)
 

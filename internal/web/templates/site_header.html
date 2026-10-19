@@ -125,6 +125,7 @@
   '/requests/pending':'repair.request_review','/requests':'repair.request_search',
   '/contractor-work':'repair.request_search','/consumables':'repair.request_search',
   '/reports/management':'repair.reports','/reports/hours':'repair.reports','/reports/mtbf':'repair.reports',
+   '/reports/employee-hours':'repair.work_hours_report',
   '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance'
  };
  function pathOf(a){try{return new URL(a.href,location.origin).pathname.replace(/\/$/,'')||'/';}catch(e){return '';}}
@@ -134,7 +135,7 @@
    var admin=data.role==='admin', allowed=data.permissions||[];
    var brand=document.querySelector('.app-brand');
    if(brand&&!admin&&allowed.indexOf('repair.dashboard')===-1){
-    var home=[['repair.tasks','/tasks'],['repair.request_create','/requests/new'],['repair.request_review','/requests/pending'],['repair.request_search','/requests'],['repair.daily_inspection','/inspections/daily'],['repair.preventive','/inspections/preventive'],['repair.devices','/devices']];
+    var home=[['repair.tasks','/tasks'],['repair.request_create','/requests/new'],['repair.request_review','/requests/pending'],['repair.request_search','/requests'],['repair.daily_inspection','/inspections/daily'],['repair.preventive','/inspections/preventive'],['repair.devices','/devices'],['repair.work_hours_report','/reports/employee-hours']];
     for(var i=0;i<home.length;i++){if(allowed.indexOf(home[i][0])!==-1){brand.href=home[i][1];break;}}
    }
    document.querySelectorAll('.app-nav a').forEach(function(a){
@@ -202,6 +203,7 @@
 <div class="app-menu-items">
 <a href="/reports/management">گزارش مدیریتی تعمیرات</a>
 <a href="/reports/hours">گزارش نفر ساعت</a>
+<a href="/reports/employee-hours">جزئیات کارکرد پرسنل تعمیرات</a>
 <a href="/reports/mtbf">محاسبه MTBF / MTTR</a>
 <a href="/maintenance-recommendations">🗓 پیشنهاد زمان‌بندی بازدید</a>
 <a href="/reports/organizational-kpi">▥ شاخص‌های سازمانی</a>

@@ -139,9 +139,10 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		personnelCode := strings.TrimSpace(r.FormValue("personnel_code"))
-		if prod && role != "admin" {
+		needsEmployeeRecord := prod || selected["repair.work_hours_report"] != ""
+		if needsEmployeeRecord && role != "admin" {
 			if personnelCode == "" {
-				http.Error(w, "personnel code is required for production users", 400)
+				http.Error(w, "personnel code is required for production or maintenance work-report access", 400)
 				return
 			}
 			if personnelCode == username {
@@ -196,7 +197,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if prod && role != "admin" {
+		if needsEmployeeRecord && role != "admin" {
 			employeeName := fullName
 			if employeeName == "" {
 				employeeName = username
@@ -419,9 +420,10 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 		http.Error(w, "username already exists", 400)
 		return
 	}
-	if prod && role != "admin" {
+	needsEmployeeRecord := prod || selected["repair.work_hours_report"] != ""
+	if needsEmployeeRecord && role != "admin" {
 		if personnel == "" || personnel == username {
-			http.Error(w, "invalid personnel code", 400)
+			http.Error(w, "a valid personnel code is required for production or maintenance work-report access", 400)
 			return
 		}
 		if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL AND user_id<>@p2", personnel, userID).Scan(&n); err != nil {
@@ -463,7 +465,7 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 	}
 	var empID sql.NullInt64
 	_ = tx.QueryRowContext(r.Context(), "SELECT TOP 1 id FROM production_employees WHERE user_id=@p1", userID).Scan(&empID)
-	if prod && role != "admin" {
+	if needsEmployeeRecord && role != "admin" {
 		if empID.Valid {
 			_, err = tx.ExecContext(r.Context(), "UPDATE production_employees SET personnel_code=@p1,full_name=@p2,is_active=1 WHERE id=@p3", personnel, func() string {
 				if fullName != "" {

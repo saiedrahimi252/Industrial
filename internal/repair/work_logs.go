@@ -4,7 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"net/http"
+	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -259,6 +262,282 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 		return nil, 0, err
 	}
 	return out, total, nil
+}
+
+type EmployeeHoursPerson struct {
+	UserID        int64
+	PersonnelCode string
+	FullName      string
+}
+
+type EmployeeHoursRow struct {
+	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone string
+}
+
+func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
+	d, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	if !allowed(s, "repair.work_hours_report") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	selectedID := int64(0)
+	if raw := strings.TrimSpace(r.URL.Query().Get("employee_id")); raw != "" {
+		selectedID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || selectedID < 1 {
+			http.Error(w, "شناسه پرسنل نامعتبر است", http.StatusBadRequest)
+			return
+		}
+	}
+	employees, rows, total, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	if err != nil {
+		if strings.Contains(err.Error(), "does not have report access") {
+			http.Error(w, "دسترسی این پرسنل به گزارش مجاز نیست", http.StatusForbidden)
+			return
+		}
+		http.Error(w, "خواندن جزئیات کارکرد تعمیرات ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	web.Render(w, "employee_hours.html", map[string]any{
+		"Rows": rows, "Employees": employees, "EmployeeID": func() string {
+			if selectedID == 0 {
+				return ""
+			}
+			return strconv.FormatInt(selectedID, 10)
+		}(),
+		"From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to"), "TotalHours": total,
+	})
+}
+
+func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Request) {
+	d, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	if !allowed(s, "repair.work_hours_report") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	selectedID := int64(0)
+	if raw := strings.TrimSpace(r.URL.Query().Get("employee_id")); raw != "" {
+		selectedID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || selectedID < 1 {
+			http.Error(w, "شناسه پرسنل نامعتبر است", http.StatusBadRequest)
+			return
+		}
+	}
+	_, rows, _, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	if err != nil {
+		if strings.Contains(err.Error(), "does not have report access") {
+			http.Error(w, "دسترسی این پرسنل به گزارش مجاز نیست", http.StatusForbidden)
+			return
+		}
+		http.Error(w, "تهیه خروجی کارکرد تعمیرات ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	data := make([][]string, 0, len(rows))
+	for _, x := range rows {
+		data = append(data, []string{x.PersonnelCode, x.EmployeeName, x.Date, x.RequestNumber, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone})
+	}
+	file, err := buildPassportXLSX([]string{"کد پرسنلی", "نام پرسنل", "تاریخ", "شماره درخواست / کار", "مدت کار", "کد دستگاه", "نام دستگاه", "شرح کار"}, data)
+	if err != nil {
+		http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", "attachment; filename=maintenance_employee_hours.xlsx")
+	_, _ = w.Write(file)
+}
+
+func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int64, from, to string) ([]EmployeeHoursPerson, []EmployeeHoursRow, float64, error) {
+	peopleRows, err := d.QueryContext(ctx, "SELECT pe.user_id, ISNULL(pe.personnel_code,''), COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username) FROM dbo.production_employees pe INNER JOIN dbo.users u ON u.id=pe.user_id INNER JOIN dbo.user_permissions up ON up.user_id=u.id AND up.permission_key=@p1 WHERE pe.is_active=1 AND ISNULL(u.is_active,1)=1 AND ISNULL(u.role,'')<>'admin' AND LTRIM(RTRIM(ISNULL(pe.personnel_code,'')))<>'' ORDER BY COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username)", "repair.work_hours_report")
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	var people []EmployeeHoursPerson
+	byUser := map[int64]EmployeeHoursPerson{}
+	byCode := map[string]EmployeeHoursPerson{}
+	byName := map[string][]EmployeeHoursPerson{}
+	for peopleRows.Next() {
+		var p EmployeeHoursPerson
+		if err := peopleRows.Scan(&p.UserID, &p.PersonnelCode, &p.FullName); err != nil {
+			peopleRows.Close()
+			return nil, nil, 0, err
+		}
+		p.PersonnelCode = strings.TrimSpace(p.PersonnelCode)
+		p.FullName = strings.TrimSpace(p.FullName)
+		people = append(people, p)
+		byUser[p.UserID] = p
+		if codeKey := normalizeReportSearch(p.PersonnelCode); codeKey != "" {
+			byCode[codeKey] = p
+		}
+		key := normalizeReportSearch(p.FullName)
+		if key != "" {
+			byName[key] = append(byName[key], p)
+		}
+	}
+	if err := peopleRows.Err(); err != nil {
+		peopleRows.Close()
+		return nil, nil, 0, err
+	}
+	peopleRows.Close()
+	if selectedUserID > 0 {
+		if _, ok := byUser[selectedUserID]; !ok {
+			return nil, nil, 0, fmt.Errorf("selected employee does not have report access")
+		}
+	}
+	matchesSelected := func(p EmployeeHoursPerson) bool {
+		return selectedUserID == 0 || p.UserID == selectedUserID
+	}
+	matchLegacy := func(code, name string) (EmployeeHoursPerson, bool) {
+		if p, ok := byCode[normalizeReportSearch(code)]; ok {
+			return p, true
+		}
+		matches := byName[normalizeReportSearch(name)]
+		if len(matches) == 1 {
+			return matches[0], true
+		}
+		return EmployeeHoursPerson{}, false
+	}
+	var out []EmployeeHoursRow
+	totalHours := 0.0
+
+	// Historical executor entries from maintenance requests.
+	q := "SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''), ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)), ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,''), ISNULL(d.sharhekareanjamshode,'') FROM dbo.mojry m LEFT JOIN dbo.data d ON d.id=m.shomare_darkhast WHERE 1=1"
+	args := []any{}
+	if strings.TrimSpace(from) != "" {
+		args = append(args, strings.TrimSpace(from))
+		q += fmt.Sprintf(" AND m.tarikh >= @p%d", len(args))
+	}
+	if strings.TrimSpace(to) != "" {
+		args = append(args, strings.TrimSpace(to))
+		q += fmt.Sprintf(" AND m.tarikh <= @p%d", len(args))
+	}
+	q += " ORDER BY m.tarikh DESC, m.id DESC"
+	workRows, err := d.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	for workRows.Next() {
+		var code, name, request, date, hours, device, deviceName, workDone string
+		if err := workRows.Scan(&code, &name, &request, &date, &hours, &device, &deviceName, &workDone); err != nil {
+			workRows.Close()
+			return nil, nil, 0, err
+		}
+		person, ok := matchLegacy(code, name)
+		if !ok || !matchesSelected(person) {
+			continue
+		}
+		minutes := int64(math.Round(parseLegacyHours(hours) * 60))
+		if minutes < 0 {
+			minutes = 0
+		}
+		totalHours += float64(minutes) / 60
+		out = append(out, EmployeeHoursRow{
+			PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
+			RequestNumber: request, Date: date, Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
+			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
+		})
+	}
+	if err := workRows.Err(); err != nil {
+		workRows.Close()
+		return nil, nil, 0, err
+	}
+	workRows.Close()
+
+	// Include completed maintenance tasks, using the assignee rather than the creator.
+	var tasksExist int
+	if err := d.QueryRowContext(ctx, "SELECT CASE WHEN OBJECT_ID('dbo.maintenance_tasks','U') IS NULL THEN 0 ELSE 1 END").Scan(&tasksExist); err != nil {
+		return nil, nil, 0, err
+	}
+	if tasksExist == 1 {
+		var hasAssigneeID int
+		if err := d.QueryRowContext(ctx, "SELECT CASE WHEN COL_LENGTH('dbo.maintenance_tasks','assignee_user_id') IS NULL THEN 0 ELSE 1 END").Scan(&hasAssigneeID); err != nil {
+			return nil, nil, 0, err
+		}
+		userIDExpr := "CAST(0 AS BIGINT)"
+		assigneeJoin := ""
+		assigneeNameExpr := "ISNULL(t.assignee_name,'')"
+		if hasAssigneeID == 1 {
+			userIDExpr = "ISNULL(t.assignee_user_id,0)"
+			assigneeJoin = " LEFT JOIN dbo.users assignee ON assignee.id=t.assignee_user_id"
+			assigneeNameExpr = "COALESCE(NULLIF(LTRIM(RTRIM(assignee.full_name)),''), NULLIF(LTRIM(RTRIM(t.assignee_name)),''), assignee.username, '')"
+		}
+		taskQuery := "SELECT t.id, " + userIDExpr + ", " + assigneeNameExpr + ", ISNULL(t.task_date,''), ISNULL(t.device_code,''), ISNULL(dev.name,''), t.duration_minutes, ISNULL(t.title,''), ISNULL(t.notes,'') FROM dbo.maintenance_tasks t LEFT JOIN dbo.dastgahjadid dev ON dev.cod=t.device_code" + assigneeJoin + " WHERE t.status='done'"
+		taskArgs := []any{}
+		if strings.TrimSpace(from) != "" {
+			taskArgs = append(taskArgs, strings.TrimSpace(from))
+			taskQuery += fmt.Sprintf(" AND t.task_date >= @p%d", len(taskArgs))
+		}
+		if strings.TrimSpace(to) != "" {
+			taskArgs = append(taskArgs, strings.TrimSpace(to))
+			taskQuery += fmt.Sprintf(" AND t.task_date <= @p%d", len(taskArgs))
+		}
+		taskQuery += " ORDER BY t.task_date DESC, t.id DESC"
+		taskRows, err := d.QueryContext(ctx, taskQuery, taskArgs...)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		for taskRows.Next() {
+			var id, assigneeID int64
+			var name, date, device, deviceName, title, notes string
+			var duration sql.NullInt64
+			if err := taskRows.Scan(&id, &assigneeID, &name, &date, &device, &deviceName, &duration, &title, &notes); err != nil {
+				taskRows.Close()
+				return nil, nil, 0, err
+			}
+			var person EmployeeHoursPerson
+			var ok bool
+			if assigneeID > 0 {
+				person, ok = byUser[assigneeID]
+			} else {
+				matches := byName[normalizeReportSearch(name)]
+				if len(matches) == 1 {
+					person, ok = matches[0], true
+				}
+			}
+			if !ok || !matchesSelected(person) {
+				continue
+			}
+			hours := ""
+			if duration.Valid && duration.Int64 >= 0 {
+				hours = fmt.Sprintf("%02d:%02d", duration.Int64/60, duration.Int64%60)
+				totalHours += float64(duration.Int64) / 60
+			}
+			workDone := strings.TrimSpace(title)
+			if strings.TrimSpace(notes) != "" {
+				if workDone != "" {
+					workDone += " | "
+				}
+				workDone += strings.TrimSpace(notes)
+			}
+			out = append(out, EmployeeHoursRow{
+				PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
+				RequestNumber: fmt.Sprintf("کار دستی #%d", id), Date: date, Hours: hours,
+				DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
+			})
+		}
+		if err := taskRows.Err(); err != nil {
+			taskRows.Close()
+			return nil, nil, 0, err
+		}
+		taskRows.Close()
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Date != out[j].Date {
+			return out[i].Date > out[j].Date
+		}
+		if out[i].EmployeeName != out[j].EmployeeName {
+			return out[i].EmployeeName < out[j].EmployeeName
+		}
+		return out[i].RequestNumber < out[j].RequestNumber
+	})
+	totalHours = math.Round(totalHours*100) / 100
+	return people, out, totalHours, nil
 }
 
 func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
