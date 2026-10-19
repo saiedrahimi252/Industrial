@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ثبت ورود و خروج</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#253247;font:14px Tahoma,Arial,sans-serif}.page{max-width:1250px;margin:24px auto;padding:0 16px 36px}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.heading h1{margin:0;font-size:23px}.muted{color:#68778a;font-size:12px}.card{background:#fff;border:1px solid #dfe6ef;border-radius:12px;padding:20px;margin-bottom:18px;box-shadow:0 3px 12px #1e293b08}.form-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:end}.field label{display:block;font-weight:700;font-size:12px;margin-bottom:6px}.field input,.field select,.field textarea{width:100%;min-height:39px;border:1px solid #cbd5e1;border-radius:7px;padding:8px;font:inherit;background:#fff}.field textarea{min-height:39px}.btn{border:0;border-radius:7px;background:#0f766e;color:#fff;padding:10px 15px;font:inherit;cursor:pointer;white-space:nowrap}.btn-danger{background:#b42318}.table-wrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:800px}.table th,.table td{text-align:right;padding:11px 10px;border-bottom:1px solid #e8edf3;vertical-align:middle}.table th{background:#f8fafc;color:#475569;font-size:12px}.table tr:hover td{background:#fbfdff}.inline-form{display:grid;grid-template-columns:repeat(3,minmax(100px,1fr)) minmax(150px,2fr) auto;gap:6px;align-items:center}.inline-form input{width:100%;min-width:0;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}.notice{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:14px;color:#1e40af;font-size:12px}@media(max-width:800px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.heading{align-items:flex-start;flex-direction:column}.inline-form{grid-template-columns:1fr 1fr}.inline-form button{grid-column:1/-1}}
+</style>
+</head>
+<body>
+{{template "site_header" .}}
+<main class="page">
+<div class="heading"><div><h1>ثبت ورود و خروج</h1><div class="muted">ثبت و ویرایش ساعات حضور پرسنل</div></div><div class="muted">ساعت سرور: {{.NowTime}}</div></div>
+<div class="notice">کاربر عادی فقط سوابق خودش را مدیریت می‌کند. ثبت یا ویرایش روز جاری مجاز است؛ ویرایش روز قبل فقط تا پیش از ساعت ۰۸:۰۰ مجاز خواهد بود. مدیر می‌تواند سوابق همه کاربران را در هر زمان اصلاح یا حذف کند.</div>
+<section class="card">
+<form method="post" action="/attendance">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="save">
+<div class="form-grid">
+{{if .Admin}}<div class="field"><label for="user_id">پرسنل</label><select id="user_id" name="user_id" required>{{range .Users}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>{{end}}
+<div class="field"><label for="work_date">تاریخ</label><input id="work_date" type="date" name="work_date" value="{{.Today}}" required></div>
+<div class="field"><label for="entry_time">ساعت ورود</label><input id="entry_time" name="entry_time" type="time" step="60" placeholder="08:00"></div>
+<div class="field"><label for="exit_time">ساعت خروج</label><input id="exit_time" name="exit_time" type="time" step="60" placeholder="16:00"></div>
+<div class="field"><label for="notes">توضیحات</label><input id="notes" name="notes" maxlength="500" placeholder="اختیاری"></div>
+<button class="btn" type="submit">ثبت / ذخیره</button>
+</div>
+</form>
+<p class="muted">برای اصلاح سابقه، تاریخ آن را انتخاب و ساعت‌های صحیح را دوباره ذخیره کنید. هر نفر برای هر روز یک رکورد دارد.</p>
+</section>
+<section class="card">
+<h2 style="font-size:17px;margin:0 0 14px">سوابق ورود و خروج</h2>
+<div class="table-wrap"><table class="table">
+<thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>توضیحات</th><th>آخرین تغییر</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
+<tbody>
+{{range .Entries}}<tr>
+{{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.WorkDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td>
+{{if $.Admin}}<td><form method="post" action="/attendance" onsubmit="return confirm('این سابقه حذف شود؟')"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-danger" type="submit">حذف</button></form></td>{{end}}
+</tr>{{end}}
+{{if not .Entries}}<tr><td colspan="7" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
+</tbody></table></div>
+</section>
+</main>
+</body></html>
