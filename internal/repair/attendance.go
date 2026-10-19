@@ -28,6 +28,7 @@ type AttendanceRow struct {
 	ExitTime string
 	Notes string
 	UpdatedAt string
+	Editable bool
 }
 
 var attendanceTimePattern = regexp.MustCompile(`^(?:[01]\d|2[0-3]):[0-5]\d$`)
@@ -132,6 +133,7 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&a.ID,&a.UserID,&a.FullName,&a.Username,&a.WorkDate,&a.EntryTime,&a.ExitTime,&a.Notes,&a.UpdatedAt); err != nil {
 			http.Error(w, "خطا در خواندن سوابق ورود و خروج", 500); return
 		}
+		a.Editable = canEditDate(a.WorkDate)
 		entries = append(entries,a)
 	}
 	if err := rows.Err(); err != nil { http.Error(w, "خطا در خواندن سوابق ورود و خروج", 500); return }
