@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 )
@@ -54,11 +55,13 @@ func SessionVersionMiddleware(sessions *SessionManager, resolveDB func(context.C
 		}
 		db, err := resolveDB(r.Context(), sess.CompanyDB)
 		if err != nil {
+			log.Printf("session version check: resolve database failed: user_id=%d company_db=%q method=%s path=%s err=%v", sess.UserID, sess.CompanyDB, r.Method, r.URL.Path, err)
 			http.Error(w, "بررسی نشست کاربر انجام نشد؛ دوباره تلاش کنید.", http.StatusServiceUnavailable)
 			return
 		}
 		version, err := (Repository{DB: db}).CurrentSessionVersion(r.Context(), sess.UserID)
 		if err != nil {
+			log.Printf("session version check: query failed: user_id=%d company_db=%q method=%s path=%s err=%v", sess.UserID, sess.CompanyDB, r.Method, r.URL.Path, err)
 			http.Error(w, "بررسی نشست کاربر انجام نشد؛ دوباره تلاش کنید.", http.StatusServiceUnavailable)
 			return
 		}
