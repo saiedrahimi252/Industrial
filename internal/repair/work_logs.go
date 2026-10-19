@@ -264,11 +264,10 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 	return out, total, nil
 }
 
-
 type EmployeeHoursPerson struct {
-	UserID int64
+	UserID        int64
 	PersonnelCode string
-	FullName string
+	FullName      string
 }
 
 type EmployeeHoursRow struct {
@@ -303,7 +302,12 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, "employee_hours.html", map[string]any{
-		"Rows": rows, "Employees": employees, "EmployeeID": func() string { if selectedID == 0 { return "" }; return strconv.FormatInt(selectedID, 10) }(),
+		"Rows": rows, "Employees": employees, "EmployeeID": func() string {
+			if selectedID == 0 {
+				return ""
+			}
+			return strconv.FormatInt(selectedID, 10)
+		}(),
 		"From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to"), "TotalHours": total,
 	})
 }
