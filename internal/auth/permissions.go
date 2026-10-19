@@ -3,6 +3,7 @@ package auth
 import "sort"
 
 var PermissionGroups = map[string]map[string]string{
+	"پرسنلی": {"attendance.register": "ثبت ورود و خروج"},
 	"تعمیرات": {
 		"repair.dashboard": "ورود به بخش تعمیرات", "repair.tasks": "کارها", "repair.request_create": "ثبت درخواست خرابی", "repair.request_search": "جستجو و مشاهده درخواست‌ها", "repair.request_review": "بررسی و تکمیل درخواست‌ها", "repair.devices": "مدیریت دستگاه‌ها", "repair.contractors": "مدیریت مجری‌ها", "repair.materials": "مدیریت کالا و قطعات", "oil.manage": "مدیریت روغن و موجودی", "oil.consume": "ثبت مصرف روغن", "repair.daily_inspection": "بازدید روزانه", "repair.preventive": "بازدید پیشگیرانه / پیش‌بینانه", "repair.reports": "گزارش‌های تعمیرات", "repair.work_hours_report": "گزارش جزئیات کارکرد تعمیرات", "repair.maintenance": "پیشنهاد زمان‌بندی و نگهداری", "repair.key_equipment": "تجهیزات کلیدی و جایگزین",
 	},
