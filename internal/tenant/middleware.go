@@ -1,6 +1,7 @@
 package tenant
 
 import (
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -51,13 +52,15 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		if s.UserID > 0 {
 			authRepo := auth.Repository{DB: db}
 			version, err := authRepo.CurrentSessionVersion(r.Context(), s.UserID)
-			if err != nil || version != s.SessionVersion {
+			if err != nil {
+				log.Printf("tenant middleware: session version query failed: user_id=%d company_id=%d company_db=%q method=%s path=%s err=%v",
+					s.UserID, s.CompanyID, company.DBName, r.Method, r.URL.Path, err)
+				http.Error(w, "بررسی نشست کاربر انجام نشد؛ دوباره تلاش کنید.", http.StatusServiceUnavailable)
+				return
+			}
+			if version != s.SessionVersion {
 				sessions.Clear(w)
-				target := "/select-company"
-				if err == nil {
-					target = "/login"
-				}
-				http.Redirect(w, r, target+"?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+				http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 				return
 			}
 		}
