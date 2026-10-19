@@ -225,7 +225,7 @@ func main() {
 			http.Redirect(w, r, next, 302)
 			return
 		}
-		web.Render(w, "section_select.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Username": s.Username, "CanRepair": canRepair, "CanProduction": canProduction, "Next": url.QueryEscape(next)})
+		web.Render(w, "section_select.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Username": s.Username, "CanRepair": canRepair, "CanProduction": canProduction, "Next": next})
 	})
 
 	mux.HandleFunc("/devices", func(w http.ResponseWriter, r *http.Request) {
