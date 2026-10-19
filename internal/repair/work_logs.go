@@ -255,7 +255,7 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 		}
 		out = append(out, ContractorWorkRow{
 			Code: "", Name: name, RequestNumber: fmt.Sprintf("کار دستی #%d", id),
-			Date: date, Hours: hours, DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات",
+			Date: date, Hours: hours, DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
 		})
 	}
 	if err := rows.Err(); err != nil {
