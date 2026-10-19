@@ -41,7 +41,7 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 			return
 		}
 
-		db, err := repo.ConfiguredCompanyDB(r.Context(), company.DBName)
+		_, err = repo.ConfiguredCompanyDB(r.Context(), company.DBName)
 		if err != nil {
 			http.Error(w, "company database unavailable", http.StatusInternalServerError)
 			return
