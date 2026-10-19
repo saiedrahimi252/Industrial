@@ -19,17 +19,17 @@ type AttendanceHandler struct {
 }
 
 type AttendanceRow struct {
-	ID        int64
-	UserID    int64
-	FullName  string
-	Username  string
-	WorkDate  string
+	ID         int64
+	UserID     int64
+	FullName   string
+	Username   string
+	WorkDate   string
 	JalaliDate string
-	EntryTime string
-	ExitTime  string
-	Notes     string
-	UpdatedAt string
-	Editable  bool
+	EntryTime  string
+	ExitTime   string
+	Notes      string
+	UpdatedAt  string
+	Editable   bool
 }
 
 var attendanceTimePattern = regexp.MustCompile(`^(?:[01]\d|2[0-3]):[0-5]\d$`)
