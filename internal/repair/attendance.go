@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
 	"github.com/saiedrahimi252/industrial/internal/web"
 )
@@ -23,6 +24,7 @@ type AttendanceRow struct {
 	FullName  string
 	Username  string
 	WorkDate  string
+	JalaliDate string
 	EntryTime string
 	ExitTime  string
 	Notes     string
@@ -115,7 +117,8 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		switch r.FormValue("action") {
 		case "save":
-			date := strings.TrimSpace(r.FormValue("work_date"))
+			dateInput := strings.TrimSpace(r.FormValue("work_date"))
+			date := ""
 			entry := strings.TrimSpace(r.FormValue("entry_time"))
 			exit := strings.TrimSpace(r.FormValue("exit_time"))
 			notes := strings.TrimSpace(r.FormValue("notes"))
@@ -128,11 +131,12 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 
-			parsed, parseErr := time.Parse("2006-01-02", date)
-			if parseErr != nil || parsed.Format("2006-01-02") != date {
-				http.Error(w, "invalid attendance date", http.StatusBadRequest)
+			parsed, ok := jalali.ParseJalaliDate(dateInput)
+			if !ok {
+				http.Error(w, "تاریخ شمسی نامعتبر است؛ نمونه: 14050727", http.StatusBadRequest)
 				return
 			}
+			date = parsed.Format("2006-01-02")
 			if !admin && !canEditDate(date) {
 				http.Error(w, "ویرایش این تاریخ مجاز نیست", http.StatusForbidden)
 				return
@@ -208,6 +212,10 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.Editable = canEditDate(a.WorkDate)
+		if parsed, err := time.Parse("2006-01-02", a.WorkDate); err == nil {
+			y, m, d := jalali.GregorianToJalali(parsed.Year(), int(parsed.Month()), parsed.Day())
+			a.JalaliDate = jalali.Format(y, m, d)
+		}
 		entries = append(entries, a)
 	}
 	if err := rows.Err(); err != nil {
@@ -248,7 +256,7 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"CompanyName": s.CompanyName,
 		"FullName":    s.FullName,
 		"CSRFToken":   s.CSRFToken,
-		"Today":       today,
+		"Today":       jalali.TodayString(),
 		"NowTime":     now.Format("15:04"),
 		"Admin":       admin,
 		"Entries":     entries,
