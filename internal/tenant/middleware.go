@@ -48,7 +48,6 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		}
 		// pooled: do not close company DB
 
-
 		if s.UserID > 0 && path != "/section-select" && path != "/logout" {
 			if s.AppSection == "" {
 				http.Redirect(w, r, "/section-select?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
