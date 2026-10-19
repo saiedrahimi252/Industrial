@@ -226,6 +226,11 @@ func (r Repository) MigrateLegacyPermissions(ctx context.Context) error {
 			}
 			seen := map[string]bool{}
 			for _, key := range keys {
+				// This report is deliberately opt-in; a legacy production role must not
+				// silently grant access to maintenance employee work details.
+				if key == "repair.work_hours_report" {
+					continue
+				}
 				if seen[key] {
 					continue
 				}
