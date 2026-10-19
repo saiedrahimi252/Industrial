@@ -303,7 +303,7 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, "employee_hours.html", map[string]any{
-		"Rows": rows, "Employees": employees, "EmployeeID": strconv.FormatInt(selectedID, 10),
+		"Rows": rows, "Employees": employees, "EmployeeID": func() string { if selectedID == 0 { return "" }; return strconv.FormatInt(selectedID, 10) }(),
 		"From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to"), "TotalHours": total,
 	})
 }
@@ -368,7 +368,9 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 		p.FullName = strings.TrimSpace(p.FullName)
 		people = append(people, p)
 		byUser[p.UserID] = p
-		byCode[normalizeReportSearch(p.PersonnelCode)] = p
+		if codeKey := normalizeReportSearch(p.PersonnelCode); codeKey != "" {
+			byCode[codeKey] = p
+		}
 		key := normalizeReportSearch(p.FullName)
 		if key != "" {
 			byName[key] = append(byName[key], p)
