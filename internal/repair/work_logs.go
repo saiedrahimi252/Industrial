@@ -255,7 +255,7 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 		}
 		out = append(out, ContractorWorkRow{
 			Code: "", Name: name, RequestNumber: fmt.Sprintf("کار دستی #%d", id),
-			Date: date, Hours: hours, DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
+			Date: date, Hours: hours, DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات",
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -271,7 +271,41 @@ type EmployeeHoursPerson struct {
 }
 
 type EmployeeHoursRow struct {
-	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone string
+	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone, Source string
+}
+
+type EmployeeHoursSummary struct {
+	PersonnelCode, EmployeeName string
+	WorkCount int
+	TotalHours float64
+}
+
+func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
+	byName := map[string]*EmployeeHoursSummary{}
+	for _, row := range rows {
+		key := normalizeReportSearch(row.PersonnelCode + "|" + row.EmployeeName)
+		s := byName[key]
+		if s == nil {
+			s = &EmployeeHoursSummary{PersonnelCode: row.PersonnelCode, EmployeeName: row.EmployeeName}
+			byName[key] = s
+		}
+		s.WorkCount++
+		parts := strings.Split(normalizeDigits(row.Hours), ":")
+		if len(parts) == 2 {
+			h, errH := strconv.Atoi(parts[0])
+			m, errM := strconv.Atoi(parts[1])
+			if errH == nil && errM == nil && h >= 0 && m >= 0 && m < 60 {
+				s.TotalHours += float64(h*60+m) / 60
+			}
+		}
+	}
+	out := make([]EmployeeHoursSummary, 0, len(byName))
+	for _, s := range byName {
+		s.TotalHours = math.Round(s.TotalHours*100) / 100
+		out = append(out, *s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].EmployeeName < out[j].EmployeeName })
+	return out
 }
 
 func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
@@ -302,7 +336,7 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, "employee_hours.html", map[string]any{
-		"Rows": rows, "Employees": employees, "EmployeeID": func() string {
+		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "EmployeeID": func() string {
 			if selectedID == 0 {
 				return ""
 			}
@@ -341,9 +375,9 @@ func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Reque
 	}
 	data := make([][]string, 0, len(rows))
 	for _, x := range rows {
-		data = append(data, []string{x.PersonnelCode, x.EmployeeName, x.Date, x.RequestNumber, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone})
+		data = append(data, []string{x.PersonnelCode, x.EmployeeName, x.Date, x.RequestNumber, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone, x.Source})
 	}
-	file, err := buildPassportXLSX([]string{"کد پرسنلی", "نام پرسنل", "تاریخ", "شماره درخواست / کار", "مدت کار", "کد دستگاه", "نام دستگاه", "شرح کار"}, data)
+	file, err := buildPassportXLSX([]string{"کد پرسنلی", "نام پرسنل", "تاریخ", "شماره درخواست / کار", "مدت کار", "کد دستگاه", "نام دستگاه", "شرح کار", "منبع ثبت"}, data)
 	if err != nil {
 		http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError)
 		return
@@ -518,7 +552,7 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 			out = append(out, EmployeeHoursRow{
 				PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 				RequestNumber: fmt.Sprintf("کار دستی #%d", id), Date: date, Hours: hours,
-				DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
+				DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "بخش کارها",
 			})
 		}
 		if err := taskRows.Err(); err != nil {
