@@ -175,9 +175,14 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		assigneeRows, assigneeErr := db.QueryContext(r.Context(), `
 			SELECT DISTINCT COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
 			FROM dbo.users u
-			INNER JOIN dbo.user_permissions up ON up.user_id = u.id
-			WHERE u.is_active = 1
-			  AND up.permission_key LIKE 'repair.%'
+			WHERE ISNULL(u.is_active, 1) = 1
+			  AND (
+				LOWER(LTRIM(RTRIM(ISNULL(u.role, '')))) = 'admin'
+				OR EXISTS (
+					SELECT 1 FROM dbo.user_permissions up
+					WHERE up.user_id = u.id AND up.permission_key LIKE 'repair.%'
+				)
+			  )
 			ORDER BY name
 		`)
 		if assigneeErr != nil {
