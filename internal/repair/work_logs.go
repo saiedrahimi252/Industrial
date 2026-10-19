@@ -276,8 +276,8 @@ type EmployeeHoursRow struct {
 
 type EmployeeHoursSummary struct {
 	PersonnelCode, EmployeeName string
-	WorkCount int
-	TotalHours float64
+	WorkCount                   int
+	TotalHours                  float64
 }
 
 func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
