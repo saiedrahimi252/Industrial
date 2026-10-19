@@ -100,6 +100,14 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodPost {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "درخواست نامعتبر است", http.StatusBadRequest)
+			return
+		}
+		if !auth.ValidCSRFToken(s.CSRFToken, r.FormValue("csrf_token")) {
+			http.Error(w, "درخواست امنیتی معتبر نیست؛ صفحه را تازه‌سازی کنید", http.StatusForbidden)
+			return
+		}
 		if !admin && r.FormValue("action") == "delete" {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
