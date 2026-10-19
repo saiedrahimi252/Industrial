@@ -275,6 +275,9 @@ func main() {
 	mux.HandleFunc("/inspections/preventive", legacy.PreventiveList)
 	mux.HandleFunc("/reports/hours/export", legacy.ReportsHoursExport)
 	mux.HandleFunc("/reports/hours", legacy.ReportsHours)
+	workHoursHandler := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/reports/employee-hours/export", workHoursHandler.EmployeeHoursExport)
+	mux.HandleFunc("/reports/employee-hours", workHoursHandler.EmployeeHours)
 	feedbackHandler := repair.FeedbackHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/feedback", feedbackHandler.ServeHTTP)
 
