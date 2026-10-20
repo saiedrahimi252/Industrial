@@ -312,6 +312,9 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 }
 
 type EmployeeHoursDay struct {
+	UserID           int64
+	PersonnelCode    string
+	EmployeeName     string
 	Date             string
 	TotalHours       float64
 	TotalMinutes     int64
@@ -324,17 +327,30 @@ type EmployeeHoursDay struct {
 	Rows             []EmployeeHoursRow
 }
 
-func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByDate map[string]int64) []EmployeeHoursDay {
-	byDate := make(map[string]*EmployeeHoursDay)
+func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByPersonDay map[string]string) []EmployeeHoursDay {
+	byPersonDay := make(map[string]*EmployeeHoursDay)
 	for _, row := range rows {
 		dateKey := normalizeReportDate(row.Date)
-		day := byDate[dateKey]
+		key := fmt.Sprintf("%d|%s", row.UserID, dateKey)
+		day := byPersonDay[key]
 		if day == nil {
-			day = &EmployeeHoursDay{Date: row.Date}
-			byDate[dateKey] = day
+			day = &EmployeeHoursDay{UserID: row.UserID, PersonnelCode: row.PersonnelCode, EmployeeName: row.EmployeeName, Date: row.Date}
+			byPersonDay[key] = day
 		}
 		day.Rows = append(day.Rows, row)
 		day.WorkCount++
+		if presence := attendanceByPersonDay[key]; presence != "" {
+			day.PresenceDuration = presence
+			day.HasPresence = true
+			parts := strings.Split(normalizeDigits(presence), ":")
+			if len(parts) == 2 {
+				h, errH := strconv.Atoi(parts[0])
+				m, errM := strconv.Atoi(parts[1])
+				if errH == nil && errM == nil && h >= 0 && m >= 0 && m < 60 {
+					day.PresenceMinutes = int64(h*60 + m)
+				}
+			}
+		}
 		parts := strings.Split(normalizeDigits(row.Hours), ":")
 		if len(parts) == 2 {
 			h, errH := strconv.Atoi(parts[0])
@@ -344,27 +360,22 @@ func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByDate map[string]int
 			}
 		}
 	}
-	out := make([]EmployeeHoursDay, 0, len(byDate))
-	for date, minutes := range attendanceByDate {
-		dateKey := normalizeReportDate(date)
-		day := byDate[dateKey]
-		if day == nil {
-			day = &EmployeeHoursDay{Date: date}
-			byDate[dateKey] = day
-		}
-		day.PresenceMinutes = minutes
-		day.HasPresence = true
-	}
-	for _, day := range byDate {
+	out := make([]EmployeeHoursDay, 0, len(byPersonDay))
+	for _, day := range byPersonDay {
 		day.TotalHours = math.Round((float64(day.TotalMinutes)/60)*100) / 100
 		day.TotalDuration = fmt.Sprintf("%02d:%02d", day.TotalMinutes/60, day.TotalMinutes%60)
 		if day.HasPresence {
-			day.PresenceDuration = fmt.Sprintf("%02d:%02d", day.PresenceMinutes/60, day.PresenceMinutes%60)
 			day.OverPresence = day.TotalMinutes > day.PresenceMinutes
 		}
 		out = append(out, *day)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Date > out[j].Date })
+	sort.Slice(out, func(i, j int) bool {
+		left, right := normalizeReportDate(out[i].Date), normalizeReportDate(out[j].Date)
+		if left != right {
+			return left > right
+		}
+		return out[i].EmployeeName < out[j].EmployeeName
+	})
 	return out
 }
 func normalizeReportDate(value string) string {
@@ -529,9 +540,9 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	employees, rows, total, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"), r.URL.Query().Get("search") == "1")
-	attendanceByPersonDay, attendanceByDate := map[string]string{}, map[string]int64{}
+	attendanceByPersonDay := map[string]string{}
 	if r.URL.Query().Get("search") == "1" {
-		attendanceByPersonDay, attendanceByDate, err = employeeAttendanceDurations(r.Context(), d, employees, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		attendanceByPersonDay, _, err = employeeAttendanceDurations(r.Context(), d, employees, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 		if err != nil {
 			http.Error(w, "خواندن ساعت حضور پرسنل ناموفق بود", http.StatusInternalServerError)
 			return
@@ -549,7 +560,7 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, "employee_hours.html", map[string]any{
-		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "Days": employeeHoursByDay(rows, attendanceByDate), "EmployeeID": func() string {
+		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "Days": employeeHoursByDay(rows, attendanceByPersonDay), "EmployeeID": func() string {
 			if selectedID == 0 {
 				return ""
 			}
