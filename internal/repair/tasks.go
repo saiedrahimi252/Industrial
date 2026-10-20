@@ -33,17 +33,17 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Role != "admin" && !containsPermission(s.Permissions, "repair.tasks") {
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
 	db, e := h.Tenants.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
 	if e != nil {
-		http.Error(w, "database unavailable", 500)
+		http.Error(w, "اتصال به پایگاه داده برقرار نشد.", 500)
 		return
 	}
 	_, e = db.ExecContext(r.Context(), `IF OBJECT_ID('dbo.maintenance_tasks','U') IS NULL CREATE TABLE dbo.maintenance_tasks(id INT IDENTITY PRIMARY KEY,title NVARCHAR(500) NOT NULL,task_type NVARCHAR(50) NOT NULL,device_code NVARCHAR(100),location NVARCHAR(255),assignee_name NVARCHAR(255) NOT NULL,task_date NVARCHAR(20) NOT NULL,status NVARCHAR(20) NOT NULL DEFAULT 'pending',start_time NVARCHAR(10),end_time NVARCHAR(10),duration_minutes INT,notes NVARCHAR(MAX),created_by_user_id INT NOT NULL,created_at DATETIME2 DEFAULT SYSUTCDATETIME(),completed_at DATETIME2)`)
 	if e != nil {
-		http.Error(w, "task table initialization failed", 500)
+		http.Error(w, "آماده‌سازی جدول کارها ناموفق بود.", 500)
 		return
 	}
 	// Upgrade older installations where maintenance_tasks already exists but lacks newer columns.
@@ -65,7 +65,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for _, stmt := range migrations {
 		if _, e = db.ExecContext(r.Context(), stmt); e != nil {
 			log.Printf("tasks schema migration failed: %v", e)
-			http.Error(w, "task table migration failed", 500)
+			http.Error(w, "به‌روزرسانی ساختار جدول کارها ناموفق بود.", 500)
 			return
 		}
 	}
@@ -73,7 +73,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Industrial must read that canonical field when sharing the same company DB.
 	var assigneeUserIDColumn int
 	if e = db.QueryRowContext(r.Context(), "SELECT CASE WHEN COL_LENGTH('dbo.maintenance_tasks','assignee_user_id') IS NULL THEN 0 ELSE 1 END").Scan(&assigneeUserIDColumn); e != nil {
-		http.Error(w, "task schema check failed", 500)
+		http.Error(w, "بررسی ساختار جدول کارها ناموفق بود.", 500)
 		return
 	}
 	p := strings.Trim(strings.TrimPrefix(r.URL.Path, "/tasks"), "/")
@@ -83,7 +83,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if edit {
 			id, e = strconv.ParseInt(strings.TrimSuffix(p, "/edit"), 10, 64)
 			if e != nil || id < 1 {
-				http.Error(w, "invalid id", 400)
+				http.Error(w, "شناسه واردشده معتبر نیست.", 400)
 				return
 			}
 		}
@@ -102,7 +102,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if e != nil {
-				http.Error(w, "read failed", 500)
+				http.Error(w, "خواندن اطلاعات ناموفق بود.", 500)
 				return
 			}
 		}
@@ -122,17 +122,17 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if raw != "" {
 				n, er := strconv.Atoi(raw)
 				if er != nil || n < 0 {
-					http.Error(w, "invalid duration", 400)
+					http.Error(w, "مدت زمان واردشده معتبر نیست؛ زمان را به‌صورت ساعت و دقیقه وارد کنید.", 400)
 					return
 				}
 				dur = n
 			}
 			if x.Title == "" || x.Assignee == "" || x.Date == "" || taskTypeNames[x.Type] == "" {
-				http.Error(w, "title, type, assignee and date required", 400)
+				http.Error(w, "عنوان، نوع کار، مسئول و تاریخ را وارد کنید.", 400)
 				return
 			}
 			if x.Start != "" && !validTaskClock(x.Start) || x.End != "" && !validTaskClock(x.End) {
-				http.Error(w, "invalid time", 400)
+				http.Error(w, "ساعت واردشده معتبر نیست.", 400)
 				return
 			}
 			var assigneeUserID any
@@ -145,7 +145,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				`, x.Assignee).Scan(&resolvedID)
 				if resolveErr != nil {
 					log.Printf("tasks assignee resolution failed: name=%q err=%v", x.Assignee, resolveErr)
-					http.Error(w, "selected task assignee could not be matched to a user", 400)
+					http.Error(w, "مسئول انتخاب‌شده با هیچ کاربری در سامانه تطبیق داده نشد.", 400)
 					return
 				}
 				assigneeUserID = resolvedID
@@ -164,7 +164,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if e != nil {
-				http.Error(w, "save failed", 500)
+				http.Error(w, "ذخیره اطلاعات ناموفق بود.", 500)
 				return
 			}
 			http.Redirect(w, r, "/tasks", 303)
@@ -222,21 +222,21 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deviceRows, deviceErr := db.QueryContext(r.Context(), "SELECT cod,name FROM dbo.dastgahjadid ORDER BY name,cod")
 		if deviceErr != nil {
 			log.Printf("tasks device list query failed: %v", deviceErr)
-			http.Error(w, "device list query failed", 500)
+			http.Error(w, "خواندن فهرست دستگاه‌ها ناموفق بود.", 500)
 			return
 		}
 		for deviceRows.Next() {
 			var d struct{ Code, Name string }
 			if scanErr := deviceRows.Scan(&d.Code, &d.Name); scanErr != nil {
 				deviceRows.Close()
-				http.Error(w, "device list read failed", 500)
+				http.Error(w, "خواندن فهرست دستگاه‌ها ناموفق بود.", 500)
 				return
 			}
 			devices = append(devices, d)
 		}
 		if scanErr := deviceRows.Err(); scanErr != nil {
 			deviceRows.Close()
-			http.Error(w, "device list read failed", 500)
+			http.Error(w, "خواندن فهرست دستگاه‌ها ناموفق بود.", 500)
 			return
 		}
 		deviceRows.Close()
@@ -255,7 +255,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method != "POST" {
-			http.Error(w, "method not allowed", 405)
+			http.Error(w, "روش ارسال درخواست مجاز نیست.", 405)
 			return
 		}
 		switch a[1] {
@@ -284,7 +284,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if raw := r.FormValue("duration"); raw != "" {
 				n, er := strconv.Atoi(raw)
 				if er != nil || n < 0 {
-					http.Error(w, "invalid duration", 400)
+					http.Error(w, "مدت زمان واردشده معتبر نیست؛ زمان را به‌صورت ساعت و دقیقه وارد کنید.", 400)
 					return
 				}
 				dur = n
@@ -298,7 +298,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				dur = m
 			}
 			if st != "" && !validTaskClock(st) || en != "" && !validTaskClock(en) {
-				http.Error(w, "invalid time", 400)
+				http.Error(w, "ساعت واردشده معتبر نیست.", 400)
 				return
 			}
 			_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET status='done',start_time=@p1,end_time=@p2,duration_minutes=@p3,notes=CASE WHEN @p4='' THEN notes ELSE @p4 END,completed_at=SYSUTCDATETIME() WHERE id=@p5", taskNull(st), taskNull(en), dur, note, id)
@@ -307,7 +307,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if e != nil {
-			http.Error(w, "task action failed", 500)
+			http.Error(w, "اجرای عملیات روی کار ناموفق بود.", 500)
 			return
 		}
 		http.Redirect(w, r, "/tasks", 303)
@@ -330,7 +330,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rows, e := db.QueryContext(r.Context(), q, args...)
 	if e != nil {
 		log.Printf("tasks list query failed: %v", e)
-		http.Error(w, "query failed", 500)
+		http.Error(w, "دریافت اطلاعات ناموفق بود.", 500)
 		return
 	}
 	defer rows.Close()
@@ -338,7 +338,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var x taskItem
 		if e = rows.Scan(&x.ID, &x.Title, &x.Type, &x.Device, &x.Location, &x.Assignee, &x.Date, &x.Status, &x.Start, &x.End, &x.Duration, &x.Notes); e != nil {
-			http.Error(w, "read failed", 500)
+			http.Error(w, "خواندن اطلاعات ناموفق بود.", 500)
 			return
 		}
 		if x.Duration.Valid {
