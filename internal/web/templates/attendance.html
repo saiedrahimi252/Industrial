@@ -38,7 +38,7 @@
 {{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.JalaliDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{.BreakDuration}}</td><td>{{if .MissionsSummary}}{{.MissionsSummary}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td><td><button type="button" class="btn edit-record" data-user="{{.UserID}}" data-date="{{.JalaliDate}}" data-entry="{{.EntryTime}}" data-exit="{{.ExitTime}}" data-break="{{.BreakDuration}}" data-missions="{{.MissionsData}}" data-notes="{{.Notes}}" {{if not .Editable}}disabled title="مهلت ویرایش پایان یافته"{{end}}>ویرایش</button></td>
 {{if $.Admin}}<td><form method="post" action="/attendance" onsubmit="return confirm('این سابقه حذف شود؟')"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-danger" type="submit">حذف</button></form></td>{{end}}
 </tr>{{end}}
-{{if not .Entries}}<tr><td colspan="7" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
+{{if not .Entries}}<tr><td colspan="{{if .Admin}}10{{else}}8{{end}}" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div>
 </section>
 </main>
