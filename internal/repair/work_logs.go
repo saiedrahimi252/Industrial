@@ -16,7 +16,7 @@ import (
 
 // ContractorWorkRow: هر ردیف دقیقاً یک ثبت کارکرد مجری است؛ مشابه گزارش Repair.
 type ContractorWorkRow struct {
-	Code, Name, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone string
+	Code, Name, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone, DetailURL string
 }
 
 func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
