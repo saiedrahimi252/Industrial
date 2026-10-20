@@ -309,10 +309,11 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 }
 
 type EmployeeHoursDay struct {
-	Date       string
-	TotalHours float64
-	WorkCount  int
-	Rows       []EmployeeHoursRow
+	Date         string
+	TotalHours   float64
+	TotalMinutes int64
+	WorkCount    int
+	Rows         []EmployeeHoursRow
 }
 
 func employeeHoursByDay(rows []EmployeeHoursRow) []EmployeeHoursDay {
@@ -330,19 +331,18 @@ func employeeHoursByDay(rows []EmployeeHoursRow) []EmployeeHoursDay {
 			h, errH := strconv.Atoi(parts[0])
 			m, errM := strconv.Atoi(parts[1])
 			if errH == nil && errM == nil && h >= 0 && m >= 0 && m < 60 {
-				day.TotalHours += float64(h*60+m) / 60
+				day.TotalMinutes += int64(h*60 + m)
 			}
 		}
 	}
 	out := make([]EmployeeHoursDay, 0, len(byDate))
 	for _, day := range byDate {
-		day.TotalHours = math.Round(day.TotalHours*100) / 100
+		day.TotalHours = math.Round((float64(day.TotalMinutes)/60)*100) / 100
 		out = append(out, *day)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Date > out[j].Date })
 	return out
 }
-
 func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
