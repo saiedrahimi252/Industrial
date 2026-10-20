@@ -43,7 +43,7 @@ func main() {
 	mux.HandleFunc("/api/my-permissions", func(w http.ResponseWriter, r *http.Request) {
 		s, err := sessions.Get(r)
 		if err != nil || s.UserID == 0 {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			http.Error(w, "برای ادامه باید وارد سامانه شوید.", http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -73,7 +73,7 @@ func main() {
 		}
 		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
 		if err != nil {
-			http.Error(w, "company database unavailable", 500)
+			http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 			return
 		}
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}, Audit: auth.AuditRepository{DB: db}, Throttle: auth.NewLoginLimiter()}
@@ -94,22 +94,22 @@ func main() {
 	})
 	mux.HandleFunc("/admin/users/edit/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", 405)
+			http.Error(w, "روش ارسال درخواست مجاز نیست.", 405)
 			return
 		}
 		s, err := sessions.Get(r)
 		if err != nil || s.UserID == 0 || s.Role != "admin" {
-			http.Error(w, "forbidden", 403)
+			http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 			return
 		}
 		id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/admin/users/edit/"), 10, 64)
 		if err != nil {
-			http.Error(w, "invalid user id", 400)
+			http.Error(w, "شناسه کاربر معتبر نیست.", 400)
 			return
 		}
 		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
 		if err != nil {
-			http.Error(w, "company database unavailable", 500)
+			http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 			return
 		} // pooled: do not close
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
@@ -117,12 +117,12 @@ func main() {
 	})
 	mux.HandleFunc("/admin/users/production-employee/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
 			return
 		}
 		s, err := sessions.Get(r)
 		if err != nil || s.UserID == 0 || s.Role != "admin" {
-			http.Error(w, "forbidden", http.StatusForbidden)
+			http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", http.StatusForbidden)
 			return
 		}
 		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/admin/users/production-employee/"), "/")
@@ -132,12 +132,12 @@ func main() {
 		}
 		employeeID, err := strconv.ParseInt(parts[0], 10, 64)
 		if err != nil {
-			http.Error(w, "invalid employee id", 400)
+			http.Error(w, "شناسه پرسنل معتبر نیست.", 400)
 			return
 		}
 		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
 		if err != nil {
-			http.Error(w, "company database unavailable", 500)
+			http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 			return
 		} // pooled: do not close
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
@@ -146,12 +146,12 @@ func main() {
 	mux.HandleFunc("/admin/login-history", func(w http.ResponseWriter, r *http.Request) {
 		s, err := sessions.Get(r)
 		if err != nil || s.UserID == 0 || s.Role != "admin" {
-			http.Error(w, "forbidden", http.StatusForbidden)
+			http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", http.StatusForbidden)
 			return
 		}
 		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
 		if err != nil {
-			http.Error(w, "company database unavailable", 500)
+			http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 			return
 		}
 		auth.LoginHistory(w, r, auth.AuditRepository{DB: db})
@@ -159,12 +159,12 @@ func main() {
 	mux.HandleFunc("/admin/users", func(w http.ResponseWriter, r *http.Request) {
 		s, err := sessions.Get(r)
 		if err != nil || s.UserID == 0 || s.Role != "admin" {
-			http.Error(w, "forbidden", http.StatusForbidden)
+			http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", http.StatusForbidden)
 			return
 		}
 		db, err := tenantRepo.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
 		if err != nil {
-			http.Error(w, "company database unavailable", 500)
+			http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 			return
 		}
 		h := auth.HTTPHandler{Service: auth.Service{Repo: auth.Repository{DB: db}, Sessions: sessions}}
@@ -189,11 +189,11 @@ func main() {
 		canRepair := s.Role == "admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials") || has("repair.tasks") || has("repair.work_hours_report") || has("attendance.register") || has("oil.manage") || has("oil.consume")
 		canProduction := s.Role == "admin" || has("production.dashboard") || has("production.plans") || has("production.entries") || has("production.stops") || has("production.waste") || has("production.attendance") || has("production.control") || has("production.performance_quality") || has("production.oee") || has("production.planned_time") || has("production.work_calendar") || has("production.master_data") || has("production.import") || has("production.records")
 		if section == "production" && !canProduction {
-			http.Error(w, "production access denied", http.StatusForbidden)
+			http.Error(w, "شما مجوز ورود به بخش تولید را ندارید.", http.StatusForbidden)
 			return
 		}
 		if section == "repair" && !canRepair {
-			http.Error(w, "repair access denied", http.StatusForbidden)
+			http.Error(w, "شما مجوز ورود به بخش تعمیرات را ندارید.", http.StatusForbidden)
 			return
 		}
 		if section == "repair" && next == "/" && !has("repair.dashboard") {
@@ -210,7 +210,7 @@ func main() {
 		if section == "production" || section == "repair" {
 			s.AppSection = section
 			if err := sessions.Set(w, s); err != nil {
-				http.Error(w, "session error", 500)
+				http.Error(w, "خطا در نشست کاربری رخ داد؛ دوباره وارد سامانه شوید.", 500)
 				return
 			}
 			if section == "production" && strings.HasPrefix(next, "/production") {
@@ -243,7 +243,7 @@ func main() {
 			}
 		}
 		if !allowed {
-			http.Error(w, "forbidden", 403)
+			http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 			return
 		}
 		h := repair.DeviceHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
@@ -373,7 +373,7 @@ func main() {
 			}
 		}
 		if !allowed {
-			http.Error(w, "forbidden", 403)
+			http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 			return
 		}
 		h := repair.DeviceHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
@@ -407,7 +407,7 @@ func main() {
 			}
 		}
 		if !allowed {
-			http.Error(w, "forbidden", 403)
+			http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 			return
 		}
 		h := repair.Handler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
