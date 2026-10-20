@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ثبت ورود و خروج</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#253247;font:14px Tahoma,Arial,sans-serif}.page{max-width:1250px;margin:24px auto;padding:0 16px 36px}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.heading h1{margin:0;font-size:23px}.muted{color:#68778a;font-size:12px}.card{background:#fff;border:1px solid #dfe6ef;border-radius:12px;padding:20px;margin-bottom:18px;box-shadow:0 3px 12px #1e293b08}.form-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:end}.field label{display:block;font-weight:700;font-size:12px;margin-bottom:6px}.field input,.field select,.field textarea{width:100%;min-height:39px;border:1px solid #cbd5e1;border-radius:7px;padding:8px;font:inherit;background:#fff}.field textarea{min-height:39px}.btn{border:0;border-radius:7px;background:#0f766e;color:#fff;padding:10px 15px;font:inherit;cursor:pointer;white-space:nowrap}.btn-danger{background:#b42318}.table-wrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:800px}.table th,.table td{text-align:right;padding:11px 10px;border-bottom:1px solid #e8edf3;vertical-align:middle}.table th{background:#f8fafc;color:#475569;font-size:12px}.table tr:hover td{background:#fbfdff}.inline-form{display:grid;grid-template-columns:repeat(3,minmax(100px,1fr)) minmax(150px,2fr) auto;gap:6px;align-items:center}.inline-form input{width:100%;min-width:0;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}.notice{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:14px;color:#1e40af;font-size:12px}@media(max-width:800px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.heading{align-items:flex-start;flex-direction:column}.inline-form{grid-template-columns:1fr 1fr}.inline-form button{grid-column:1/-1}}
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#253247;font:14px Tahoma,Arial,sans-serif}.page{max-width:1250px;margin:24px auto;padding:0 16px 36px}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.heading h1{margin:0;font-size:23px}.muted{color:#68778a;font-size:12px}.card{background:#fff;border:1px solid #dfe6ef;border-radius:12px;padding:20px;margin-bottom:18px;box-shadow:0 3px 12px #1e293b08}.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}.mission-list{display:grid;gap:8px;margin-top:14px}.mission-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}.mission-row input{width:100%;min-height:39px;border:1px solid #cbd5e1;border-radius:7px;padding:8px;font:inherit}.section-label{font-weight:700;font-size:13px;margin:16px 0 8px}.field label{display:block;font-weight:700;font-size:12px;margin-bottom:6px}.field input,.field select,.field textarea{width:100%;min-height:39px;border:1px solid #cbd5e1;border-radius:7px;padding:8px;font:inherit;background:#fff}.field textarea{min-height:39px}.btn{border:0;border-radius:7px;background:#0f766e;color:#fff;padding:10px 15px;font:inherit;cursor:pointer;white-space:nowrap}.btn-danger{background:#b42318}.table-wrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:800px}.table th,.table td{text-align:right;padding:11px 10px;border-bottom:1px solid #e8edf3;vertical-align:middle}.table th{background:#f8fafc;color:#475569;font-size:12px}.table tr:hover td{background:#fbfdff}.inline-form{display:grid;grid-template-columns:repeat(3,minmax(100px,1fr)) minmax(150px,2fr) auto;gap:6px;align-items:center}.inline-form input{width:100%;min-width:0;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}.notice{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:14px;color:#1e40af;font-size:12px}@media(max-width:800px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.heading{align-items:flex-start;flex-direction:column}.inline-form{grid-template-columns:1fr 1fr}.inline-form button{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -20,19 +20,22 @@
 <div class="field"><label for="work_date">تاریخ</label><input id="work_date" type="text" name="work_date" value="{{.Today}}" inputmode="numeric" maxlength="10" placeholder="مثلاً 14050727" autocomplete="off" required></div>
 <div class="field"><label for="entry_time">ساعت ورود</label><input id="entry_time" name="entry_time" type="time" step="60" placeholder="08:00"></div>
 <div class="field"><label for="exit_time">ساعت خروج</label><input id="exit_time" name="exit_time" type="time" step="60" placeholder="16:00"></div>
+<div class="field"><label for="break_duration">مدت استراحت (از حضور کم می‌شود)</label><input id="break_duration" name="break_duration" type="text" inputmode="numeric" maxlength="5" placeholder="00:30"></div>
 <div class="field"><label for="notes">توضیحات</label><input id="notes" name="notes" maxlength="500" placeholder="اختیاری"></div>
 <button class="btn" type="submit">ثبت / ذخیره</button>
 </div>
+<div class="section-label">بازه‌های مأموریت در همین روز</div><div id="mission-list" class="mission-list"><div class="mission-row"><div class="field"><label>از ساعت</label><input name="mission_start" type="time" step="60"></div><div class="field"><label>تا ساعت</label><input name="mission_end" type="time" step="60"></div><button class="btn btn-danger remove-mission" type="button">حذف</button></div></div>
+<button class="btn" id="add-mission" type="button" style="margin-top:10px;background:#334155">+ افزودن بازه مأموریت</button>
 </form>
-<p class="muted">برای اصلاح سابقه، تاریخ آن را انتخاب و ساعت‌های صحیح را دوباره ذخیره کنید. هر نفر برای هر روز یک رکورد دارد.</p>
+<p class="muted">برای اصلاح سابقه، تاریخ را انتخاب کنید. می‌توانید در هر روز چند مأموریت ثبت کنید؛ بازه‌ها نباید با هم تداخل داشته باشند. مدت استراحت به‌صورت ساعت:دقیقه وارد می‌شود.</p>
 </section>
 <section class="card">
 <h2 style="font-size:17px;margin:0 0 14px">سوابق ورود و خروج</h2>
 <div class="table-wrap"><table class="table">
-<thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>توضیحات</th><th>آخرین تغییر</th><th>ویرایش</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
+<thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>استراحت</th><th>مأموریت‌ها</th><th>توضیحات</th><th>آخرین تغییر</th><th>ویرایش</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
 <tbody>
 {{range .Entries}}<tr>
-{{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.JalaliDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td><td><button type="button" class="btn edit-record" data-user="{{.UserID}}" data-date="{{.JalaliDate}}" data-entry="{{.EntryTime}}" data-exit="{{.ExitTime}}" data-notes="{{.Notes}}" {{if not .Editable}}disabled title="مهلت ویرایش پایان یافته"{{end}}>ویرایش</button></td>
+{{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.JalaliDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{.BreakDuration}}</td><td>{{if .MissionsSummary}}{{.MissionsSummary}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td><td><button type="button" class="btn edit-record" data-user="{{.UserID}}" data-date="{{.JalaliDate}}" data-entry="{{.EntryTime}}" data-exit="{{.ExitTime}}" data-break="{{.BreakDuration}}" data-missions="{{.MissionsData}}" data-notes="{{.Notes}}" {{if not .Editable}}disabled title="مهلت ویرایش پایان یافته"{{end}}>ویرایش</button></td>
 {{if $.Admin}}<td><form method="post" action="/attendance" onsubmit="return confirm('این سابقه حذف شود؟')"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-danger" type="submit">حذف</button></form></td>{{end}}
 </tr>{{end}}
 {{if not .Entries}}<tr><td colspan="7" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
@@ -40,13 +43,21 @@
 </section>
 </main>
 <script>
+var missionList=document.getElementById("mission-list");
+function addMission(start,end){var row=document.createElement("div");row.className="mission-row";row.innerHTML='<div class="field"><label>از ساعت</label><input name="mission_start" type="time" step="60"></div><div class="field"><label>تا ساعت</label><input name="mission_end" type="time" step="60"></div><button class="btn btn-danger remove-mission" type="button">حذف</button>';row.querySelectorAll("input")[0].value=start||"";row.querySelectorAll("input")[1].value=end||"";missionList.appendChild(row);}
+document.getElementById("add-mission").addEventListener("click",function(){addMission("","");});
+missionList.addEventListener("click",function(e){if(e.target.classList.contains("remove-mission")){if(missionList.children.length>1)e.target.closest(".mission-row").remove();else{missionList.querySelectorAll("input").forEach(function(i){i.value="";});}}});
 document.querySelectorAll('.edit-record').forEach(function(button){
  button.addEventListener('click',function(){
   var form=document.querySelector('form[action="/attendance"]');
   form.querySelector('[name="work_date"]').value=button.dataset.date||'';
   form.querySelector('[name="entry_time"]').value=button.dataset.entry||'';
   form.querySelector('[name="exit_time"]').value=button.dataset.exit||'';
+  form.querySelector('[name="break_duration"]').value=button.dataset.break||'00:00';
   form.querySelector('[name="notes"]').value=button.dataset.notes||'';
+  missionList.innerHTML='';
+  var missions=(button.dataset.missions||'').split(';').filter(Boolean);
+  if(!missions.length)addMission('','');else missions.forEach(function(item){var p=item.split('-');addMission(p[0],p[1]);});
   var user=form.querySelector('[name="user_id"]');
   if(user)user.value=button.dataset.user||'';
   form.scrollIntoView({behavior:'smooth',block:'center'});
