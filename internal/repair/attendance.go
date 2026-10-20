@@ -19,27 +19,29 @@ type AttendanceHandler struct {
 }
 
 type AttendanceRow struct {
-	ID         int64
-	UserID     int64
-	FullName   string
-	Username   string
-	WorkDate   string
-	JalaliDate string
-	EntryTime  string
-	ExitTime   string
-	Notes      string
-	BreakDuration string
-	MissionsData string
+	ID              int64
+	UserID          int64
+	FullName        string
+	Username        string
+	WorkDate        string
+	JalaliDate      string
+	EntryTime       string
+	ExitTime        string
+	Notes           string
+	BreakDuration   string
+	MissionsData    string
 	MissionsSummary string
-	UpdatedAt  string
-	Editable   bool
+	UpdatedAt       string
+	Editable        bool
 }
 
 var attendanceTimePattern = regexp.MustCompile(`^(?:[01]\d|2[0-3]):[0-5]\d$`)
 
 func clockMinutes(value string) int {
 	t, err := time.Parse("15:04", value)
-	if err != nil { return 0 }
+	if err != nil {
+		return 0
+	}
 	return t.Hour()*60 + t.Minute()
 }
 
@@ -176,18 +178,37 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			breakMinutes := 0
 			if breakDuration != "" {
-				if !attendanceTimePattern.MatchString(breakDuration) { http.Error(w, "مدت استراحت نامعتبر است؛ نمونه: 00:30", http.StatusBadRequest); return }
+				if !attendanceTimePattern.MatchString(breakDuration) {
+					http.Error(w, "مدت استراحت نامعتبر است؛ نمونه: 00:30", http.StatusBadRequest)
+					return
+				}
 				breakMinutes = clockMinutes(breakDuration)
 			}
-			if len(missionStarts) != len(missionEnds) || len(missionStarts) > 20 { http.Error(w, "بازه‌های مأموریت نامعتبر است", http.StatusBadRequest); return }
-			type missionInterval struct { start, end string }
+			if len(missionStarts) != len(missionEnds) || len(missionStarts) > 20 {
+				http.Error(w, "بازه‌های مأموریت نامعتبر است", http.StatusBadRequest)
+				return
+			}
+			type missionInterval struct{ start, end string }
 			missions := make([]missionInterval, 0, len(missionStarts))
 			for i := range missionStarts {
 				ms, me := strings.TrimSpace(missionStarts[i]), strings.TrimSpace(missionEnds[i])
-				if ms == "" && me == "" { continue }
-				if !attendanceTimePattern.MatchString(ms) || !attendanceTimePattern.MatchString(me) { http.Error(w, "ساعت شروع یا پایان مأموریت نامعتبر است", http.StatusBadRequest); return }
-				if clockMinutes(me) <= clockMinutes(ms) { http.Error(w, "ساعت پایان مأموریت باید بعد از ساعت شروع باشد", http.StatusBadRequest); return }
-				for _, old := range missions { if clockMinutes(ms) < clockMinutes(old.end) && clockMinutes(old.start) < clockMinutes(me) { http.Error(w, "بازه‌های مأموریت نباید هم‌پوشانی داشته باشند", http.StatusBadRequest); return } }
+				if ms == "" && me == "" {
+					continue
+				}
+				if !attendanceTimePattern.MatchString(ms) || !attendanceTimePattern.MatchString(me) {
+					http.Error(w, "ساعت شروع یا پایان مأموریت نامعتبر است", http.StatusBadRequest)
+					return
+				}
+				if clockMinutes(me) <= clockMinutes(ms) {
+					http.Error(w, "ساعت پایان مأموریت باید بعد از ساعت شروع باشد", http.StatusBadRequest)
+					return
+				}
+				for _, old := range missions {
+					if clockMinutes(ms) < clockMinutes(old.end) && clockMinutes(old.start) < clockMinutes(me) {
+						http.Error(w, "بازه‌های مأموریت نباید هم‌پوشانی داشته باشند", http.StatusBadRequest)
+						return
+					}
+				}
 				missions = append(missions, missionInterval{ms, me})
 			}
 			if len(notes) > 500 {
@@ -196,16 +217,34 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 
 			tx, txErr := db.BeginTx(r.Context(), nil)
-			if txErr != nil { http.Error(w, "شروع ثبت اطلاعات ناموفق بود", http.StatusInternalServerError); return }
+			if txErr != nil {
+				http.Error(w, "شروع ثبت اطلاعات ناموفق بود", http.StatusInternalServerError)
+				return
+			}
 			_, err = tx.ExecContext(r.Context(), `MERGE dbo.employee_attendance AS target
 				USING (SELECT @p1 AS user_id, CONVERT(date,@p2) AS work_date) AS source
 				ON target.user_id=source.user_id AND target.work_date=source.work_date
 				WHEN MATCHED THEN UPDATE SET entry_time=NULLIF(@p3,''), exit_time=NULLIF(@p4,''), break_minutes=@p5, notes=NULLIF(@p6,''), updated_at=SYSDATETIME()
 				WHEN NOT MATCHED THEN INSERT(user_id,work_date,entry_time,exit_time,break_minutes,notes) VALUES(@p1,CONVERT(date,@p2),NULLIF(@p3,''),NULLIF(@p4,''),@p5,NULLIF(@p6,''));`, targetUserID, date, entry, exit, breakMinutes, notes)
-			if err == nil { _, err = tx.ExecContext(r.Context(), "DELETE FROM dbo.employee_missions WHERE user_id=@p1 AND work_date=CONVERT(date,@p2)", targetUserID, date) }
-			for _, mission := range missions { if err != nil { break }; _, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.employee_missions(user_id,work_date,start_time,end_time) VALUES(@p1,CONVERT(date,@p2),@p3,@p4)", targetUserID, date, mission.start, mission.end) }
-			if err == nil { err = tx.Commit() } else { _ = tx.Rollback() }
-			if err != nil { _ = tx.Rollback(); http.Error(w, "ثبت ورود و خروج یا مأموریت ناموفق بود", http.StatusInternalServerError); return }
+			if err == nil {
+				_, err = tx.ExecContext(r.Context(), "DELETE FROM dbo.employee_missions WHERE user_id=@p1 AND work_date=CONVERT(date,@p2)", targetUserID, date)
+			}
+			for _, mission := range missions {
+				if err != nil {
+					break
+				}
+				_, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.employee_missions(user_id,work_date,start_time,end_time) VALUES(@p1,CONVERT(date,@p2),@p3,@p4)", targetUserID, date, mission.start, mission.end)
+			}
+			if err == nil {
+				err = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+			if err != nil {
+				_ = tx.Rollback()
+				http.Error(w, "ثبت ورود و خروج یا مأموریت ناموفق بود", http.StatusInternalServerError)
+				return
+			}
 
 		case "delete":
 			if !admin {
@@ -257,9 +296,17 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		a.BreakDuration = fmt.Sprintf("%02d:%02d", breakMinutes/60, breakMinutes%60)
 		missionRows, missionErr := db.QueryContext(r.Context(), "SELECT start_time,end_time FROM dbo.employee_missions WHERE user_id=@p1 AND work_date=CONVERT(date,@p2) ORDER BY start_time", a.UserID, a.WorkDate)
-		if missionErr != nil { http.Error(w, "خطا در خواندن مأموریت‌ها", http.StatusInternalServerError); return }
+		if missionErr != nil {
+			http.Error(w, "خطا در خواندن مأموریت‌ها", http.StatusInternalServerError)
+			return
+		}
 		var missionParts []string
-		for missionRows.Next() { var ms, me string; if missionRows.Scan(&ms, &me) == nil { missionParts = append(missionParts, ms+"-"+me) } }
+		for missionRows.Next() {
+			var ms, me string
+			if missionRows.Scan(&ms, &me) == nil {
+				missionParts = append(missionParts, ms+"-"+me)
+			}
+		}
 		missionRows.Close()
 		a.MissionsData = strings.Join(missionParts, ";")
 		a.MissionsSummary = strings.Join(missionParts, "، ")
