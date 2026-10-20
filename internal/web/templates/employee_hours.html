@@ -83,7 +83,7 @@ tbody tr:last-child td{border-bottom:0}
 <table style="min-width:1000px">
 <thead><tr><th>کد پرسنلی</th><th>نام پرسنل</th><th>شماره درخواست / کار</th><th>مدت کار</th><th>کد دستگاه</th><th>نام دستگاه</th><th>شرح کار انجام‌شده</th><th>منبع ثبت</th></tr></thead>
 <tbody>
-{{range .Rows}}<tr><td>{{.PersonnelCode}}</td><td>{{.EmployeeName}}</td><td>{{.RequestNumber}}</td><td>{{.Hours}}</td><td>{{.DeviceCode}}</td><td>{{.DeviceName}}</td><td class="work-description">{{.WorkDone}}</td><td>{{.Source}}</td></tr>
+{{range .Rows}}<tr><td>{{.PersonnelCode}}</td><td>{{.EmployeeName}}</td><td>{{if .DetailURL}}<a href="{{.DetailURL}}" target="_blank" rel="noopener">{{.RequestNumber}}</a>{{else}}{{.RequestNumber}}{{end}}</td><td>{{.Hours}}</td><td>{{.DeviceCode}}</td><td>{{.DeviceName}}</td><td class="work-description">{{.WorkDone}}</td><td>{{.Source}}</td></tr>
 {{end}}
 </tbody></table></div>
 </details></td>
