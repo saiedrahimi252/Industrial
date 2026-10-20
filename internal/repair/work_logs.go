@@ -402,7 +402,9 @@ func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []Emp
 			created_at DATETIME2 NOT NULL CONSTRAINT DF_employee_missions_created DEFAULT SYSDATETIME()
 		)
 	END`)
-	if err != nil { return nil, nil, err }
+	if err != nil {
+		return nil, nil, err
+	}
 	allowedUsers := map[int64]bool{}
 	for _, p := range employees {
 		if selectedUserID == 0 || p.UserID == selectedUserID {
