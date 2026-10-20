@@ -255,7 +255,7 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 		}
 		out = append(out, ContractorWorkRow{
 			Code: "", Name: name, RequestNumber: fmt.Sprintf("کار دستی #%d", id),
-			Date: date, Hours: hours, DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
+			Date: date, Hours: hours, DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, DetailURL: fmt.Sprintf("/tasks/%d/edit", id),
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -271,7 +271,7 @@ type EmployeeHoursPerson struct {
 }
 
 type EmployeeHoursRow struct {
-	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone, Source string
+	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone, Source, DetailURL string
 }
 
 type EmployeeHoursSummary struct {
@@ -523,7 +523,7 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 		out = append(out, EmployeeHoursRow{
 			PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 			RequestNumber: request, Date: date, Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
-			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات",
+			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: "/requests/" + strings.TrimSpace(request),
 		})
 	}
 	if err := workRows.Err(); err != nil {
