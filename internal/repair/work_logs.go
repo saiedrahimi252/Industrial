@@ -309,12 +309,12 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 }
 
 type EmployeeHoursDay struct {
-	Date           string
-	TotalHours     float64
-	TotalMinutes   int64
-	TotalDuration  string
-	WorkCount      int
-	Rows         []EmployeeHoursRow
+	Date          string
+	TotalHours    float64
+	TotalMinutes  int64
+	TotalDuration string
+	WorkCount     int
+	Rows          []EmployeeHoursRow
 }
 
 func employeeHoursByDay(rows []EmployeeHoursRow) []EmployeeHoursDay {
