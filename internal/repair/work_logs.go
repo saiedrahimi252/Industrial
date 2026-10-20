@@ -9,8 +9,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
+	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/web"
 )
 
@@ -271,7 +273,8 @@ type EmployeeHoursPerson struct {
 }
 
 type EmployeeHoursRow struct {
-	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, DeviceCode, DeviceName, WorkDone, Source, DetailURL string
+	UserID int64
+	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, PresenceDuration, DeviceCode, DeviceName, WorkDone, Source, DetailURL string
 }
 
 type EmployeeHoursSummary struct {
@@ -309,15 +312,17 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 }
 
 type EmployeeHoursDay struct {
-	Date          string
-	TotalHours    float64
-	TotalMinutes  int64
-	TotalDuration string
-	WorkCount     int
-	Rows          []EmployeeHoursRow
+	Date                    string
+	TotalHours              float64
+	TotalMinutes            int64
+	TotalDuration           string
+	PresenceMinutes         int64
+	PresenceDuration        string
+	WorkCount               int
+	Rows                    []EmployeeHoursRow
 }
 
-func employeeHoursByDay(rows []EmployeeHoursRow) []EmployeeHoursDay {
+func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByDate map[string]int64) []EmployeeHoursDay {
 	byDate := make(map[string]*EmployeeHoursDay)
 	for _, row := range rows {
 		day := byDate[row.Date]
@@ -337,14 +342,90 @@ func employeeHoursByDay(rows []EmployeeHoursRow) []EmployeeHoursDay {
 		}
 	}
 	out := make([]EmployeeHoursDay, 0, len(byDate))
+	for date, minutes := range attendanceByDate {
+		day := byDate[date]
+		if day == nil {
+			day = &EmployeeHoursDay{Date: date}
+			byDate[date] = day
+		}
+		day.PresenceMinutes = minutes
+	}
 	for _, day := range byDate {
 		day.TotalHours = math.Round((float64(day.TotalMinutes)/60)*100) / 100
 		day.TotalDuration = fmt.Sprintf("%02d:%02d", day.TotalMinutes/60, day.TotalMinutes%60)
+		day.PresenceDuration = fmt.Sprintf("%02d:%02d", day.PresenceMinutes/60, day.PresenceMinutes%60)
 		out = append(out, *day)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Date > out[j].Date })
 	return out
 }
+func normalizeReportDate(value string) string {
+	value = normalizeDigits(strings.TrimSpace(value))
+	return strings.NewReplacer("/", "", "-", "", ".", "", " ", "").Replace(value)
+}
+
+// employeeAttendanceDurations returns per-person daily presence and the daily
+// total across the selected employees. Missing entry or exit times are not counted.
+func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []EmployeeHoursPerson, selectedUserID int64, from, to string) (map[string]string, map[string]int64, error) {
+	perPerson := map[string]string{}
+	perDate := map[string]int64{}
+	var exists int
+	if err := d.QueryRowContext(ctx, "SELECT CASE WHEN OBJECT_ID('dbo.employee_attendance','U') IS NULL THEN 0 ELSE 1 END").Scan(&exists); err != nil {
+		return nil, nil, err
+	}
+	if exists == 0 {
+		return perPerson, perDate, nil
+	}
+	allowedUsers := map[int64]bool{}
+	for _, p := range employees {
+		if selectedUserID == 0 || p.UserID == selectedUserID {
+			allowedUsers[p.UserID] = true
+		}
+	}
+	rows, err := d.QueryContext(ctx, "SELECT user_id,CONVERT(varchar(10),work_date,23),ISNULL(entry_time,''),ISNULL(exit_time,'') FROM dbo.employee_attendance ORDER BY work_date")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	fromKey, toKey := normalizeReportDate(from), normalizeReportDate(to)
+	for rows.Next() {
+		var userID int64
+		var gregorian, entry, exit string
+		if err := rows.Scan(&userID, &gregorian, &entry, &exit); err != nil {
+			return nil, nil, err
+		}
+		if !allowedUsers[userID] || entry == "" || exit == "" {
+			continue
+		}
+		parsed, err := time.Parse("2006-01-02", gregorian)
+		if err != nil {
+			continue
+		}
+		y, m, dayNum := jalali.GregorianToJalali(parsed.Year(), int(parsed.Month()), parsed.Day())
+		date := jalali.Format(y, m, dayNum)
+		dateKey := normalizeReportDate(date)
+		if fromKey != "" && dateKey < fromKey || toKey != "" && dateKey > toKey {
+			continue
+		}
+		start, errStart := time.Parse("15:04", entry)
+		end, errEnd := time.Parse("15:04", exit)
+		if errStart != nil || errEnd != nil {
+			continue
+		}
+		minutes := int64(end.Hour()*60+end.Minute() - start.Hour()*60-start.Minute())
+		if minutes < 0 {
+			minutes += 24 * 60
+		}
+		key := fmt.Sprintf("%d|%s", userID, dateKey)
+		perPerson[key] = fmt.Sprintf("%02d:%02d", minutes/60, minutes%60)
+		perDate[date] += minutes
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	return perPerson, perDate, nil
+}
+
 func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
@@ -364,6 +445,17 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	employees, rows, total, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"), r.URL.Query().Get("search") == "1")
+	attendanceByPersonDay, attendanceByDate := map[string]string{}, map[string]int64{}
+	if r.URL.Query().Get("search") == "1" {
+		attendanceByPersonDay, attendanceByDate, err = employeeAttendanceDurations(r.Context(), d, employees, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			http.Error(w, "خواندن ساعت حضور پرسنل ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		for i := range rows {
+			rows[i].PresenceDuration = attendanceByPersonDay[fmt.Sprintf("%d|%s", rows[i].UserID, normalizeReportDate(rows[i].Date))]
+		}
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "does not have report access") {
 			http.Error(w, "دسترسی این پرسنل به گزارش مجاز نیست", http.StatusForbidden)
@@ -373,7 +465,7 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, "employee_hours.html", map[string]any{
-		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "Days": employeeHoursByDay(rows), "EmployeeID": func() string {
+		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "Days": employeeHoursByDay(rows, attendanceByDate), "EmployeeID": func() string {
 			if selectedID == 0 {
 				return ""
 			}
@@ -523,7 +615,7 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 		}
 		totalHours += float64(minutes) / 60
 		out = append(out, EmployeeHoursRow{
-			PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
+			UserID: person.UserID, PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 			RequestNumber: request, Date: date, Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
 			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: "/requests/" + strings.TrimSpace(request),
 		})
@@ -612,7 +704,7 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 				workDone += strings.TrimSpace(notes)
 			}
 			out = append(out, EmployeeHoursRow{
-				PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
+				UserID: person.UserID, PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 				RequestNumber: fmt.Sprintf("کار دستی #%d", id), Date: date, Hours: hours,
 				DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "بخش کارها", DetailURL: fmt.Sprintf("/tasks/%d/edit", id),
 			})
