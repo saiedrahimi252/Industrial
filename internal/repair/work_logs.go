@@ -309,10 +309,11 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 }
 
 type EmployeeHoursDay struct {
-	Date         string
-	TotalHours   float64
-	TotalMinutes int64
-	WorkCount    int
+	Date           string
+	TotalHours     float64
+	TotalMinutes   int64
+	TotalDuration  string
+	WorkCount      int
 	Rows         []EmployeeHoursRow
 }
 
@@ -338,6 +339,7 @@ func employeeHoursByDay(rows []EmployeeHoursRow) []EmployeeHoursDay {
 	out := make([]EmployeeHoursDay, 0, len(byDate))
 	for _, day := range byDate {
 		day.TotalHours = math.Round((float64(day.TotalMinutes)/60)*100) / 100
+		day.TotalDuration = fmt.Sprintf("%02d:%02d", day.TotalMinutes/60, day.TotalMinutes%60)
 		out = append(out, *day)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Date > out[j].Date })
