@@ -325,10 +325,11 @@ type EmployeeHoursDay struct {
 func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByDate map[string]int64) []EmployeeHoursDay {
 	byDate := make(map[string]*EmployeeHoursDay)
 	for _, row := range rows {
-		day := byDate[row.Date]
+		dateKey := normalizeReportDate(row.Date)
+		day := byDate[dateKey]
 		if day == nil {
 			day = &EmployeeHoursDay{Date: row.Date}
-			byDate[row.Date] = day
+			byDate[dateKey] = day
 		}
 		day.Rows = append(day.Rows, row)
 		day.WorkCount++
@@ -343,10 +344,11 @@ func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByDate map[string]int
 	}
 	out := make([]EmployeeHoursDay, 0, len(byDate))
 	for date, minutes := range attendanceByDate {
-		day := byDate[date]
+		dateKey := normalizeReportDate(date)
+		day := byDate[dateKey]
 		if day == nil {
 			day = &EmployeeHoursDay{Date: date}
-			byDate[date] = day
+			byDate[dateKey] = day
 		}
 		day.PresenceMinutes = minutes
 	}
@@ -360,7 +362,11 @@ func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByDate map[string]int
 	return out
 }
 func normalizeReportDate(value string) string {
-	value = normalizeDigits(strings.TrimSpace(value))
+	value = strings.TrimSpace(normalizeDigits(value))
+	if parsed, err := time.Parse("2006-01-02", value); err == nil {
+		y, m, d := jalali.GregorianToJalali(parsed.Year(), int(parsed.Month()), parsed.Day())
+		value = jalali.Format(y, m, d)
+	}
 	return strings.NewReplacer("/", "", "-", "", ".", "", " ", "").Replace(value)
 }
 
