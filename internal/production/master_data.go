@@ -58,12 +58,12 @@ func queryMaps(db *sql.DB, ctx context.Context, q string, args ...any) ([]map[st
 
 func (h Handler) MasterData(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" && r.Method != "POST" {
-		http.Error(w, "method not allowed", 405)
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", 405)
 		return
 	}
 	db, err := h.open(r)
 	if err != nil {
-		http.Error(w, "database unavailable", 500)
+		http.Error(w, "اتصال به پایگاه داده برقرار نشد.", 500)
 		return
 	} // pooled: do not close
 	kind := strings.TrimPrefix(r.URL.Path, "/production/master/")
