@@ -139,7 +139,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		personnelCode := strings.TrimSpace(r.FormValue("personnel_code"))
-		needsEmployeeRecord := prod || selected["repair.work_hours_report"] != ""
+		needsEmployeeRecord := prod || selected["repair.work_hours_report"] != "" || personnel != "" || personnelCode != ""
 		if needsEmployeeRecord && role != "admin" {
 			if personnelCode == "" {
 				http.Error(w, "personnel code is required for production or maintenance work-report access", 400)
