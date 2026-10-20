@@ -275,11 +275,60 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := db.QueryContext(r.Context(), `SELECT TOP 200 a.id,a.user_id,ISNULL(u.full_name,''),u.username,
+	filterUserID := int64(0)
+	filterFrom, filterTo := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
+	if admin {
+		if raw := strings.TrimSpace(r.URL.Query().Get("user_id")); raw != "" && raw != "0" {
+			if _, parseErr := fmt.Sscan(raw, &filterUserID); parseErr != nil || filterUserID < 1 {
+				http.Error(w, "شناسه پرسنل نامعتبر است", http.StatusBadRequest)
+				return
+			}
+		}
+	}
+	fromDate, toDate := "", ""
+	if filterFrom != "" {
+		parsed, ok := jalali.ParseJalaliDate(filterFrom)
+		if !ok {
+			http.Error(w, "تاریخ شروع جستجو نامعتبر است", http.StatusBadRequest)
+			return
+		}
+		fromDate = parsed.Format("2006-01-02")
+	}
+	if filterTo != "" {
+		parsed, ok := jalali.ParseJalaliDate(filterTo)
+		if !ok {
+			http.Error(w, "تاریخ پایان جستجو نامعتبر است", http.StatusBadRequest)
+			return
+		}
+		toDate = parsed.Format("2006-01-02")
+	}
+	if fromDate != "" && toDate != "" && fromDate > toDate {
+		http.Error(w, "تاریخ شروع نباید بعد از تاریخ پایان باشد", http.StatusBadRequest)
+		return
+	}
+
+	query := `SELECT a.id,a.user_id,ISNULL(u.full_name,''),u.username,
 		CONVERT(varchar(10),a.work_date,23),ISNULL(a.entry_time,''),ISNULL(a.exit_time,''),ISNULL(a.break_minutes,0),ISNULL(a.notes,''),
 		CONVERT(varchar(19),a.updated_at,120)
-		FROM dbo.employee_attendance a INNER JOIN dbo.users u ON u.id=a.user_id
-		WHERE (@p1=1 OR a.user_id=@p2) ORDER BY a.work_date DESC,a.id DESC`, admin, s.UserID)
+		FROM dbo.employee_attendance a INNER JOIN dbo.users u ON u.id=a.user_id WHERE 1=1`
+	args := []any{}
+	if !admin {
+		args = append(args, s.UserID)
+		query += fmt.Sprintf(" AND a.user_id=@p%d", len(args))
+	} else if filterUserID > 0 {
+		args = append(args, filterUserID)
+		query += fmt.Sprintf(" AND a.user_id=@p%d", len(args))
+	}
+	if fromDate != "" {
+		args = append(args, fromDate)
+		query += fmt.Sprintf(" AND a.work_date>=CONVERT(date,@p%d)", len(args))
+	}
+	if toDate != "" {
+		args = append(args, toDate)
+		query += fmt.Sprintf(" AND a.work_date<=CONVERT(date,@p%d)", len(args))
+	}
+	query += " ORDER BY a.work_date DESC,a.user_id ASC,a.id DESC"
+	rows, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		http.Error(w, "خطا در خواندن سوابق ورود و خروج", http.StatusInternalServerError)
 		return
@@ -360,5 +409,11 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"Admin":       admin,
 		"Entries":     entries,
 		"Users":       users,
+		"FilterUserID": func() string {
+			if filterUserID == 0 { return "" }
+			return fmt.Sprintf("%d", filterUserID)
+		}(),
+		"FilterFrom": filterFrom,
+		"FilterTo": filterTo,
 	})
 }
