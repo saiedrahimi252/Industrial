@@ -26,6 +26,8 @@
 </div>
 <div class="section-label">بازه‌های مأموریت در همین روز</div><div id="mission-list" class="mission-list"><div class="mission-row"><div class="field"><label>از ساعت</label><input name="mission_start" type="time" step="60"></div><div class="field"><label>تا ساعت</label><input name="mission_end" type="time" step="60"></div><button class="btn btn-danger remove-mission" type="button">حذف</button></div></div>
 <button class="btn" id="add-mission" type="button" style="margin-top:10px;background:#334155">+ افزودن بازه مأموریت</button>
+<div class="section-label">بازه‌های مرخصی ساعتی در همین روز</div><div id="leave-list" class="mission-list"><div class="mission-row"><div class="field"><label>از ساعت</label><input name="leave_start" type="time" step="60"></div><div class="field"><label>تا ساعت</label><input name="leave_end" type="time" step="60"></div><button class="btn btn-danger remove-leave" type="button">حذف</button></div></div>
+<button class="btn" id="add-leave" type="button" style="margin-top:10px;background:#334155">+ افزودن بازه مرخصی</button>
 </form>
 <p class="muted">برای اصلاح سابقه، تاریخ را انتخاب کنید. می‌توانید در هر روز چند مأموریت ثبت کنید؛ بازه‌ها نباید با هم تداخل داشته باشند. مدت استراحت را فقط به دقیقه وارد کنید؛ مثلاً 30 برای نیم ساعت.</p>
 </section>
@@ -40,18 +42,22 @@
 </form>
 <h2 style="font-size:17px;margin:0 0 14px">سوابق ورود و خروج</h2>
 <div class="table-wrap"><table class="table">
-<thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>استراحت</th><th>مأموریت‌ها</th><th>توضیحات</th><th>آخرین تغییر</th><th>ویرایش</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
+<thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>استراحت</th><th>مأموریت‌ها</th><th>مرخصی‌ها</th><th>توضیحات</th><th>آخرین تغییر</th><th>ویرایش</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
 <tbody>
 {{range .Entries}}<tr>
-{{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.JalaliDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{.BreakDuration}}</td><td>{{if .MissionsSummary}}{{.MissionsSummary}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td><td><button type="button" class="btn edit-record" data-user="{{.UserID}}" data-date="{{.JalaliDate}}" data-entry="{{.EntryTime}}" data-exit="{{.ExitTime}}" data-break="{{.BreakDuration}}" data-missions="{{.MissionsData}}" data-notes="{{.Notes}}" {{if not .Editable}}disabled title="مهلت ویرایش پایان یافته"{{end}}>ویرایش</button></td>
+{{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.JalaliDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{.BreakDuration}}</td><td>{{if .MissionsSummary}}{{.MissionsSummary}}{{else}}-{{end}}</td><td>{{if .LeavesSummary}}{{.LeavesSummary}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td><td><button type="button" class="btn edit-record" data-user="{{.UserID}}" data-date="{{.JalaliDate}}" data-entry="{{.EntryTime}}" data-exit="{{.ExitTime}}" data-break="{{.BreakDuration}}" data-missions="{{.MissionsData}}" data-leaves="{{.LeavesData}}" data-notes="{{.Notes}}" {{if not .Editable}}disabled title="مهلت ویرایش پایان یافته"{{end}}>ویرایش</button></td>
 {{if $.Admin}}<td><form method="post" action="/attendance" onsubmit="return confirm('این سابقه حذف شود؟')"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-danger" type="submit">حذف</button></form></td>{{end}}
 </tr>{{end}}
-{{if not .Entries}}<tr><td colspan="{{if .Admin}}10{{else}}8{{end}}" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
+{{if not .Entries}}<tr><td colspan="{{if .Admin}}11{{else}}9{{end}}" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div>
 </section>
 </main>
 <script>
 var missionList=document.getElementById("mission-list");
+var leaveList=document.getElementById("leave-list");
+function addLeave(start,end){var row=document.createElement("div");row.className="mission-row";row.innerHTML='<div class="field"><label>از ساعت</label><input name="leave_start" type="time" step="60"></div><div class="field"><label>تا ساعت</label><input name="leave_end" type="time" step="60"></div><button class="btn btn-danger remove-leave" type="button">حذف</button>';row.querySelectorAll("input")[0].value=start||"";row.querySelectorAll("input")[1].value=end||"";leaveList.appendChild(row);}
+document.getElementById("add-leave").addEventListener("click",function(){addLeave("","");});
+leaveList.addEventListener("click",function(e){if(e.target.classList.contains("remove-leave")){if(leaveList.children.length>1)e.target.closest(".mission-row").remove();else leaveList.querySelectorAll("input").forEach(function(i){i.value="";});}});
 function addMission(start,end){var row=document.createElement("div");row.className="mission-row";row.innerHTML='<div class="field"><label>از ساعت</label><input name="mission_start" type="time" step="60"></div><div class="field"><label>تا ساعت</label><input name="mission_end" type="time" step="60"></div><button class="btn btn-danger remove-mission" type="button">حذف</button>';row.querySelectorAll("input")[0].value=start||"";row.querySelectorAll("input")[1].value=end||"";missionList.appendChild(row);}
 document.getElementById("add-mission").addEventListener("click",function(){addMission("","");});
 missionList.addEventListener("click",function(e){if(e.target.classList.contains("remove-mission")){if(missionList.children.length>1)e.target.closest(".mission-row").remove();else{missionList.querySelectorAll("input").forEach(function(i){i.value="";});}}});
@@ -63,6 +69,9 @@ document.querySelectorAll('.edit-record').forEach(function(button){
   form.querySelector('[name="exit_time"]').value=button.dataset.exit||'';
   form.querySelector('[name="break_duration"]').value=button.dataset.break||'00:00';
   form.querySelector('[name="notes"]').value=button.dataset.notes||'';
+  leaveList.innerHTML='';
+  var leaves=(button.dataset.leaves||'').split(';').filter(Boolean);
+  if(!leaves.length)addLeave('','');else leaves.forEach(function(item){var p=item.split('-');addLeave(p[0],p[1]);});
   missionList.innerHTML='';
   var missions=(button.dataset.missions||'').split(';').filter(Boolean);
   if(!missions.length)addMission('','');else missions.forEach(function(item){var p=item.split('-');addMission(p[0],p[1]);});
