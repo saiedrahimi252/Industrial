@@ -326,7 +326,7 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	employees, rows, total, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	employees, rows, total, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"), r.URL.Query().Get("search") == "1")
 	if err != nil {
 		if strings.Contains(err.Error(), "does not have report access") {
 			http.Error(w, "دسترسی این پرسنل به گزارش مجاز نیست", http.StatusForbidden)
@@ -342,7 +342,7 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 			}
 			return strconv.FormatInt(selectedID, 10)
 		}(),
-		"From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to"), "TotalHours": total,
+		"From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to"), "TotalHours": total, "Searched": r.URL.Query().Get("search") == "1",
 	})
 }
 
@@ -364,7 +364,7 @@ func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	_, rows, _, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	_, rows, _, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"), true)
 	if err != nil {
 		if strings.Contains(err.Error(), "does not have report access") {
 			http.Error(w, "دسترسی این پرسنل به گزارش مجاز نیست", http.StatusForbidden)
@@ -387,7 +387,7 @@ func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Reque
 	_, _ = w.Write(file)
 }
 
-func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int64, from, to string) ([]EmployeeHoursPerson, []EmployeeHoursRow, float64, error) {
+func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int64, from, to string, runReport bool) ([]EmployeeHoursPerson, []EmployeeHoursRow, float64, error) {
 	peopleRows, err := d.QueryContext(ctx, "SELECT pe.user_id, ISNULL(pe.personnel_code,''), COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username) FROM dbo.production_employees pe INNER JOIN dbo.users u ON u.id=pe.user_id INNER JOIN dbo.user_permissions up ON up.user_id=u.id AND up.permission_key=@p1 WHERE pe.is_active=1 AND ISNULL(u.is_active,1)=1 AND ISNULL(u.role,'')<>'admin' AND LTRIM(RTRIM(ISNULL(pe.personnel_code,'')))<>'' ORDER BY COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username)", "repair.work_hours_report")
 	if err != nil {
 		return nil, nil, 0, err
@@ -426,6 +426,11 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 		if !ok {
 			return nil, nil, 0, fmt.Errorf("selected employee does not have report access")
 		}
+	}
+	// Initial page load only lists eligible employees. Read historical work rows
+	// after the user explicitly submits the filters.
+	if !runReport {
+		return people, nil, 0, nil
 	}
 	matchesSelected := func(p EmployeeHoursPerson) bool {
 		return selectedUserID == 0 || p.UserID == selectedUserID
