@@ -44,6 +44,7 @@ tbody tr:last-child td{border-bottom:0}
 <div class="panel-heading">فیلتر گزارش</div>
 <div class="panel-body">
 <form method="get">
+<input type="hidden" name="search" value="1">
 <div class="filters">
 <label>نام پرسنل و کد پرسنلی
 <select name="employee_id">
@@ -64,6 +65,7 @@ tbody tr:last-child td{border-bottom:0}
 </form>
 </div>
 </section>
+{{if .Searched}}
 <section class="panel">
 <div class="panel-heading">خلاصه کارکرد به تفکیک پرسنل</div>
 <div class="panel-body">
@@ -86,6 +88,9 @@ tbody tr:last-child td{border-bottom:0}
 <p class="hint">فهرست پرسنل فقط افرادی را نشان می‌دهد که مدیر دسترسی «گزارش جزئیات کارکرد تعمیرات» را به آن‌ها داده و کد پرسنلی معتبر دارند. این گزارش مدت کارهای ثبت‌شده در تعمیرات و کارهای تکمیل‌شده در بخش «کارها» را جمع می‌زند؛ ساعت ورود و خروج در این جمع محاسبه نمی‌شود.</p>
 </div>
 </section>
+{{else}}
+<section class="panel"><div class="panel-body empty">برای جلوگیری از کندی، گزارش تا زمان انتخاب فیلترها و زدن «نمایش گزارش» بارگذاری نمی‌شود.</div></section>
+{{end}}
 </main>
 </body>
 </html>
