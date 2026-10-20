@@ -344,6 +344,10 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.BreakDuration = fmt.Sprintf("%02d:%02d", breakMinutes/60, breakMinutes%60)
+		if updated, parseErr := time.Parse("2006-01-02 15:04:05", a.UpdatedAt); parseErr == nil {
+			y, m, d := jalali.GregorianToJalali(updated.Year(), int(updated.Month()), updated.Day())
+			a.UpdatedAt = jalali.Format(y, m, d) + " " + updated.Format("15:04")
+		}
 		missionRows, missionErr := db.QueryContext(r.Context(), "SELECT start_time,end_time FROM dbo.employee_missions WHERE user_id=@p1 AND work_date=CONVERT(date,@p2) ORDER BY start_time", a.UserID, a.WorkDate)
 		if missionErr != nil {
 			http.Error(w, "خطا در خواندن مأموریت‌ها", http.StatusInternalServerError)
