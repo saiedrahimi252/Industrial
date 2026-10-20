@@ -419,8 +419,11 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 		return nil, nil, 0, err
 	}
 	peopleRows.Close()
+	var selectedPerson EmployeeHoursPerson
 	if selectedUserID > 0 {
-		if _, ok := byUser[selectedUserID]; !ok {
+		var ok bool
+		selectedPerson, ok = byUser[selectedUserID]
+		if !ok {
 			return nil, nil, 0, fmt.Errorf("selected employee does not have report access")
 		}
 	}
@@ -450,6 +453,12 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 	if strings.TrimSpace(to) != "" {
 		args = append(args, strings.TrimSpace(to))
 		q += fmt.Sprintf(" AND m.tarikh <= @p%d", len(args))
+	}
+	// Push the selected employee filter into SQL so the application does not
+	// scan every historical executor row just to discard other employees.
+	if selectedUserID > 0 {
+		args = append(args, selectedPerson.PersonnelCode, selectedPerson.FullName)
+		q += fmt.Sprintf(" AND (m.kod_mojri = @p%d OR m.nam_mojri = @p%d)", len(args)-1, len(args))
 	}
 	q += " ORDER BY m.tarikh DESC, m.id DESC"
 	workRows, err := d.QueryContext(ctx, q, args...)
@@ -510,6 +519,17 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 		if strings.TrimSpace(to) != "" {
 			taskArgs = append(taskArgs, strings.TrimSpace(to))
 			taskQuery += fmt.Sprintf(" AND t.task_date <= @p%d", len(taskArgs))
+		}
+		// Apply the employee filter in SQL as well; keep legacy tasks without a
+		// linked user matchable by their stored assignee name.
+		if selectedUserID > 0 {
+			if hasAssigneeID == 1 {
+				taskArgs = append(taskArgs, selectedUserID, selectedPerson.FullName)
+				taskQuery += fmt.Sprintf(" AND (t.assignee_user_id = @p%d OR t.assignee_name = @p%d)", len(taskArgs)-1, len(taskArgs))
+			} else {
+				taskArgs = append(taskArgs, selectedPerson.FullName)
+				taskQuery += fmt.Sprintf(" AND t.assignee_name = @p%d", len(taskArgs))
+			}
 		}
 		taskQuery += " ORDER BY t.task_date DESC, t.id DESC"
 		taskRows, err := d.QueryContext(ctx, taskQuery, taskArgs...)
