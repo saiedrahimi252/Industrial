@@ -76,7 +76,7 @@ tbody tr:last-child td{border-bottom:0}
 {{range .Days}}
 <tr>
 <td>{{.Date}}</td>
-<td><strong>{{printf "%.2f" .TotalHours}} ساعت</strong></td>
+<td><strong>{{.TotalDuration}}</strong></td>
 <td>{{.WorkCount}}</td>
 <td><details><summary>جزئیات روز</summary>
 <div class="table-wrap" style="margin:10px 0;max-width:100%">
