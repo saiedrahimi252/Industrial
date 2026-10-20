@@ -865,6 +865,54 @@ ORDER BY display_name`)
 		}
 		taskRows.Close()
 	}
+	// Registered missions count as daily work and appear as separate detail rows.
+	// This does not change presence time, which already includes mission intervals.
+	var missionTableExists int
+	if err := d.QueryRowContext(ctx, "SELECT CASE WHEN OBJECT_ID('dbo.employee_missions','U') IS NULL THEN 0 ELSE 1 END").Scan(&missionTableExists); err != nil {
+		return nil, nil, 0, err
+	}
+	if missionTableExists == 1 {
+		missionQuery := "SELECT user_id,CONVERT(varchar(10),work_date,23),start_time,end_time FROM dbo.employee_missions WHERE 1=1"
+		missionArgs := []any{}
+		if selectedUserID > 0 {
+			missionArgs = append(missionArgs, selectedUserID)
+			missionQuery += fmt.Sprintf(" AND user_id=@p%d", len(missionArgs))
+		}
+		missionQuery += " ORDER BY work_date DESC,start_time"
+		missionRows, err := d.QueryContext(ctx, missionQuery, missionArgs...)
+		if err != nil { return nil, nil, 0, err }
+		for missionRows.Next() {
+			var userID int64
+			var gregorian, startText, endText string
+			if err := missionRows.Scan(&userID, &gregorian, &startText, &endText); err != nil {
+				missionRows.Close()
+				return nil, nil, 0, err
+			}
+			person, ok := byUser[userID]
+			if !ok || !matchesSelected(person) { continue }
+			parsedDate, err := time.Parse("2006-01-02", gregorian)
+			if err != nil { continue }
+			y, m, day := jalali.GregorianToJalali(parsedDate.Year(), int(parsedDate.Month()), parsedDate.Day())
+			date := jalali.Format(y, m, day)
+			dateKey := normalizeReportDate(date)
+			if (strings.TrimSpace(from) != "" && dateKey < normalizeReportDate(from)) || (strings.TrimSpace(to) != "" && dateKey > normalizeReportDate(to)) { continue }
+			start, errStart := time.Parse("15:04", strings.TrimSpace(startText))
+			end, errEnd := time.Parse("15:04", strings.TrimSpace(endText))
+			if errStart != nil || errEnd != nil { continue }
+			minutes := int64((end.Hour()-start.Hour())*60 + end.Minute()-start.Minute())
+			if minutes <= 0 { continue }
+			out = append(out, EmployeeHoursRow{
+				UserID: person.UserID, PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
+				RequestNumber: "مأموریت", Date: date,
+				Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
+				WorkDone: fmt.Sprintf("مأموریت از ساعت %s تا %s", startText, endText),
+				Source: "مأموریت",
+			})
+			totalHours += float64(minutes)/60
+		}
+		if err := missionRows.Err(); err != nil { missionRows.Close(); return nil, nil, 0, err }
+		missionRows.Close()
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Date != out[j].Date {
 			return out[i].Date > out[j].Date
