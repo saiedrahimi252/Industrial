@@ -31,6 +31,8 @@ type AttendanceRow struct {
 	BreakDuration   string
 	MissionsData    string
 	MissionsSummary string
+	LeavesData string
+	LeavesSummary string
 	UpdatedAt       string
 	Editable        bool
 }
@@ -97,6 +99,16 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	END
 	IF COL_LENGTH('dbo.employee_attendance','break_minutes') IS NULL
 		ALTER TABLE dbo.employee_attendance ADD break_minutes INT NOT NULL CONSTRAINT DF_employee_attendance_break_minutes DEFAULT 0;
+	IF OBJECT_ID('dbo.employee_leaves','U') IS NULL
+	BEGIN
+		CREATE TABLE dbo.employee_leaves (
+			id BIGINT IDENTITY(1,1) PRIMARY KEY,
+			user_id BIGINT NOT NULL,
+			work_date DATE NOT NULL,
+			start_time CHAR(5) NOT NULL,
+			end_time CHAR(5) NOT NULL
+		)
+	END
 	IF OBJECT_ID('dbo.employee_missions','U') IS NULL
 	BEGIN
 		CREATE TABLE dbo.employee_missions (
@@ -149,6 +161,7 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			breakDuration := strings.TrimSpace(r.FormValue("break_duration"))
 			notes := strings.TrimSpace(r.FormValue("notes"))
 			missionStarts, missionEnds := r.Form["mission_start"], r.Form["mission_end"]
+			leaveStarts, leaveEnds := r.Form["leave_start"], r.Form["leave_end"]
 			targetUserID := s.UserID
 
 			if admin && r.FormValue("user_id") != "" {
@@ -217,6 +230,26 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				missions = append(missions, missionInterval{ms, me})
 			}
+			if len(leaveStarts) != len(leaveEnds) || len(leaveStarts) > 20 {
+				http.Error(w, "بازه‌های مرخصی نامعتبر است", http.StatusBadRequest)
+				return
+			}
+			leaves := make([]missionInterval, 0, len(leaveStarts))
+			for i := range leaveStarts {
+				ls, le := strings.TrimSpace(leaveStarts[i]), strings.TrimSpace(leaveEnds[i])
+				if ls == "" && le == "" { continue }
+				if !attendanceTimePattern.MatchString(ls) || !attendanceTimePattern.MatchString(le) || clockMinutes(le) <= clockMinutes(ls) {
+					http.Error(w, "ساعت شروع یا پایان مرخصی نامعتبر است", http.StatusBadRequest)
+					return
+				}
+				for _, old := range leaves {
+					if clockMinutes(ls) < clockMinutes(old.end) && clockMinutes(old.start) < clockMinutes(le) {
+						http.Error(w, "بازه‌های مرخصی نباید هم‌پوشانی داشته باشند", http.StatusBadRequest)
+						return
+					}
+				}
+				leaves = append(leaves, missionInterval{ls, le})
+			}
 			if len(notes) > 500 {
 				http.Error(w, "یادداشت بیش از حد طولانی است", http.StatusBadRequest)
 				return
@@ -240,6 +273,13 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				_, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.employee_missions(user_id,work_date,start_time,end_time) VALUES(@p1,CONVERT(date,@p2),@p3,@p4)", targetUserID, date, mission.start, mission.end)
+			}
+			if err == nil {
+				_, err = tx.ExecContext(r.Context(), "DELETE FROM dbo.employee_leaves WHERE user_id=@p1 AND work_date=CONVERT(date,@p2)", targetUserID, date)
+			}
+			for _, leave := range leaves {
+				if err != nil { break }
+				_, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.employee_leaves(user_id,work_date,start_time,end_time) VALUES(@p1,CONVERT(date,@p2),@p3,@p4)", targetUserID, date, leave.start, leave.end)
 			}
 			if err == nil {
 				err = tx.Commit()
@@ -369,6 +409,19 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		missionRows.Close()
 		a.MissionsData = strings.Join(missionParts, ";")
 		a.MissionsSummary = strings.Join(missionParts, "، ")
+		leaveRows, leaveErr := db.QueryContext(r.Context(), "SELECT start_time,end_time FROM dbo.employee_leaves WHERE user_id=@p1 AND work_date=CONVERT(date,@p2) ORDER BY start_time", a.UserID, a.WorkDate)
+		if leaveErr != nil {
+			http.Error(w, "خطا در خواندن مرخصی‌ها", http.StatusInternalServerError)
+			return
+		}
+		var leaveParts []string
+		for leaveRows.Next() {
+			var ls, le string
+			if leaveRows.Scan(&ls, &le) == nil { leaveParts = append(leaveParts, ls+"-"+le) }
+		}
+		leaveRows.Close()
+		a.LeavesData = strings.Join(leaveParts, ";")
+		a.LeavesSummary = strings.Join(leaveParts, "، ")
 		a.Editable = canEditDate(a.WorkDate)
 		if parsed, err := time.Parse("2006-01-02", a.WorkDate); err == nil {
 			y, m, d := jalali.GregorianToJalali(parsed.Year(), int(parsed.Month()), parsed.Day())
