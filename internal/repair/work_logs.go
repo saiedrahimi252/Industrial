@@ -388,6 +388,21 @@ func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []Emp
 	if exists == 0 {
 		return perPerson, perDate, nil
 	}
+	// Keep older tenant databases compatible with break and mission reporting.
+	_, err := d.ExecContext(ctx, `IF COL_LENGTH('dbo.employee_attendance','break_minutes') IS NULL
+		ALTER TABLE dbo.employee_attendance ADD break_minutes INT NOT NULL CONSTRAINT DF_employee_attendance_break_minutes DEFAULT 0;
+	IF OBJECT_ID('dbo.employee_missions','U') IS NULL
+	BEGIN
+		CREATE TABLE dbo.employee_missions (
+			id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+			user_id BIGINT NOT NULL,
+			work_date DATE NOT NULL,
+			start_time CHAR(5) NOT NULL,
+			end_time CHAR(5) NOT NULL,
+			created_at DATETIME2 NOT NULL CONSTRAINT DF_employee_missions_created DEFAULT SYSDATETIME()
+		)
+	END`)
+	if err != nil { return nil, nil, err }
 	allowedUsers := map[int64]bool{}
 	for _, p := range employees {
 		if selectedUserID == 0 || p.UserID == selectedUserID {
