@@ -139,24 +139,26 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		personnelCode := strings.TrimSpace(r.FormValue("personnel_code"))
-		needsEmployeeRecord := prod || selected["repair.work_hours_report"] != "" || personnelCode != ""
-		if needsEmployeeRecord && role != "admin" {
-			if personnelCode == "" {
+		needsEmployeeRecord := (role != "admin" && (prod || selected["repair.work_hours_report"] != "")) || personnelCode != ""
+		if needsEmployeeRecord {
+			if personnelCode == "" && role != "admin" {
 				http.Error(w, "personnel code is required for production or maintenance work-report access", 400)
 				return
 			}
-			if personnelCode == username {
+			if personnelCode != "" && personnelCode == username {
 				http.Error(w, "personnel code must differ from username", 400)
 				return
 			}
 			var linked int
-			if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL", personnelCode).Scan(&linked); err != nil {
+			if personnelCode != "" {
+				if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL", personnelCode).Scan(&linked); err != nil {
 				http.Error(w, err.Error(), 500)
 				return
 			}
-			if linked > 0 {
-				http.Error(w, "personnel code already linked", 400)
-				return
+				if linked > 0 {
+					http.Error(w, "personnel code already linked", 400)
+					return
+				}
 			}
 		}
 		if h.UserLimit != nil {
@@ -197,7 +199,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if needsEmployeeRecord && role != "admin" {
+		if needsEmployeeRecord {
 			employeeName := fullName
 			if employeeName == "" {
 				employeeName = username
@@ -420,19 +422,21 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 		http.Error(w, "username already exists", 400)
 		return
 	}
-	needsEmployeeRecord := prod || selected["repair.work_hours_report"] != "" || personnel != ""
-	if needsEmployeeRecord && role != "admin" {
-		if personnel == "" || personnel == username {
+	needsEmployeeRecord := (role != "admin" && (prod || selected["repair.work_hours_report"] != "")) || personnel != ""
+	if needsEmployeeRecord {
+		if (personnel == "" && role != "admin") || (personnel != "" && personnel == username) {
 			http.Error(w, "a valid personnel code is required for production or maintenance work-report access", 400)
 			return
 		}
-		if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL AND user_id<>@p2", personnel, userID).Scan(&n); err != nil {
+		if personnel != "" {
+			if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL AND user_id<>@p2", personnel, userID).Scan(&n); err != nil {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		if n > 0 {
-			http.Error(w, "personnel code already linked", 400)
-			return
+			if n > 0 {
+				http.Error(w, "personnel code already linked", 400)
+				return
+			}
 		}
 	}
 	tx, err := h.Service.Repo.DB.BeginTx(r.Context(), nil)
@@ -465,7 +469,7 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 	}
 	var empID sql.NullInt64
 	_ = tx.QueryRowContext(r.Context(), "SELECT TOP 1 id FROM production_employees WHERE user_id=@p1", userID).Scan(&empID)
-	if needsEmployeeRecord && role != "admin" {
+	if needsEmployeeRecord {
 		if empID.Valid {
 			_, err = tx.ExecContext(r.Context(), "UPDATE production_employees SET personnel_code=@p1,full_name=@p2,is_active=1 WHERE id=@p3", personnel, func() string {
 				if fullName != "" {
@@ -492,7 +496,7 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 				}(), userID, existing)
 			}
 		}
-	} else if empID.Valid {
+	} else if empID.Valid && role != "admin" {
 		_, err = tx.ExecContext(r.Context(), "UPDATE production_employees SET user_id=NULL,is_active=0 WHERE id=@p1", empID.Int64)
 	}
 	if err != nil {
