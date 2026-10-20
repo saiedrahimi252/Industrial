@@ -22,11 +22,11 @@ type ContractorWorkRow struct {
 func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
-		http.Error(w, "company database unavailable", 500)
+		http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 		return
 	}
 	if !allowed(s, "repair.contractors", "repair.request_search") {
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
 	a := r.URL.Query()
@@ -46,7 +46,7 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 	q += " ORDER BY m.tarikh DESC, m.id DESC"
 	rows, err := d.QueryContext(r.Context(), q, args...)
 	if err != nil {
-		http.Error(w, "contractor work query failed", 500)
+		http.Error(w, "خواندن گزارش کارکرد مجریان ناموفق بود.", 500)
 		return
 	}
 	defer rows.Close()
@@ -55,7 +55,7 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var x ContractorWorkRow
 		if err := rows.Scan(&x.Code, &x.Name, &x.RequestNumber, &x.Date, &x.Hours, &x.DeviceCode, &x.DeviceName, &x.WorkDone); err != nil {
-			http.Error(w, "contractor work query failed", 500)
+			http.Error(w, "خواندن گزارش کارکرد مجریان ناموفق بود.", 500)
 			return
 		}
 		if !containsFa(x.Name, a.Get("name")) ||
@@ -67,13 +67,13 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 		out = append(out, x)
 	}
 	if err := rows.Err(); err != nil {
-		http.Error(w, "contractor work query failed", 500)
+		http.Error(w, "خواندن گزارش کارکرد مجریان ناموفق بود.", 500)
 		return
 	}
 	_ = rows.Close()
 	taskRows, taskHours, taskErr := completedMaintenanceTaskRows(r.Context(), d, a.Get("name"), a.Get("device"), a.Get("device_name"), a.Get("from"), a.Get("to"))
 	if taskErr != nil {
-		http.Error(w, "completed maintenance tasks query failed", 500)
+		http.Error(w, "خواندن کارهای تکمیل‌شده تعمیرات ناموفق بود.", 500)
 		return
 	}
 	out = append(out, taskRows...)
@@ -124,11 +124,11 @@ func containsFa(value, filter string) bool {
 func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
-		http.Error(w, "company database unavailable", 500)
+		http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 		return
 	}
 	if !allowed(s, "repair.contractors", "repair.request_search") {
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
 	a := r.URL.Query()
@@ -148,7 +148,7 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	q += " ORDER BY m.tarikh DESC, m.id DESC"
 	rows, err := d.QueryContext(r.Context(), q, args...)
 	if err != nil {
-		http.Error(w, "contractor work export query failed", 500)
+		http.Error(w, "خواندن اطلاعات برای خروجی اکسل ناموفق بود.", 500)
 		return
 	}
 	defer rows.Close()
@@ -156,7 +156,7 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	for rows.Next() {
 		var x ContractorWorkRow
 		if err := rows.Scan(&x.Code, &x.Name, &x.RequestNumber, &x.Date, &x.Hours, &x.DeviceCode, &x.DeviceName, &x.WorkDone); err != nil {
-			http.Error(w, "contractor work export query failed", 500)
+			http.Error(w, "خواندن اطلاعات برای خروجی اکسل ناموفق بود.", 500)
 			return
 		}
 		if !containsFa(x.Name, a.Get("name")) ||
@@ -167,13 +167,13 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 		data = append(data, []string{x.Code, x.Name, x.RequestNumber, x.Date, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone})
 	}
 	if err := rows.Err(); err != nil {
-		http.Error(w, "contractor work export query failed", 500)
+		http.Error(w, "خواندن اطلاعات برای خروجی اکسل ناموفق بود.", 500)
 		return
 	}
 	_ = rows.Close()
 	taskRows, _, taskErr := completedMaintenanceTaskRows(r.Context(), d, a.Get("name"), a.Get("device"), a.Get("device_name"), a.Get("from"), a.Get("to"))
 	if taskErr != nil {
-		http.Error(w, "completed maintenance tasks export query failed", 500)
+		http.Error(w, "خواندن کارهای تکمیل‌شده برای خروجی اکسل ناموفق بود.", 500)
 		return
 	}
 	for _, x := range taskRows {
@@ -181,7 +181,7 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 	}
 	xlsx, err := buildPassportXLSX([]string{"کد مجری", "نام اپراتور / مسئول کار", "شماره درخواست", "تاریخ", "نفر ساعت", "کد دستگاه", "نام دستگاه", "کار انجام‌شده"}, data)
 	if err != nil {
-		http.Error(w, "excel generation failed", 500)
+		http.Error(w, "ساخت فایل اکسل ناموفق بود.", 500)
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -311,11 +311,11 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
-		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", http.StatusInternalServerError)
 		return
 	}
 	if !allowed(s, "repair.work_hours_report") {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", http.StatusForbidden)
 		return
 	}
 	selectedID := int64(0)
@@ -349,11 +349,11 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
-		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", http.StatusInternalServerError)
 		return
 	}
 	if !allowed(s, "repair.work_hours_report") {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", http.StatusForbidden)
 		return
 	}
 	selectedID := int64(0)
@@ -597,17 +597,17 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
-		http.Error(w, "company database unavailable", 500)
+		http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 		return
 	}
 	if !allowed(s, "repair.materials", "repair.request_search") {
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
 	a := r.URL.Query()
 	rows, err := d.QueryContext(r.Context(), "SELECT mv.id,mv.code,mv.name,mv.qty,mv.vahed,mv.kod_dastgah,mv.tarikh,d.shomare_darkhast,d.namdastgah FROM mvademasrafi mv LEFT JOIN data d ON d.id=mv.shomare_darkhast ORDER BY mv.id DESC")
 	if err != nil {
-		http.Error(w, "consumables query failed", 500)
+		http.Error(w, "خواندن اطلاعات اقلام مصرفی ناموفق بود.", 500)
 		return
 	}
 	defer rows.Close()
@@ -629,17 +629,17 @@ func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
 func (h RequestHandler) ConsumablesExport(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
-		http.Error(w, "company database unavailable", 500)
+		http.Error(w, "اتصال به پایگاه داده شرکت برقرار نشد.", 500)
 		return
 	}
 	if !allowed(s, "repair.materials", "repair.request_search") {
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
 	a := r.URL.Query()
 	rows, err := d.QueryContext(r.Context(), "SELECT mv.id,mv.code,mv.name,mv.qty,mv.vahed,mv.kod_dastgah,mv.tarikh,d.shomare_darkhast,d.namdastgah FROM mvademasrafi mv LEFT JOIN data d ON d.id=mv.shomare_darkhast ORDER BY mv.id DESC")
 	if err != nil {
-		http.Error(w, "consumables export query failed", 500)
+		http.Error(w, "خواندن اطلاعات اقلام مصرفی برای اکسل ناموفق بود.", 500)
 		return
 	}
 	defer rows.Close()
@@ -656,7 +656,7 @@ func (h RequestHandler) ConsumablesExport(w http.ResponseWriter, r *http.Request
 	}
 	x, err := buildPassportXLSX([]string{"ردیف", "کد کالا", "نام کالا", "تعداد", "واحد", "شماره درخواست", "کد دستگاه", "نام دستگاه", "تاریخ"}, data)
 	if err != nil {
-		http.Error(w, "excel generation failed", 500)
+		http.Error(w, "ساخت فایل اکسل ناموفق بود.", 500)
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
