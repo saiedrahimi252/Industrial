@@ -499,7 +499,7 @@ func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	_, rows, _, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"), true)
+	employees, rows, _, err := employeeHoursReportData(r.Context(), d, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"), true)
 	if err != nil {
 		if strings.Contains(err.Error(), "does not have report access") {
 			http.Error(w, "دسترسی این پرسنل به گزارش مجاز نیست", http.StatusForbidden)
@@ -508,11 +508,17 @@ func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "تهیه خروجی کارکرد تعمیرات ناموفق بود", http.StatusInternalServerError)
 		return
 	}
+	attendanceByPersonDay, _, err := employeeAttendanceDurations(r.Context(), d, employees, selectedID, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	if err != nil {
+		http.Error(w, "خواندن ساعت حضور برای خروجی اکسل ناموفق بود", http.StatusInternalServerError)
+		return
+	}
 	data := make([][]string, 0, len(rows))
 	for _, x := range rows {
-		data = append(data, []string{x.PersonnelCode, x.EmployeeName, x.Date, x.RequestNumber, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone, x.Source})
+		presence := attendanceByPersonDay[fmt.Sprintf("%d|%s", x.UserID, normalizeReportDate(x.Date))]
+		data = append(data, []string{x.PersonnelCode, x.EmployeeName, x.Date, presence, x.RequestNumber, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone, x.Source})
 	}
-	file, err := buildPassportXLSX([]string{"کد پرسنلی", "نام پرسنل", "تاریخ", "شماره درخواست / کار", "مدت کار", "کد دستگاه", "نام دستگاه", "شرح کار", "منبع ثبت"}, data)
+	file, err := buildPassportXLSX([]string{"کد پرسنلی", "نام پرسنل", "تاریخ", "ساعت حضور روزانه", "شماره درخواست / کار", "مدت کار", "کد دستگاه", "نام دستگاه", "شرح کار", "منبع ثبت"}, data)
 	if err != nil {
 		http.Error(w, "ساخت فایل اکسل ناموفق بود", http.StatusInternalServerError)
 		return
