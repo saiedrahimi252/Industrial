@@ -410,10 +410,12 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"Entries":     entries,
 		"Users":       users,
 		"FilterUserID": func() string {
-			if filterUserID == 0 { return "" }
+			if filterUserID == 0 {
+				return ""
+			}
 			return fmt.Sprintf("%d", filterUserID)
 		}(),
 		"FilterFrom": filterFrom,
-		"FilterTo": filterTo,
+		"FilterTo":   filterTo,
 	})
 }
