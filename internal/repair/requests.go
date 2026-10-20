@@ -1120,7 +1120,12 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			var expected string
-			if e = d.QueryRowContext(r.Context(), "SELECT name FROM mojryjadid WHERE cod=@p1", cod).Scan(&expected); e != nil || strings.TrimSpace(expected) != name {
+			if e = d.QueryRowContext(r.Context(), "SELECT name FROM dbo.mojryjadid WHERE CAST(cod AS NVARCHAR(100))=@p1
+UNION ALL
+SELECT COALESCE(NULLIF(LTRIM(RTRIM(full_name)),''),username)
+FROM dbo.users
+WHERE CONCAT('ADMIN:',CAST(id AS NVARCHAR(30)))=@p1
+AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1", cod).Scan(&expected); e != nil || strings.TrimSpace(expected) != name {
 				http.Error(w, "کد یا نام مجری معتبر نیست؛ اطلاعات درخواست ثبت نشد.", 400)
 				return
 			}
@@ -1314,7 +1319,18 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 		return
 	}
-	contractors, ce := d.QueryContext(r.Context(), "SELECT cod,name FROM mojryjadid ORDER BY name")
+	contractors, ce := d.QueryContext(r.Context(), "SELECT CAST(cod AS NVARCHAR(100)) AS cod, name FROM dbo.mojryjadid
+UNION ALL
+SELECT CONCAT('ADMIN:',CAST(u.id AS NVARCHAR(30))) AS cod,
+       COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''),u.username) AS name
+FROM dbo.users u
+WHERE LOWER(LTRIM(RTRIM(ISNULL(u.role,''))))='admin'
+  AND ISNULL(u.is_active,1)=1
+  AND NOT EXISTS (
+    SELECT 1 FROM dbo.mojryjadid m
+    WHERE LTRIM(RTRIM(m.name))=COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''),u.username)
+  )
+ORDER BY name")
 	if ce != nil {
 		http.Error(w, "contractor query failed", 500)
 		return
