@@ -614,7 +614,7 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 			out = append(out, EmployeeHoursRow{
 				PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 				RequestNumber: fmt.Sprintf("کار دستی #%d", id), Date: date, Hours: hours,
-				DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "بخش کارها",
+				DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "بخش کارها", DetailURL: fmt.Sprintf("/tasks/%d/edit", id),
 			})
 		}
 		if err := taskRows.Err(); err != nil {
