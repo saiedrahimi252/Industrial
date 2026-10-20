@@ -318,8 +318,8 @@ type EmployeeHoursDay struct {
 	TotalDuration    string
 	PresenceMinutes  int64
 	PresenceDuration string
-	HasPresence bool
-	OverPresence bool
+	HasPresence      bool
+	OverPresence     bool
 	WorkCount        int
 	Rows             []EmployeeHoursRow
 }
