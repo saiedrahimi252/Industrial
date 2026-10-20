@@ -152,9 +152,9 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			var linked int
 			if personnelCode != "" {
 				if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL", personnelCode).Scan(&linked); err != nil {
-				http.Error(w, err.Error(), 500)
-				return
-			}
+					http.Error(w, err.Error(), 500)
+					return
+				}
 				if linked > 0 {
 					http.Error(w, "personnel code already linked", 400)
 					return
@@ -430,9 +430,9 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 		}
 		if personnel != "" {
 			if err := h.Service.Repo.DB.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM production_employees WHERE personnel_code=@p1 AND user_id IS NOT NULL AND user_id<>@p2", personnel, userID).Scan(&n); err != nil {
-			http.Error(w, err.Error(), 500)
-			return
-		}
+				http.Error(w, err.Error(), 500)
+				return
+			}
 			if n > 0 {
 				http.Error(w, "personnel code already linked", 400)
 				return
