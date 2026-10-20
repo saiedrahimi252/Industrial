@@ -28,6 +28,8 @@ th,td{padding:10px 9px;border-bottom:1px solid #e8edf3;text-align:center;vertica
 th{background:#f1f5f9;color:#334155;font-size:12px;font-weight:800}
 tbody tr:nth-child(even){background:#fbfcfe}
 tbody tr:hover{background:#eaf8f7}
+.over-presence td{background:#fee2e2!important;color:#991b1b;font-weight:700}
+.over-presence td strong{color:#b91c1c}
 tbody tr:last-child td{border-bottom:0}
 .work-description{white-space:normal;min-width:240px;text-align:right}
 .empty{padding:28px;color:#64748b}
@@ -74,10 +76,10 @@ tbody tr:last-child td{border-bottom:0}
 <thead><tr><th>تاریخ</th><th>مجموع کارکرد روز</th><th>مجموع ساعت حضور پرسنل</th><th>تعداد ثبت کار</th><th>جزئیات</th></tr></thead>
 <tbody>
 {{range .Days}}
-<tr>
+<tr{{if .OverPresence}} class="over-presence"{{end}}>
 <td>{{.Date}}</td>
 <td><strong>{{.TotalDuration}}</strong></td>
-<td><strong>{{.PresenceDuration}}</strong></td>
+<td><strong>{{if .HasPresence}}{{.PresenceDuration}}{{else}}-{{end}}</strong></td>
 <td>{{.WorkCount}}</td>
 <td><details><summary>جزئیات روز</summary>
 <div class="table-wrap" style="margin:10px 0;max-width:100%">
