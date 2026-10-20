@@ -468,6 +468,60 @@ func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []Emp
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
+	// Deduct hourly leave only for the portion overlapping the recorded shift.
+	// Keep leave records visible even when entry/exit are missing.
+	leaveExists := 0
+	if err := d.QueryRowContext(ctx, "SELECT CASE WHEN OBJECT_ID('dbo.employee_leaves','U') IS NULL THEN 0 ELSE 1 END").Scan(&leaveExists); err != nil {
+		return nil, nil, err
+	}
+	if leaveExists == 1 {
+		leaveRows, err := d.QueryContext(ctx, `SELECT l.user_id, CONVERT(varchar(10),l.work_date,23),
+			l.start_time,l.end_time,ISNULL(a.entry_time,''),ISNULL(a.exit_time,'')
+			FROM dbo.employee_leaves l
+			LEFT JOIN dbo.employee_attendance a ON a.user_id=l.user_id AND a.work_date=l.work_date`)
+		if err != nil { return nil, nil, err }
+		for leaveRows.Next() {
+			var userID int64
+			var gregorian, startText, endText, entry, exit string
+			if err := leaveRows.Scan(&userID,&gregorian,&startText,&endText,&entry,&exit); err != nil {
+				leaveRows.Close()
+				return nil,nil,err
+			}
+			if !allowedUsers[userID] { continue }
+			parsed, err := time.Parse("2006-01-02", gregorian)
+			if err != nil { continue }
+			y,m,day := jalali.GregorianToJalali(parsed.Year(),int(parsed.Month()),parsed.Day())
+			date := jalali.Format(y,m,day)
+			dateKey := normalizeReportDate(date)
+			if (fromKey != "" && dateKey < fromKey) || (toKey != "" && dateKey > toKey) { continue }
+			key := fmt.Sprintf("%d|%s",userID,dateKey)
+			if perPerson[key] == "" || entry == "" || exit == "" { continue }
+			start, err1 := time.Parse("15:04",startText)
+			end, err2 := time.Parse("15:04",endText)
+			shiftStart, err3 := time.Parse("15:04",entry)
+			shiftEnd, err4 := time.Parse("15:04",exit)
+			if err1 != nil || err2 != nil || err3 != nil || err4 != nil { continue }
+			startMin,endMin := start.Hour()*60+start.Minute(),end.Hour()*60+end.Minute()
+			shiftStartMin,shiftEndMin := shiftStart.Hour()*60+shiftStart.Minute(),shiftEnd.Hour()*60+shiftEnd.Minute()
+			if shiftEndMin < shiftStartMin { shiftEndMin += 1440 }
+			if endMin <= startMin { continue }
+			if startMin < shiftStartMin { startMin = shiftStartMin }
+			if endMin > shiftEndMin { endMin = shiftEndMin }
+			deduction := int64(endMin-startMin)
+			if deduction <= 0 { continue }
+			parts := strings.Split(perPerson[key],":")
+			if len(parts) != 2 { continue }
+			h,_ := strconv.ParseInt(parts[0],10,64)
+			min,_ := strconv.ParseInt(parts[1],10,64)
+			remaining := h*60+min
+			if deduction > remaining { deduction = remaining }
+			remaining -= deduction
+			perPerson[key] = fmt.Sprintf("%02d:%02d",remaining/60,remaining%60)
+			perDate[date] -= deduction
+		}
+		if err := leaveRows.Err(); err != nil { leaveRows.Close(); return nil,nil,err }
+		leaveRows.Close()
+	}
 	// Mission intervals are already inside the entry-to-exit attendance span.
 	// They are displayed separately in attendance records and must not be
 	// added again to presence duration or daily presence totals.
