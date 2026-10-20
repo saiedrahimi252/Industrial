@@ -1319,18 +1319,7 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 		http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 		return
 	}
-	contractors, ce := d.QueryContext(r.Context(), `SELECT CAST(cod AS NVARCHAR(100)) AS cod, name FROM dbo.mojryjadid
-UNION ALL
-SELECT CONCAT('ADMIN:',CAST(u.id AS NVARCHAR(30))) AS cod,
-       COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''),u.username) AS name
-FROM dbo.users u
-WHERE LOWER(LTRIM(RTRIM(ISNULL(u.role,''))))='admin'
-  AND ISNULL(u.is_active,1)=1
-  AND NOT EXISTS (
-    SELECT 1 FROM dbo.mojryjadid m
-    WHERE LTRIM(RTRIM(m.name))=COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''),u.username)
-  )
-ORDER BY name`)
+	contractors, ce := d.QueryContext(r.Context(), "SELECT CAST(cod AS NVARCHAR(100)) AS cod, name FROM dbo.mojryjadid ORDER BY name")
 	if ce != nil {
 		http.Error(w, "contractor query failed", 500)
 		return
