@@ -394,7 +394,7 @@ func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []Emp
 			allowedUsers[p.UserID] = true
 		}
 	}
-	rows, err := d.QueryContext(ctx, "SELECT user_id,CONVERT(varchar(10),work_date,23),ISNULL(entry_time,''),ISNULL(exit_time,'') FROM dbo.employee_attendance ORDER BY work_date")
+	rows, err := d.QueryContext(ctx, "SELECT user_id,CONVERT(varchar(10),work_date,23),ISNULL(entry_time,''),ISNULL(exit_time,''),ISNULL(break_minutes,0) FROM dbo.employee_attendance ORDER BY work_date")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -403,7 +403,8 @@ func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []Emp
 	for rows.Next() {
 		var userID int64
 		var gregorian, entry, exit string
-		if err := rows.Scan(&userID, &gregorian, &entry, &exit); err != nil {
+		var breakMinutes int64
+		if err := rows.Scan(&userID, &gregorian, &entry, &exit, &breakMinutes); err != nil {
 			return nil, nil, err
 		}
 		if !allowedUsers[userID] || entry == "" || exit == "" {
@@ -425,16 +426,44 @@ func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []Emp
 			continue
 		}
 		minutes := int64(end.Hour()*60 + end.Minute() - start.Hour()*60 - start.Minute())
-		if minutes < 0 {
-			minutes += 24 * 60
-		}
+		if minutes < 0 { minutes += 24 * 60 }
+		minutes -= breakMinutes
+		if minutes < 0 { minutes = 0 }
 		key := fmt.Sprintf("%d|%s", userID, dateKey)
 		perPerson[key] = fmt.Sprintf("%02d:%02d", minutes/60, minutes%60)
 		perDate[date] += minutes
 	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
+	if err := rows.Err(); err != nil { return nil, nil, err }
+	missionRows, err := d.QueryContext(ctx, "SELECT user_id,CONVERT(varchar(10),work_date,23),start_time,end_time FROM dbo.employee_missions ORDER BY work_date")
+	if err != nil { return nil, nil, err }
+	defer missionRows.Close()
+	for missionRows.Next() {
+		var userID int64
+		var gregorian, startText, endText string
+		if err := missionRows.Scan(&userID, &gregorian, &startText, &endText); err != nil { return nil, nil, err }
+		if !allowedUsers[userID] { continue }
+		parsed, parseErr := time.Parse("2006-01-02", gregorian)
+		if parseErr != nil { continue }
+		y, m, dayNum := jalali.GregorianToJalali(parsed.Year(), int(parsed.Month()), parsed.Day())
+		date := jalali.Format(y, m, dayNum)
+		dateKey := normalizeReportDate(date)
+		if (fromKey != "" && dateKey < fromKey) || (toKey != "" && dateKey > toKey) { continue }
+		start, e1 := time.Parse("15:04", startText)
+		end, e2 := time.Parse("15:04", endText)
+		if e1 != nil || e2 != nil { continue }
+		minutes := int64(end.Hour()*60+end.Minute()-start.Hour()*60-start.Minute())
+		if minutes <= 0 { continue }
+		key := fmt.Sprintf("%d|%s", userID, dateKey)
+		var prior int64
+		if priorText := perPerson[key]; priorText != "" {
+			parts := strings.Split(priorText, ":")
+			if len(parts)==2 { h,_:=strconv.ParseInt(parts[0],10,64); m,_:=strconv.ParseInt(parts[1],10,64); prior=h*60+m }
+		}
+		prior += minutes
+		perPerson[key] = fmt.Sprintf("%02d:%02d", prior/60, prior%60)
+		perDate[date] += minutes
 	}
+	if err := missionRows.Err(); err != nil { return nil, nil, err }
 	return perPerson, perDate, nil
 }
 
