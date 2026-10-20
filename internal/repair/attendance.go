@@ -178,11 +178,17 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			breakMinutes := 0
 			if breakDuration != "" {
-				if !attendanceTimePattern.MatchString(breakDuration) {
-					http.Error(w, "مدت استراحت نامعتبر است؛ نمونه: 00:30", http.StatusBadRequest)
-					return
+				// Accept plain minutes (e.g. 30) as well as HH:MM for older entries.
+				if attendanceTimePattern.MatchString(breakDuration) {
+					breakMinutes = clockMinutes(breakDuration)
+				} else {
+					var minutes int
+					if _, parseErr := fmt.Sscan(breakDuration, &minutes); parseErr != nil || minutes < 0 || minutes > 1439 || fmt.Sprintf("%d", minutes) != breakDuration {
+						http.Error(w, "مدت استراحت نامعتبر است؛ تعداد دقیقه را وارد کنید (مثلاً 30)", http.StatusBadRequest)
+						return
+					}
+					breakMinutes = minutes
 				}
-				breakMinutes = clockMinutes(breakDuration)
 			}
 			if len(missionStarts) != len(missionEnds) || len(missionStarts) > 20 {
 				http.Error(w, "بازه‌های مأموریت نامعتبر است", http.StatusBadRequest)
