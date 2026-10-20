@@ -31,8 +31,8 @@ type AttendanceRow struct {
 	BreakDuration   string
 	MissionsData    string
 	MissionsSummary string
-	LeavesData string
-	LeavesSummary string
+	LeavesData      string
+	LeavesSummary   string
 	UpdatedAt       string
 	Editable        bool
 }
@@ -237,7 +237,9 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			leaves := make([]missionInterval, 0, len(leaveStarts))
 			for i := range leaveStarts {
 				ls, le := strings.TrimSpace(leaveStarts[i]), strings.TrimSpace(leaveEnds[i])
-				if ls == "" && le == "" { continue }
+				if ls == "" && le == "" {
+					continue
+				}
 				if !attendanceTimePattern.MatchString(ls) || !attendanceTimePattern.MatchString(le) || clockMinutes(le) <= clockMinutes(ls) {
 					http.Error(w, "ساعت شروع یا پایان مرخصی نامعتبر است", http.StatusBadRequest)
 					return
@@ -278,7 +280,9 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				_, err = tx.ExecContext(r.Context(), "DELETE FROM dbo.employee_leaves WHERE user_id=@p1 AND work_date=CONVERT(date,@p2)", targetUserID, date)
 			}
 			for _, leave := range leaves {
-				if err != nil { break }
+				if err != nil {
+					break
+				}
 				_, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.employee_leaves(user_id,work_date,start_time,end_time) VALUES(@p1,CONVERT(date,@p2),@p3,@p4)", targetUserID, date, leave.start, leave.end)
 			}
 			if err == nil {
@@ -417,7 +421,9 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var leaveParts []string
 		for leaveRows.Next() {
 			var ls, le string
-			if leaveRows.Scan(&ls, &le) == nil { leaveParts = append(leaveParts, ls+"-"+le) }
+			if leaveRows.Scan(&ls, &le) == nil {
+				leaveParts = append(leaveParts, ls+"-"+le)
+			}
 		}
 		leaveRows.Close()
 		a.LeavesData = strings.Join(leaveParts, ";")
