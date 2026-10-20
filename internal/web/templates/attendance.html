@@ -30,6 +30,14 @@
 <p class="muted">برای اصلاح سابقه، تاریخ را انتخاب کنید. می‌توانید در هر روز چند مأموریت ثبت کنید؛ بازه‌ها نباید با هم تداخل داشته باشند. مدت استراحت به‌صورت ساعت:دقیقه وارد می‌شود.</p>
 </section>
 <section class="card">
+<h2 style="font-size:17px;margin:0 0 14px">جستجوی ورود و خروج</h2>
+<form method="get" action="/attendance" class="form-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px">
+{{if .Admin}}<div class="field"><label for="filter_user_id">پرسنل</label><select id="filter_user_id" name="user_id"><option value="0" {{if not .FilterUserID}}selected{{end}}>همه پرسنل</option>{{range .Users}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) $.FilterUserID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>{{end}}
+<div class="field"><label for="filter_from">از تاریخ (شمسی)</label><input id="filter_from" name="from" type="text" inputmode="numeric" maxlength="10" placeholder="14050701" value="{{.FilterFrom}}"></div>
+<div class="field"><label for="filter_to">تا تاریخ (شمسی)</label><input id="filter_to" name="to" type="text" inputmode="numeric" maxlength="10" placeholder="14050730" value="{{.FilterTo}}"></div>
+<button class="btn" type="submit">جستجو</button>
+<a class="btn" href="/attendance" style="display:inline-block;text-align:center;text-decoration:none;background:#64748b">پاک کردن فیلتر</a>
+</form>
 <h2 style="font-size:17px;margin:0 0 14px">سوابق ورود و خروج</h2>
 <div class="table-wrap"><table class="table">
 <thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>استراحت</th><th>مأموریت‌ها</th><th>توضیحات</th><th>آخرین تغییر</th><th>ویرایش</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
