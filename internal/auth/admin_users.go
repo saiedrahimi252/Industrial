@@ -139,7 +139,7 @@ func (h HTTPHandler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		personnelCode := strings.TrimSpace(r.FormValue("personnel_code"))
-		needsEmployeeRecord := prod || selected["repair.work_hours_report"] != "" || personnel != "" || personnelCode != ""
+		needsEmployeeRecord := prod || selected["repair.work_hours_report"] != "" || personnelCode != ""
 		if needsEmployeeRecord && role != "admin" {
 			if personnelCode == "" {
 				http.Error(w, "personnel code is required for production or maintenance work-report access", 400)
@@ -420,7 +420,7 @@ func (h HTTPHandler) EditUser(w http.ResponseWriter, r *http.Request, userID int
 		http.Error(w, "username already exists", 400)
 		return
 	}
-	needsEmployeeRecord := prod || selected["repair.work_hours_report"] != ""
+	needsEmployeeRecord := prod || selected["repair.work_hours_report"] != "" || personnel != ""
 	if needsEmployeeRecord && role != "admin" {
 		if personnel == "" || personnel == username {
 			http.Error(w, "a valid personnel code is required for production or maintenance work-report access", 400)
