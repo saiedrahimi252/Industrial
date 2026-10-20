@@ -674,7 +674,7 @@ func (h RequestHandler) Search(w http.ResponseWriter, r *http.Request) {
 		sqlq += " AND ISNULL(tekrary,0)=1"
 	}
 	if q != "" {
-		sqlq += " AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR CAST(codedastgah AS NVARCHAR(255)) LIKE ? OR CAST(namdastgah AS NVARCHAR(255)) LIKE ? OR CAST(sharhenaghs AS NVARCHAR(MAX)) LIKE ?)"
+		sqlq += " AND (CAST(shomare_darkhast AS NVARCHAR(50)) LIKE ? OR CAST(codedastgah AS NVARCHAR(255)) LIKE ? OR CAST(namdastgah AS NVARCHAR(255)) LIKE ? OR sharhenaghs LIKE ?)"
 		v := "%" + q + "%"
 		p = append(p, v, v, v, v)
 	}
