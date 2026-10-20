@@ -1120,12 +1120,12 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			var expected string
-			if e = d.QueryRowContext(r.Context(), "SELECT name FROM dbo.mojryjadid WHERE CAST(cod AS NVARCHAR(100))=@p1
+			if e = d.QueryRowContext(r.Context(), `SELECT name FROM dbo.mojryjadid WHERE CAST(cod AS NVARCHAR(100))=@p1
 UNION ALL
 SELECT COALESCE(NULLIF(LTRIM(RTRIM(full_name)),''),username)
 FROM dbo.users
 WHERE CONCAT('ADMIN:',CAST(id AS NVARCHAR(30)))=@p1
-AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1", cod).Scan(&expected); e != nil || strings.TrimSpace(expected) != name {
+AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod).Scan(&expected); e != nil || strings.TrimSpace(expected) != name {
 				http.Error(w, "کد یا نام مجری معتبر نیست؛ اطلاعات درخواست ثبت نشد.", 400)
 				return
 			}
