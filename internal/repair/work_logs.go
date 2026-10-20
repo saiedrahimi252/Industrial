@@ -308,6 +308,41 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 	return out
 }
 
+type EmployeeHoursDay struct {
+	Date       string
+	TotalHours float64
+	WorkCount  int
+	Rows       []EmployeeHoursRow
+}
+
+func employeeHoursByDay(rows []EmployeeHoursRow) []EmployeeHoursDay {
+	byDate := make(map[string]*EmployeeHoursDay)
+	for _, row := range rows {
+		day := byDate[row.Date]
+		if day == nil {
+			day = &EmployeeHoursDay{Date: row.Date}
+			byDate[row.Date] = day
+		}
+		day.Rows = append(day.Rows, row)
+		day.WorkCount++
+		parts := strings.Split(normalizeDigits(row.Hours), ":")
+		if len(parts) == 2 {
+			h, errH := strconv.Atoi(parts[0])
+			m, errM := strconv.Atoi(parts[1])
+			if errH == nil && errM == nil && h >= 0 && m >= 0 && m < 60 {
+				day.TotalHours += float64(h*60+m) / 60
+			}
+		}
+	}
+	out := make([]EmployeeHoursDay, 0, len(byDate))
+	for _, day := range byDate {
+		day.TotalHours = math.Round(day.TotalHours*100) / 100
+		out = append(out, *day)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Date > out[j].Date })
+	return out
+}
+
 func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
@@ -336,7 +371,7 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, "employee_hours.html", map[string]any{
-		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "EmployeeID": func() string {
+		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "Days": employeeHoursByDay(rows), "EmployeeID": func() string {
 			if selectedID == 0 {
 				return ""
 			}
