@@ -388,7 +388,7 @@ func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Reque
 }
 
 func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int64, from, to string, runReport bool) ([]EmployeeHoursPerson, []EmployeeHoursRow, float64, error) {
-	peopleRows, err := d.QueryContext(ctx, "SELECT pe.user_id, ISNULL(pe.personnel_code,''), COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username) FROM dbo.production_employees pe INNER JOIN dbo.users u ON u.id=pe.user_id INNER JOIN dbo.user_permissions up ON up.user_id=u.id AND up.permission_key=@p1 WHERE pe.is_active=1 AND ISNULL(u.is_active,1)=1 AND ISNULL(u.role,'')<>'admin' AND LTRIM(RTRIM(ISNULL(pe.personnel_code,'')))<>'' ORDER BY COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username)", "repair.work_hours_report")
+	peopleRows, err := d.QueryContext(ctx, "SELECT pe.user_id, ISNULL(pe.personnel_code,''), COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username) FROM dbo.production_employees pe INNER JOIN dbo.users u ON u.id=pe.user_id WHERE pe.is_active=1 AND ISNULL(u.is_active,1)=1 AND ISNULL(u.role,'')<>'admin' AND LTRIM(RTRIM(ISNULL(pe.personnel_code,'')))<>'' ORDER BY COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username)")
 	if err != nil {
 		return nil, nil, 0, err
 	}
