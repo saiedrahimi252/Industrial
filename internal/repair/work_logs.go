@@ -273,7 +273,7 @@ type EmployeeHoursPerson struct {
 }
 
 type EmployeeHoursRow struct {
-	UserID int64
+	UserID                                                                                                                         int64
 	PersonnelCode, EmployeeName, RequestNumber, Date, Hours, PresenceDuration, DeviceCode, DeviceName, WorkDone, Source, DetailURL string
 }
 
@@ -312,14 +312,14 @@ func employeeHoursSummaries(rows []EmployeeHoursRow) []EmployeeHoursSummary {
 }
 
 type EmployeeHoursDay struct {
-	Date                    string
-	TotalHours              float64
-	TotalMinutes            int64
-	TotalDuration           string
-	PresenceMinutes         int64
-	PresenceDuration        string
-	WorkCount               int
-	Rows                    []EmployeeHoursRow
+	Date             string
+	TotalHours       float64
+	TotalMinutes     int64
+	TotalDuration    string
+	PresenceMinutes  int64
+	PresenceDuration string
+	WorkCount        int
+	Rows             []EmployeeHoursRow
 }
 
 func employeeHoursByDay(rows []EmployeeHoursRow, attendanceByDate map[string]int64) []EmployeeHoursDay {
@@ -418,7 +418,7 @@ func employeeAttendanceDurations(ctx context.Context, d *sql.DB, employees []Emp
 		if errStart != nil || errEnd != nil {
 			continue
 		}
-		minutes := int64(end.Hour()*60+end.Minute() - start.Hour()*60-start.Minute())
+		minutes := int64(end.Hour()*60 + end.Minute() - start.Hour()*60 - start.Minute())
 		if minutes < 0 {
 			minutes += 24 * 60
 		}
