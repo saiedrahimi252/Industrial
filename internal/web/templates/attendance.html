@@ -20,14 +20,14 @@
 <div class="field"><label for="work_date">تاریخ</label><input id="work_date" type="text" name="work_date" value="{{.Today}}" inputmode="numeric" maxlength="10" placeholder="مثلاً 14050727" autocomplete="off" required></div>
 <div class="field"><label for="entry_time">ساعت ورود</label><input id="entry_time" name="entry_time" type="time" step="60" placeholder="08:00"></div>
 <div class="field"><label for="exit_time">ساعت خروج</label><input id="exit_time" name="exit_time" type="time" step="60" placeholder="16:00"></div>
-<div class="field"><label for="break_duration">مدت استراحت (از حضور کم می‌شود)</label><input id="break_duration" name="break_duration" type="text" inputmode="numeric" maxlength="5" placeholder="00:30"></div>
+<div class="field"><label for="break_duration">مدت استراحت (از حضور کم می‌شود)</label><input id="break_duration" name="break_duration" type="text" inputmode="numeric" placeholder="30"></div>
 <div class="field"><label for="notes">توضیحات</label><input id="notes" name="notes" maxlength="500" placeholder="اختیاری"></div>
 <button class="btn" type="submit">ثبت / ذخیره</button>
 </div>
 <div class="section-label">بازه‌های مأموریت در همین روز</div><div id="mission-list" class="mission-list"><div class="mission-row"><div class="field"><label>از ساعت</label><input name="mission_start" type="time" step="60"></div><div class="field"><label>تا ساعت</label><input name="mission_end" type="time" step="60"></div><button class="btn btn-danger remove-mission" type="button">حذف</button></div></div>
 <button class="btn" id="add-mission" type="button" style="margin-top:10px;background:#334155">+ افزودن بازه مأموریت</button>
 </form>
-<p class="muted">برای اصلاح سابقه، تاریخ را انتخاب کنید. می‌توانید در هر روز چند مأموریت ثبت کنید؛ بازه‌ها نباید با هم تداخل داشته باشند. مدت استراحت به‌صورت ساعت:دقیقه وارد می‌شود.</p>
+<p class="muted">برای اصلاح سابقه، تاریخ را انتخاب کنید. می‌توانید در هر روز چند مأموریت ثبت کنید؛ بازه‌ها نباید با هم تداخل داشته باشند. مدت استراحت را فقط به دقیقه وارد کنید؛ مثلاً 30 برای نیم ساعت.</p>
 </section>
 <section class="card">
 <h2 style="font-size:17px;margin:0 0 14px">جستجوی ورود و خروج</h2>
