@@ -618,7 +618,19 @@ func (h RequestHandler) EmployeeHoursExport(w http.ResponseWriter, r *http.Reque
 }
 
 func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int64, from, to string, runReport bool) ([]EmployeeHoursPerson, []EmployeeHoursRow, float64, error) {
-	peopleRows, err := d.QueryContext(ctx, "SELECT pe.user_id, ISNULL(pe.personnel_code,''), COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username) FROM dbo.production_employees pe INNER JOIN dbo.users u ON u.id=pe.user_id WHERE pe.is_active=1 AND ISNULL(u.is_active,1)=1 AND ISNULL(u.role,'')<>'admin' AND LTRIM(RTRIM(ISNULL(pe.personnel_code,'')))<>'' ORDER BY COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username)")
+	peopleRows, err := d.QueryContext(ctx, `SELECT pe.user_id, ISNULL(pe.personnel_code,''), COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username) AS display_name
+FROM dbo.production_employees pe INNER JOIN dbo.users u ON u.id=pe.user_id
+WHERE pe.is_active=1 AND ISNULL(u.is_active,1)=1
+  AND LOWER(LTRIM(RTRIM(ISNULL(u.role,''))))<>'admin'
+  AND LTRIM(RTRIM(ISNULL(pe.personnel_code,'')))<>''
+UNION ALL
+SELECT u.id, COALESCE(NULLIF(LTRIM(RTRIM(pe.personnel_code)),''), CONCAT('ADMIN:',CAST(u.id AS NVARCHAR(30)))),
+       COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(pe.full_name)),''), u.username)
+FROM dbo.users u
+OUTER APPLY (SELECT TOP 1 personnel_code, full_name FROM dbo.production_employees
+             WHERE user_id=u.id AND is_active=1 ORDER BY id DESC) pe
+WHERE ISNULL(u.is_active,1)=1 AND LOWER(LTRIM(RTRIM(ISNULL(u.role,''))))='admin'
+ORDER BY display_name`)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -693,7 +705,7 @@ func employeeHoursReportData(ctx context.Context, d *sql.DB, selectedUserID int6
 	// scan every historical executor row just to discard other employees.
 	if selectedUserID > 0 {
 		args = append(args, selectedPerson.PersonnelCode, selectedPerson.FullName)
-		q += fmt.Sprintf(" AND (m.kod_mojri = @p%d OR m.nam_mojri = @p%d)", len(args)-1, len(args))
+		q += fmt.Sprintf(" AND (CAST(m.kod_mojri AS NVARCHAR(100)) = @p%d OR m.nam_mojri = @p%d)", len(args)-1, len(args))
 	}
 	q += " ORDER BY m.tarikh DESC, m.id DESC"
 	workRows, err := d.QueryContext(ctx, q, args...)
