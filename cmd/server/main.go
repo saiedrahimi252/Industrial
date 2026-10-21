@@ -312,6 +312,10 @@ func main() {
 		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.Search(w, r)
 	})
+	mux.HandleFunc("/requests/search", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.Search(w, r)
+	})
 	mux.HandleFunc("/requests/export", func(w http.ResponseWriter, r *http.Request) {
 		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.Export(w, r)
