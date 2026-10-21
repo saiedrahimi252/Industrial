@@ -11,8 +11,8 @@
 <div class="info-item"><div class="info-label">تاریخ درخواست</div><input name="tarikhdarkhast" data-mask="date" inputmode="numeric" maxlength="10" required value="{{.Request.Date}}"></div>
 <div class="info-item"><div class="info-label">ساعت درخواست</div><input name="timedarkhast" data-mask="time" inputmode="numeric" maxlength="5" required value="{{.Request.Time}}"></div>
 <div class="info-item"><div class="info-label">درخواست‌کننده</div><input name="darkhastkonande" required value="{{.Request.Requester}}"></div>
-<div class="info-item"><div class="info-label">کد دستگاه</div><input name="codedastgah" id="codedastgah" required value="{{.Request.Code}}"></div>
-<div class="info-item"><div class="info-label">نام دستگاه</div><input name="namdastgah" id="namdastgah" required value="{{.Request.Name}}"></div>
+<div class="info-item"><div class="info-label">کد دستگاه</div><input name="codedastgah" id="codedastgah" required value="{{.Request.Code}}" autocomplete="off" placeholder="کد دستگاه را وارد کنید"></div>
+<div class="info-item"><div class="info-label">نام دستگاه</div><input name="namdastgah" id="namdastgah" list="deviceOptions" required value="{{.Request.Name}}" autocomplete="off" placeholder="برای جست‌وجو نام یا کد را تایپ کنید"><datalist id="deviceOptions"></datalist><div class="hint" id="deviceSearchHint">برای نمایش دستگاه‌های مرتبط، نام یا کد دستگاه را تایپ کنید.</div></div>
 <div class="info-item info-wide"><div class="info-label">وضعیت دستگاه هنگام ثبت درخواست</div><div class="choices">{{range .Statuses}}<label class="choice"><input type="radio" name="device_operational_status" value="{{.Key}}" {{if eq $.Request.Operational .Key}}checked{{end}} required>{{.Label}}</label>{{end}}</div></div>
 <div class="info-item info-wide"><div class="info-label">نوع کار درخواستی</div><div class="choices">{{range .WorkTypes}}<label class="choice"><input type="checkbox" name="wt_{{.Key}}" {{if index $.WorkSelected .Key}}checked{{end}}>{{.Label}}</label>{{end}}</div></div>
 <div class="info-item info-wide"><div class="info-label">شرح خرابی</div><textarea name="sharhenaghs" rows="3" required>{{.Request.Desc}}</textarea></div>
@@ -40,6 +40,66 @@ function applyInputMask(el){if(!el||!el.dataset.mask)return;var start=el.selecti
 document.querySelectorAll('[data-mask]').forEach(function(el){applyInputMask(el);el.addEventListener('input',function(){applyInputMask(el)})});
 document.addEventListener('input',function(e){var el=e.target;if(!el||el.tagName!=='INPUT'||el.dataset.mask)return;if(el.name==='contractor_date[]')el.dataset.mask='date';else if(el.name==='contractor_hours[]')el.dataset.mask='time';else return;applyInputMask(el)});
 document.getElementById('materialSelect').addEventListener('input',function(){var opt=selectedMaterial();document.getElementById('materialUnit').value=opt?(opt.dataset.vahed||''):''});
+(function(){
+ var nameInput=document.getElementById('namdastgah'), codeInput=document.getElementById('codedastgah');
+ var list=document.getElementById('deviceOptions'), hint=document.getElementById('deviceSearchHint');
+ var timer=null, lastQuery='', selectedCode=codeInput.value.trim(), selectedName=nameInput.value.trim();
+ function norm(v){return String(v||'').trim().toLocaleLowerCase('fa');}
+ function setHint(text){if(hint)hint.textContent=text;}
+ function searchDevices(){
+  var q=nameInput.value.trim();
+  if(q.length<1){list.replaceChildren();setHint('برای نمایش دستگاه‌های مرتبط، نام یا کد دستگاه را تایپ کنید.');return;}
+  if(q===lastQuery)return; lastQuery=q;
+  setHint('در حال جست‌وجوی دستگاه‌ها...');
+  fetch('/api/devices-search?q='+encodeURIComponent(q),{credentials:'same-origin',headers:{'Accept':'application/json'}})
+   .then(function(res){if(!res.ok)throw new Error('search failed');return res.json();})
+   .then(function(data){
+    var devices=Array.isArray(data)?data:(Array.isArray(data.devices)?data.devices:[]);
+    list.replaceChildren();
+    devices.slice(0,100).forEach(function(d){
+     var opt=document.createElement('option');
+     opt.value=d.name; opt.label=(d.cod?d.cod+' - ':'')+d.name; opt.dataset.code=d.cod||'';
+     list.appendChild(opt);
+    });
+    setHint(devices.length?'برای ثبت دستگاه، یکی از پیشنهادها را انتخاب کنید.':'دستگاهی با این عبارت پیدا نشد.');
+   }).catch(function(){setHint('جست‌وجوی دستگاه انجام نشد؛ اتصال سامانه را بررسی کنید.');});
+ }
+ nameInput.addEventListener('input',function(){
+  if(norm(nameInput.value)!==norm(selectedName)){selectedCode='';selectedName='';}
+  clearTimeout(timer);timer=setTimeout(searchDevices,220);
+ });
+ codeInput.addEventListener('input',function(){
+  selectedCode='';selectedName='';
+  var q=codeInput.value.trim();
+  clearTimeout(timer);
+  timer=setTimeout(function(){
+   if(!q)return;
+   fetch('/api/devices-search?q='+encodeURIComponent(q),{credentials:'same-origin',headers:{'Accept':'application/json'}})
+    .then(function(res){if(!res.ok)throw new Error('search failed');return res.json();})
+    .then(function(data){
+     var devices=Array.isArray(data)?data:(Array.isArray(data.devices)?data.devices:[]);
+     list.replaceChildren();
+     devices.slice(0,100).forEach(function(d){var opt=document.createElement('option');opt.value=d.name;opt.label=(d.cod?d.cod+' - ':'')+d.name;opt.dataset.code=d.cod||'';list.appendChild(opt);});
+     setHint(devices.length?'دستگاه را از پیشنهادها انتخاب کنید.':'دستگاهی با این کد پیدا نشد.');
+    }).catch(function(){setHint('جست‌وجوی دستگاه انجام نشد؛ اتصال سامانه را بررسی کنید.');});
+  },220);
+ });
+ nameInput.addEventListener('change',function(){
+  var opts=list.options, value=norm(nameInput.value);
+  for(var i=0;i<opts.length;i++){
+   if(norm(opts[i].value)===value){
+    var code=opts[i].dataset.code||'';
+    if(code){codeInput.value=code;selectedCode=code;selectedName=nameInput.value.trim();setHint('دستگاه انتخاب شد.');}
+    return;
+   }
+  }
+ });
+ codeInput.addEventListener('change',function(){
+  var q=codeInput.value.trim(), opts=list.options;
+  for(var i=0;i<opts.length;i++){if(opts[i].dataset.code===q){nameInput.value=opts[i].value;selectedCode=q;selectedName=nameInput.value.trim();return;}}
+ });
+})();
+
 document.querySelectorAll('table tbody').forEach(function(b){if(!b.children.length){var tr=document.createElement('tr');tr.innerHTML='<td class="empty" colspan="5">هنوز موردی اضافه نشده است.</td>';b.appendChild(tr)}});
 </script><script>
 (function(){
