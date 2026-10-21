@@ -16,7 +16,7 @@
 <form method="post" action="/attendance">
 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="save">
 <div class="form-grid">
-{{if .Admin}}<div class="field"><label for="user_id">پرسنل</label><select id="user_id" name="user_id" required>{{range .Users}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>{{end}}
+{{if .Admin}}<div class="field"><label for="user_id">پرسنل</label><select id="user_id" name="user_id" required>{{range .Users}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>{{else}}<div class="field"><label for="employee_name">نام کاربر</label><input id="employee_name" type="text" value="{{.CurrentUserName}}" readonly aria-readonly="true"><div class="muted">نام از حساب کاربری شما گرفته می‌شود و قابل تغییر نیست.</div></div>{{end}}
 <div class="field"><label for="work_date">تاریخ</label><input id="work_date" type="text" name="work_date" value="{{.Today}}" inputmode="numeric" maxlength="10" placeholder="مثلاً 14050727" autocomplete="off" required></div>
 <div class="field"><label for="entry_time">ساعت ورود</label><input id="entry_time" name="entry_time" type="time" step="60" placeholder="08:00"></div>
 <div class="field"><label for="exit_time">ساعت خروج</label><input id="exit_time" name="exit_time" type="time" step="60" placeholder="16:00"></div>
