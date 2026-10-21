@@ -477,12 +477,12 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"CompanyName":     s.CompanyName,
 		"FullName":        s.FullName,
 		"CurrentUserName": currentUserName,
-		"CSRFToken":   s.CSRFToken,
-		"Today":       jalali.TodayString(),
-		"NowTime":     now.Format("15:04"),
-		"Admin":       admin,
-		"Entries":     entries,
-		"Users":       users,
+		"CSRFToken":       s.CSRFToken,
+		"Today":           jalali.TodayString(),
+		"NowTime":         now.Format("15:04"),
+		"Admin":           admin,
+		"Entries":         entries,
+		"Users":           users,
 		"FilterUserID": func() string {
 			if filterUserID == 0 {
 				return ""
