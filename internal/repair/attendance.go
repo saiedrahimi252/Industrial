@@ -469,9 +469,14 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	currentUserName := strings.TrimSpace(s.FullName)
+	if currentUserName == "" {
+		currentUserName = s.Username
+	}
 	web.Render(w, "attendance.html", map[string]any{
-		"CompanyName": s.CompanyName,
-		"FullName":    s.FullName,
+		"CompanyName":     s.CompanyName,
+		"FullName":        s.FullName,
+		"CurrentUserName": currentUserName,
 		"CSRFToken":   s.CSRFToken,
 		"Today":       jalali.TodayString(),
 		"NowTime":     now.Format("15:04"),
