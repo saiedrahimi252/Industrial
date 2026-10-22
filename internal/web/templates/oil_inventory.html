@@ -12,7 +12,7 @@ body{margin:0;background:#f4f7fa;color:#263238;font-family:Tahoma,Arial,sans-ser
 <h1>مدیریت روغن و سیالات</h1>
 <p class="muted">تعریف انواع روغن و تأمین‌کننده و ثبت ورود به انبار مرکزی. ثبت مصرف در صفحه مستقل اپراتورها انجام می‌شود.</p>
 {{if .Notice}}<div class="panel" role="status">{{.Notice}}</div>{{end}}
-<div class="tabs"><a href="#items">تعریف روغن‌ها</a><a href="#suppliers">تأمین‌کنندگان</a><a href="#in">ورود به انبار</a><a href="/oil-consumption">صفحه ثبت مصرف</a><a href="#history">گردش انبار</a></div>
+<div class="tabs"><a href="#items">تعریف روغن‌ها</a><a href="#suppliers">تأمین‌کنندگان</a><a href="#in">ورود به انبار</a><a href="/oil-consumption">صفحه ثبت مصرف</a><a href="#history">گردش انبار</a><a href="/reports/oil-consumption">گزارش مصرف روغن‌ها</a></div>
 <section class="panel" id="items"><h2 class="section-title">تعریف روغن و سیال</h2>
 <form method="post" class="grid"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="add_item">
 <div class="field"><label>نام روغن یا سیال</label><input name="name" required maxlength="255" placeholder="مثلاً روغن هیدرولیک ۶۸"></div>
