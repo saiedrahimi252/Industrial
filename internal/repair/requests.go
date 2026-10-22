@@ -410,25 +410,6 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid form", 400)
 			return
 		}
-		// Request registration fields are immutable for non-admin reviewers, even if a forged POST supplies them.
-		if s.Role != "admin" {
-			var date, tm, requester, code, device, description, operational string
-			var flags [5]int
-			err := d.QueryRowContext(r.Context(), `SELECT ISNULL(tarikhdarkhast,''),ISNULL(timedarkhast,''),ISNULL(darkhastkonande,''),ISNULL(codedastgah,''),ISNULL(namdastgah,''),ISNULL(sharhenaghs,''),ISNULL(device_operational_status,''),ISNULL(etefaghi,0),ISNULL(pishgirane,0),ISNULL(asasy,0),ISNULL(tekrary,0),ISNULL(sayer,0) FROM data WHERE id=@p1`, id).Scan(&date, &tm, &requester, &code, &device, &description, &operational, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4])
-			if err != nil {
-				http.Error(w, "خواندن اطلاعات اصلی درخواست ناموفق بود.", http.StatusInternalServerError)
-				return
-			}
-			for key, value := range map[string]string{"tarikhdarkhast": date, "timedarkhast": tm, "darkhastkonande": requester, "codedastgah": code, "namdastgah": device, "sharhenaghs": description, "device_operational_status": operational} {
-				r.Form.Set(key, value)
-			}
-			for i, key := range []string{"etefaghi", "pishgirane", "asasy", "tekrary", "sayer"} {
-				r.Form.Del("wt_" + key)
-				if flags[i] != 0 {
-					r.Form.Set("wt_"+key, "on")
-				}
-			}
-		}
 		cod, name, desc := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("sharhenaghs"))
 		date, tm := enforcedDateTime(s, r.FormValue("tarikhdarkhast"), r.FormValue("timedarkhast"))
 		dup := duplicateRecent(d, cod, desc, date)
@@ -1076,6 +1057,25 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid form", 400)
 			return
 		}
+		// Request registration fields are immutable for non-admin reviewers, even if a forged POST supplies them.
+		if s.Role != "admin" {
+			var date, tm, requester, code, device, description, operational string
+			var flags [5]int
+			err := d.QueryRowContext(r.Context(), `SELECT ISNULL(tarikhdarkhast,''),ISNULL(timedarkhast,''),ISNULL(darkhastkonande,''),ISNULL(codedastgah,''),ISNULL(namdastgah,''),ISNULL(sharhenaghs,''),ISNULL(device_operational_status,''),ISNULL(etefaghi,0),ISNULL(pishgirane,0),ISNULL(asasy,0),ISNULL(tekrary,0),ISNULL(sayer,0) FROM data WHERE id=@p1`, id).Scan(&date, &tm, &requester, &code, &device, &description, &operational, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4])
+			if err != nil {
+				http.Error(w, "خواندن اطلاعات اصلی درخواست ناموفق بود.", http.StatusInternalServerError)
+				return
+			}
+			for key, value := range map[string]string{"tarikhdarkhast": date, "timedarkhast": tm, "darkhastkonande": requester, "codedastgah": code, "namdastgah": device, "sharhenaghs": description, "device_operational_status": operational} {
+				r.Form.Set(key, value)
+			}
+			for i, key := range []string{"etefaghi", "pishgirane", "asasy", "tekrary", "sayer"} {
+				r.Form.Del("wt_" + key)
+				if flags[i] != 0 {
+					r.Form.Set("wt_"+key, "on")
+				}
+			}
+		}
 		cod, name, desc := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("sharhenaghs"))
 		requestDate, requestTime, requester := strings.TrimSpace(r.FormValue("tarikhdarkhast")), strings.TrimSpace(r.FormValue("timedarkhast")), strings.TrimSpace(r.FormValue("darkhastkonande"))
 		if cod == "" || name == "" || desc == "" || requestDate == "" || requestTime == "" || requester == "" {
@@ -1453,6 +1453,16 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id = resolvedID
+	// A report link carries the displayed request number too. Never show a different
+	// request if an internal ID and displayed number no longer match.
+	if expected := strings.TrimSpace(r.URL.Query().Get("expected_number")); expected != "" {
+		var actual string
+		if err := d.QueryRowContext(r.Context(), "SELECT CAST(shomare_darkhast AS NVARCHAR(50)) FROM data WHERE id=@p1", id).Scan(&actual); err != nil || actual != expected {
+			http.Error(w, "شماره درخواست با لینک گزارش مطابقت ندارد؛ گزارش را تازه‌سازی کنید.", http.StatusConflict)
+			return
+		}
+	}
+
 	var x struct {
 		ID, Number                                                                                                                  int64
 		Code, Name, Date, Time, Requester, Desc, Status, Operational, Work, DateStart, TimeStart, DateEnd, TimeEnd, Downtime, Notes string
