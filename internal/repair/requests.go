@@ -419,12 +419,14 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "خواندن اطلاعات اصلی درخواست ناموفق بود.", http.StatusInternalServerError)
 				return
 			}
-			for key, value := range map[string]string{"tarikhdarkhast":date,"timedarkhast":tm,"darkhastkonande":requester,"codedastgah":code,"namdastgah":device,"sharhenaghs":description,"device_operational_status":operational} {
+			for key, value := range map[string]string{"tarikhdarkhast": date, "timedarkhast": tm, "darkhastkonande": requester, "codedastgah": code, "namdastgah": device, "sharhenaghs": description, "device_operational_status": operational} {
 				r.Form.Set(key, value)
 			}
-			for i, key := range []string{"etefaghi","pishgirane","asasy","tekrary","sayer"} {
-				r.Form.Del("wt_"+key)
-				if flags[i] != 0 { r.Form.Set("wt_"+key, "on") }
+			for i, key := range []string{"etefaghi", "pishgirane", "asasy", "tekrary", "sayer"} {
+				r.Form.Del("wt_" + key)
+				if flags[i] != 0 {
+					r.Form.Set("wt_"+key, "on")
+				}
 			}
 		}
 		cod, name, desc := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("sharhenaghs"))
