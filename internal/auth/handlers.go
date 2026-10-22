@@ -41,9 +41,31 @@ func (l *LoginLimiter) Clear(key string) {
 func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int64, companyDB, companyName string) {
 	if r.Method == http.MethodGet {
 		csrf := ""
-		if s, err := h.Service.Sessions.Get(r); err == nil {
-			csrf = s.CSRFToken
+		if session, err := h.Service.Sessions.Get(r); err == nil {
+			csrf = session.CSRFToken
+			if csrf == "" {
+				csrf, err = auth.NewCSRFToken()
+				if err == nil {
+					session.CSRFToken = csrf
+					err = h.Service.Sessions.Set(w, session)
+				}
+				if err != nil {
+					http.Error(w, "session error", http.StatusInternalServerError)
+					return
+				}
+			}
+		} else {
+			csrf, err = auth.NewCSRFToken()
+			if err != nil {
+				http.Error(w, "session error", http.StatusInternalServerError)
+				return
+			}
+			if err := h.Service.Sessions.Set(w, auth.Session{CSRFToken: csrf}); err != nil {
+				http.Error(w, "session error", http.StatusInternalServerError)
+				return
+			}
 		}
+		w.Header().Set("Cache-Control", "no-store")
 		web.Render(w, "login.html", map[string]any{"CompanyName": companyName, "CSRF": csrf})
 		return
 	}
