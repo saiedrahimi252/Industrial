@@ -33,7 +33,7 @@ tbody tr:hover{background:#eaf8f7}
 tbody tr:last-child td{border-bottom:0}
 .work-description{white-space:normal;min-width:240px;text-align:right}
 .empty{padding:28px;color:#64748b}
-.hint{margin-top:12px;color:#64748b;font-size:12px}
+.hint{margin-top:12px;color:#64748b;font-size:12px}.report-total td{background:#ccfbf1!important;color:#115e59;font-weight:800;font-size:15px;border-top:2px solid #0f766e}.report-total strong{font-size:18px}
 @media(max-width:800px){.filters{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.page{padding:17px 10px 28px}.filters{grid-template-columns:1fr}h1{font-size:19px}.panel-body{padding:12px}}
 </style>
@@ -94,7 +94,8 @@ tbody tr:last-child td{border-bottom:0}
 </details></td>
 </tr>
 {{else}}<tr><td colspan="7" class="empty">برای فیلترهای انتخاب‌شده کارکردی ثبت نشده است.</td></tr>{{end}}
-</tbody></table></div>
+</tbody><tfoot><tr class="report-total"><td colspan="3">جمع کل در بازه انتخاب‌شده</td><td><strong>{{.TotalWorkDuration}}</strong></td><td><strong>{{if gt .PresenceDays 0}}{{.TotalPresenceDuration}}{{else}}-{{end}}</strong></td><td colspan="2">—</td></tr></tfoot></table></div>
+<p class="hint">جمع ساعت حضور فقط برای روزهای دارای ورود و خروج معتبر محاسبه شده است.</p>
 <p class="hint">مجموع کارکرد، زمان ثبت‌شده برای انجام کارهای همان شخص در همان روز است. ساعت حضور از اختلاف ورود و خروج همان شخص محاسبه می‌شود؛ رکوردهای بدون ورود یا خروج در محاسبه حضور منظور نمی‌شوند.</p>
 </div>
 </section>
