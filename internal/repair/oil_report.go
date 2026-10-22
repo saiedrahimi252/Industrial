@@ -2,7 +2,6 @@ package repair
 
 import (
  "net/http"
- "database/sql"
  "strconv"
  "strings"
  "fmt"
@@ -63,4 +62,3 @@ func (h OilReportHandler) ServeHTTP(w http.ResponseWriter,r *http.Request) {
  if e==nil {for deviceRows.Next(){var v string;if deviceRows.Scan(&v)==nil {devices=append(devices,v)}};deviceRows.Close()}
  web.Render(w,"oil_report.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Items":items,"Devices":devices,"Rows":entries,"Totals":totals,"Count":len(entries),"From":from,"To":to,"SelectedID":selectedID,"Device":device})
 }
-var _ *sql.DB
