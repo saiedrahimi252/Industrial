@@ -23,6 +23,9 @@ type oilReportTotal struct {
 	Qty       float64
 	Count     int64
 }
+type oilReportDevice struct {
+	Code, Name string
+}
 
 func (h OilReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -80,7 +83,7 @@ func (h OilReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if device != "" {
 		add("m.device_code=@p%d", device)
 	}
-	query := "SELECT m.movement_date,i.name,i.unit,ISNULL(m.device_code,''),ISNULL(m.reason,''),ISNULL(m.username,''),m.qty FROM dbo.oil_movements m JOIN dbo.oil_items i ON i.id=m.item_id" + where + " ORDER BY m.id DESC"
+	query := "SELECT m.movement_date,i.name,i.unit,CASE WHEN NULLIF(LTRIM(RTRIM(d.name)),'') IS NOT NULL THEN d.name + ' (' + ISNULL(m.device_code,'') + ')' ELSE ISNULL(m.device_code,'') END,ISNULL(m.reason,''),ISNULL(m.username,''),m.qty FROM dbo.oil_movements m JOIN dbo.oil_items i ON i.id=m.item_id LEFT JOIN dbo.dastgahjadid d ON d.cod=m.device_code" + where + " ORDER BY m.id DESC"
 	rows, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		http.Error(w, "report query failed", 500)
@@ -139,12 +142,12 @@ func (h OilReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "oil list unavailable", 500)
 		return
 	}
-	devices := []string{}
-	deviceRows, e := db.QueryContext(r.Context(), "SELECT DISTINCT device_code FROM dbo.oil_movements WHERE movement_type='out' AND device_code IS NOT NULL AND device_code<>'' ORDER BY device_code")
+	devices := []oilReportDevice{}
+	deviceRows, e := db.QueryContext(r.Context(), "SELECT DISTINCT m.device_code,ISNULL(NULLIF(LTRIM(RTRIM(d.name)),''),m.device_code) FROM dbo.oil_movements m LEFT JOIN dbo.dastgahjadid d ON d.cod=m.device_code WHERE m.movement_type='out' AND m.device_code IS NOT NULL AND m.device_code<>'' ORDER BY ISNULL(NULLIF(LTRIM(RTRIM(d.name)),''),m.device_code),m.device_code")
 	if e == nil {
 		for deviceRows.Next() {
-			var v string
-			if deviceRows.Scan(&v) == nil {
+			var v oilReportDevice
+			if deviceRows.Scan(&v.Code, &v.Name) == nil {
 				devices = append(devices, v)
 			}
 		}
