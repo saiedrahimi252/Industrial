@@ -778,7 +778,7 @@ ORDER BY display_name`)
 		out = append(out, EmployeeHoursRow{
 			UserID: person.UserID, PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 			RequestNumber: request, Date: date, Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
-			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: fmt.Sprintf("/requests/%d", requestID),
+			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: fmt.Sprintf("/requests/%d?expected_number=%s", requestID, request),
 		})
 	}
 	if err := workRows.Err(); err != nil {
