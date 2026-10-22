@@ -596,8 +596,18 @@ func (h RequestHandler) EmployeeHours(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "خواندن جزئیات کارکرد تعمیرات ناموفق بود", http.StatusInternalServerError)
 		return
 	}
+	days := employeeHoursByDay(rows, attendanceByPersonDay)
+	var totalWorkMinutes, totalPresenceMinutes int64
+	var presenceDays int
+	for _, day := range days {
+		totalWorkMinutes += day.TotalMinutes
+		if day.HasPresence {
+			totalPresenceMinutes += day.PresenceMinutes
+			presenceDays++
+		}
+	}
 	web.Render(w, "employee_hours.html", map[string]any{
-		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "Days": employeeHoursByDay(rows, attendanceByPersonDay), "EmployeeID": func() string {
+		"Rows": rows, "Employees": employees, "Summaries": employeeHoursSummaries(rows), "Days": days, "TotalWorkDuration": fmt.Sprintf("%02d:%02d", totalWorkMinutes/60, totalWorkMinutes%60), "TotalPresenceDuration": fmt.Sprintf("%02d:%02d", totalPresenceMinutes/60, totalPresenceMinutes%60), "PresenceDays": presenceDays, "EmployeeID": func() string {
 			if selectedID == 0 {
 				return ""
 			}
