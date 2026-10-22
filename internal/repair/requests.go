@@ -410,6 +410,23 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid form", 400)
 			return
 		}
+		// Request registration fields are immutable for non-admin reviewers, even if a forged POST supplies them.
+		if s.Role != "admin" {
+			var date, tm, requester, code, device, description, operational string
+			var flags [5]int
+			err := d.QueryRowContext(r.Context(), `SELECT ISNULL(tarikhdarkhast,''),ISNULL(timedarkhast,''),ISNULL(darkhastkonande,''),ISNULL(codedastgah,''),ISNULL(namdastgah,''),ISNULL(sharhenaghs,''),ISNULL(device_operational_status,''),ISNULL(etefaghi,0),ISNULL(pishgirane,0),ISNULL(asasy,0),ISNULL(tekrary,0),ISNULL(sayer,0) FROM data WHERE id=@p1`, id).Scan(&date, &tm, &requester, &code, &device, &description, &operational, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4])
+			if err != nil {
+				http.Error(w, "خواندن اطلاعات اصلی درخواست ناموفق بود.", http.StatusInternalServerError)
+				return
+			}
+			for key, value := range map[string]string{"tarikhdarkhast":date,"timedarkhast":tm,"darkhastkonande":requester,"codedastgah":code,"namdastgah":device,"sharhenaghs":description,"device_operational_status":operational} {
+				r.Form.Set(key, value)
+			}
+			for i, key := range []string{"etefaghi","pishgirane","asasy","tekrary","sayer"} {
+				r.Form.Del("wt_"+key)
+				if flags[i] != 0 { r.Form.Set("wt_"+key, "on") }
+			}
+		}
 		cod, name, desc := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("sharhenaghs"))
 		date, tm := enforcedDateTime(s, r.FormValue("tarikhdarkhast"), r.FormValue("timedarkhast"))
 		dup := duplicateRecent(d, cod, desc, date)
@@ -1371,7 +1388,7 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 		}
 	}
 	workSelected := map[string]bool{"etefaghi": row.EtE != 0, "pishgirane": row.Pi != 0, "asasy": row.As != 0, "tekrary": row.Te != 0, "sayer": row.Sa != 0}
-	web.Render(w, "request_edit.html", map[string]any{"CSRFToken": s.CSRFToken, "Request": row, "WorkTypes": workTypes, "Statuses": operationalStatuses, "Contractors": cs, "Goods": gs, "ExistingContractors": existingContractors, "ExistingMaterials": existingMaterials, "WorkSelected": workSelected, "Today": jalali.TodayString(), "Now": jalali.NowTimeString(), "LockRequestID": id})
+	web.Render(w, "request_edit.html", map[string]any{"CSRFToken": s.CSRFToken, "Request": row, "WorkTypes": workTypes, "Statuses": operationalStatuses, "Contractors": cs, "Goods": gs, "ExistingContractors": existingContractors, "ExistingMaterials": existingMaterials, "WorkSelected": workSelected, "Today": jalali.TodayString(), "Now": jalali.NowTimeString(), "LockRequestID": id, "IsAdmin": s.Role == "admin"})
 }
 
 func formatRequestEventTime(value string) string {
