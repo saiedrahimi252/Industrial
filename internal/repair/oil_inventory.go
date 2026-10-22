@@ -138,7 +138,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					http.Error(w, "غیرفعال‌کردن روغن دارای سابقه ناموفق بود", http.StatusInternalServerError)
 					return
 				}
-				http.Redirect(w, r, "/oil-inventory?oil_action=inactive", http.StatusSeeOther)
+				http.Redirect(w, r, "/oil-inventory?section=items&oil_action=inactive", http.StatusSeeOther)
 				return
 			}
 			if _, err := db.ExecContext(r.Context(), "DELETE FROM dbo.oil_items WHERE id=@p1", id); err != nil {
@@ -146,7 +146,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "حذف روغن ناموفق بود", http.StatusInternalServerError)
 				return
 			}
-			http.Redirect(w, r, "/oil-inventory?oil_action=deleted", http.StatusSeeOther)
+			http.Redirect(w, r, "/oil-inventory?section=items&oil_action=deleted", http.StatusSeeOther)
 			return
 		case "edit_item":
 			id, e1 := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
@@ -166,7 +166,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "ویرایش روغن ناموفق بود", http.StatusInternalServerError)
 				return
 			}
-			http.Redirect(w, r, "/oil-inventory?oil_action=item_updated", http.StatusSeeOther)
+			http.Redirect(w, r, "/oil-inventory?section=items&oil_action=item_updated", http.StatusSeeOther)
 			return
 		case "delete_movement":
 			id, err := strconv.ParseInt(r.FormValue("movement_id"), 10, 64)
@@ -202,7 +202,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "نهایی‌سازی حذف گردش ناموفق بود", http.StatusInternalServerError)
 				return
 			}
-			http.Redirect(w, r, "/oil-inventory?oil_action=movement_deleted", http.StatusSeeOther)
+			http.Redirect(w, r, "/oil-inventory?section=history&oil_action=movement_deleted", http.StatusSeeOther)
 			return
 		case "edit_movement":
 			id, e1 := strconv.ParseInt(r.FormValue("movement_id"), 10, 64)
@@ -269,7 +269,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "نهایی‌سازی ویرایش گردش ناموفق بود", http.StatusInternalServerError)
 				return
 			}
-			http.Redirect(w, r, "/oil-inventory?oil_action=movement_updated", http.StatusSeeOther)
+			http.Redirect(w, r, "/oil-inventory?section=history&oil_action=movement_updated", http.StatusSeeOther)
 			return
 		case "deactivate_item":
 			id, err := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
@@ -351,7 +351,12 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "عملیات ناشناخته است", http.StatusBadRequest)
 			return
 		}
-		target := "/oil-inventory"
+		target := "/oil-inventory?section=items"
+		if action == "add_supplier" {
+			target = "/oil-inventory?section=suppliers"
+		} else if action == "stock_in" {
+			target = "/oil-inventory?section=stock"
+		}
 		if h.ConsumptionOnly {
 			target = "/oil-consumption"
 		}
@@ -448,6 +453,22 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	movementRows.Close()
 
 	templateName := "oil_inventory.html"
+	section := strings.TrimSpace(r.URL.Query().Get("section"))
+	if section != "items" && section != "suppliers" && section != "stock" && section != "history" {
+		section = "items"
+	}
+	pageTitles := map[string]string{
+		"items": "تعریف انواع روغن و سیالات",
+		"suppliers": "مدیریت تأمین‌کنندگان",
+		"stock": "ورود به انبار و موجودی روغن",
+		"history": "گردش انبار روغن و سیالات",
+	}
+	pageDescriptions := map[string]string{
+		"items": "تعریف و ویرایش روغن‌ها؛ سوابق مصرف و انبار برای حفظ تاریخچه نگهداری می‌شوند.",
+		"suppliers": "ثبت و مشاهده شرکت‌های تأمین‌کننده روغن و سیالات.",
+		"stock": "ثبت ورود خریداری‌شده و مشاهده موجودی فعلی انبار مرکزی.",
+		"history": "مشاهده، ویرایش و حذف گردش‌های انبار؛ موجودی از روی سوابق محاسبه می‌شود.",
+	}
 	if h.ConsumptionOnly {
 		templateName = "oil_consumption.html"
 	}
@@ -466,6 +487,7 @@ func (h OilInventoryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, templateName, map[string]any{
 		"Notice": notice, "CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
 		"Today": jalali.TodayString(), "Items": items, "Suppliers": suppliers, "Devices": devices, "Movements": movements, "IsAdmin": s.Role == "admin", "CanEdit": !h.ConsumptionOnly && (s.Role == "admin" || (containsPermission(s.Permissions, requiredPermission) && s.PermissionModes[requiredPermission] != "view")),
+		"Section": section, "PageTitle": pageTitles[section], "PageDescription": pageDescriptions[section],
 	})
 }
 
