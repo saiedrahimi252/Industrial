@@ -297,6 +297,7 @@ func main() {
 	orgReport := repair.OrganizationalKPIHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/reports/organizational-kpi", orgReport.ServeHTTP)
 	mux.HandleFunc("/reports/organizational-kpi/", orgReport.ServeHTTP)
+	mux.HandleFunc("/reports/oil-consumption", (repair.OilReportHandler{Tenants: tenantRepo, Sessions: sessions}).ServeHTTP)
 	mux.HandleFunc("/reports/mtbf/export", legacy.ExportMTBF)
 	mux.HandleFunc("/reports/mtbf", legacy.ReportsMTBF)
 	mux.HandleFunc("/contractors", legacy.Contractors)
