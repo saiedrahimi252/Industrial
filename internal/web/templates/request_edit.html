@@ -123,21 +123,45 @@ document.querySelectorAll('table tbody').forEach(function(b){if(!b.children.leng
       try { return navigator.sendBeacon(endpoint, body); } catch(e) {}
     }
     return fetch(endpoint, {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}, body:body.toString(), keepalive:!!beacon})
-      .then(function(res){ if(!res.ok) throw new Error("lock request failed"); return res; });
+      .then(function(res){ if(!res.ok) {var err=new Error("lock request failed");err.lockRejected=(res.status===409 || res.status===401 || res.status===403);throw err;} return res; });
   }
-  var timer = setInterval(function(){
-    if (leaving || submitting || lost) return;
-    send("heartbeat", false).catch(function(){
-      lost = true;
+  var heartbeatInFlight = false, lastConfirmed = Date.now(), warning = null;
+  function showLockMessage(message, fatal) {
+    if (!warning) {
+      warning = document.createElement("div");
+      warning.style.cssText="position:sticky;top:8px;z-index:9999;padding:12px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:8px;margin:10px 0";
+      document.body.prepend(warning);
+    }
+    warning.textContent = message;
+    if (fatal) {
+      warning.style.cssText="position:sticky;top:8px;z-index:9999;padding:12px;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:8px;margin:10px 0";
       var form = document.getElementById("editRequestForm");
-      if (form) form.querySelectorAll("button[type=submit],input[type=submit]").forEach(function(b){b.disabled=true;});
-      var note = document.createElement("div");
-      note.style.cssText="position:sticky;top:8px;z-index:9999;padding:12px;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:8px;margin:10px 0";
-      note.textContent="ارتباط با قفل درخواست قطع شده است. برای جلوگیری از تداخل، ذخیره‌سازی غیرفعال شد؛ صفحه را دوباره باز کنید.";
-      document.body.prepend(note);
-      clearInterval(timer);
-    });
-  }, 10000);
+      if (form) form.querySelectorAll("button[type=submit],input[type=submit]").forEach(function(btn){btn.disabled=true;});
+    }
+  }
+  function heartbeat() {
+    if (leaving || submitting || lost || heartbeatInFlight) return;
+    heartbeatInFlight = true;
+    send("heartbeat", false).then(function(){
+      lastConfirmed = Date.now();
+      if (warning) {warning.remove(); warning=null;}
+    }).catch(function(err){
+      if (err && err.lockRejected) {
+        lost = true;
+        showLockMessage("قفل ویرایش درخواست منقضی شده است؛ برای جلوگیری از تداخل صفحه را دوباره باز کنید.", true);
+        clearInterval(timer);
+      } else if (Date.now()-lastConfirmed > 60000) {
+        lost = true;
+        showLockMessage("ارتباط با قفل درخواست بیش از یک دقیقه قطع است؛ صفحه را دوباره باز کنید.", true);
+        clearInterval(timer);
+      } else {
+        showLockMessage("ارتباط موقتاً قطع شده است؛ برنامه در حال تلاش مجدد برای تمدید قفل درخواست است.", false);
+      }
+    }).finally(function(){heartbeatInFlight=false;});
+  }
+  var timer = setInterval(heartbeat, 10000);
+  window.addEventListener("focus", heartbeat);
+  document.addEventListener("visibilitychange", function(){if (!document.hidden) heartbeat();});
   document.getElementById("editRequestForm")?.addEventListener("submit", function(){submitting=true;});
   window.addEventListener("pagehide", function(){
     if (submitting || leaving) return;
