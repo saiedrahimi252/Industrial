@@ -68,7 +68,8 @@
  function isTime(el){
   if(!el||el.tagName!=='INPUT'||['hidden','checkbox','radio','password','number','file','date'].indexOf(el.type)>=0)return false;
   var key=keyOf(el), label=labelText(el);
-  return el.type==='time'||/(^|\\s)time(\\s|$)|timestart|timedarkhast|timeend|time_end|time_start|contractor_hours|contractorhours|timetavaghofdastgah|start_time|end_time/.test(key)||/ساعت/.test(label);
+  if (/timetavaghofdastgah|downtimeduration/.test(key)) return false; // Elapsed duration is not a 24-hour clock time.
+  return el.type==='time'||/(^|\\s)time(\\s|$)|timestart|timedarkhast|timeend|time_end|time_start|contractor_hours|contractorhours|start_time|end_time/.test(key)||/ساعت/.test(label);
  }
  function formatDate(el){
   var raw=digits(el.value), ds=raw.replace(/[^0-9]/g,'').slice(0,8);
@@ -169,39 +170,38 @@
 })();
 </script>
 <div class="app-menu">
-<span class="app-nav-label">✎ ثبت ▾</span>
+<span class="app-nav-label">📝 ثبت اطلاعات ▾</span>
 <div class="app-menu-items">
 <a href="/requests/new">⚠ ثبت درخواست خرابی</a>
 <a href="/tasks/new">☑ ثبت کار جدید</a>
 <a href="/inspections/daily/new">☑ ثبت بازدید روزانه</a>
-<a href="/attendance">🕘 ثبت ورود و خروج</a>
-<a href="/inspections/preventive/new">⚙ ثبت بازدید پیشگیرانه/پیش‌بینانه</a>
-<div class="divider"></div>
-<a href="/devices">▣ مدیریت دستگاه‌ها</a>
-<a href="/contractors">♙ مدیریت مجری‌ها</a>
-<a href="/goods">▣ مدیریت کالا و قطعات</a>
-
+<a href="/inspections/preventive/new">⚙ ثبت بازدید پیشگیرانه / پیش‌بینانه</a>
+<a href="/attendance">🕘 ثبت ورود و خروج پرسنل</a>
 </div>
 </div>
-
 
 <div class="app-menu">
-<span class="app-nav-label">⌕ جستجو ▾</span>
+<span class="app-nav-label">🔧 عملیات تعمیرات ▾</span>
 <div class="app-menu-items">
-<a href="/requests/pending">◷ بررسی و انجام</a>
-<a href="/tasks">☑ کارها</a>
+<a href="/requests/pending">◷ بررسی و تعمیر درخواست‌ها</a>
+<a href="/tasks">☑ پیگیری کارها</a>
 <a href="/requests">▤ جستجوی درخواست‌ها</a>
-<a href="/contractor-work">♙ کارهای انجام شده مجری‌ها</a>
+<a href="/contractor-work">♙ کارهای انجام‌شده مجری‌ها</a>
 <a href="/consumables">▣ مواد و قطعات مصرفی</a>
-
-
-<a href="/inspections/daily">☑ لیست بازدیدهای روزانه</a>
-<a href="/inspections/preventive">⚙ بازدیدهای پیشگیرانه/پیش‌بینانه</a>
 </div>
 </div>
 
 <div class="app-menu">
-<span class="app-nav-label">🛢 روغن و موجودی ▾</span>
+<span class="app-nav-label">📋 بازدیدها و نگهداری ▾</span>
+<div class="app-menu-items">
+<a href="/inspections/daily">☑ فهرست بازدیدهای روزانه</a>
+<a href="/inspections/preventive">⚙ فهرست بازدیدهای پیشگیرانه / پیش‌بینانه</a>
+<a href="/maintenance-recommendations">🗓 پیشنهاد زمان‌بندی بازدید</a>
+</div>
+</div>
+
+<div class="app-menu">
+<span class="app-nav-label">🛢 انبار و مصرف ▾</span>
 <div class="app-menu-items">
 <a href="/oil-inventory?section=items">تعریف انواع روغن و سیالات</a>
 <a href="/oil-inventory?section=suppliers">مدیریت تأمین‌کنندگان</a>
@@ -213,20 +213,26 @@
 </div>
 
 <div class="app-menu">
-<span class="app-nav-label">▥ گزارش‌ها ▾</span>
+<span class="app-nav-label">📊 گزارش‌ها و تحلیل ▾</span>
 <div class="app-menu-items">
-
 <a href="/reports/management">گزارش مدیریتی تعمیرات</a>
-<a href="/reports/hours">گزارش نفر ساعت</a>
+<a href="/reports/hours">گزارش نفرساعت</a>
 <a href="/reports/employee-hours">جزئیات کارکرد پرسنل تعمیرات</a>
 <a href="/reports/mtbf">محاسبه MTBF / MTTR</a>
-<a href="/maintenance-recommendations">🗓 پیشنهاد زمان‌بندی بازدید</a>
-<a href="/reports/organizational-kpi">▥ شاخص‌های سازمانی</a>
+<a href="/reports/organizational-kpi">شاخص‌های سازمانی</a>
 </div>
 </div>
 
-<a href="/feedback">💬 نظرات و پیشنهادات</a>
+<div class="app-menu">
+<span class="app-nav-label">⚙️ مدیریت سیستم ▾</span>
+<div class="app-menu-items">
+<a href="/devices">▣ مدیریت دستگاه‌ها</a>
+<a href="/contractors">♙ مدیریت مجری‌ها</a>
+<a href="/goods">▣ مدیریت کالا و قطعات</a>
 <a href="/admin/users">♟ مدیریت کاربران</a>
+<a href="/feedback">💬 نظرات و پیشنهادات</a>
+</div>
+</div>
 
 </div>
 
