@@ -738,7 +738,7 @@ ORDER BY display_name`)
 	totalHours := 0.0
 
 	// Historical executor entries from maintenance requests.
-	q := "SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''), ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)), ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,''), ISNULL(d.sharhekareanjamshode,'') FROM dbo.mojry m LEFT JOIN dbo.data d ON d.id=m.shomare_darkhast WHERE 1=1"
+	q := "SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''), ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)), ISNULL(d.id,0), ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,''), ISNULL(d.sharhekareanjamshode,'') FROM dbo.mojry m LEFT JOIN dbo.data d ON d.id=m.shomare_darkhast WHERE 1=1"
 	args := []any{}
 	if strings.TrimSpace(from) != "" {
 		args = append(args, strings.TrimSpace(from))
@@ -761,7 +761,8 @@ ORDER BY display_name`)
 	}
 	for workRows.Next() {
 		var code, name, request, date, hours, device, deviceName, workDone string
-		if err := workRows.Scan(&code, &name, &request, &date, &hours, &device, &deviceName, &workDone); err != nil {
+		var requestID int64
+		if err := workRows.Scan(&code, &name, &request, &requestID, &date, &hours, &device, &deviceName, &workDone); err != nil {
 			workRows.Close()
 			return nil, nil, 0, err
 		}
@@ -777,7 +778,7 @@ ORDER BY display_name`)
 		out = append(out, EmployeeHoursRow{
 			UserID: person.UserID, PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 			RequestNumber: request, Date: date, Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
-			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: "/requests/" + strings.TrimSpace(request),
+			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: fmt.Sprintf("/requests/%d", requestID),
 		})
 	}
 	if err := workRows.Err(); err != nil {
