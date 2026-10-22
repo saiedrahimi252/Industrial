@@ -44,7 +44,7 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 		if session, err := h.Service.Sessions.Get(r); err == nil {
 			csrf = session.CSRFToken
 			if csrf == "" {
-				csrf, err = auth.NewCSRFToken()
+				csrf, err = NewCSRFToken()
 				if err == nil {
 					session.CSRFToken = csrf
 					err = h.Service.Sessions.Set(w, session)
@@ -55,12 +55,12 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 				}
 			}
 		} else {
-			csrf, err = auth.NewCSRFToken()
+			csrf, err = NewCSRFToken()
 			if err != nil {
 				http.Error(w, "session error", http.StatusInternalServerError)
 				return
 			}
-			if err := h.Service.Sessions.Set(w, auth.Session{CSRFToken: csrf}); err != nil {
+			if err := h.Service.Sessions.Set(w, Session{CSRFToken: csrf}); err != nil {
 				http.Error(w, "session error", http.StatusInternalServerError)
 				return
 			}
