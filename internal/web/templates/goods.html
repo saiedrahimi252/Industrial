@@ -10,7 +10,7 @@ input.duplicate-found{border:2px solid #dc2626!important;background:#fff7f7}
  if(!form||!cod||!name)return;
  var codMsg=document.getElementById('goods-cod-warning'), nameMsg=document.getElementById('goods-name-warning');
  var original=(form.querySelector('[name="original_cod"]')||{}).value||'';
- function norm(v){return String(v||'').normalize('NFKC').trim().toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\\s+/g,' ');}
+ function norm(v){return String(v||'').normalize('NFKC').trim().toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ');}
  function existing(){
   return Array.from(document.querySelectorAll('main.page table tr')).slice(1).map(function(row){
    var cells=row.querySelectorAll('td'); return cells.length>=3?{cod:cells[0].textContent.trim(),name:cells[1].textContent.trim(),row:row}:null;
