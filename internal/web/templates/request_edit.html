@@ -24,7 +24,7 @@
 <label class="choice"><input type="checkbox" name="dep_barghi" {{if .Request.DepBarghi}}checked{{end}}>برق</label><label class="choice"><input type="checkbox" name="dep_mekanik" {{if .Request.DepMekanik}}checked{{end}}>مکانیک</label></div></div>
 <div class="field full"><label>علل تأخیر</label><div class="choices">
 <label class="choice"><input type="checkbox" name="dep_abzarsazi" {{if .Request.DepAbzarsazi}}checked{{end}}>ابزارسازی</label><label class="choice"><input type="checkbox" name="dep_taminghate" {{if .Request.DepTaminghate}}checked{{end}}>تأمین قطعه</label><label class="choice"><input type="checkbox" name="dep_kontrol" {{if .Request.DepKontrol}}checked{{end}}>کنترل</label><label class="choice"><input type="checkbox" name="dep_tasisat" {{if .Request.DepTasisat}}checked{{end}}>تأسیسات</label><label class="choice"><input type="checkbox" name="dep_tolid" {{if .Request.DepTolid}}checked{{end}}>تولید</label><label class="choice"><input type="checkbox" name="dep_sayertakhir" {{if .Request.DepSayertakhir}}checked{{end}}>سایر علل تأخیر</label></div></div>
-<div class="field"><label>تاریخ شروع</label><input name="tarikhstart" data-mask="date" inputmode="numeric" maxlength="10" value="{{if .Request.DateStart}}{{.Request.DateStart}}{{else}}{{.Today}}{{end}}"></div><div class="field"><label>ساعت شروع</label><input name="timestart" data-mask="time" inputmode="numeric" maxlength="5" value="{{.Request.TimeStart}}" placeholder="08:00"></div><div class="field"><label>تاریخ اتمام</label><input name="tarikhend" data-mask="date" inputmode="numeric" maxlength="10" value="{{.Request.DateEnd}}"></div><div class="field"><label>ساعت اتمام</label><input name="timeEnd" data-mask="time" inputmode="numeric" maxlength="5" value="{{.Request.TimeEnd}}" placeholder="16:00"></div><div class="field"><label>مدت توقف دستگاه</label><input type="text" id="downtimeDuration" name="timetavaghofdastgah" maxlength="12" value="{{.Request.Downtime}}" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="230 یا 02:30" aria-describedby="downtimeHelp" title="مدت توقف به ساعت و دقیقه؛ می‌توانید فقط عدد وارد کنید"><span id="downtimeHelp" class="hint">با گوشی فقط عدد بزنید: 230 یعنی 02:30 و 2730 یعنی 27:30. اگر دونقطه در دسترس است، 02:30 هم قابل قبول است.</span><div class="hint">محدودیت ۲۴ ساعت ندارد؛ نمونه: 21600 یعنی 216:00 (۹ روز).</div></div><div class="field full"><label>توضیحات تکمیلی</label><textarea name="tozihat" rows="2" placeholder="نکات تکمیلی...">{{.Request.Notes}}</textarea></div>
+<div class="field"><label>تاریخ شروع</label><input name="tarikhstart" data-mask="date" inputmode="numeric" maxlength="10" value="{{if .Request.DateStart}}{{.Request.DateStart}}{{else}}{{.Today}}{{end}}"></div><div class="field"><label>ساعت شروع</label><input name="timestart" data-mask="time" inputmode="numeric" maxlength="5" value="{{.Request.TimeStart}}" placeholder="08:00"></div><div class="field"><label>تاریخ اتمام</label><input name="tarikhend" data-mask="date" inputmode="numeric" maxlength="10" value="{{.Request.DateEnd}}"></div><div class="field"><label>ساعت اتمام</label><input name="timeEnd" data-mask="time" inputmode="numeric" maxlength="5" value="{{.Request.TimeEnd}}" placeholder="16:00"></div><div class="field"><label>مدت توقف دستگاه</label><div style="display:flex;align-items:center;gap:8px;direction:ltr"><input type="number" id="downtimeHours" inputmode="numeric" min="0" step="1" autocomplete="off" placeholder="ساعت" aria-label="ساعت توقف" style="text-align:center"><span style="font-size:22px;font-weight:bold">:</span><input type="number" id="downtimeMinutes" inputmode="numeric" min="0" max="59" step="1" autocomplete="off" placeholder="دقیقه" aria-label="دقیقه توقف" style="text-align:center"></div><input type="hidden" id="downtimeDuration" name="timetavaghofdastgah" value="{{.Request.Downtime}}"><span id="downtimeHelp" class="hint">ساعت و دقیقه را جدا وارد کنید؛ خالی گذاشتن هر کادر یعنی صفر. دقیقه باید بین ۰ تا ۵۹ باشد.</span></div><div class="field full"><label>توضیحات تکمیلی</label><textarea name="tozihat" rows="2" placeholder="نکات تکمیلی...">{{.Request.Notes}}</textarea></div>
 </div></div></section>
 <section class="card"><div class="head"><span class="step">۳</span> مجری‌های انجام کار</div><div class="body"><div class="addrow"><div><label>مجری</label><select id="contractorSelect"><option value="">انتخاب مجری...</option>{{range .Contractors}}<option value="{{.Cod}}" data-name="{{.Name}}">{{.Name}} ({{.Cod}})</option>{{end}}</select></div><div><label>تاریخ</label><input id="contractorDate" data-mask="date" inputmode="numeric" maxlength="10" value="{{.Today}}"></div><div><label>نفرساعت</label><input id="contractorHours" data-mask="time" inputmode="numeric" maxlength="5" placeholder="01:30"></div><button type="button" class="btn outline" onclick="addContractorRow()">+ افزودن</button></div>
 <div class="tablewrap"><table id="contractorTable"><thead><tr><th>کد</th><th>نام مجری</th><th>تاریخ</th><th>نفرساعت</th><th>عملیات</th></tr></thead><tbody>{{range .ExistingContractors}}<tr><td><input name="contractor_cod[]" value="{{.Cod}}"></td><td><input name="contractor_name[]" value="{{.Name}}"></td><td><input name="contractor_date[]" data-mask="date" inputmode="numeric" maxlength="10" value="{{.Date}}"></td><td><input name="contractor_hours[]" data-mask="time" inputmode="numeric" maxlength="5" value="{{.Hours}}"></td><td><button type="button" class="btn danger" onclick="this.closest('tr').remove()">حذف</button></td></tr>{{end}}</tbody></table></div></div></section>
@@ -160,6 +160,37 @@ document.querySelectorAll('table tbody').forEach(function(b){if(!b.children.leng
   var timer = setInterval(heartbeat, 10000);
   window.addEventListener("focus", heartbeat);
   document.addEventListener("visibilitychange", function(){if (!document.hidden) heartbeat();});
+  (function(){
+    var stored=document.getElementById("downtimeDuration");
+    var hours=document.getElementById("downtimeHours");
+    var minutes=document.getElementById("downtimeMinutes");
+    var form=document.getElementById("editRequestForm");
+    if(!stored||!hours||!minutes||!form)return;
+    var raw=(stored.value||"").trim();
+    if(raw){
+      var match=raw.match(/^(\d+):(\d{1,2})$/);
+      if(match){hours.value=String(Number(match[1]));minutes.value=String(Number(match[2]));}
+      else if(/^\d+$/.test(raw)){
+        var n=Number(raw);
+        if(n<60){hours.value="0";minutes.value=String(n);}
+        else {hours.value=String(Math.floor(n/100));minutes.value=String(n%100);}
+      }
+    }
+    function normalize(v){return (v||"").trim()===""?0:Number(v);}
+    minutes.addEventListener("input",function(){
+      if(minutes.value!=="" && Number(minutes.value)>59){minutes.setCustomValidity("دقیقه باید بین ۰ تا ۵۹ باشد.");}
+      else if(minutes.value!=="" && Number(minutes.value)<0){minutes.setCustomValidity("دقیقه نمی‌تواند منفی باشد.");}
+      else minutes.setCustomValidity("");
+    });
+    form.addEventListener("submit",function(e){
+      var h=normalize(hours.value),m=normalize(minutes.value);
+      if(!Number.isFinite(h)||!Number.isInteger(h)||h<0){e.preventDefault();hours.setCustomValidity("ساعت باید عدد صحیح و غیرمنفی باشد.");hours.reportValidity();return;}
+      hours.setCustomValidity("");
+      if(!Number.isFinite(m)||!Number.isInteger(m)||m<0||m>59){e.preventDefault();minutes.setCustomValidity("دقیقه باید بین ۰ تا ۵۹ باشد.");minutes.reportValidity();return;}
+      minutes.setCustomValidity("");
+      stored.value=String(h)+":"+String(m).padStart(2,"0");
+    });
+  })();
   document.getElementById("editRequestForm")?.addEventListener("submit", function(){submitting=true;});
   window.addEventListener("pagehide", function(){
     if (submitting || leaving) return;
