@@ -9,7 +9,7 @@
  if(!form||!cod||!name)return;
  var codBox=document.getElementById('goods-cod-results'), nameBox=document.getElementById('goods-name-results');
  var original=(form.querySelector('[name="original_cod"]')||{}).value||'';
- [cod,name].forEach(function(el){var wrap=document.createElement('span');wrap.className='goods-field-wrap';el.parentNode.insertBefore(wrap,el);wrap.appendChild(el);});
+ [[cod,codBox],[name,nameBox]].forEach(function(pair){var el=pair[0],box=pair[1],wrap=document.createElement('span');wrap.className='goods-field-wrap';el.parentNode.insertBefore(wrap,el);wrap.appendChild(el);if(box)wrap.appendChild(box);});
  function norm(v){return String(v||'').normalize('NFKC').trim().toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ');}
  function existing(){
   return Array.from(document.querySelectorAll('main.page>table tr')).slice(1).map(function(row){
