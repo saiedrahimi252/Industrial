@@ -1,1 +1,33 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>مدیریت کالا و قطعات</title>{{template "site_header" .}}<main class="page"><h1>مدیریت کالا و قطعات</h1><form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="original_cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}"><label>کد کالا <input name="cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}" required></label><label>نام کالا <input name="name" value="{{if .Edit}}{{.Edit.Name}}{{end}}" required></label><label>واحد <input name="vahed" value="{{if .Edit}}{{.Edit.Unit}}{{end}}"></label><button>ذخیره</button>{{if .Edit}} <a href="/goods">انصراف</a>{{end}}</form><table><tr><th>کد</th><th>نام</th><th>واحد</th><th>عملیات</th></tr>{{range .Goods}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Unit}}</td><td><a href="/goods?edit={{.Cod}}">ویرایش</a><form method="post" action="/goods/{{.Cod}}/delete" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button>حذف</button></form></td></tr>{{else}}<tr><td colspan="4">کالایی ثبت نشده است.</td></tr>{{end}}</table></main><style>.page{max-width:1000px;margin:20px auto;font-family:Tahoma;padding:16px}form{background:#fff;padding:15px;margin-bottom:15px}label{margin:8px;display:inline-block}input,button{padding:9px;border:1px solid #ccc;border-radius:7px}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:9px;border-bottom:1px solid #eee}form[action*="/delete"]{display:inline-flex!important;align-items:center;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;margin:0 2px!important}form[action*="/delete"] button,form[action*="/delete"] button:hover,form[action*="/delete"] button:focus,form[action*="/delete"] button:active{appearance:none!important;-webkit-appearance:none!important;border:0!important;outline:0!important;box-shadow:none!important;background:#fee2e2!important;color:#b91c1c!important;font-weight:700;padding:5px 10px!important;cursor:pointer}form[action*="/delete"] input[type="hidden"]{display:none!important}</style></html>
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>مدیریت کالا و قطعات</title>{{template "site_header" .}}<main class="page"><h1>مدیریت کالا و قطعات</h1><form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="original_cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}"><label>کد کالا <input id="goods-cod" name="cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}" required autocomplete="off"><span id="goods-cod-warning" class="duplicate-warning" role="status"></span></label><label>نام کالا <input id="goods-name" name="name" value="{{if .Edit}}{{.Edit.Name}}{{end}}" required autocomplete="off"><span id="goods-name-warning" class="duplicate-warning" role="status"></span></label><label>واحد <input name="vahed" value="{{if .Edit}}{{.Edit.Unit}}{{end}}"></label><button>ذخیره</button>{{if .Edit}} <a href="/goods">انصراف</a>{{end}}</form><table><tr><th>کد</th><th>نام</th><th>واحد</th><th>عملیات</th></tr>{{range .Goods}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Unit}}</td><td><a href="/goods?edit={{.Cod}}">ویرایش</a><form method="post" action="/goods/{{.Cod}}/delete" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button>حذف</button></form></td></tr>{{else}}<tr><td colspan="4">کالایی ثبت نشده است.</td></tr>{{end}}</table></main><style>
+.duplicate-warning{display:block;color:#b91c1c;font-size:13px;font-weight:700;margin-top:5px;max-width:320px}
+.duplicate-warning:empty{display:none}
+input.duplicate-found{border:2px solid #dc2626!important;background:#fff7f7}
+.page{max-width:1000px;margin:20px auto;font-family:Tahoma;padding:16px}form{background:#fff;padding:15px;margin-bottom:15px}label{margin:8px;display:inline-block}input,button{padding:9px;border:1px solid #ccc;border-radius:7px}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:9px;border-bottom:1px solid #eee}form[action*="/delete"]{display:inline-flex!important;align-items:center;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;margin:0 2px!important}form[action*="/delete"] button,form[action*="/delete"] button:hover,form[action*="/delete"] button:focus,form[action*="/delete"] button:active{appearance:none!important;-webkit-appearance:none!important;border:0!important;outline:0!important;box-shadow:none!important;background:#fee2e2!important;color:#b91c1c!important;font-weight:700;padding:5px 10px!important;cursor:pointer}form[action*="/delete"] input[type="hidden"]{display:none!important}</style>
+<script>
+(function(){
+ var form=document.querySelector('main.page>form');
+ var cod=document.getElementById('goods-cod'), name=document.getElementById('goods-name');
+ if(!form||!cod||!name)return;
+ var codMsg=document.getElementById('goods-cod-warning'), nameMsg=document.getElementById('goods-name-warning');
+ var original=(form.querySelector('[name="original_cod"]')||{}).value||'';
+ function norm(v){return String(v||'').normalize('NFKC').trim().toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\\s+/g,' ');}
+ function existing(){
+  return Array.from(document.querySelectorAll('main.page table tr')).slice(1).map(function(row){
+   var cells=row.querySelectorAll('td'); return cells.length>=3?{cod:cells[0].textContent.trim(),name:cells[1].textContent.trim(),row:row}:null;
+  }).filter(Boolean);
+ }
+ function check(){
+  var all=existing(), c=norm(cod.value), n=norm(name.value);
+  var sameCode=c?all.find(function(x){return norm(x.cod)===c&&norm(x.cod)!==norm(original);}):null;
+  var sameName=n?all.find(function(x){return norm(x.name)===n&&norm(x.cod)!==norm(original);}):null;
+  codMsg.textContent=sameCode?'⚠ این کد قبلاً برای «'+sameCode.name+'» ثبت شده است.':'';
+  nameMsg.textContent=sameName?'⚠ این نام قبلاً با کد «'+sameName.cod+'» ثبت شده است.':'';
+  cod.classList.toggle('duplicate-found',!!sameCode);
+  name.classList.toggle('duplicate-found',!!sameName);
+  return !sameCode&&!sameName;
+ }
+ cod.addEventListener('input',check); name.addEventListener('input',check);
+ form.addEventListener('submit',function(e){if(!check()){e.preventDefault();(codMsg.textContent?cod:name).focus();}});
+ check();
+})();
+</script></html>
