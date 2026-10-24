@@ -1,60 +1,57 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>مدیریت کالا و قطعات</title>{{template "site_header" .}}<main class="page"><h1>مدیریت کالا و قطعات</h1><form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="original_cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}"><label>کد کالا <input id="goods-cod" name="cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}" required autocomplete="off"><span id="goods-cod-warning" class="duplicate-warning" role="status"></span></label><label>نام کالا <input id="goods-name" name="name" value="{{if .Edit}}{{.Edit.Name}}{{end}}" required autocomplete="off"><span id="goods-name-warning" class="duplicate-warning" role="status"></span></label><label>واحد <input name="vahed" value="{{if .Edit}}{{.Edit.Unit}}{{end}}"></label><button>ذخیره</button>{{if .Edit}} <a href="/goods">انصراف</a>{{end}}</form><table><tr><th>کد</th><th>نام</th><th>واحد</th><th>عملیات</th></tr>{{range .Goods}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Unit}}</td><td><a href="/goods?edit={{.Cod}}">ویرایش</a><form method="post" action="/goods/{{.Cod}}/delete" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button>حذف</button></form></td></tr>{{else}}<tr><td colspan="4">کالایی ثبت نشده است.</td></tr>{{end}}</table></main><style>
-.duplicate-warning{display:block;color:#b91c1c;font-size:13px;font-weight:700;margin-top:5px;max-width:320px}
-.duplicate-warning:empty{display:none}
-input.duplicate-found{border:2px solid #dc2626!important;background:#fff7f7}
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>مدیریت کالا و قطعات</title>{{template "site_header" .}}<main class="page"><h1>مدیریت کالا و قطعات</h1><form method="post"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="original_cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}"><label>کد کالا <input id="goods-cod" name="cod" value="{{if .Edit}}{{.Edit.Cod}}{{end}}" required autocomplete="off"><div id="goods-cod-results" class="goods-autocomplete"></div></label><label>نام کالا <input id="goods-name" name="name" value="{{if .Edit}}{{.Edit.Name}}{{end}}" required autocomplete="off"><div id="goods-name-results" class="goods-autocomplete"></div></label><label>واحد <input name="vahed" value="{{if .Edit}}{{.Edit.Unit}}{{end}}"></label><button>ذخیره</button>{{if .Edit}} <a href="/goods">انصراف</a>{{end}}</form><table><tr><th>کد</th><th>نام</th><th>واحد</th><th>عملیات</th></tr>{{range .Goods}}<tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Unit}}</td><td><a href="/goods?edit={{.Cod}}">ویرایش</a><form method="post" action="/goods/{{.Cod}}/delete" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button>حذف</button></form></td></tr>{{else}}<tr><td colspan="4">کالایی ثبت نشده است.</td></tr>{{end}}</table></main><style>
+.goods-field-wrap{position:relative;display:inline-block;vertical-align:top}.goods-autocomplete{display:none;position:absolute;z-index:10060;top:100%;right:0;left:0;min-width:360px;max-width:min(620px,90vw);max-height:260px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:0 0 9px 9px;box-shadow:0 8px 20px rgba(15,23,42,.16)}.goods-autocomplete table{width:100%;border-collapse:collapse;background:#fff;margin:0}.goods-autocomplete th{position:sticky;top:0;background:#eef4f7;z-index:1}.goods-autocomplete th,.goods-autocomplete td{padding:8px 10px;border-bottom:1px solid #e5e7eb;text-align:right;white-space:nowrap}.goods-autocomplete tbody tr{cursor:pointer}.goods-autocomplete tbody tr:hover{background:#eaf5ff}.goods-autocomplete .goods-empty{padding:10px;color:#64748b;font-size:13px}input.duplicate-found{border:2px solid #dc2626!important;background:#fff7f7}
 .page{max-width:1000px;margin:20px auto;font-family:Tahoma;padding:16px}form{background:#fff;padding:15px;margin-bottom:15px}label{margin:8px;display:inline-block}input,button{padding:9px;border:1px solid #ccc;border-radius:7px}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:9px;border-bottom:1px solid #eee}form[action*="/delete"]{display:inline-flex!important;align-items:center;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;margin:0 2px!important}form[action*="/delete"] button,form[action*="/delete"] button:hover,form[action*="/delete"] button:focus,form[action*="/delete"] button:active{appearance:none!important;-webkit-appearance:none!important;border:0!important;outline:0!important;box-shadow:none!important;background:#fee2e2!important;color:#b91c1c!important;font-weight:700;padding:5px 10px!important;cursor:pointer}form[action*="/delete"] input[type="hidden"]{display:none!important}</style>
 <script>
 (function(){
  var form=document.querySelector('main.page>form');
  var cod=document.getElementById('goods-cod'), name=document.getElementById('goods-name');
+ var unit=form&&form.querySelector('[name="vahed"]');
  if(!form||!cod||!name)return;
- var codMsg=document.getElementById('goods-cod-warning'), nameMsg=document.getElementById('goods-name-warning');
+ var codBox=document.getElementById('goods-cod-results'), nameBox=document.getElementById('goods-name-results');
  var original=(form.querySelector('[name="original_cod"]')||{}).value||'';
+ [cod,name].forEach(function(el){var wrap=document.createElement('span');wrap.className='goods-field-wrap';el.parentNode.insertBefore(wrap,el);wrap.appendChild(el);});
  function norm(v){return String(v||'').normalize('NFKC').trim().toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ');}
  function existing(){
-  return Array.from(document.querySelectorAll('main.page table tr')).slice(1).map(function(row){
-   var cells=row.querySelectorAll('td'); return cells.length>=3?{cod:cells[0].textContent.trim(),name:cells[1].textContent.trim(),row:row}:null;
+  return Array.from(document.querySelectorAll('main.page>table tr')).slice(1).map(function(row){
+   var cells=row.querySelectorAll('td');return cells.length>=3?{cod:cells[0].textContent.trim(),name:cells[1].textContent.trim(),unit:cells[2].textContent.trim()}:null;
   }).filter(Boolean);
  }
- function check(){
+ function exactValid(){
   var all=existing(), c=norm(cod.value), n=norm(name.value);
   var sameCode=c?all.find(function(x){return norm(x.cod)===c&&norm(x.cod)!==norm(original);}):null;
   var sameName=n?all.find(function(x){return norm(x.name)===n&&norm(x.cod)!==norm(original);}):null;
-  codMsg.textContent=sameCode?'⚠ این کد قبلاً برای «'+sameCode.name+'» ثبت شده است.':'';
-  nameMsg.textContent=sameName?'⚠ این نام دقیقاً قبلاً با کد «'+sameName.cod+'» ثبت شده است.':'';
-  cod.classList.toggle('duplicate-found',!!sameCode);
-  name.classList.toggle('duplicate-found',!!sameName);
+  cod.classList.toggle('duplicate-found',!!sameCode);name.classList.toggle('duplicate-found',!!sameName);
   return !sameCode&&!sameName;
  }
- function checkNameTyping(){
-  var n=norm(name.value);
-  if(!n){nameMsg.textContent='';name.classList.remove('duplicate-found');return;}
-  var matches=existing().filter(function(x){return norm(x.cod)!==norm(original)&&norm(x.name).indexOf(n)!==-1;});
-  if(matches.length){
-   nameMsg.textContent='🔎 نام مشابه: '+matches.slice(0,5).map(function(x){return '«'+x.name+'» (کد '+x.cod+')';}).join('، ');
-   name.classList.add('duplicate-found');
-  } else {
-   nameMsg.textContent='';
-   name.classList.remove('duplicate-found');
-  }
+ function hide(box){box.style.display='none';box.innerHTML='';}
+ function show(box,items){
+  box.innerHTML='';
+  if(!items.length){hide(box);return;}
+  var table=document.createElement('table');
+  table.innerHTML='<thead><tr><th>کد کالا</th><th>نام کالا</th><th>واحد</th></tr></thead>';
+  var body=document.createElement('tbody');
+  items.slice(0,30).forEach(function(x){
+   var tr=document.createElement('tr');
+   [x.cod,x.name,x.unit].forEach(function(value){var td=document.createElement('td');td.textContent=value;tr.appendChild(td);});
+   tr.addEventListener('mousedown',function(e){e.preventDefault();cod.value=x.cod;name.value=x.name;if(unit)unit.value=x.unit;hide(codBox);hide(nameBox);exactValid();});
+   body.appendChild(tr);
+  });
+  table.appendChild(body);box.appendChild(table);box.style.display='block';
  }
- function checkCodeTyping(){
-  var c=norm(cod.value);
-  if(!c){codMsg.textContent='';cod.classList.remove('duplicate-found');return;}
-  var matches=existing().filter(function(x){return norm(x.cod)!==norm(original)&&norm(x.cod).indexOf(c)!==-1;});
-  if(matches.length){
-   codMsg.textContent='🔎 کد مشابه: '+matches.slice(0,5).map(function(x){return x.cod+' ('+x.name+')';}).join('، ');
-   cod.classList.add('duplicate-found');
-  } else {
-   codMsg.textContent='';
-   cod.classList.remove('duplicate-found');
-  }
+ function search(source){
+  var q=norm(source.value), box=source===cod?codBox:nameBox;
+  if(!q){hide(box);return;}
+  var matches=existing().filter(function(x){
+   return norm(x.cod)!==norm(original)&&(norm(x.cod).indexOf(q)!==-1||norm(x.name).indexOf(q)!==-1);
+  });
+  show(box,matches);
  }
- cod.addEventListener('input',checkCodeTyping);
- name.addEventListener('input',checkNameTyping);
- cod.addEventListener('blur',check);
- name.addEventListener('blur',check);
- form.addEventListener('submit',function(e){if(!check()){e.preventDefault();(codMsg.textContent?cod:name).focus();}});
-
+ cod.addEventListener('input',function(){search(cod);});
+ name.addEventListener('input',function(){search(name);});
+ cod.addEventListener('focus',function(){search(cod);});
+ name.addEventListener('focus',function(){search(name);});
+ document.addEventListener('click',function(e){if(!codBox.contains(e.target)&&e.target!==cod)hide(codBox);if(!nameBox.contains(e.target)&&e.target!==name)hide(nameBox);});
+ cod.addEventListener('blur',exactValid);name.addEventListener('blur',exactValid);
+ form.addEventListener('submit',function(e){if(!exactValid()){e.preventDefault();(cod.classList.contains('duplicate-found')?cod:name).focus();}});
 })();
 </script></html>
