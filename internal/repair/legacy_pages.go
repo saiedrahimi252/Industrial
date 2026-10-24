@@ -713,21 +713,21 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "کد و نام کالا الزامی است", 400)
 			return
 		}
+		var duplicates int
+		if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE (LOWER(LTRIM(RTRIM(cod)))=LOWER(LTRIM(RTRIM(@p1))) OR LOWER(LTRIM(RTRIM(name)))=LOWER(LTRIM(RTRIM(@p2)))) AND (@p3='' OR cod<>@p3)", cod, name, orig).Scan(&duplicates); err != nil {
+			http.Error(w, "خطا در بررسی تکراری بودن کد و نام کالا", 500)
+			return
+		}
+		if duplicates > 0 {
+			http.Error(w, "کد یا نام کالا تکراری است؛ اطلاعات تکراری ثبت نشد.", 409)
+			return
+		}
 		if orig != "" {
 			if _, err = db.ExecContext(r.Context(), "UPDATE kalajadid SET cod=@p1,name=@p2,vahed=@p3 WHERE cod=@p4", cod, name, unit, orig); err != nil {
 				http.Error(w, "ویرایش کالا ناموفق بود", 500)
 				return
 			}
 		} else {
-			var n int
-			if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE cod=@p1", cod).Scan(&n); err != nil {
-				http.Error(w, "خطا در بررسی کالا", 500)
-				return
-			}
-			if n > 0 {
-				http.Error(w, "کد کالا تکراری است", 409)
-				return
-			}
 			if _, err = db.ExecContext(r.Context(), "INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)", cod, name, unit); err != nil {
 				http.Error(w, "ثبت کالا ناموفق بود", 500)
 				return
