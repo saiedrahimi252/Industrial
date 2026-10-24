@@ -89,14 +89,39 @@ func parseClock(value string) (int, bool) {
 }
 
 func parseDowntime(value string) (int, bool) {
-	value = normalizeDigits(value)
-	parts := strings.Split(value, ":")
-	if len(parts) != 2 || parts[0] == "" || len(parts[1]) != 2 {
+	value = strings.TrimSpace(normalizeDigits(value))
+	if value == "" {
 		return 0, false
 	}
-	hours, errH := strconv.Atoi(parts[0])
-	minutes, errM := strconv.Atoi(parts[1])
-	if errH != nil || errM != nil || hours < 0 || minutes < 0 || minutes > 59 {
+
+	var hours, minutes int
+	if strings.Contains(value, ":") {
+		parts := strings.Split(value, ":")
+		if len(parts) != 2 || parts[0] == "" || len(parts[1]) != 2 {
+			return 0, false
+		}
+		var errH, errM error
+		hours, errH = strconv.Atoi(parts[0])
+		minutes, errM = strconv.Atoi(parts[1])
+		if errH != nil || errM != nil {
+			return 0, false
+		}
+	} else {
+		// Mobile numeric keyboards often do not offer a colon. Interpret the
+		// final two digits as minutes: 230=02:30, 2730=27:30, 21600=216:00.
+		for _, ch := range value {
+			if ch < '0' || ch > '9' {
+				return 0, false
+			}
+		}
+		if len(value) <= 2 {
+			minutes, _ = strconv.Atoi(value)
+		} else {
+			hours, _ = strconv.Atoi(value[:len(value)-2])
+			minutes, _ = strconv.Atoi(value[len(value)-2:])
+		}
+	}
+	if hours < 0 || minutes < 0 || minutes > 59 {
 		return 0, false
 	}
 	return hours*60 + minutes, true
