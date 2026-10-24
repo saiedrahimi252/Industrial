@@ -21,13 +21,40 @@ input.duplicate-found{border:2px solid #dc2626!important;background:#fff7f7}
   var sameCode=c?all.find(function(x){return norm(x.cod)===c&&norm(x.cod)!==norm(original);}):null;
   var sameName=n?all.find(function(x){return norm(x.name)===n&&norm(x.cod)!==norm(original);}):null;
   codMsg.textContent=sameCode?'⚠ این کد قبلاً برای «'+sameCode.name+'» ثبت شده است.':'';
-  nameMsg.textContent=sameName?'⚠ این نام قبلاً با کد «'+sameName.cod+'» ثبت شده است.':'';
+  nameMsg.textContent=sameName?'⚠ این نام دقیقاً قبلاً با کد «'+sameName.cod+'» ثبت شده است.':'';
   cod.classList.toggle('duplicate-found',!!sameCode);
   name.classList.toggle('duplicate-found',!!sameName);
   return !sameCode&&!sameName;
  }
- cod.addEventListener('input',check); name.addEventListener('input',check);
+ function checkNameTyping(){
+  var n=norm(name.value);
+  if(!n){nameMsg.textContent='';name.classList.remove('duplicate-found');return;}
+  var matches=existing().filter(function(x){return norm(x.cod)!==norm(original)&&norm(x.name).indexOf(n)!==-1;});
+  if(matches.length){
+   nameMsg.textContent='🔎 نام مشابه: '+matches.slice(0,5).map(function(x){return '«'+x.name+'» (کد '+x.cod+')';}).join('، ');
+   name.classList.add('duplicate-found');
+  } else {
+   nameMsg.textContent='';
+   name.classList.remove('duplicate-found');
+  }
+ }
+ function checkCodeTyping(){
+  var c=norm(cod.value);
+  if(!c){codMsg.textContent='';cod.classList.remove('duplicate-found');return;}
+  var matches=existing().filter(function(x){return norm(x.cod)!==norm(original)&&norm(x.cod).indexOf(c)!==-1;});
+  if(matches.length){
+   codMsg.textContent='🔎 کد مشابه: '+matches.slice(0,5).map(function(x){return x.cod+' ('+x.name+')';}).join('، ');
+   cod.classList.add('duplicate-found');
+  } else {
+   codMsg.textContent='';
+   cod.classList.remove('duplicate-found');
+  }
+ }
+ cod.addEventListener('input',checkCodeTyping);
+ name.addEventListener('input',checkNameTyping);
+ cod.addEventListener('blur',check);
+ name.addEventListener('blur',check);
  form.addEventListener('submit',function(e){if(!check()){e.preventDefault();(codMsg.textContent?cod:name).focus();}});
- check();
+
 })();
 </script></html>
