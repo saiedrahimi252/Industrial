@@ -163,7 +163,7 @@ func validateCompletionReportFields(r *http.Request) string {
 	}
 	downtime, downtimeOK := parseDowntime(r.FormValue("timetavaghofdastgah"))
 	if !downtimeOK || downtime <= 0 {
-		missing = append(missing, "مدت توقف معتبر با قالب ساعت:دقیقه، مانند 02:30")
+		missing = append(missing, "مدت توقف را به‌صورت ساعت و دقیقه وارد کنید؛ با گوشی عدد 230 یعنی 02:30 و 2730 یعنی 27:30")
 	}
 
 	hasDepartment := false
