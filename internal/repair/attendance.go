@@ -24,6 +24,7 @@ type AttendanceRow struct {
 	FullName        string
 	Username        string
 	WorkDate        string
+	DayType         string
 	JalaliDate      string
 	EntryTime       string
 	ExitTime        string
@@ -90,6 +91,7 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			work_date DATE NOT NULL,
 			entry_time CHAR(5) NULL,
 			exit_time CHAR(5) NULL,
+			day_type NVARCHAR(20) NOT NULL CONSTRAINT DF_employee_attendance_day_type DEFAULT 'normal',
 			break_minutes INT NOT NULL CONSTRAINT DF_employee_attendance_break_minutes DEFAULT 0,
 			notes NVARCHAR(500) NULL,
 			created_at DATETIME2 NOT NULL CONSTRAINT DF_employee_attendance_created DEFAULT SYSDATETIME(),
@@ -97,6 +99,8 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			CONSTRAINT UQ_employee_attendance_user_date UNIQUE(user_id, work_date)
 		)
 	END
+	IF COL_LENGTH('dbo.employee_attendance','day_type') IS NULL
+		ALTER TABLE dbo.employee_attendance ADD day_type NVARCHAR(20) NOT NULL CONSTRAINT DF_employee_attendance_day_type DEFAULT 'normal';
 	IF COL_LENGTH('dbo.employee_attendance','break_minutes') IS NULL
 		ALTER TABLE dbo.employee_attendance ADD break_minutes INT NOT NULL CONSTRAINT DF_employee_attendance_break_minutes DEFAULT 0;
 	IF OBJECT_ID('dbo.employee_leaves','U') IS NULL
@@ -160,6 +164,8 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			exit := strings.TrimSpace(r.FormValue("exit_time"))
 			breakDuration := strings.TrimSpace(r.FormValue("break_duration"))
 			notes := strings.TrimSpace(r.FormValue("notes"))
+			dayType := strings.TrimSpace(r.FormValue("day_type"))
+			if dayType != "normal" && dayType != "friday" && dayType != "holiday" { dayType = "normal" }
 			missionStarts, missionEnds := r.Form["mission_start"], r.Form["mission_end"]
 			leaveStarts, leaveEnds := r.Form["leave_start"], r.Form["leave_end"]
 			targetUserID := s.UserID
@@ -267,6 +273,7 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				ON target.user_id=source.user_id AND target.work_date=source.work_date
 				WHEN MATCHED THEN UPDATE SET entry_time=NULLIF(@p3,''), exit_time=NULLIF(@p4,''), break_minutes=@p5, notes=NULLIF(@p6,''), updated_at=SYSDATETIME()
 				WHEN NOT MATCHED THEN INSERT(user_id,work_date,entry_time,exit_time,break_minutes,notes) VALUES(@p1,CONVERT(date,@p2),NULLIF(@p3,''),NULLIF(@p4,''),@p5,NULLIF(@p6,''));`, targetUserID, date, entry, exit, breakMinutes, notes)
+			if err == nil { _, err = tx.ExecContext(r.Context(), "UPDATE dbo.employee_attendance SET day_type=@p1 WHERE user_id=@p2 AND work_date=CONVERT(date,@p3)", dayType, targetUserID, date) }
 			if err == nil {
 				_, err = tx.ExecContext(r.Context(), "DELETE FROM dbo.employee_missions WHERE user_id=@p1 AND work_date=CONVERT(date,@p2)", targetUserID, date)
 			}
@@ -358,7 +365,7 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := `SELECT a.id,a.user_id,ISNULL(u.full_name,''),u.username,
-		CONVERT(varchar(10),a.work_date,23),ISNULL(a.entry_time,''),ISNULL(a.exit_time,''),ISNULL(a.break_minutes,0),ISNULL(a.notes,''),
+		CONVERT(varchar(10),a.work_date,23),ISNULL(a.entry_time,''),ISNULL(a.exit_time,''),ISNULL(a.day_type,'normal'),ISNULL(a.break_minutes,0),ISNULL(a.notes,''),
 		CONVERT(varchar(19),a.updated_at,120)
 		FROM dbo.employee_attendance a INNER JOIN dbo.users u ON u.id=a.user_id WHERE 1=1`
 	args := []any{}
@@ -389,7 +396,7 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var a AttendanceRow
 		var breakMinutes int
-		if err := rows.Scan(&a.ID, &a.UserID, &a.FullName, &a.Username, &a.WorkDate, &a.EntryTime, &a.ExitTime, &breakMinutes, &a.Notes, &a.UpdatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.UserID, &a.FullName, &a.Username, &a.WorkDate, &a.EntryTime, &a.ExitTime, &a.DayType, &breakMinutes, &a.Notes, &a.UpdatedAt); err != nil {
 			http.Error(w, "خطا در خواندن سوابق ورود و خروج", http.StatusInternalServerError)
 			return
 		}
