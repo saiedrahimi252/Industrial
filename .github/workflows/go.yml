@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main", "feature/attendance-overtime-report"]
+    branches: ["main"]
   pull_request:
 
 permissions:
