@@ -165,7 +165,9 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			breakDuration := strings.TrimSpace(r.FormValue("break_duration"))
 			notes := strings.TrimSpace(r.FormValue("notes"))
 			dayType := strings.TrimSpace(r.FormValue("day_type"))
-			if dayType != "normal" && dayType != "friday" && dayType != "holiday" { dayType = "normal" }
+			if dayType != "normal" && dayType != "friday" && dayType != "holiday" {
+				dayType = "normal"
+			}
 			missionStarts, missionEnds := r.Form["mission_start"], r.Form["mission_end"]
 			leaveStarts, leaveEnds := r.Form["leave_start"], r.Form["leave_end"]
 			targetUserID := s.UserID
@@ -273,7 +275,9 @@ func (h AttendanceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				ON target.user_id=source.user_id AND target.work_date=source.work_date
 				WHEN MATCHED THEN UPDATE SET entry_time=NULLIF(@p3,''), exit_time=NULLIF(@p4,''), break_minutes=@p5, notes=NULLIF(@p6,''), updated_at=SYSDATETIME()
 				WHEN NOT MATCHED THEN INSERT(user_id,work_date,entry_time,exit_time,break_minutes,notes) VALUES(@p1,CONVERT(date,@p2),NULLIF(@p3,''),NULLIF(@p4,''),@p5,NULLIF(@p6,''));`, targetUserID, date, entry, exit, breakMinutes, notes)
-			if err == nil { _, err = tx.ExecContext(r.Context(), "UPDATE dbo.employee_attendance SET day_type=@p1 WHERE user_id=@p2 AND work_date=CONVERT(date,@p3)", dayType, targetUserID, date) }
+			if err == nil {
+				_, err = tx.ExecContext(r.Context(), "UPDATE dbo.employee_attendance SET day_type=@p1 WHERE user_id=@p2 AND work_date=CONVERT(date,@p3)", dayType, targetUserID, date)
+			}
 			if err == nil {
 				_, err = tx.ExecContext(r.Context(), "DELETE FROM dbo.employee_missions WHERE user_id=@p1 AND work_date=CONVERT(date,@p2)", targetUserID, date)
 			}
