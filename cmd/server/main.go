@@ -281,6 +281,9 @@ func main() {
 	workHoursHandler := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/reports/employee-hours/export", workHoursHandler.EmployeeHoursExport)
 	mux.HandleFunc("/reports/employee-hours", workHoursHandler.EmployeeHours)
+	workRulesHandler := repair.WorkRulesHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/admin/work-rules", workRulesHandler.ServeHTTP)
+
 	attendanceHandler := repair.AttendanceHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/attendance", attendanceHandler.ServeHTTP)
 	mux.HandleFunc("/attendance/", attendanceHandler.ServeHTTP)
