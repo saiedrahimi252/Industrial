@@ -147,6 +147,7 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		var name, gregorian, entry, exit, dayType, notes string
 		var breakMinutes int
 		if err := rows.Scan(&uid, &name, &gregorian, &entry, &exit, &dayType, &breakMinutes, &notes); err != nil { http.Error(w, "خواندن گزارش حضور و اضافه‌کاری ناموفق بود.", 500); return }
+		name, entry, exit, dayType, notes = strings.TrimSpace(name), strings.TrimSpace(entry), strings.TrimSpace(exit), strings.TrimSpace(dayType), strings.TrimSpace(notes)
 		parsed, err := time.Parse("2006-01-02", gregorian); if err != nil { continue }
 		y, m, d := jalali.GregorianToJalali(parsed.Year(), int(parsed.Month()), parsed.Day())
 		jdate := jalali.Format(y,m,d)
@@ -158,6 +159,7 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 			for leaveRows.Next() {
 				var ls, le string
 				if leaveRows.Scan(&ls,&le) == nil && entry != "" && exit != "" {
+					ls, le = strings.TrimSpace(ls), strings.TrimSpace(le)
 					ss, ee, es, xe := clockMinutes(ls), clockMinutes(le), clockMinutes(entry), clockMinutes(exit)
 					if xe < es { xe += 1440 }
 					if ee > ss && ss < xe && es < ee {
