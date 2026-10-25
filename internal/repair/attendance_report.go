@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +32,11 @@ type attendanceOvertimeRow struct {
 	FridayMinutes int
 	HolidayMinutes int
 	Notes string
+	PresenceText string
+	RegularText string
+	OvertimeText string
+	FridayText string
+	HolidayText string
 }
 
 type attendanceOvertimeSummary struct {
@@ -44,6 +48,11 @@ type attendanceOvertimeSummary struct {
 	OvertimeMinutes int
 	FridayMinutes int
 	HolidayMinutes int
+	PresenceText string
+	RegularText string
+	OvertimeText string
+	FridayText string
+	HolidayText string
 }
 
 func formatAttendanceMinutes(minutes int) string {
@@ -166,11 +175,12 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		regular, overtime, friday, holidayMins := classifyAttendanceMinutes(minutes, dayType, rule.Kind, rule.RequiredMinutes, holidayDates[gregorian])
 		label := "عادی"
 		if holidayMins > 0 { label = "تعطیل‌کاری" } else if friday > 0 { label = "جمعه‌کاری" } else if overtime > 0 && regular == 0 { label = "اضافه‌کاری کامل" } else if overtime > 0 { label = "عادی + اضافه‌کاری" }
-		out = append(out, attendanceOvertimeRow{UserID:uid, Employee:name, Date:jdate, DayLabel:label, Entry:entry, Exit:exit, PresenceMinutes:minutes, RegularMinutes:regular, OvertimeMinutes:overtime, FridayMinutes:friday, HolidayMinutes:holidayMins, Notes:notes})
+		out = append(out, attendanceOvertimeRow{UserID:uid, Employee:name, Date:jdate, DayLabel:label, Entry:entry, Exit:exit, PresenceMinutes:minutes, RegularMinutes:regular, OvertimeMinutes:overtime, FridayMinutes:friday, HolidayMinutes:holidayMins, Notes:notes, PresenceText:formatAttendanceMinutes(minutes), RegularText:formatAttendanceMinutes(regular), OvertimeText:formatAttendanceMinutes(overtime), FridayText:formatAttendanceMinutes(friday), HolidayText:formatAttendanceMinutes(holidayMins)})
 		sm := summaryByUser[uid]
 		if sm == nil { sm = &attendanceOvertimeSummary{UserID:uid, Employee:name}; summaryByUser[uid] = sm }
 		if entry != "" && exit != "" { sm.Days++ }
 		sm.PresenceMinutes += minutes; sm.RegularMinutes += regular; sm.OvertimeMinutes += overtime; sm.FridayMinutes += friday; sm.HolidayMinutes += holidayMins
+		sm.PresenceText = formatAttendanceMinutes(sm.PresenceMinutes); sm.RegularText = formatAttendanceMinutes(sm.RegularMinutes); sm.OvertimeText = formatAttendanceMinutes(sm.OvertimeMinutes); sm.FridayText = formatAttendanceMinutes(sm.FridayMinutes); sm.HolidayText = formatAttendanceMinutes(sm.HolidayMinutes)
 	}
 	if err := rows.Err(); err != nil { http.Error(w, "خواندن گزارش حضور و اضافه‌کاری ناموفق بود.", 500); return }
 	summaries := make([]attendanceOvertimeSummary,0,len(summaryByUser))
@@ -186,7 +196,6 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		_, _ = w.Write(xlsx)
 		return
 	}
-	web.Render(w, "attendance_overtime.html", map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":out,"Summaries":summaries,"From":from,"To":to,"FormatMinutes":formatAttendanceMinutes})
+	web.Render(w, "attendance_overtime.html", map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"Rows":out,"Summaries":summaries,"From":from,"To":to})
 }
 
-var _ = strconv.Itoa
