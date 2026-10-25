@@ -82,6 +82,7 @@ func (h WorkRulesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		names := []string{"شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"}
+		weekdayIndexes := []int{6, 0, 1, 2, 3, 4, 5} // Go weekday: Sunday=0, Saturday=6
 		formDays := make([]workDayRule, 7)
 		for i := 0; i < 7; i++ {
 			suffix := fmt.Sprint(i)
@@ -116,7 +117,7 @@ func (h WorkRulesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "مدت استراحت یا ساعت موظفی نامعتبر است.", 400)
 				return
 			}
-			formDays[i] = workDayRule{Day: i, Name: names[i], Kind: kind, Start: start, End: end, BreakMinutes: br, RequiredMinutes: req}
+			formDays[i] = workDayRule{Day: weekdayIndexes[i], Name: names[i], Kind: kind, Start: start, End: end, BreakMinutes: br, RequiredMinutes: req}
 		}
 		shiftNames, shiftStarts, shiftEnds := r.Form["shift_name"], r.Form["shift_start"], r.Form["shift_end"]
 		shiftBreaks, shiftRequired := r.Form["shift_break"], r.Form["shift_required"]
