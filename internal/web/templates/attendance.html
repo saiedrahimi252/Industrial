@@ -20,6 +20,7 @@
 <div class="field"><label for="work_date">تاریخ</label><input id="work_date" type="text" name="work_date" value="{{.Today}}" inputmode="numeric" maxlength="10" placeholder="مثلاً 14050727" autocomplete="off" required></div>
 <div class="field"><label for="entry_time">ساعت ورود</label><input id="entry_time" name="entry_time" type="time" step="60" placeholder="08:00"></div>
 <div class="field"><label for="exit_time">ساعت خروج</label><input id="exit_time" name="exit_time" type="time" step="60" placeholder="16:00"></div>
+<div class="field"><label for="day_type">نوع روز کاری</label><select id="day_type" name="day_type"><option value="normal">روز عادی</option><option value="friday">جمعه‌کاری</option><option value="holiday">تعطیل‌کاری</option></select></div>
 <div class="field"><label for="break_duration">مدت استراحت (از حضور کم می‌شود)</label><input id="break_duration" name="break_duration" type="text" inputmode="numeric" placeholder="30"></div>
 <div class="field"><label for="notes">توضیحات</label><input id="notes" name="notes" maxlength="500" placeholder="اختیاری"></div>
 <button class="btn" type="submit">ثبت / ذخیره</button>
@@ -42,13 +43,13 @@
 </form>
 <h2 style="font-size:17px;margin:0 0 14px">سوابق ورود و خروج</h2>
 <div class="table-wrap"><table class="table">
-<thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>استراحت</th><th>مأموریت‌ها</th><th>مرخصی‌ها</th><th>توضیحات</th><th>آخرین تغییر</th><th>ویرایش</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
+<thead><tr>{{if .Admin}}<th>پرسنل</th>{{end}}<th>تاریخ</th><th>ورود</th><th>خروج</th><th>نوع روز</th><th>استراحت</th><th>مأموریت‌ها</th><th>مرخصی‌ها</th><th>توضیحات</th><th>آخرین تغییر</th><th>ویرایش</th>{{if .Admin}}<th>عملیات مدیر</th>{{end}}</tr></thead>
 <tbody>
 {{range .Entries}}<tr>
-{{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.JalaliDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{.BreakDuration}}</td><td>{{if .MissionsSummary}}{{.MissionsSummary}}{{else}}-{{end}}</td><td>{{if .LeavesSummary}}{{.LeavesSummary}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td><td><button type="button" class="btn edit-record" data-user="{{.UserID}}" data-date="{{.JalaliDate}}" data-entry="{{.EntryTime}}" data-exit="{{.ExitTime}}" data-break="{{.BreakDuration}}" data-missions="{{.MissionsData}}" data-leaves="{{.LeavesData}}" data-notes="{{.Notes}}" {{if not .Editable}}disabled title="مهلت ویرایش پایان یافته"{{end}}>ویرایش</button></td>
+{{if $.Admin}}<td>{{.FullName}} ({{.Username}})</td>{{end}}<td>{{.JalaliDate}}</td><td>{{if .EntryTime}}{{.EntryTime}}{{else}}-{{end}}</td><td>{{if .ExitTime}}{{.ExitTime}}{{else}}-{{end}}</td><td>{{if eq .DayType "friday"}}جمعه‌کاری{{else if eq .DayType "holiday"}}تعطیل‌کاری{{else}}عادی{{end}}</td><td>{{.BreakDuration}}</td><td>{{if .MissionsSummary}}{{.MissionsSummary}}{{else}}-{{end}}</td><td>{{if .LeavesSummary}}{{.LeavesSummary}}{{else}}-{{end}}</td><td>{{if .Notes}}{{.Notes}}{{else}}-{{end}}</td><td>{{.UpdatedAt}}</td><td><button type="button" class="btn edit-record" data-user="{{.UserID}}" data-date="{{.JalaliDate}}" data-entry="{{.EntryTime}}" data-exit="{{.ExitTime}}" data-daytype="{{.DayType}}" data-break="{{.BreakDuration}}" data-missions="{{.MissionsData}}" data-leaves="{{.LeavesData}}" data-notes="{{.Notes}}" {{if not .Editable}}disabled title="مهلت ویرایش پایان یافته"{{end}}>ویرایش</button></td>
 {{if $.Admin}}<td><form method="post" action="/attendance" onsubmit="return confirm('این سابقه حذف شود؟')"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{.ID}}"><button class="btn btn-danger" type="submit">حذف</button></form></td>{{end}}
 </tr>{{end}}
-{{if not .Entries}}<tr><td colspan="{{if .Admin}}11{{else}}9{{end}}" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
+{{if not .Entries}}<tr><td colspan="{{if .Admin}}12{{else}}10{{end}}" class="muted">هنوز سابقه‌ای ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div>
 </section>
 </main>
@@ -68,6 +69,7 @@ document.querySelectorAll('.edit-record').forEach(function(button){
   form.querySelector('[name="entry_time"]').value=button.dataset.entry||'';
   form.querySelector('[name="exit_time"]').value=button.dataset.exit||'';
   form.querySelector('[name="break_duration"]').value=button.dataset.break||'00:00';
+  form.querySelector('[name="day_type"]').value=button.dataset.daytype||'normal';
   form.querySelector('[name="notes"]').value=button.dataset.notes||'';
   leaveList.innerHTML='';
   var leaves=(button.dataset.leaves||'').split(';').filter(Boolean);
