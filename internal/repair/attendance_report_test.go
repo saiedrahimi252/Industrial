@@ -4,12 +4,12 @@ import "testing"
 
 func TestClassifyAttendanceMinutesSeparatesSpecialDays(t *testing.T) {
 	tests := []struct {
-		name string
-		minutes int
-		dayType string
-		weeklyKind string
-		required int
-		holiday bool
+		name                                      string
+		minutes                                   int
+		dayType                                   string
+		weeklyKind                                string
+		required                                  int
+		holiday                                   bool
 		regular, overtime, friday, holidayMinutes int
 	}{
 		{"normal shift plus overtime", 600, "normal", "normal", 480, false, 480, 120, 0, 0},
