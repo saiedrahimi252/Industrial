@@ -206,31 +206,38 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		// Deduct only leave time overlapping the recorded attendance interval.
 		var leaveRowsErr error
 		leaveRows, qerr := db.QueryContext(r.Context(), "SELECT start_time,end_time FROM dbo.employee_leaves WHERE user_id=@p1 AND work_date=CONVERT(date,@p2)", uid, gregorian)
-		if qerr == nil {
-			for leaveRows.Next() {
-				var ls, le string
-				if leaveRows.Scan(&ls, &le) == nil && entry != "" && exit != "" {
-					ls, le = strings.TrimSpace(ls), strings.TrimSpace(le)
-					ss, ee, es, xe := clockMinutes(ls), clockMinutes(le), clockMinutes(entry), clockMinutes(exit)
-					if xe < es {
-						xe += 1440
+		if qerr != nil {
+			http.Error(w, "خواندن مرخصی‌ها ناموفق بود.", 500)
+			return
+		}
+		for leaveRows.Next() {
+			var ls, le string
+			if err := leaveRows.Scan(&ls, &le); err != nil {
+				leaveRows.Close()
+				http.Error(w, "خواندن مرخصی‌ها ناموفق بود.", 500)
+				return
+			}
+			if entry != "" && exit != "" {
+				ls, le = strings.TrimSpace(ls), strings.TrimSpace(le)
+				ss, ee, es, xe := clockMinutes(ls), clockMinutes(le), clockMinutes(entry), clockMinutes(exit)
+				if xe < es {
+					xe += 1440
+				}
+				if ee > ss && ss < xe && es < ee {
+					if ss < es {
+						ss = es
 					}
-					if ee > ss && ss < xe && es < ee {
-						if ss < es {
-							ss = es
-						}
-						if ee > xe {
-							ee = xe
-						}
-						if ee > ss {
-							minutes -= ee - ss
-						}
+					if ee > xe {
+						ee = xe
+					}
+					if ee > ss {
+						minutes -= ee - ss
 					}
 				}
 			}
-			leaveRowsErr = leaveRows.Err()
-			leaveRows.Close()
 		}
+		leaveRowsErr = leaveRows.Err()
+		leaveRows.Close()
 		if leaveRowsErr != nil {
 			http.Error(w, "خواندن مرخصی‌ها ناموفق بود.", 500)
 			return
