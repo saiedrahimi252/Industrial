@@ -28,7 +28,7 @@
 <table><thead><tr><th>کد</th><th>نام</th><th>هدف خرابی</th><th>خرابی پذیرفته</th><th>هدف توقف</th><th>توقف پذیرفته</th><th>عملیات</th></tr></thead>
 <tbody>{{range .Devices}}<tr>
 <td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.TargetFailure.Float64}}</td><td>{{.AcceptedFailure.Float64}}</td><td>{{.TargetDown.Float64}}</td><td>{{.AcceptedDown.Float64}}</td>
-<td><a class="action-link passport-link" href="/devices/{{.Cod}}/profile">ویرایش شناسنامه</a> <a class="action-link" href="/devices?edit={{.Cod}}">ویرایش اطلاعات دستگاه</a>
+<td><a class="action-link passport-link" href="/devices/{{.Cod}}/profile">ویرایش شناسنامه</a> <a class="action-link passport-link" href="/devices/{{.Cod}}/profile?components=1">تعریف موارد بازدید</a> <a class="action-link" href="/devices?edit={{.Cod}}">ویرایش اطلاعات دستگاه</a>
 <form method="post" action="/devices/{{.Cod}}/delete" style="display:inline" onsubmit="return confirm('حذف شود؟')">
 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
 <button type="submit">حذف</button></form></td>
