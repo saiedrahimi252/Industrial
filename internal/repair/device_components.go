@@ -30,6 +30,18 @@ func ensureDeviceComponents(r *http.Request, db *sql.DB) error {
  inspection_type NVARCHAR(30) NOT NULL DEFAULT N'هر دو',
  created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
  )`)
+ if err!=nil{return err}
+ _,err=db.ExecContext(r.Context(), `IF OBJECT_ID(N'dbo.device_component_inspections', N'U') IS NULL
+ CREATE TABLE dbo.device_component_inspections (
+ id BIGINT IDENTITY(1,1) PRIMARY KEY,
+ inspection_id BIGINT NOT NULL,
+ component_id BIGINT NOT NULL,
+ component_name NVARCHAR(200) NOT NULL,
+ status NVARCHAR(30) NOT NULL,
+ notes NVARCHAR(1000) NOT NULL DEFAULT '',
+ checklist_results NVARCHAR(MAX) NOT NULL DEFAULT '',
+ recorded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+ )`)
  return err
 }
 
