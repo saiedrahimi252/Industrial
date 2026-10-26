@@ -87,6 +87,7 @@ a{color:#1557a6;text-decoration:none}
   </form>
 </div>
 {{end}}
+{{if eq .ComponentsOnly "1"}}
 <div class="panel" id="inspection-items">
 <h2>موارد بازدید و کنترل دستگاه</h2>
 <p class="help">مواردی مانند «کنترل محور X»، «بررسی اسپیندل‌ها» یا «کنترل روانکاری» را برای این دستگاه تعریف کنید. این موارد در بازدید پیشگیرانه و پیش‌بینانه نمایش داده می‌شوند.</p>
@@ -123,6 +124,8 @@ const btn=document.createElement('button');btn.type='submit';btn.textContent='ح
 }).catch(()=>box.textContent='خواندن قطعات ناموفق بود.');
 })();
 </script>
+{{end}}
+
 <script>
 (function () {
   const tableBody = document.querySelector('#product-usage-table tbody');
