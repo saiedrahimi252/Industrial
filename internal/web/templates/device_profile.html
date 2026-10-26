@@ -4,22 +4,34 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>شناسنامه دستگاه</title>
 <style>
-body{font-family:Tahoma,Arial,sans-serif;max-width:1100px;margin:25px auto;padding:0 16px;background:#f6f7f9}
-.panel{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;margin-bottom:18px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.item{padding:10px;border-bottom:1px solid #eee}
+*{box-sizing:border-box}
+body{font-family:Tahoma,Arial,sans-serif;margin:0;padding:0;background:#f5f7fa;color:#263238;max-width:none;line-height:1.7}
+.page-content{max-width:1100px;margin:24px auto;padding:0 16px}
+.panel{background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.panel h1,.panel h2,.panel h3{margin-top:0;color:#183b56}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.item{padding:10px;border-bottom:1px solid #e8ebef}
 .label{font-weight:bold}
-input,textarea,button{width:100%;box-sizing:border-box;padding:9px;margin-top:5px;border:1px solid #ccc;border-radius:7px;font-family:inherit}
-textarea{min-height:80px}
-button{cursor:pointer}
-a{color:#1557a6;text-decoration:none}
-.help{font-size:12px;color:#666;line-height:1.8}
-@media(max-width:700px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;color:#34495e;margin:8px 0}
+input,textarea,select,button{width:100%;box-sizing:border-box;padding:10px 12px;margin-top:6px;border:1px solid #cfd6dd;border-radius:8px;font:inherit;background:#fff;color:#263238}
+textarea{min-height:90px;resize:vertical}
+button{cursor:pointer;background:#1769aa;color:#fff;border:0;font-weight:600;transition:filter .15s}
+button:hover{filter:brightness(.94)}
+a{color:#155e75;text-decoration:none}
+a:hover{text-decoration:underline}
+.help{font-size:13px;color:#64748b;line-height:1.9}
+#template-preview .panel{background:#fbfdff;border-color:#dbe7f1}
+#template-preview button{width:auto;min-width:150px;margin:6px 4px 0 0}
+#template-preview input,#template-preview textarea,#template-preview select{background:#fff}
+#component-list .panel{border-right:4px solid #1769aa}
+#component-list form button{width:auto;min-width:140px}
+@media(max-width:700px){.page-content{margin:14px auto;padding:0 10px}.panel{padding:13px}.grid{grid-template-columns:1fr}#template-preview button,#component-list form button{width:100%}}
 </style>
 </head>
 <body>
 {{template "site_header" .}}
 
+<main class="page-content">
 <div class="panel">
   <h1>شناسنامه دستگاه</h1>
   <div>{{.CompanyName}} — {{.FullName}}</div>
@@ -93,7 +105,7 @@ a{color:#1557a6;text-decoration:none}
 <p class="help">مواردی مانند «کنترل محور X»، «بررسی اسپیندل‌ها» یا «کنترل روانکاری» را برای این دستگاه تعریف کنید. این موارد در بازدید پیشگیرانه و پیش‌بینانه نمایش داده می‌شوند.</p>
 <div class="panel" style="background:#f8fbff">
 <h3>الگوهای آماده و الگوهای شخصی</h3><p class="help">الگو را انتخاب کن، موارد را بررسی و ویرایش کن و سپس به موارد فعلی اضافه یا با تأیید خودت جایگزین کن. می‌توانی از موارد فعلی الگوی شخصی بسازی.</p>
-<div class="grid"><label>نوع دستگاه<select id="builtin-template"><option value="">انتخاب...</option><option value="فرز CNC">فرز CNC</option><option value="تراش CNC">تراش CNC</option><option value="کمپرسور">کمپرسور</option><option value="دریل">دریل</option><option value="پمپ">پمپ</option><option value="الکتروموتور">الکتروموتور</option><option value="گیربکس">گیربکس</option><option value="جرثقیل">جرثقیل</option><option value="پرس هیدرولیک">پرس هیدرولیک</option></select></label>
+<div class="grid"><label>نوع دستگاه<select id="builtin-template"><option value="">انتخاب...</option><option value="فرز CNC">فرز CNC</option><option value="تراش CNC">تراش CNC</option><option value="کمپرسور">کمپرسور</option><option value="دریل">دریل</option><option value="پمپ">پمپ</option><option value="الکتروموتور">الکتروموتور</option><option value="گیربکس">گیربکس</option><option value="جرثقیل">جرثقیل</option><option value="پرس هیدرولیک">پرس هیدرولیک</option><option value="اره نواری">اره نواری</option></select></label>
 <label>الگوی شخصی<select id="saved-template"><option value="">انتخاب الگوی ذخیره‌شده...</option></select></label></div>
 <button type="button" id="load-builtin">نمایش الگوی آماده</button> <button type="button" id="load-saved">نمایش الگوی شخصی</button> <button type="button" id="save-current-template">ذخیره موارد فعلی به‌عنوان الگو</button> <button type="button" id="delete-saved-template">حذف الگوی شخصی انتخاب‌شده</button>
 <div id="template-preview"></div></div>
@@ -125,7 +137,8 @@ const samples={
 'الکتروموتور':[['کنترل دما','بدنه و یاتاقان‌ها','پیش‌بینانه','ثبت دمای کارکرد'],['بررسی ارتعاش','بدنه و یاتاقان‌ها','پیش‌بینانه','ثبت ارتعاش و مقایسه روند'],['بررسی صدا','مجموعه موتور','هر دو','ثبت صدای غیرعادی']],
 'گیربکس':[['کنترل روغن','مخزن و نشانگر','پیشگیرانه','کنترل سطح طبق دستورالعمل سازنده'],['بررسی نشتی','آب‌بندها و اتصالات','هر دو','ثبت محل نشتی'],['کنترل صدا و دما','بدنه گیربکس','پیش‌بینانه','ثبت تغییرات صدا و دما']],
 'جرثقیل':[['کنترل قلاب و ضامن','قلاب و ضامن ایمنی','پیشگیرانه','بررسی ظاهری طبق دستورالعمل'],['کنترل سیم‌بکسل یا زنجیر','مجموعه بالابر','پیشگیرانه','بررسی طبق دستورالعمل سازنده'],['کنترل توقف و محدودکننده‌ها','تجهیزات ایمنی','پیشگیرانه','آزمون فقط طبق دستورالعمل و توسط فرد مجاز']],
-'پرس هیدرولیک':[['بررسی نشتی هیدرولیک','شلنگ‌ها و اتصالات','هر دو','بررسی نشتی قابل مشاهده'],['کنترل سطح روغن','مخزن هیدرولیک','پیشگیرانه','کنترل سطح طبق دستورالعمل'],['کنترل حفاظ و توقف اضطراری','تجهیزات ایمنی','پیشگیرانه','بررسی طبق دستورالعمل و توسط فرد مجاز']]
+'پرس هیدرولیک':[['بررسی نشتی هیدرولیک','شلنگ‌ها و اتصالات','هر دو','بررسی نشتی قابل مشاهده'],['کنترل سطح روغن','مخزن هیدرولیک','پیشگیرانه','کنترل سطح طبق دستورالعمل'],['کنترل حفاظ و توقف اضطراری','تجهیزات ایمنی','پیشگیرانه','بررسی طبق دستورالعمل و توسط فرد مجاز']],
+'اره نواری':[['کنترل تیغه اره','تیغه و دندانه‌ها','پیشگیرانه','بررسی ترک، شکستگی یا دندانه آسیب‌دیده\nبررسی تناسب تیغه با جنس قطعه'],['کنترل کشش و ردیابی تیغه','مجموعه کشش و هدایت تیغه','پیشگیرانه','بررسی وضعیت کشش طبق دفترچه سازنده\nبررسی حرکت و ردیابی تیغه طبق روش ایمن'],['کنترل راهنماهای تیغه','بلوک‌ها و رولرهای راهنما','پیشگیرانه','بررسی سایش و لقی غیرعادی\nبررسی هم‌راستایی طبق دستورالعمل'],['کنترل گیره و مهار قطعه','گیره و میز کار','پیشگیرانه','بررسی محکم شدن قطعه\nبررسی عملکرد گیره'],['بررسی سیستم خنک‌کاری','مخزن، پمپ و نازل‌ها','پیشگیرانه','کنترل سطح مایع خنک‌کار\nبررسی جریان و نشتی'],['کنترل موتور و انتقال قدرت','موتور، تسمه یا گیربکس','هر دو','بررسی صدای غیرعادی\nبررسی نشتی یا آسیب ظاهری قابل مشاهده'],['کنترل حفاظ و توقف اضطراری','حفاظ تیغه و تجهیزات ایمنی','پیشگیرانه','بررسی سلامت حفاظ‌ها\nآزمون توقف اضطراری طبق دستورالعمل سازنده']]
 };
 function normalize(a){return a.map(x=>({name:x[0],location:x[1],inspection_type:x[2],checklist:x[3]}))}
 function input(label,key,val,area){const l=document.createElement('label');l.textContent=label;const e=area?document.createElement('textarea'):document.createElement('input');e.value=val||'';e.dataset.key=key;l.appendChild(e);return l}
@@ -168,5 +181,6 @@ loadItems();loadTemplates();
 })();
 </script>
 {{end}}
+</main>
 </body>
 </html>
