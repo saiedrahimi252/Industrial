@@ -227,6 +227,7 @@ func main() {
 		web.Render(w, "section_select.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Username": s.Username, "CanRepair": canRepair, "CanProduction": canProduction, "Next": next})
 	})
 
+	mux.Handle("/api/device-components", repair.ComponentHandler{Tenants: tenantRepo, Sessions: sessions})
 	mux.HandleFunc("/devices", func(w http.ResponseWriter, r *http.Request) {
 		s, err := sessions.Get(r)
 		if err != nil || s.UserID == 0 {
