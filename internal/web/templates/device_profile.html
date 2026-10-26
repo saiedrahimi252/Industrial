@@ -126,6 +126,7 @@ const btn=document.createElement('button');btn.type='submit';btn.textContent='ح
 </script>
 {{end}}
 
+{{if ne .ComponentsOnly "1"}}
 <script>
 (function () {
   const tableBody = document.querySelector('#product-usage-table tbody');
@@ -145,5 +146,6 @@ const btn=document.createElement('button');btn.type='submit';btn.textContent='ح
   });
 })();
 </script>
+{{end}}
 </body>
 </html>
