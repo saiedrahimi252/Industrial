@@ -49,6 +49,69 @@ func containsPermission(items []string, want string) bool {
 	return false
 }
 
+type inspectionUser struct {
+	ID int64
+	Name string
+}
+
+func ensurePreventiveInspectionColumns(r *http.Request, db *sql.DB) error {
+	stmts := []string{
+		`IF COL_LENGTH('dbo.bazdid_pishgirane','saat_shoro') IS NULL ALTER TABLE dbo.bazdid_pishgirane ADD saat_shoro NVARCHAR(5) NULL`,
+		`IF COL_LENGTH('dbo.bazdid_pishgirane','saat_payan') IS NULL ALTER TABLE dbo.bazdid_pishgirane ADD saat_payan NVARCHAR(5) NULL`,
+		`IF COL_LENGTH('dbo.bazdid_pishgirane','modat_daghighe') IS NULL ALTER TABLE dbo.bazdid_pishgirane ADD modat_daghighe INT NULL`,
+		`IF COL_LENGTH('dbo.bazdid_pishgirane','bazresh_user_id') IS NULL ALTER TABLE dbo.bazdid_pishgirane ADD bazresh_user_id INT NULL`,
+	}
+	for _, stmt := range stmts {
+		if _, err := db.ExecContext(r.Context(), stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func loadInspectionUsers(r *http.Request, db *sql.DB) ([]inspectionUser, error) {
+	rows, err := db.QueryContext(r.Context(), `SELECT id, COALESCE(NULLIF(LTRIM(RTRIM(full_name)),''), NULLIF(LTRIM(RTRIM(username)),'')) AS display_name
+		FROM dbo.users WHERE COALESCE(NULLIF(LTRIM(RTRIM(full_name)),''), NULLIF(LTRIM(RTRIM(username)),'')) IS NOT NULL
+		ORDER BY display_name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var users []inspectionUser
+	for rows.Next() {
+		var u inspectionUser
+		if err := rows.Scan(&u.ID, &u.Name); err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+func inspectionDuration(start, end string) (any, int, error) {
+	start, end = strings.TrimSpace(start), strings.TrimSpace(end)
+	if start == "" && end == "" {
+		return nil, 0, nil
+	}
+	parse := func(v string) (int, error) {
+		t, err := time.Parse("15:04", v)
+		if err != nil {
+			return 0, fmt.Errorf("invalid time")
+		}
+		return t.Hour()*60 + t.Minute(), nil
+	}
+	if start == "" || end == "" {
+		return nil, 0, fmt.Errorf("both start and end times are required")
+	}
+	s, err := parse(start)
+	if err != nil { return nil, 0, err }
+	e, err := parse(end)
+	if err != nil { return nil, 0, err }
+	if e < s { e += 24*60 }
+	if e == s { return nil, 0, fmt.Errorf("duration must be greater than zero") }
+	return e-s, e-s, nil
+}
+
 func legacyBool(r *http.Request, key string) int {
 	if r.FormValue(key) != "" {
 		return 1
