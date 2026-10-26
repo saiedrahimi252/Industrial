@@ -50,7 +50,7 @@ func containsPermission(items []string, want string) bool {
 }
 
 type inspectionUser struct {
-	ID int64
+	ID   int64
 	Name string
 }
 
@@ -104,12 +104,20 @@ func inspectionDuration(start, end string) (any, int, error) {
 		return nil, 0, fmt.Errorf("both start and end times are required")
 	}
 	s, err := parse(start)
-	if err != nil { return nil, 0, err }
+	if err != nil {
+		return nil, 0, err
+	}
 	e, err := parse(end)
-	if err != nil { return nil, 0, err }
-	if e < s { e += 24*60 }
-	if e == s { return nil, 0, fmt.Errorf("duration must be greater than zero") }
-	return e-s, e-s, nil
+	if err != nil {
+		return nil, 0, err
+	}
+	if e < s {
+		e += 24 * 60
+	}
+	if e == s {
+		return nil, 0, fmt.Errorf("duration must be greater than zero")
+	}
+	return e - s, e - s, nil
 }
 
 func legacyBool(r *http.Request, key string) int {
