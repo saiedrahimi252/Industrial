@@ -311,7 +311,9 @@ func preventiveInspectionWorkRows(ctx context.Context, d *sql.DB, nameFilter, de
 	}
 	q += " ORDER BY p.tarikh DESC, p.id DESC"
 	rows, err := d.QueryContext(ctx, q, args...)
-	if err != nil { return nil, 0, err }
+	if err != nil {
+		return nil, 0, err
+	}
 	defer rows.Close()
 	var out []ContractorWorkRow
 	total := 0.0
@@ -322,19 +324,27 @@ func preventiveInspectionWorkRows(ctx context.Context, d *sql.DB, nameFilter, de
 		if err := rows.Scan(&id, &name, &date, &device, &deviceName, &minutes, &typ, &start, &end); err != nil {
 			return nil, 0, err
 		}
-		if !containsFa(name, nameFilter) || !containsFa(device, deviceFilter) || !containsFa(deviceName, deviceNameFilter) { continue }
-		if !minutes.Valid || minutes.Int64 <= 0 { continue }
+		if !containsFa(name, nameFilter) || !containsFa(device, deviceFilter) || !containsFa(deviceName, deviceNameFilter) {
+			continue
+		}
+		if !minutes.Valid || minutes.Int64 <= 0 {
+			continue
+		}
 		m := minutes.Int64
 		workDone := "بازدید " + strings.TrimSpace(typ)
-		if start != "" || end != "" { workDone += " (" + start + " تا " + end + ")" }
+		if start != "" || end != "" {
+			workDone += " (" + start + " تا " + end + ")"
+		}
 		out = append(out, ContractorWorkRow{
 			Name: name, RequestNumber: fmt.Sprintf("بازدید #%d", id), Date: date,
 			Hours: fmt.Sprintf("%02d:%02d", m/60, m%60), DeviceCode: device, DeviceName: deviceName,
 			WorkDone: workDone, DetailURL: fmt.Sprintf("/inspections/preventive/%d", id),
 		})
-		total += float64(m)/60
+		total += float64(m) / 60
 	}
-	if err := rows.Err(); err != nil { return nil, 0, err }
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
 	return out, total, nil
 }
 
