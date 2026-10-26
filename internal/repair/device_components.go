@@ -97,7 +97,10 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	cod := strings.TrimSpace(r.URL.Query().Get("cod"))
 	if cod == "" && r.Method == http.MethodPost {
-		if err := r.ParseForm(); err != nil { http.Error(w, "فرم نامعتبر", 400); return }
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "فرم نامعتبر", 400)
+			return
+		}
 		cod = strings.TrimSpace(r.FormValue("cod"))
 	}
 	if cod == "" {
@@ -157,7 +160,9 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		var newID int64
 		err = db.QueryRowContext(r.Context(), `INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',@p3,@p4,@p5)`, cod, name, strings.TrimSpace(r.FormValue("location")), strings.TrimSpace(r.FormValue("checklist")), typ).Scan(&newID)
-		if err == nil { _, err = db.ExecContext(r.Context(), `UPDATE dbo.device_components SET code=CONCAT('CHK-', RIGHT(CONCAT('000000',CONVERT(VARCHAR(20),id)),6)) WHERE id=@p1 AND device_cod=@p2`, newID, cod) }
+		if err == nil {
+			_, err = db.ExecContext(r.Context(), `UPDATE dbo.device_components SET code=CONCAT('CHK-', RIGHT(CONCAT('000000',CONVERT(VARCHAR(20),id)),6)) WHERE id=@p1 AND device_cod=@p2`, newID, cod)
+		}
 		if err != nil {
 			http.Error(w, "خطای ذخیره قطعه", 500)
 			return
@@ -167,6 +172,8 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	destination := "/devices/" + cod + "/profile"
-	if r.FormValue("return_to") == "items" { destination += "?components=1" }
+	if r.FormValue("return_to") == "items" {
+		destination += "?components=1"
+	}
 	http.Redirect(w, r, destination, http.StatusSeeOther)
 }
