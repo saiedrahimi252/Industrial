@@ -26,6 +26,7 @@ a{color:#1557a6;text-decoration:none}
   <p><a href="/devices">← بازگشت به فهرست دستگاه‌ها</a></p>
 </div>
 
+{{if ne .ComponentsOnly "1"}}
 <div class="panel">
   <h2>اطلاعات اصلی</h2>
   <div class="grid">
@@ -85,39 +86,40 @@ a{color:#1557a6;text-decoration:none}
     <button type="submit">ذخیره شناسنامه</button>
   </form>
 </div>
-<div class="panel">
-<h2>قطعات و تجهیزات دستگاه</h2>
-<p class="help">قطعات ثبت‌شده هنگام بازدید پیشگیرانه و پیش‌بینانه این دستگاه نمایش داده می‌شوند.</p>
+{{end}}
+<div class="panel" id="inspection-items">
+<h2>موارد بازدید و کنترل دستگاه</h2>
+<p class="help">مواردی مانند «کنترل محور X»، «بررسی اسپیندل‌ها» یا «کنترل روانکاری» را برای این دستگاه تعریف کنید. این موارد در بازدید پیشگیرانه و پیش‌بینانه نمایش داده می‌شوند.</p>
 <div id="component-list">در حال دریافت قطعات...</div>
-<h3>افزودن قطعه</h3>
+<h3>افزودن مورد بازدید</h3>
 <form method="post" action="/api/device-components">
 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
 <input type="hidden" name="cod" value="{{.Device.Cod}}">
-<input type="hidden" name="action" value="add">
+<input type="hidden" name="action" value="add"><input type="hidden" name="return_to" value="{{if eq .ComponentsOnly "1"}}items{{end}}">
 <div class="grid">
-<label>نام قطعه<input name="name" required maxlength="200"></label>
-<label>کد قطعه<input name="code" maxlength="100"></label>
+<label>عنوان مورد بازدید<input name="name" placeholder="مثلاً کنترل محور X" required maxlength="200"></label>
 <label>محل نصب<input name="location" maxlength="200"></label>
 <label>نوع بازدید<select name="inspection_type"><option>هر دو</option><option>پیشگیرانه</option><option>پیش‌بینانه</option></select></label>
 </div>
 <label>چک‌لیست اختصاصی (هر مورد در یک خط)<textarea name="checklist" placeholder="بررسی صدا&#10;بررسی لرزش&#10;بررسی دما"></textarea></label>
-<button type="submit">+ ثبت قطعه</button>
+<button type="submit">+ ثبت مورد بازدید</button>
 </form>
 </div>
+{{if ne .ComponentsOnly "1"}}
 <script>
 (function(){
 const box=document.getElementById('component-list');
 fetch('/api/device-components?cod='+encodeURIComponent({{printf "%q" .Device.Cod}}),{credentials:'same-origin'})
 .then(r=>{if(!r.ok)throw Error();return r.json()}).then(items=>{
 box.textContent='';
-if(!items.length){box.textContent='هنوز قطعه‌ای ثبت نشده است.';return}
+if(!items.length){box.textContent='هنوز مورد بازدیدی ثبت نشده است.';return}
 items.forEach(item=>{
 const card=document.createElement('div');card.className='item';
 const label=document.createElement('strong');label.textContent=item.name+' ('+item.code+') — '+item.inspection_type;card.appendChild(label);
 const detail=document.createElement('p');detail.textContent='محل نصب: '+item.location+' | چک‌لیست: '+item.checklist.replaceAll('\\n','، ');card.appendChild(detail);
 const form=document.createElement('form');form.method='post';form.action='/api/device-components';
-[['csrf_token',{{printf "%q" .CSRFToken}}],['cod',{{printf "%q" .Device.Cod}}],['action','delete'],['id',String(item.id)]].forEach(([name,value])=>{const i=document.createElement('input');i.type='hidden';i.name=name;i.value=value;form.appendChild(i)});
-const btn=document.createElement('button');btn.type='submit';btn.textContent='حذف قطعه';btn.onclick=()=>confirm('قطعه حذف شود؟');form.appendChild(btn);card.appendChild(form);box.appendChild(card)
+[['csrf_token',{{printf "%q" .CSRFToken}}],['cod',{{printf "%q" .Device.Cod}}],['action','delete'],['return_to',{{if eq .ComponentsOnly "1"}}'items'{{else}}''{{end}}],['id',String(item.id)]].forEach(([name,value])=>{const i=document.createElement('input');i.type='hidden';i.name=name;i.value=value;form.appendChild(i)});
+const btn=document.createElement('button');btn.type='submit';btn.textContent='حذف مورد بازدید';btn.onclick=()=>confirm('این مورد بازدید حذف شود؟');form.appendChild(btn);card.appendChild(form);box.appendChild(card)
 })
 }).catch(()=>box.textContent='خواندن قطعات ناموفق بود.');
 })();
@@ -141,5 +143,6 @@ const btn=document.createElement('button');btn.type='submit';btn.textContent='ح
   });
 })();
 </script>
+{{end}}
 </body>
 </html>
