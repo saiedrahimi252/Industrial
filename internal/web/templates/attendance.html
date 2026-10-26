@@ -10,7 +10,7 @@
 <body>
 {{template "site_header" .}}
 <main class="page">
-<div class="heading"><div><h1>ثبت ورود و خروج</h1><div class="muted">ثبت و ویرایش ساعات حضور پرسنل</div></div><div class="muted">ساعت سرور: {{.NowTime}}</div></div>
+<div class="heading"><div><h1>ثبت ورود و خروج</h1><div class="muted">ثبت و ویرایش ساعات حضور پرسنل</div></div><div><a class="btn" href="/reports/attendance-overtime" style="display:inline-block;text-decoration:none;margin-left:10px">گزارش حضور و اضافه‌کاری</a><span class="muted">ساعت سرور: {{.NowTime}}</span></div></div>
 <div class="notice">اطلاعات ورود و خروج را تا ساعت ۰۸:۰۰ فردا می‌توانید ثبت یا اصلاح کنید.</div>
 <section class="card">
 <form method="post" action="/attendance">
