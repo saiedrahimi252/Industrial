@@ -91,7 +91,7 @@ func loadInspectionUsers(r *http.Request, db *sql.DB) ([]inspectionUser, error) 
 func inspectionDuration(start, end string) (any, int, error) {
 	start, end = strings.TrimSpace(start), strings.TrimSpace(end)
 	if start == "" && end == "" {
-		return nil, 0, nil
+		return nil, 0, fmt.Errorf("both start and end times are required")
 	}
 	parse := func(v string) (int, error) {
 		t, err := time.Parse("15:04", v)
