@@ -527,9 +527,9 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	}
 	defer rows.Close()
 	type Entry struct {
-		ID                                                  int64
+		ID                                                                                int64
 		Cod, Name, Date, Type, Status, Next, Visitor, Notes, StartTime, EndTime, Duration string
-		Problems                                            []string
+		Problems                                                                          []string
 	}
 	labels := []string{"یاتاقان موتور", "تسمه / کوپلینگ", "فیلتر روغن", "فیلتر هوا", "لرزش موتور", "دمای موتور", "اتصالات برق", "روغن گیربکس", "سیستم هیدرولیک", "کالیبراسیون سنسور", "لیمیت‌سوئیچ و ایمنی", "زنجیر / تسمه نقاله", "تمیزکاری و گریس‌کاری", "تابلو برق و کنترل"}
 	var entries []Entry
