@@ -656,7 +656,7 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
 		return
 	}
-	var entry = map[string]any{}
+	var entry = map[string]any{"VisitorUserID": int64(0)}
 	var entryID int64
 	var cod, name, date, typ, status, next, visitor, notes, startTime, endTime sql.NullString
 	var duration, visitorUserID sql.NullInt64
