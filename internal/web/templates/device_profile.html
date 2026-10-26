@@ -91,7 +91,13 @@ a{color:#1557a6;text-decoration:none}
 <div class="panel" id="inspection-items">
 <h2>موارد بازدید و کنترل دستگاه</h2>
 <p class="help">مواردی مانند «کنترل محور X»، «بررسی اسپیندل‌ها» یا «کنترل روانکاری» را برای این دستگاه تعریف کنید. این موارد در بازدید پیشگیرانه و پیش‌بینانه نمایش داده می‌شوند.</p>
-<div id="component-list">در حال دریافت قطعات...</div>
+<div class="panel" style="background:#f8fbff">
+<h3>الگوهای آماده و الگوهای شخصی</h3><p class="help">الگو را انتخاب کن، موارد را بررسی و ویرایش کن و سپس به موارد فعلی اضافه یا با تأیید خودت جایگزین کن. می‌توانی از موارد فعلی الگوی شخصی بسازی.</p>
+<div class="grid"><label>نوع دستگاه<select id="builtin-template"><option value="">انتخاب...</option><option value="فرز CNC">فرز CNC</option><option value="تراش CNC">تراش CNC</option><option value="کمپرسور">کمپرسور</option><option value="دریل">دریل</option><option value="پمپ">پمپ</option><option value="الکتروموتور">الکتروموتور</option><option value="گیربکس">گیربکس</option><option value="جرثقیل">جرثقیل</option><option value="پرس هیدرولیک">پرس هیدرولیک</option></select></label>
+<label>الگوی شخصی<select id="saved-template"><option value="">انتخاب الگوی ذخیره‌شده...</option></select></label></div>
+<button type="button" id="load-builtin">نمایش الگوی آماده</button> <button type="button" id="load-saved">نمایش الگوی شخصی</button> <button type="button" id="save-current-template">ذخیره موارد فعلی به‌عنوان الگو</button> <button type="button" id="delete-saved-template">حذف الگوی شخصی انتخاب‌شده</button>
+<div id="template-preview"></div></div>
+<div id="component-list">در حال دریافت موارد بازدید...</div>
 <h3>افزودن مورد بازدید</h3>
 <form method="post" action="/api/device-components">
 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
@@ -108,20 +114,35 @@ a{color:#1557a6;text-decoration:none}
 </div>
 <script>
 (function(){
-const box=document.getElementById('component-list');
-fetch('/api/device-components?cod='+encodeURIComponent({{printf "%q" .Device.Cod}}),{credentials:'same-origin'})
-.then(r=>{if(!r.ok)throw Error();return r.json()}).then(items=>{
-box.textContent='';
-if(!items.length){box.textContent='هنوز مورد بازدیدی ثبت نشده است.';return}
-items.forEach(item=>{
-const card=document.createElement('div');card.className='item';
-const label=document.createElement('strong');label.textContent=item.name+' ('+item.code+') — '+item.inspection_type;card.appendChild(label);
-const detail=document.createElement('p');detail.textContent='محل نصب: '+item.location+' | چک‌لیست: '+item.checklist.replaceAll('\\n','، ');card.appendChild(detail);
-const form=document.createElement('form');form.method='post';form.action='/api/device-components';
-[['csrf_token',{{printf "%q" .CSRFToken}}],['cod',{{printf "%q" .Device.Cod}}],['action','delete'],['return_to',{{if eq .ComponentsOnly "1"}}'items'{{else}}''{{end}}],['id',String(item.id)]].forEach(([name,value])=>{const i=document.createElement('input');i.type='hidden';i.name=name;i.value=value;form.appendChild(i)});
-const btn=document.createElement('button');btn.type='submit';btn.textContent='حذف مورد بازدید';btn.onclick=()=>confirm('این مورد بازدید حذف شود؟');form.appendChild(btn);card.appendChild(form);box.appendChild(card)
-})
-}).catch(()=>box.textContent='خواندن قطعات ناموفق بود.');
+const cod={{printf "%q" .Device.Cod}},csrf={{printf "%q" .CSRFToken}},box=document.getElementById('component-list'),preview=document.getElementById('template-preview');
+let items=[],draft=[];
+const samples={
+'فرز CNC':[['کنترل اسپیندل','مجموعه اسپیندل','هر دو','بررسی صدای غیرعادی\nبررسی لرزش\nبررسی دمای غیرعادی'],['کنترل محور X','ریل و سیستم حرکتی X','هر دو','بررسی لقی و صدا\nبررسی روانکاری'],['کنترل محور Y','ریل و سیستم حرکتی Y','هر دو','بررسی لقی و صدا\nبررسی روانکاری'],['کنترل محور Z','سیستم حرکتی Z','هر دو','بررسی حرکت و صدا\nبررسی روانکاری'],['سیستم خنک‌کاری','مخزن و نازل‌ها','پیشگیرانه','کنترل سطح مایع\nبررسی جریان و نشتی'],['سیستم روانکاری','پمپ و خطوط روانکاری','پیشگیرانه','کنترل سطح روغن\nبررسی نشتی']],
+'تراش CNC':[['کنترل اسپیندل','مجموعه اسپیندل و سه‌نظام','هر دو','بررسی صدا و لرزش\nبررسی دمای غیرعادی'],['کنترل محور X و Z','ریل و سیستم حرکتی','هر دو','بررسی لقی\nبررسی روانکاری'],['کنترل برجک ابزار','مجموعه تعویض ابزار','پیشگیرانه','بررسی عملکرد تعویض ابزار'],['سیستم خنک‌کاری','مخزن و نازل‌ها','پیشگیرانه','کنترل سطح مایع\nبررسی جریان']],
+'کمپرسور':[['کنترل فشار','گیج‌ها و کنترلر فشار','هر دو','ثبت فشار\nمقایسه با محدوده سازنده'],['بررسی نشتی هوا','اتصالات و لوله‌ها','هر دو','بررسی صدای نشت\nثبت محل نشتی'],['کنترل فیلتر هوا','فیلتر ورودی','پیشگیرانه','بررسی گرفتگی'],['کنترل روغن','مخزن و مدار روغن','پیشگیرانه','کنترل سطح طبق دستورالعمل\nبررسی نشتی'],['ارتعاش و صدا','بدنه و محرک','پیش‌بینانه','ثبت تغییرات صدا و ارتعاش']],
+'دریل':[['کنترل سه‌نظام','نگهدارنده مته','پیشگیرانه','بررسی گیرایی و آسیب ظاهری'],['بررسی اسپیندل','محور اصلی','هر دو','بررسی لقی و صدای غیرعادی'],['کنترل تسمه و پولی','انتقال قدرت','پیشگیرانه','بررسی طبق دستورالعمل ایمنی'],['کنترل حفاظ‌ها','حفاظ و کلیدهای ایمنی','پیشگیرانه','بررسی سلامت حفاظ‌ها']],
+'پمپ':[['بررسی نشتی','بدنه و اتصالات','هر دو','بررسی و ثبت نشتی'],['کنترل ارتعاش','بدنه و یاتاقان‌ها','پیش‌بینانه','ثبت و مقایسه ارتعاش'],['کنترل فشار و دبی','ورودی و خروجی','هر دو','ثبت فشار و دبی'],['کنترل صدا','مجموعه پمپ','هر دو','ثبت صدای غیرعادی']],
+'الکتروموتور':[['کنترل دما','بدنه و یاتاقان‌ها','پیش‌بینانه','ثبت دمای کارکرد'],['بررسی ارتعاش','بدنه و یاتاقان‌ها','پیش‌بینانه','ثبت ارتعاش و مقایسه روند'],['بررسی صدا','مجموعه موتور','هر دو','ثبت صدای غیرعادی']],
+'گیربکس':[['کنترل روغن','مخزن و نشانگر','پیشگیرانه','کنترل سطح طبق دستورالعمل سازنده'],['بررسی نشتی','آب‌بندها و اتصالات','هر دو','ثبت محل نشتی'],['کنترل صدا و دما','بدنه گیربکس','پیش‌بینانه','ثبت تغییرات صدا و دما']],
+'جرثقیل':[['کنترل قلاب و ضامن','قلاب و ضامن ایمنی','پیشگیرانه','بررسی ظاهری طبق دستورالعمل'],['کنترل سیم‌بکسل یا زنجیر','مجموعه بالابر','پیشگیرانه','بررسی طبق دستورالعمل سازنده'],['کنترل توقف و محدودکننده‌ها','تجهیزات ایمنی','پیشگیرانه','آزمون فقط طبق دستورالعمل و توسط فرد مجاز']],
+'پرس هیدرولیک':[['بررسی نشتی هیدرولیک','شلنگ‌ها و اتصالات','هر دو','بررسی نشتی قابل مشاهده'],['کنترل سطح روغن','مخزن هیدرولیک','پیشگیرانه','کنترل سطح طبق دستورالعمل'],['کنترل حفاظ و توقف اضطراری','تجهیزات ایمنی','پیشگیرانه','بررسی طبق دستورالعمل و توسط فرد مجاز']]
+};
+function normalize(a){return a.map(x=>({name:x[0],location:x[1],inspection_type:x[2],checklist:x[3]}))}
+function input(label,key,val,area){const l=document.createElement('label');l.textContent=label;const e=area?document.createElement('textarea'):document.createElement('input');e.value=val||'';e.dataset.key=key;l.appendChild(e);return l}
+function drawDraft(){preview.innerHTML='';if(!draft.length){preview.textContent='الگویی برای نمایش انتخاب نشده است.';return}
+draft.forEach((it,n)=>{const p=document.createElement('div');p.className='panel';const g=document.createElement('div');g.className='grid';g.append(input('عنوان','name',it.name),input('محل نصب','location',it.location));const l=document.createElement('label');l.textContent='نوع بازدید';const s=document.createElement('select');s.dataset.key='inspection_type';['هر دو','پیشگیرانه','پیش‌بینانه'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o)});s.value=it.inspection_type||'هر دو';l.appendChild(s);g.appendChild(l);p.appendChild(g);p.appendChild(input('چک‌لیست (هر مورد در یک خط)','checklist',it.checklist,true));p.querySelectorAll('[data-key]').forEach(e=>e.oninput=()=>it[e.dataset.key]=e.value);const d=document.createElement('button');d.type='button';d.textContent='حذف این ردیف';d.onclick=()=>{draft.splice(n,1);drawDraft()};p.appendChild(d);preview.appendChild(p)});
+const add=document.createElement('button');add.type='button';add.textContent='+ افزودن ردیف';add.onclick=()=>{draft.push({name:'',location:'',inspection_type:'هر دو',checklist:''});drawDraft()};
+const app=document.createElement('button');app.type='button';app.textContent='افزودن به موارد فعلی';app.onclick=()=>apply('append');
+const rep=document.createElement('button');rep.type='button';rep.textContent='جایگزینی موارد فعلی';rep.onclick=()=>{if(confirm('همه موارد فعلی این دستگاه حذف و با الگو جایگزین شوند؟'))apply('replace')};preview.append(add,app,rep)}
+function apply(mode){const data=draft.filter(x=>x.name.trim());if(!data.length){alert('عنوان حداقل یک مورد را وارد کن.');return}const f=new FormData();f.set('csrf_token',csrf);f.set('cod',cod);f.set('action','bulk_add');f.set('mode',mode);f.set('items',JSON.stringify(data));fetch('/api/device-components',{method:'POST',body:f,credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error();location.href='/devices/'+encodeURIComponent(cod)+'/profile?components=1'}).catch(()=>alert('اعمال الگو ناموفق بود.'))}
+function render(){box.innerHTML='';if(!items.length){box.textContent='هنوز مورد بازدیدی ثبت نشده است.';return}items.forEach(it=>{const p=document.createElement('div');p.className='panel';const h=document.createElement('h3');h.textContent=it.name+' ('+it.code+')';p.appendChild(h);const f=document.createElement('form');f.method='post';f.action='/api/device-components';[['csrf_token',csrf],['cod',cod],['action','update'],['id',it.id]].forEach(([k,v])=>{const e=document.createElement('input');e.type='hidden';e.name=k;e.value=v;f.appendChild(e)});const g=document.createElement('div');g.className='grid';g.append(input('عنوان مورد بازدید','name',it.name),input('محل نصب','location',it.location));const l=document.createElement('label');l.textContent='نوع بازدید';const s=document.createElement('select');s.name='inspection_type';['هر دو','پیشگیرانه','پیش‌بینانه'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o)});s.value=it.inspection_type;l.appendChild(s);g.appendChild(l);g.querySelectorAll('input').forEach(e=>e.name=e.dataset.key);f.appendChild(g);const cl=document.createElement('label');cl.textContent='چک‌لیست';const ta=document.createElement('textarea');ta.name='checklist';ta.value=it.checklist;cl.appendChild(ta);f.appendChild(cl);const save=document.createElement('button');save.textContent='ذخیره تغییرات';f.appendChild(save);p.appendChild(f);const df=document.createElement('form');df.method='post';df.action='/api/device-components';[['csrf_token',csrf],['cod',cod],['action','delete'],['return_to','items'],['id',it.id]].forEach(([k,v])=>{const e=document.createElement('input');e.type='hidden';e.name=k;e.value=v;df.appendChild(e)});const del=document.createElement('button');del.type='submit';del.textContent='حذف مورد';del.onclick=e=>{if(!confirm('این مورد حذف شود؟'))e.preventDefault()};df.appendChild(del);p.appendChild(df);box.appendChild(p)})}
+function loadItems(){fetch('/api/device-components?cod='+encodeURIComponent(cod),{credentials:'same-origin'}).then(r=>r.json()).then(a=>{items=a;render()}).catch(()=>box.textContent='خواندن موارد ناموفق بود')}
+function loadTemplates(){fetch('/api/device-components?templates=1',{credentials:'same-origin'}).then(r=>r.json()).then(a=>a.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;o.dataset.items=JSON.stringify(t.items||[]);document.getElementById('saved-template').appendChild(o)})).catch(()=>{})}
+document.getElementById('load-builtin').onclick=()=>{const k=document.getElementById('builtin-template').value;if(!k){alert('نوع دستگاه را انتخاب کن.');return}draft=normalize(samples[k]||[]);drawDraft()};
+document.getElementById('load-saved').onclick=()=>{const s=document.getElementById('saved-template'),o=s.options[s.selectedIndex];if(!o||!o.value){alert('الگوی شخصی را انتخاب کن.');return}draft=JSON.parse(o.dataset.items||'[]');drawDraft()};
+document.getElementById('save-current-template').onclick=()=>{const n=prompt('نام الگو را وارد کن:');if(!n||!n.trim())return;const f=new FormData();f.set('csrf_token',csrf);f.set('cod',cod);f.set('action','save_template');f.set('template_name',n.trim());fetch('/api/device-components',{method:'POST',body:f,credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error();location.href='/devices/'+encodeURIComponent(cod)+'/profile?components=1'}).catch(()=>alert('ذخیره الگو ناموفق بود.'))};
+document.getElementById('delete-saved-template').onclick=()=>{const s=document.getElementById('saved-template');if(!s.value){alert('الگوی شخصی را انتخاب کن.');return}if(!confirm('الگوی ذخیره‌شده حذف شود؟'))return;const f=new FormData();f.set('csrf_token',csrf);f.set('cod',cod);f.set('action','delete_template');f.set('template_id',s.value);fetch('/api/device-components',{method:'POST',body:f,credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error();location.href='/devices/'+encodeURIComponent(cod)+'/profile?components=1'}).catch(()=>alert('حذف الگو ناموفق بود.'))};
+loadItems();loadTemplates();
 })();
 </script>
 {{end}}
