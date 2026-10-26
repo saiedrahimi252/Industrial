@@ -422,5 +422,5 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		productUsage = append(productUsage, ProductUsageItem{})
 	}
 
-	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags, "ProductUsage": productUsage})
+	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags, "ProductUsage": productUsage, "ComponentsOnly": r.URL.Query().Get("components")})
 }
