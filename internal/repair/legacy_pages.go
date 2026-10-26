@@ -475,7 +475,31 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			args = append(args, legacyBool(r, "chk_"+item.Key))
 		}
 		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), visitor, strings.TrimSpace(r.FormValue("tozihat")), time.Now().UTC().Format(time.RFC3339), startTime, endTime, durationValue, userID)
-		_, err = db.ExecContext(r.Context(), "INSERT INTO bazdid_pishgirane(kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,created_at,saat_shoro,saat_payan,modat_daghighe,bazresh_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22,@p23,@p24,@p25,@p26,@p27)", args...)
+		if err:=ensureDeviceComponents(r,db);err!=nil{http.Error(w,"آماده سازی قطعات ناموفق بود",500);return}
+		components,err:=listDeviceComponents(r,db,cod)
+		if err!=nil{http.Error(w,"خواندن قطعات ناموفق بود",500);return}
+		typ:=strings.TrimSpace(r.FormValue("noe_bazdid"))
+		for _,component:=range components {
+		 if component.InspectionType!="هر دو"&&component.InspectionType!=typ{continue}
+		 status:=strings.TrimSpace(r.FormValue(fmt.Sprintf("component_status_%d",component.ID)))
+		 if status!="سالم"&&status!="نیاز به بررسی"&&status!="معیوب"{http.Error(w,"وضعیت همه قطعات باید مشخص شود",400);return}
+		}
+		tx,err:=db.BeginTx(r.Context(),nil)
+		if err!=nil{http.Error(w,"خطای شروع ثبت بازدید",500);return}
+		defer tx.Rollback()
+		var inspectionID int64
+		err = tx.QueryRowContext(r.Context(), "INSERT INTO bazdid_pishgirane(kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,created_at,saat_shoro,saat_payan,modat_daghighe,bazresh_user_id) OUTPUT INSERTED.id VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22,@p23,@p24,@p25,@p26,@p27)", args...).Scan(&inspectionID)
+		if err==nil{
+		 for _,component:=range components{
+		  if component.InspectionType!="هر دو"&&component.InspectionType!=typ{continue}
+		  status:=strings.TrimSpace(r.FormValue(fmt.Sprintf("component_status_%d",component.ID)))
+		  notes:=strings.TrimSpace(r.FormValue(fmt.Sprintf("component_notes_%d",component.ID)))
+		  if len([]rune(notes))>1000{err=fmt.Errorf("component notes too long");break}
+		  _,err=tx.ExecContext(r.Context(),`INSERT INTO dbo.device_component_inspections(inspection_id,component_id,component_name,status,notes) VALUES(@p1,@p2,@p3,@p4,@p5)`,inspectionID,component.ID,component.Name,status,notes)
+		  if err!=nil{break}
+		 }
+		}
+		if err==nil{err=tx.Commit()}
 		if err != nil {
 			http.Error(w, "ثبت بازدید پیشگیرانه ناموفق بود", 500)
 			return
