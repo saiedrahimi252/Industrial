@@ -574,6 +574,15 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	if err := ensurePreventiveInspectionColumns(r, db); err != nil {
+		http.Error(w, "آماده‌سازی ساختار بازدیدها ناموفق بود", 500)
+		return
+	}
+	users, err := loadInspectionUsers(r, db)
+	if err != nil {
+		http.Error(w, "خواندن فهرست کاربران ناموفق بود", 500)
+		return
+	}
 	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/inspections/preventive/"), "/")
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 || parts[0] == "" {
@@ -607,14 +616,38 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 			http.Error(w, "کد دستگاه، نام دستگاه و تاریخ بازدید الزامی است", 400)
 			return
 		}
+		userID, parseErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("bazresh_user_id")), 10, 64)
+		if parseErr != nil || userID <= 0 {
+			http.Error(w, "مسئول بازدید را از فهرست انتخاب کنید", 400)
+			return
+		}
+		var visitor string
+		if err = db.QueryRowContext(r.Context(), "SELECT COALESCE(NULLIF(LTRIM(RTRIM(full_name)),''),NULLIF(LTRIM(RTRIM(username)),'')) FROM dbo.users WHERE id=@p1", userID).Scan(&visitor); err != nil {
+			http.Error(w, "مسئول انتخاب‌شده معتبر نیست", 400)
+			return
+		}
+		startTime, endTime := strings.TrimSpace(r.FormValue("saat_shoro")), strings.TrimSpace(r.FormValue("saat_payan"))
+		durationValue, _, durationErr := inspectionDuration(startTime, endTime)
+		if durationErr != nil {
+			http.Error(w, "ساعت شروع و پایان را درست وارد کنید", 400)
+			return
+		}
 		args := []any{cod, name, date, strings.TrimSpace(r.FormValue("noe_bazdid"))}
 		assignments := []string{"kod_dastgah=@p1", "nam_dastgah=@p2", "tarikh=@p3", "noe_bazdid=@p4"}
 		for i, item := range checklist {
 			args = append(args, legacyBool(r, "chk_"+item.Key))
 			assignments = append(assignments, fmt.Sprintf("%s=@p%d", columns[i], len(args)))
 		}
-		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), strings.TrimSpace(r.FormValue("bazresh_konande")), strings.TrimSpace(r.FormValue("tozihat")), id)
-		assignments = append(assignments, fmt.Sprintf("vaziat_kolli=@p%d", len(args)-4), fmt.Sprintf("tarikh_bazdid_badi=@p%d", len(args)-3), fmt.Sprintf("bazresh_konande=@p%d", len(args)-2), fmt.Sprintf("tozihat=@p%d", len(args)-1))
+		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), visitor, strings.TrimSpace(r.FormValue("tozihat")), startTime, endTime, durationValue, userID, id)
+		assignments = append(assignments,
+			fmt.Sprintf("vaziat_kolli=@p%d", len(args)-8),
+			fmt.Sprintf("tarikh_bazdid_badi=@p%d", len(args)-7),
+			fmt.Sprintf("bazresh_konande=@p%d", len(args)-6),
+			fmt.Sprintf("tozihat=@p%d", len(args)-5),
+			fmt.Sprintf("saat_shoro=@p%d", len(args)-4),
+			fmt.Sprintf("saat_payan=@p%d", len(args)-3),
+			fmt.Sprintf("modat_daghighe=@p%d", len(args)-2),
+			fmt.Sprintf("bazresh_user_id=@p%d", len(args)-1))
 		_, err = db.ExecContext(r.Context(), "UPDATE bazdid_pishgirane SET "+strings.Join(assignments, ",")+" WHERE id=@p"+strconv.Itoa(len(args)), args...)
 		if err != nil {
 			http.Error(w, "ویرایش بازدید ناموفق بود", 500)
@@ -625,9 +658,10 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 	}
 	var entry = map[string]any{}
 	var entryID int64
-	var cod, name, date, typ, status, next, visitor, notes sql.NullString
+	var cod, name, date, typ, status, next, visitor, notes, startTime, endTime sql.NullString
+	var duration, visitorUserID sql.NullInt64
 	var flags [14]int64
-	err = db.QueryRowContext(r.Context(), "SELECT id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat FROM bazdid_pishgirane WHERE id=@p1", id).Scan(&entryID, &cod, &name, &date, &typ, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes)
+	err = db.QueryRowContext(r.Context(), "SELECT id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe,bazresh_user_id FROM bazdid_pishgirane WHERE id=@p1", id).Scan(&entryID, &cod, &name, &date, &typ, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes, &startTime, &endTime, &duration, &visitorUserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			http.NotFound(w, r)
@@ -639,11 +673,25 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 	entry["ID"] = entryID
 	entry["Cod"], entry["Name"], entry["Date"], entry["Type"] = cod.String, name.String, date.String, typ.String
 	entry["Status"], entry["Next"], entry["Visitor"], entry["Notes"] = status.String, next.String, visitor.String, notes.String
+	entry["StartTime"], entry["EndTime"] = startTime.String, endTime.String
+	if duration.Valid {
+		entry["Duration"] = fmt.Sprintf("%02d:%02d", duration.Int64/60, duration.Int64%60)
+	}
+	if visitorUserID.Valid {
+		entry["VisitorUserID"] = visitorUserID.Int64
+	} else {
+		for _, u := range users {
+			if u.Name == visitor.String {
+				entry["VisitorUserID"] = u.ID
+				break
+			}
+		}
+	}
 	for i, item := range checklist {
 		entry[item.Key] = flags[i] != 0
 	}
 	if edit {
-		web.Render(w, "preventive_inspection_edit.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entry": entry, "Checklist": checklist, "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+		web.Render(w, "preventive_inspection_edit.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entry": entry, "Users": users, "Checklist": checklist, "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 		return
 	}
 	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer"})
@@ -657,6 +705,10 @@ func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Reque
 	}
 	if !legacyAllowed(s, "repair.preventive") {
 		http.Error(w, "forbidden", 403)
+		return
+	}
+	if err := ensurePreventiveInspectionColumns(r, db); err != nil {
+		http.Error(w, "آماده‌سازی ساختار بازدیدها ناموفق بود", 500)
 		return
 	}
 	where := []string{"1=1"}
@@ -685,7 +737,7 @@ func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
-	cols := "id,tarikh,noe_bazdid,kod_dastgah,nam_dastgah,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat"
+	cols := "id,tarikh,noe_bazdid,kod_dastgah,nam_dastgah,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe"
 	rows, err := db.QueryContext(r.Context(), "SELECT "+cols+" FROM bazdid_pishgirane WHERE "+strings.Join(where, " AND ")+" ORDER BY tarikh ASC,id ASC", args...)
 	if err != nil {
 		http.Error(w, "خطا در آماده‌سازی خروجی", 500)
@@ -696,9 +748,10 @@ func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Reque
 	data := [][]string{}
 	for rows.Next() {
 		var id int64
-		var date, typ, cod, name, status, next, visitor, notes sql.NullString
+		var date, typ, cod, name, status, next, visitor, notes, startTime, endTime sql.NullString
+		var duration sql.NullInt64
 		var flags [14]int64
-		if err := rows.Scan(&id, &date, &typ, &cod, &name, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes); err != nil {
+		if err := rows.Scan(&id, &date, &typ, &cod, &name, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes, &startTime, &endTime, &duration); err != nil {
 			http.Error(w, "خطا در خواندن خروجی", 500)
 			return
 		}
@@ -710,7 +763,11 @@ func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Reque
 				row = append(row, "")
 			}
 		}
-		row = append(row, status.String, next.String, visitor.String, notes.String)
+		durationText := ""
+		if duration.Valid {
+			durationText = fmt.Sprintf("%02d:%02d", duration.Int64/60, duration.Int64%60)
+		}
+		row = append(row, status.String, next.String, visitor.String, notes.String, startTime.String, endTime.String, durationText)
 		data = append(data, row)
 	}
 	if err := rows.Err(); err != nil {
