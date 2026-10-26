@@ -1,3 +1,9 @@
+## 2026-10-26 — v1.4.0
+- Add device component registry to the machine passport, scoped to each company database.
+- Display relevant components inside existing preventive/predictive visit form and persist component condition/notes with the visit.
+- Preserve existing start/end time and calculated duration fields; show saved component results on visit details.
+- Deployment and automated build/runtime verification pending. Existing legacy checklist remains available.
+
 ## 1.3.11 - 2026-10-22
 - بازگرداندن پورت پیش‌فرض HTTP از 8081 به 8080 پس از تأیید آزمایش؛ متغیر محیطی HTTP_ADDR همچنان اولویت دارد.
 

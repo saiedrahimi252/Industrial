@@ -1,0 +1,96 @@
+package repair
+
+import (
+ "database/sql"
+ "encoding/json"
+ "net/http"
+ "strings"
+ "github.com/saiedrahimi252/industrial/internal/auth"
+ "github.com/saiedrahimi252/industrial/internal/tenant"
+)
+
+type DeviceComponent struct {
+ ID int64 `json:"id"`
+ Name string `json:"name"`
+ Code string `json:"code"`
+ Location string `json:"location"`
+ Checklist string `json:"checklist"`
+ InspectionType string `json:"inspection_type"`
+}
+
+func ensureDeviceComponents(r *http.Request, db *sql.DB) error {
+ _, err := db.ExecContext(r.Context(), `IF OBJECT_ID(N'dbo.device_components', N'U') IS NULL
+ CREATE TABLE dbo.device_components (
+ id BIGINT IDENTITY(1,1) PRIMARY KEY,
+ device_cod NVARCHAR(100) NOT NULL,
+ name NVARCHAR(200) NOT NULL,
+ code NVARCHAR(100) NOT NULL DEFAULT '',
+ location NVARCHAR(200) NOT NULL DEFAULT '',
+ checklist NVARCHAR(MAX) NOT NULL DEFAULT '',
+ inspection_type NVARCHAR(30) NOT NULL DEFAULT N'هر دو',
+ created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+ )`)
+ if err!=nil{return err}
+ _,err=db.ExecContext(r.Context(), `IF OBJECT_ID(N'dbo.device_component_inspections', N'U') IS NULL
+ CREATE TABLE dbo.device_component_inspections (
+ id BIGINT IDENTITY(1,1) PRIMARY KEY,
+ inspection_id BIGINT NOT NULL,
+ component_id BIGINT NOT NULL,
+ component_name NVARCHAR(200) NOT NULL,
+ status NVARCHAR(30) NOT NULL,
+ notes NVARCHAR(1000) NOT NULL DEFAULT '',
+ checklist_results NVARCHAR(MAX) NOT NULL DEFAULT '',
+ recorded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+ )`)
+ return err
+}
+
+func listDeviceComponents(r *http.Request, db *sql.DB, cod string) ([]DeviceComponent,error) {
+ rows,err:=db.QueryContext(r.Context(),`SELECT id,name,code,location,checklist,inspection_type FROM dbo.device_components WHERE device_cod=@p1 ORDER BY id`,cod)
+ if err!=nil{return nil,err}
+ defer rows.Close()
+ result:=[]DeviceComponent{}
+ for rows.Next(){var c DeviceComponent;if err:=rows.Scan(&c.ID,&c.Name,&c.Code,&c.Location,&c.Checklist,&c.InspectionType);err!=nil{return nil,err};result=append(result,c)}
+ return result,rows.Err()
+}
+
+// ComponentHandler keeps all component records inside the selected company's database.
+type ComponentHandler struct {
+ Tenants tenant.Repository
+ Sessions *auth.SessionManager
+}
+func (h ComponentHandler) ServeHTTP(w http.ResponseWriter,r *http.Request){
+ s,err:=h.Sessions.Get(r)
+ if err!=nil||s.UserID==0||s.CompanyDB==""{http.Error(w,"ورود الزامی است",401);return}
+ allowed:=s.Role=="admin"
+ for _,p:=range s.Permissions{if p=="repair.machine_passports"||p=="repair.devices"||p=="repair.preventive"{allowed=true}}
+ if !allowed{http.Error(w,"دسترسی غیرمجاز",403);return}
+ db,err:=h.Tenants.ConfiguredCompanyDB(r.Context(),s.CompanyDB)
+ if err!=nil{http.Error(w,"خطای پایگاه داده",500);return}
+ if err=ensureDeviceComponents(r,db);err!=nil{http.Error(w,"خطای آماده سازی قطعات",500);return}
+ cod:=strings.TrimSpace(r.URL.Query().Get("cod"))
+ if cod==""{http.Error(w,"کد دستگاه الزامی است",400);return}
+ var exists int
+ if err=db.QueryRowContext(r.Context(),"SELECT COUNT(1) FROM dastgahjadid WHERE cod=@p1",cod).Scan(&exists);err!=nil||exists==0{http.Error(w,"دستگاه یافت نشد",404);return}
+ if r.Method==http.MethodGet{
+  items,err:=listDeviceComponents(r,db,cod);if err!=nil{http.Error(w,"خطای خواندن قطعات",500);return}
+  w.Header().Set("Content-Type","application/json; charset=utf-8")
+  _=json.NewEncoder(w).Encode(items);return
+ }
+ if r.Method!=http.MethodPost{http.Error(w,"روش نامعتبر",405);return}
+ // Mutations are restricted to device/passport editors, not inspection-only users.
+ canEdit:=s.Role=="admin"
+ for _,p:=range s.Permissions{if p=="repair.machine_passports"||p=="repair.devices"{canEdit=true}}
+ if !canEdit{http.Error(w,"مجوز ویرایش ندارید",403);return}
+ if err=r.ParseForm();err!=nil{http.Error(w,"فرم نامعتبر",400);return}
+ action:=r.FormValue("action")
+ if action=="delete"{
+  if _,err=db.ExecContext(r.Context(),"DELETE FROM dbo.device_components WHERE id=@p1 AND device_cod=@p2",r.FormValue("id"),cod);err!=nil{http.Error(w,"خطای حذف",500);return}
+ }else if action=="add"{
+  name:=strings.TrimSpace(r.FormValue("name"));if name==""||len([]rune(name))>200{http.Error(w,"نام قطعه نامعتبر",400);return}
+  typ:=r.FormValue("inspection_type");if typ!="پیشگیرانه"&&typ!="پیش‌بینانه"&&typ!="هر دو"{http.Error(w,"نوع بازدید نامعتبر",400);return}
+  _,err=db.ExecContext(r.Context(),`INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)`,cod,name,strings.TrimSpace(r.FormValue("code")),strings.TrimSpace(r.FormValue("location")),strings.TrimSpace(r.FormValue("checklist")),typ)
+  if err!=nil{http.Error(w,"خطای ذخیره قطعه",500);return}
+ }else{http.Error(w,"عملیات نامعتبر",400);return}
+ http.Redirect(w,r,"/devices/"+cod+"/profile",http.StatusSeeOther)
+}
