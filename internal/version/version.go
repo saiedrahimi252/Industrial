@@ -2,4 +2,4 @@
 package version
 
 // Current is the version displayed in the application UI.
-const Current = "1.3.11"
+const Current = "1.4.0"
