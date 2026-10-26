@@ -31,6 +31,10 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
+	if err := ensurePreventiveInspectionColumns(r, d); err != nil {
+		http.Error(w, "آماده‌سازی اطلاعات بازدیدها ناموفق بود.", 500)
+		return
+	}
 	a := r.URL.Query()
 	q := `SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''),
  ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
@@ -80,6 +84,13 @@ func (h RequestHandler) ContractorWork(w http.ResponseWriter, r *http.Request) {
 	}
 	out = append(out, taskRows...)
 	totalHours += taskHours
+	inspectionRows, inspectionHours, inspectionErr := preventiveInspectionWorkRows(r.Context(), d, a.Get("name"), a.Get("device"), a.Get("device_name"), a.Get("from"), a.Get("to"))
+	if inspectionErr != nil {
+		http.Error(w, "خواندن بازدیدهای انجام‌شده ناموفق بود.", 500)
+		return
+	}
+	out = append(out, inspectionRows...)
+	totalHours += inspectionHours
 	web.Render(w, "contractor_work.html", map[string]any{
 		"Rows": out, "Device": a.Get("device"), "DeviceName": a.Get("device_name"),
 		"Name": a.Get("name"), "From": a.Get("from"), "To": a.Get("to"),
@@ -133,6 +144,10 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
+	if err := ensurePreventiveInspectionColumns(r, d); err != nil {
+		http.Error(w, "آماده‌سازی اطلاعات بازدیدها ناموفق بود.", 500)
+		return
+	}
 	a := r.URL.Query()
 	q := `SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''),
  ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)),
@@ -179,6 +194,14 @@ func (h RequestHandler) ContractorWorkExport(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	for _, x := range taskRows {
+		data = append(data, []string{x.Code, x.Name, x.RequestNumber, x.Date, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone})
+	}
+	inspectionRows, _, inspectionErr := preventiveInspectionWorkRows(r.Context(), d, a.Get("name"), a.Get("device"), a.Get("device_name"), a.Get("from"), a.Get("to"))
+	if inspectionErr != nil {
+		http.Error(w, "خواندن بازدیدها برای خروجی اکسل ناموفق بود.", 500)
+		return
+	}
+	for _, x := range inspectionRows {
 		data = append(data, []string{x.Code, x.Name, x.RequestNumber, x.Date, x.Hours, x.DeviceCode, x.DeviceName, x.WorkDone})
 	}
 	xlsx, err := buildPassportXLSX([]string{"کد مجری", "نام اپراتور / مسئول کار", "شماره درخواست", "تاریخ", "نفر ساعت", "کد دستگاه", "نام دستگاه", "کار انجام‌شده"}, data)
@@ -263,6 +286,55 @@ func completedMaintenanceTaskRows(ctx context.Context, d *sql.DB, nameFilter, de
 	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
+	return out, total, nil
+}
+
+// preventiveInspectionWorkRows adds completed preventive/predictive inspections to the same
+// contractor-hours report. Duration is computed from the saved start/end times and stored in minutes.
+func preventiveInspectionWorkRows(ctx context.Context, d *sql.DB, nameFilter, deviceFilter, deviceNameFilter, from, to string) ([]ContractorWorkRow, float64, error) {
+	q := `SELECT p.id,
+		COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(u.username)),''), NULLIF(LTRIM(RTRIM(p.bazresh_konande)),''), ''),
+		ISNULL(p.tarikh,''), ISNULL(p.kod_dastgah,''), COALESCE(NULLIF(LTRIM(RTRIM(dev.name)),''), NULLIF(LTRIM(RTRIM(p.nam_dastgah)),''), ''),
+		p.modat_daghighe, ISNULL(p.noe_bazdid,''), ISNULL(p.saat_shoro,''), ISNULL(p.saat_payan,'')
+		FROM dbo.bazdid_pishgirane p
+		LEFT JOIN dbo.users u ON u.id=p.bazresh_user_id
+		LEFT JOIN dbo.dastgahjadid dev ON dev.cod=p.kod_dastgah
+		WHERE p.modat_daghighe IS NOT NULL AND p.modat_daghighe > 0`
+	args := []any{}
+	if v := strings.TrimSpace(from); v != "" {
+		args = append(args, v)
+		q += fmt.Sprintf(" AND p.tarikh >= @p%d", len(args))
+	}
+	if v := strings.TrimSpace(to); v != "" {
+		args = append(args, v)
+		q += fmt.Sprintf(" AND p.tarikh <= @p%d", len(args))
+	}
+	q += " ORDER BY p.tarikh DESC, p.id DESC"
+	rows, err := d.QueryContext(ctx, q, args...)
+	if err != nil { return nil, 0, err }
+	defer rows.Close()
+	var out []ContractorWorkRow
+	total := 0.0
+	for rows.Next() {
+		var id int64
+		var name, date, device, deviceName, typ, start, end string
+		var minutes sql.NullInt64
+		if err := rows.Scan(&id, &name, &date, &device, &deviceName, &minutes, &typ, &start, &end); err != nil {
+			return nil, 0, err
+		}
+		if !containsFa(name, nameFilter) || !containsFa(device, deviceFilter) || !containsFa(deviceName, deviceNameFilter) { continue }
+		if !minutes.Valid || minutes.Int64 <= 0 { continue }
+		m := minutes.Int64
+		workDone := "بازدید " + strings.TrimSpace(typ)
+		if start != "" || end != "" { workDone += " (" + start + " تا " + end + ")" }
+		out = append(out, ContractorWorkRow{
+			Name: name, RequestNumber: fmt.Sprintf("بازدید #%d", id), Date: date,
+			Hours: fmt.Sprintf("%02d:%02d", m/60, m%60), DeviceCode: device, DeviceName: deviceName,
+			WorkDone: workDone, DetailURL: fmt.Sprintf("/inspections/preventive/%d", id),
+		})
+		total += float64(m)/60
+	}
+	if err := rows.Err(); err != nil { return nil, 0, err }
 	return out, total, nil
 }
 
