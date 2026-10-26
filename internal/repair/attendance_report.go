@@ -123,6 +123,7 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	from, to := strings.TrimSpace(r.URL.Query().Get("from")), strings.TrimSpace(r.URL.Query().Get("to"))
+	nameFilter := strings.TrimSpace(r.URL.Query().Get("name"))
 	fromDate, toDate := "", ""
 	if from != "" {
 		d, ok := jalali.ParseJalaliDate(from)
@@ -177,6 +178,10 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 	if toDate != "" {
 		args = append(args, toDate)
 		query += fmt.Sprintf(" AND a.work_date<=CONVERT(date,@p%d)", len(args))
+	}
+	if nameFilter != "" {
+		args = append(args, "%"+nameFilter+"%")
+		query += fmt.Sprintf(" AND u.full_name LIKE @p%d", len(args))
 	}
 	query += " ORDER BY a.work_date DESC, u.full_name"
 	rows, err := db.QueryContext(r.Context(), query, args...)
@@ -301,5 +306,5 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		_, _ = w.Write(xlsx)
 		return
 	}
-	web.Render(w, "attendance_overtime.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": out, "Summaries": summaries, "From": from, "To": to})
+	web.Render(w, "attendance_overtime.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": out, "Summaries": summaries, "From": from, "To": to, "Name": nameFilter})
 }
