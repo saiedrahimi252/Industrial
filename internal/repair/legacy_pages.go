@@ -718,7 +718,15 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		web.Render(w, "preventive_inspection_edit.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entry": entry, "Users": users, "Checklist": checklist, "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 		return
 	}
-	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer"})
+	componentResults:=[]struct{Name,Status,Notes string}{}
+	if err:=ensureDeviceComponents(r,db);err==nil{
+	 rows,qerr:=db.QueryContext(r.Context(),"SELECT component_name,status,notes FROM dbo.device_component_inspections WHERE inspection_id=@p1 ORDER BY id",id)
+	 if qerr==nil{
+	  for rows.Next(){var x struct{Name,Status,Notes string};if rows.Scan(&x.Name,&x.Status,&x.Notes)==nil{componentResults=append(componentResults,x)}}
+	  rows.Close()
+	 }
+	}
+	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "ComponentResults": componentResults, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer"})
 }
 
 func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Request) {
