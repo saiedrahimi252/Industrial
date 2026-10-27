@@ -2083,6 +2083,11 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "آماده‌سازی فهرست اولیه کالاها ناموفق بود", 500)
 		return
 	}
+	const pageSize = 100
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
 	editCode := strings.TrimSpace(r.URL.Query().Get("edit"))
 	if strings.HasSuffix(r.URL.Path, "/delete") && r.Method == http.MethodPost {
 		cod := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/goods/"), "/delete"))
@@ -2092,7 +2097,7 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		http.Redirect(w, r, "/goods", http.StatusSeeOther)
+		http.Redirect(w, r, fmt.Sprintf("/goods?page=%d", page), http.StatusSeeOther)
 		return
 	}
 	if r.Method == http.MethodPost {
@@ -2116,16 +2121,35 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "ویرایش کالا ناموفق بود", 500)
 				return
 			}
+			postPage, _ := strconv.Atoi(r.FormValue("page"))
+			if postPage < 1 { postPage = page }
+			http.Redirect(w, r, fmt.Sprintf("/goods?page=%d", postPage), http.StatusSeeOther)
 		} else {
 			if _, err = db.ExecContext(r.Context(), "INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)", cod, name, unit); err != nil {
 				http.Error(w, "ثبت کالا ناموفق بود", 500)
 				return
 			}
+			http.Redirect(w, r, "/goods?page=1", http.StatusSeeOther)
 		}
-		http.Redirect(w, r, "/goods", http.StatusSeeOther)
 		return
 	}
-	rows, err := db.QueryContext(r.Context(), "SELECT cod,name,vahed FROM kalajadid ORDER BY cod")
+	var total int
+	if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid").Scan(&total); err != nil {
+		http.Error(w, "خطا در شمارش کالاها", 500)
+		return
+	}
+	totalPages := (total + pageSize - 1) / pageSize
+	if totalPages < 1 { totalPages = 1 }
+	if page > totalPages { page = totalPages }
+	// When editing, keep the selected row visible even if the user arrived without a page number.
+	if editCode != "" && r.URL.Query().Get("page") == "" {
+		var before int
+		if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE cod < @p1", editCode).Scan(&before); err == nil {
+			page = before/pageSize + 1
+		}
+	}
+	offset := (page - 1) * pageSize
+	rows, err := db.QueryContext(r.Context(), "SELECT cod,name,vahed FROM kalajadid ORDER BY cod OFFSET @p1 ROWS FETCH NEXT @p2 ROWS ONLY", offset, pageSize)
 	if err != nil {
 		http.Error(w, "خطا در خواندن کالاها", 500)
 		return
@@ -2139,6 +2163,10 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 			gs = append(gs, g)
 		}
 	}
+	if err = rows.Err(); err != nil {
+		http.Error(w, "خطا در خواندن کالاها", 500)
+		return
+	}
 	var edit *G
 	if editCode != "" {
 		for i := range gs {
@@ -2148,7 +2176,7 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit})
+	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit, "Page": page, "TotalPages": totalPages, "TotalGoods": total})
 }
 
 type reportHoursRow struct {
