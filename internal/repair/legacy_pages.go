@@ -2122,7 +2122,9 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			postPage, _ := strconv.Atoi(r.FormValue("page"))
-			if postPage < 1 { postPage = page }
+			if postPage < 1 {
+				postPage = page
+			}
 			http.Redirect(w, r, fmt.Sprintf("/goods?page=%d", postPage), http.StatusSeeOther)
 		} else {
 			if _, err = db.ExecContext(r.Context(), "INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)", cod, name, unit); err != nil {
@@ -2139,8 +2141,12 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	totalPages := (total + pageSize - 1) / pageSize
-	if totalPages < 1 { totalPages = 1 }
-	if page > totalPages { page = totalPages }
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	if page > totalPages {
+		page = totalPages
+	}
 	// When editing, keep the selected row visible even if the user arrived without a page number.
 	if editCode != "" && r.URL.Query().Get("page") == "" {
 		var before int
