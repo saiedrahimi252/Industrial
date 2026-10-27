@@ -188,14 +188,35 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "نام الگو نامعتبر است", 400)
 			return
 		}
-		items, err := listDeviceComponents(r, db, cod)
-		if err != nil {
-			http.Error(w, "خواندن موارد دستگاه ناموفق بود", 500)
-			return
-		}
-		for i := range items {
-			items[i].ID = 0
-			items[i].Code = ""
+		var items []DeviceComponent
+		if rawItems := strings.TrimSpace(r.FormValue("items")); rawItems != "" {
+			if err := json.Unmarshal([]byte(rawItems), &items); err != nil || len(items) == 0 || len(items) > 200 {
+				http.Error(w, "فهرست موارد الگو نامعتبر است؛ حداقل یک مورد و حداکثر ۲۰۰ مورد لازم است", 400)
+				return
+			}
+			for i := range items {
+				items[i].ID = 0
+				items[i].Code = ""
+				items[i].Name = strings.TrimSpace(items[i].Name)
+				if items[i].Name == "" || len([]rune(items[i].Name)) > 200 {
+					http.Error(w, "عنوان یکی از موارد الگو نامعتبر است", 400)
+					return
+				}
+				if items[i].InspectionType != "پیشگیرانه" && items[i].InspectionType != "پیش‌بینانه" && items[i].InspectionType != "هر دو" {
+					items[i].InspectionType = "هر دو"
+				}
+			}
+		} else {
+			var err error
+			items, err = listDeviceComponents(r, db, cod)
+			if err != nil {
+				http.Error(w, "خواندن موارد دستگاه ناموفق بود", 500)
+				return
+			}
+			for i := range items {
+				items[i].ID = 0
+				items[i].Code = ""
+			}
 		}
 		raw, err := json.Marshal(items)
 		if err != nil {
