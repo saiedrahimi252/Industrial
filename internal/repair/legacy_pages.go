@@ -895,6 +895,57 @@ func (h LegacyPageHandler) Contractors(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "contractors.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Contractors": cs, "NextCod": next})
 }
 
+
+// seedCommonGoods adds a starter catalog once per company database. Existing goods are
+// preserved; names already present are skipped and new numeric codes avoid all occupied codes.
+func seedCommonGoods(r *http.Request, db *sql.DB) error {
+	type seedItem struct{ Name, Unit string }
+	items := []seedItem{
+		{"بلبرینگ 6000", "عدد"}, {"بلبرینگ 6001", "عدد"}, {"بلبرینگ 6002", "عدد"}, {"بلبرینگ 6003", "عدد"}, {"بلبرینگ 6004", "عدد"},
+		{"بلبرینگ 6200", "عدد"}, {"بلبرینگ 6201", "عدد"}, {"بلبرینگ 6202", "عدد"}, {"بلبرینگ 6203", "عدد"}, {"بلبرینگ 6204", "عدد"}, {"بلبرینگ 6205", "عدد"}, {"بلبرینگ 6206", "عدد"}, {"بلبرینگ 6207", "عدد"}, {"بلبرینگ 6208", "عدد"},
+		{"بلبرینگ 6302", "عدد"}, {"بلبرینگ 6303", "عدد"}, {"بلبرینگ 6304", "عدد"}, {"بلبرینگ 6305", "عدد"}, {"بلبرینگ 6306", "عدد"}, {"بلبرینگ 6307", "عدد"},
+		{"بلبرینگ 7204", "عدد"}, {"بلبرینگ 7205", "عدد"}, {"بلبرینگ 7206", "عدد"}, {"بلبرینگ 32005", "عدد"}, {"بلبرینگ 32006", "عدد"}, {"بلبرینگ 30204", "عدد"}, {"بلبرینگ 30205", "عدد"}, {"بلبرینگ 30206", "عدد"},
+		{"اورینگ NBR سایز 10", "عدد"}, {"اورینگ NBR سایز 12", "عدد"}, {"اورینگ NBR سایز 16", "عدد"}, {"اورینگ NBR سایز 20", "عدد"}, {"اورینگ NBR سایز 25", "عدد"}, {"اورینگ NBR سایز 30", "عدد"},
+		{"اورینگ NBR سایز 40", "عدد"}, {"اورینگ NBR سایز 50", "عدد"}, {"اورینگ وایتون سایز 20", "عدد"}, {"اورینگ وایتون سایز 30", "عدد"},
+		{"کاسه نمد 20×35×7", "عدد"}, {"کاسه نمد 25×40×7", "عدد"}, {"کاسه نمد 30×47×7", "عدد"}, {"کاسه نمد 35×52×7", "عدد"}, {"کاسه نمد 40×62×8", "عدد"}, {"کاسه نمد 45×65×8", "عدد"}, {"کاسه نمد 50×72×8", "عدد"},
+		{"پکینگ هیدرولیک 20 میلی‌متر", "عدد"}, {"پکینگ هیدرولیک 25 میلی‌متر", "عدد"}, {"پکینگ هیدرولیک 32 میلی‌متر", "عدد"}, {"پکینگ هیدرولیک 40 میلی‌متر", "عدد"}, {"پکینگ هیدرولیک 50 میلی‌متر", "عدد"},
+		{"کنتاکتور 9 آمپر", "عدد"}, {"کنتاکتور 12 آمپر", "عدد"}, {"کنتاکتور 18 آمپر", "عدد"}, {"کنتاکتور 25 آمپر", "عدد"}, {"کنتاکتور 32 آمپر", "عدد"}, {"کنتاکتور 40 آمپر", "عدد"},
+		{"شاسی استارت سبز", "عدد"}, {"شاسی استاپ قرمز", "عدد"}, {"شاسی اضطراری قارچی", "عدد"}, {"شاسی دوبل استارت استاپ", "عدد"},
+		{"میکروسوئیچ اهرمی", "عدد"}, {"میکروسوئیچ غلطکی", "عدد"}, {"لیمیت سوئیچ فلزی", "عدد"}, {"سنسور القایی M12", "عدد"}, {"سنسور القایی M18", "عدد"},
+		{"فیتینگ مستقیم پنوماتیک 6", "عدد"}, {"فیتینگ مستقیم پنوماتیک 8", "عدد"}, {"فیتینگ مستقیم پنوماتیک 10", "عدد"}, {"فیتینگ زانویی پنوماتیک 6", "عدد"}, {"فیتینگ زانویی پنوماتیک 8", "عدد"}, {"فیتینگ زانویی پنوماتیک 10", "عدد"},
+		{"فیتینگ هیدرولیک 1/4 اینچ", "عدد"}, {"فیتینگ هیدرولیک 3/8 اینچ", "عدد"}, {"فیتینگ هیدرولیک 1/2 اینچ", "عدد"},
+		{"شیر برقی پنوماتیک 5/2", "عدد"}, {"شیر برقی پنوماتیک 3/2", "عدد"}, {"شیر برقی هیدرولیک 4/3", "عدد"}, {"شیر برقی هیدرولیک 4/2", "عدد"},
+		{"شلنگ پنوماتیک 6 میلی‌متر", "متر"}, {"شلنگ پنوماتیک 8 میلی‌متر", "متر"}, {"شلنگ پنوماتیک 10 میلی‌متر", "متر"},
+		{"گریس صنعتی", "کیلوگرم"}, {"روغن هیدرولیک", "لیتر"}, {"نوار تفلون", "عدد"}, {"پیچ M6", "عدد"}, {"پیچ M8", "عدد"}, {"پیچ M10", "عدد"}, {"مهره M6", "عدد"}, {"مهره M8", "عدد"}, {"مهره M10", "عدد"},
+	}
+	tx, err := db.BeginTx(r.Context(), &sql.TxOptions{Isolation: sql.LevelSerializable})
+	if err != nil { return err }
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(r.Context(), `IF OBJECT_ID('dbo.industrial_goods_seed','U') IS NULL CREATE TABLE dbo.industrial_goods_seed (seed_key NVARCHAR(100) NOT NULL PRIMARY KEY, seeded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`); err != nil { return err }
+	var seeded int
+	if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM dbo.industrial_goods_seed WHERE seed_key=@p1", "common_parts_v1").Scan(&seeded); err != nil { return err }
+	if seeded > 0 { return tx.Commit() }
+	nextCode := 1001
+	for _, item := range items {
+		var exists int
+		if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LOWER(LTRIM(RTRIM(name)))=LOWER(LTRIM(RTRIM(@p1)))", item.Name).Scan(&exists); err != nil { return err }
+		if exists > 0 { continue }
+		for {
+			var occupied int
+			code := strconv.Itoa(nextCode)
+			if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LTRIM(RTRIM(cod))=@p1", code).Scan(&occupied); err != nil { return err }
+			if occupied == 0 {
+				if _, err = tx.ExecContext(r.Context(), "INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)", code, item.Name, item.Unit); err != nil { return err }
+				nextCode++
+				break
+			}
+			nextCode++
+		}
+	}
+	if _, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.industrial_goods_seed(seed_key) VALUES(@p1)", "common_parts_v1"); err != nil { return err }
+	return tx.Commit()
+}
+
 func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {
@@ -903,6 +954,11 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 	}
 	if !legacyAllowed(s, "repair.materials") {
 		http.Error(w, "forbidden", 403)
+		return
+	}
+	if err := seedCommonGoods(r, db); err != nil {
+		log.Printf("seed common goods failed: %v", err)
+		http.Error(w, "آماده‌سازی فهرست اولیه کالاها ناموفق بود", 500)
 		return
 	}
 	editCode := strings.TrimSpace(r.URL.Query().Get("edit"))
