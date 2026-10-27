@@ -1,3 +1,8 @@
+## 2026-10-27 — v1.5.0
+- افزودن یک‌باره فهرست اولیه قطعات صنعتی رایج در بخش فعلی «مدیریت کالا و قطعات» با کد، نام و واحد.
+- حفظ کالاهای موجود؛ ردکردن نام‌های از قبل ثبت‌شده و تخصیص کدهای جدید از 1001 به بعد با ردکردن کدهای اشغال‌شده.
+- جلوگیری از درج دوباره فهرست اولیه با نشانگر مستقل در پایگاه داده هر شرکت.
+
 ## 2026-10-26 — v1.4.0
 - Add device component registry to the machine passport, scoped to each company database.
 - Display relevant components inside existing preventive/predictive visit form and persist component condition/notes with the visit.
