@@ -2176,7 +2176,7 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit, "Page": page, "TotalPages": totalPages, "TotalGoods": total})
+	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit, "Page": page, "PrevPage": page - 1, "NextPage": page + 1, "TotalPages": totalPages, "TotalGoods": total})
 }
 
 type reportHoursRow struct {
