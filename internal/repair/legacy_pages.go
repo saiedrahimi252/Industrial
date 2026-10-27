@@ -935,7 +935,7 @@ func seedCommonGoods(r *http.Request, db *sql.DB) error {
 	nextCode := 1001
 	for _, item := range items {
 		var exists int
-		if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LOWER(LTRIM(RTRIM(name)))=LOWER(LTRIM(RTRIM(@p1)))", item.Name).Scan(&exists); err != nil {
+		if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LOWER(REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(name)), N' ', N''), NCHAR(160), N''), N'ي', N'ی'), N'ك', N'ک'))=LOWER(REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(@p1)), N' ', N''), NCHAR(160), N''), N'ي', N'ی'), N'ك', N'ک'))", item.Name).Scan(&exists); err != nil {
 			return err
 		}
 		if exists > 0 {
@@ -998,7 +998,7 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var duplicates int
-		if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE (LOWER(LTRIM(RTRIM(cod)))=LOWER(LTRIM(RTRIM(@p1))) OR LOWER(LTRIM(RTRIM(name)))=LOWER(LTRIM(RTRIM(@p2)))) AND (@p3='' OR cod<>@p3)", cod, name, orig).Scan(&duplicates); err != nil {
+		if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE (LOWER(LTRIM(RTRIM(cod)))=LOWER(LTRIM(RTRIM(@p1))) OR LOWER(REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(name)), N' ', N''), NCHAR(160), N''), N'ي', N'ی'), N'ك', N'ک'))=LOWER(REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(@p2)), N' ', N''), NCHAR(160), N''), N'ي', N'ی'), N'ك', N'ک'))) AND (@p3='' OR cod<>@p3)", cod, name, orig).Scan(&duplicates); err != nil {
 			http.Error(w, "خطا در بررسی تکراری بودن کد و نام کالا", 500)
 			return
 		}
