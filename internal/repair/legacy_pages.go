@@ -895,7 +895,6 @@ func (h LegacyPageHandler) Contractors(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, "contractors.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Contractors": cs, "NextCod": next})
 }
 
-
 // seedCommonGoods adds a starter catalog once per company database. Existing goods are
 // preserved; names already present are skipped and new numeric codes avoid all occupied codes.
 func seedCommonGoods(r *http.Request, db *sql.DB) error {
@@ -919,30 +918,48 @@ func seedCommonGoods(r *http.Request, db *sql.DB) error {
 		{"گریس صنعتی", "کیلوگرم"}, {"روغن هیدرولیک", "لیتر"}, {"نوار تفلون", "عدد"}, {"پیچ M6", "عدد"}, {"پیچ M8", "عدد"}, {"پیچ M10", "عدد"}, {"مهره M6", "عدد"}, {"مهره M8", "عدد"}, {"مهره M10", "عدد"},
 	}
 	tx, err := db.BeginTx(r.Context(), &sql.TxOptions{Isolation: sql.LevelSerializable})
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(r.Context(), `IF OBJECT_ID('dbo.industrial_goods_seed','U') IS NULL CREATE TABLE dbo.industrial_goods_seed (seed_key NVARCHAR(100) NOT NULL PRIMARY KEY, seeded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`); err != nil { return err }
+	if _, err = tx.ExecContext(r.Context(), `IF OBJECT_ID('dbo.industrial_goods_seed','U') IS NULL CREATE TABLE dbo.industrial_goods_seed (seed_key NVARCHAR(100) NOT NULL PRIMARY KEY, seeded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`); err != nil {
+		return err
+	}
 	var seeded int
-	if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM dbo.industrial_goods_seed WHERE seed_key=@p1", "common_parts_v1").Scan(&seeded); err != nil { return err }
-	if seeded > 0 { return tx.Commit() }
+	if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM dbo.industrial_goods_seed WHERE seed_key=@p1", "common_parts_v1").Scan(&seeded); err != nil {
+		return err
+	}
+	if seeded > 0 {
+		return tx.Commit()
+	}
 	nextCode := 1001
 	for _, item := range items {
 		var exists int
-		if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LOWER(LTRIM(RTRIM(name)))=LOWER(LTRIM(RTRIM(@p1)))", item.Name).Scan(&exists); err != nil { return err }
-		if exists > 0 { continue }
+		if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LOWER(LTRIM(RTRIM(name)))=LOWER(LTRIM(RTRIM(@p1)))", item.Name).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			continue
+		}
 		for {
 			var occupied int
 			code := strconv.Itoa(nextCode)
-			if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LTRIM(RTRIM(cod))=@p1", code).Scan(&occupied); err != nil { return err }
+			if err = tx.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM kalajadid WHERE LTRIM(RTRIM(cod))=@p1", code).Scan(&occupied); err != nil {
+				return err
+			}
 			if occupied == 0 {
-				if _, err = tx.ExecContext(r.Context(), "INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)", code, item.Name, item.Unit); err != nil { return err }
+				if _, err = tx.ExecContext(r.Context(), "INSERT INTO kalajadid(cod,name,vahed) VALUES(@p1,@p2,@p3)", code, item.Name, item.Unit); err != nil {
+					return err
+				}
 				nextCode++
 				break
 			}
 			nextCode++
 		}
 	}
-	if _, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.industrial_goods_seed(seed_key) VALUES(@p1)", "common_parts_v1"); err != nil { return err }
+	if _, err = tx.ExecContext(r.Context(), "INSERT INTO dbo.industrial_goods_seed(seed_key) VALUES(@p1)", "common_parts_v1"); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
