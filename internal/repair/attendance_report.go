@@ -39,6 +39,11 @@ type attendanceOvertimeRow struct {
 	HolidayText     string
 }
 
+type attendanceOvertimeGroup struct {
+	Summary attendanceOvertimeSummary
+	Rows    []attendanceOvertimeRow
+}
+
 type attendanceOvertimeSummary struct {
 	UserID          int64
 	Employee        string
@@ -291,6 +296,16 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		summaries = append(summaries, *v)
 	}
 	sort.Slice(summaries, func(i, j int) bool { return summaries[i].Employee < summaries[j].Employee })
+
+	// Group daily rows by employee for the on-screen report.
+	rowsByUser := make(map[int64][]attendanceOvertimeRow, len(summaries))
+	for _, row := range out {
+		rowsByUser[row.UserID] = append(rowsByUser[row.UserID], row)
+	}
+	groups := make([]attendanceOvertimeGroup, 0, len(summaries))
+	for _, sm := range summaries {
+		groups = append(groups, attendanceOvertimeGroup{Summary: sm, Rows: rowsByUser[sm.UserID]})
+	}
 	if strings.HasSuffix(strings.TrimSuffix(r.URL.Path, "/"), "/export") {
 		data := make([][]string, 0, len(out))
 		for _, row := range out {
@@ -306,5 +321,5 @@ func (h AttendanceOvertimeHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		_, _ = w.Write(xlsx)
 		return
 	}
-	web.Render(w, "attendance_overtime.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": out, "Summaries": summaries, "From": from, "To": to, "Name": nameFilter})
+	web.Render(w, "attendance_overtime.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": out, "Groups": groups, "Summaries": summaries, "From": from, "To": to, "Name": nameFilter})
 }
