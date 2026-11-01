@@ -158,19 +158,36 @@ recognition.lang='fa-IR';
 recognition.continuous=false;
 recognition.interimResults=true;
 recognition.maxAlternatives=1;
-var listening=false,baseText='',lastError='';
+var listening=false,starting=false,baseText='',lastError='';
 function setListening(value){
  listening=value;
+ starting=false;
+ button.disabled=false;
  button.setAttribute('aria-pressed',value?'true':'false');
  button.textContent=value?'■ توقف ضبط':'🎙️ شروع گفتار فارسی';
 }
 button.addEventListener('click',function(){
  if(listening){recognition.stop();return;}
+ if(starting)return;
  baseText=field.value;
  lastError='';
+ starting=true;
+ button.disabled=true;
  status.textContent='در حال آماده‌سازی میکروفون...';
- try{recognition.start();}
- catch(err){status.textContent='شروع ضبط ممکن نشد. دوباره تلاش کنید.';}
+ try{
+  recognition.start();
+ }catch(err){
+  starting=false;
+  button.disabled=false;
+  var name=err&&err.name?err.name:'خطای نامشخص';
+  var details={
+   'InvalidStateError':'ضبط قبلی هنوز پایان نیافته است؛ چند ثانیه صبر کنید و دوباره بزنید.',
+   'NotAllowedError':'دسترسی میکروفون یا تشخیص گفتار توسط مرورگر مسدود شده است.',
+   'SecurityError':'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.',
+   'NotSupportedError':'این مرورگر از شروع تشخیص گفتار پشتیبانی نمی‌کند.'
+  };
+  status.textContent=(details[name]||'شروع تشخیص گفتار ناموفق بود.')+' ('+name+(err&&err.message?': '+err.message:'')+')';
+ }
 });
 recognition.onstart=function(){
  setListening(true);
