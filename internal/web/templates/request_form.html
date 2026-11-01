@@ -17,7 +17,7 @@ fieldset{border:1px solid #dfe4e8;border-radius:8px;padding:14px}.checks{display
 button{border:0;border-radius:8px;padding:11px 22px;font:inherit;cursor:pointer}.primary{background:#1769aa;color:#fff;width:100%}
 .suggest{position:absolute;top:100%;right:0;left:0;background:#fff;border:1px solid #ccd3da;border-top:0;z-index:20;max-height:230px;overflow:auto}
 .suggest button{display:block;width:100%;text-align:right;background:#fff;border-radius:0;padding:10px;border-bottom:1px solid #eee}.suggest button:hover{background:#f1f5f8}
-.relative{position:relative}.history{display:none}.history table{width:100%;border-collapse:collapse}.history th,.history td{border:1px solid #ddd;padding:8px;text-align:right}.muted{color:#777}
+.relative{position:relative}.speech-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}.speech-button{background:#e8f1f8;color:#174f78;border:1px solid #b8d2e5;padding:9px 16px}.speech-button:disabled{opacity:.6;cursor:not-allowed}.speech-button[aria-pressed="true"]{background:#fff0ed;color:#9b2c1f;border-color:#e8b7af}.history{display:none}.history table{width:100%;border-collapse:collapse}.history th,.history td{border:1px solid #ddd;padding:8px;text-align:right}.muted{color:#777}
 @media(max-width:700px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.header{display:block}}
 </style>
 </head>
@@ -63,8 +63,12 @@ button{border:0;border-radius:8px;padding:11px 22px;font:inherit;cursor:pointer}
 </div>
 <div class="full">
 <label>شرح خرابی / نقص *</label>
-<textarea name="sharhenaghs" rows="5" required></textarea>
-<div class="help">شرح را تا حد ممکن دقیق بنویسید تا تشخیص خرابی و بررسی درخواست بعدی درست انجام شود.</div>
+<textarea name="sharhenaghs" id="sharhenaghs" rows="5" required></textarea>
+<div class="speech-controls">
+<button type="button" id="speechButton" class="speech-button" aria-pressed="false">🎙️ شروع گفتار فارسی</button>
+<span id="speechStatus" class="help" role="status" aria-live="polite">برای تبدیل گفتار به متن، دکمه میکروفون را بزنید.</span>
+</div>
+<div class="help">شرح را تا حد ممکن دقیق بنویسید تا تشخیص خرابی و بررسی درخواست بعدی درست انجام شود. در مرورگرهای پشتیبانی‌شده، تشخیص گفتار به اینترنت نیاز دارد و ممکن است صدا برای پردازش به سرویس مرورگر ارسال شود.</div>
 </div>
 </div>
 </div>
@@ -135,6 +139,68 @@ if(accidental&&repeated){
  syncRepeatedFailure();
 }
 code.addEventListener('change',function(){loadHistory(code.value)});
+})();
+</script>
+<script>
+(function(){
+var field=document.getElementById('sharhenaghs');
+var button=document.getElementById('speechButton');
+var status=document.getElementById('speechStatus');
+if(!field||!button||!status)return;
+var SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SpeechRecognition){
+ button.disabled=true;
+ status.textContent='مرورگر شما از تشخیص گفتار پشتیبانی نمی‌کند. لطفاً از مرورگر دیگری استفاده کنید یا متن را تایپ کنید.';
+ return;
+}
+var recognition=new SpeechRecognition();
+recognition.lang='fa-IR';
+recognition.continuous=false;
+recognition.interimResults=true;
+recognition.maxAlternatives=1;
+var listening=false,baseText='',lastError='';
+function setListening(value){
+ listening=value;
+ button.setAttribute('aria-pressed',value?'true':'false');
+ button.textContent=value?'■ توقف ضبط':'🎙️ شروع گفتار فارسی';
+}
+button.addEventListener('click',function(){
+ if(listening){recognition.stop();return;}
+ baseText=field.value;
+ lastError='';
+ status.textContent='در حال آماده‌سازی میکروفون...';
+ try{recognition.start();}
+ catch(err){status.textContent='شروع ضبط ممکن نشد. دوباره تلاش کنید.';}
+});
+recognition.onstart=function(){
+ setListening(true);
+ status.textContent='در حال شنیدن... برای پایان، دکمه توقف را بزنید.';
+};
+recognition.onresult=function(event){
+ var finalText='',interimText='';
+ for(var i=0;i<event.results.length;i++){
+  var part=event.results[i][0].transcript;
+  if(event.results[i].isFinal)finalText+=part;
+  else interimText+=part;
+ }
+ var separator=baseText.trim()?'\n':'';
+ field.value=baseText+separator+finalText+interimText;
+};
+recognition.onerror=function(event){
+ lastError=event.error||'unknown';
+ var messages={
+  'not-allowed':'اجازه دسترسی به میکروفون داده نشد.',
+  'service-not-allowed':'سرویس تشخیص گفتار در دسترس نیست.',
+  'no-speech':'گفتاری تشخیص داده نشد.',
+  'audio-capture':'میکروفون پیدا نشد یا در دسترس نیست.',
+  'network':'ارتباط اینترنت یا سرویس تشخیص گفتار برقرار نشد.'
+ };
+ status.textContent=messages[lastError]||'در تشخیص گفتار خطایی رخ داد. می‌توانید متن را تایپ کنید.';
+};
+recognition.onend=function(){
+ setListening(false);
+ if(!lastError)status.textContent='پایان ضبط. متن را بررسی و در صورت نیاز اصلاح کنید.';
+};
 })();
 </script>
 </body></html>
