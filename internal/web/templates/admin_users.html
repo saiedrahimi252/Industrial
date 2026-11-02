@@ -62,8 +62,8 @@ details.edit-details>summary,details.permission-group>summary{list-style:none;cu
 details.edit-details>summary::-webkit-details-marker,details.permission-group>summary::-webkit-details-marker{display:none}
 .edit-summary{display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border:1px solid #0d6efd;border-radius:5px;color:#0d6efd;background:#fff;font-size:12px;white-space:nowrap}
 details.edit-details[open]{position:static}
-details.edit-details[open]::before{content:"";position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;backdrop-filter:blur(2px)}
-.edit-content{position:fixed;z-index:1001;top:50%;left:50%;transform:translate(-50%,-50%);width:min(920px,calc(100vw - 28px));max-height:88vh;overflow:auto;padding:20px;border:1px solid #d7dee8;border-radius:12px;background:#fff;box-shadow:0 22px 70px rgba(0,0,0,.25);min-width:0}
+body.edit-modal-open::before{content:"";position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:2000;backdrop-filter:blur(2px)}
+.edit-content{position:fixed;z-index:2001;top:50%;left:50%;transform:translate(-50%,-50%);width:min(920px,calc(100vw - 28px));max-height:88vh;overflow:auto;padding:20px;border:1px solid #d7dee8;border-radius:12px;background:#fff;box-shadow:0 22px 70px rgba(0,0,0,.25);min-width:0}
 .edit-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border);font-size:16px}
 .edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .edit-grid .form-field{margin:0}
@@ -77,7 +77,7 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
 .edit-content .permission-mode{width:100%;min-width:0;white-space:normal;height:auto;min-height:36px}
 .edit-content .btn{margin-top:10px}
 .edit-content .edit-dialog-heading .btn{margin:0}
-@media(max-width:760px){.edit-content .permission-box{grid-template-columns:minmax(0,1fr)}.edit-content .permission-box>legend{grid-column:1}.edit-content .permission-row{grid-template-columns:minmax(0,1fr) minmax(115px,40%)}}\n@media(max-width:650px){.edit-content{padding:13px;max-height:92vh}.edit-grid{grid-template-columns:1fr}.edit-content .permission-group{width:100%;margin-right:0}.edit-dialog-heading{font-size:14px}.edit-content .permission-row{grid-template-columns:minmax(0,1fr)}.edit-content .permission-mode{width:100%}}
+@media(max-width:760px){.edit-content .permission-box{grid-template-columns:minmax(0,1fr)}.edit-content .permission-box>legend{grid-column:1}.edit-content .permission-row{grid-template-columns:minmax(0,1fr) minmax(115px,40%)}}\n@media(max-width:650px){.edit-content{top:0;left:0;bottom:0;transform:none;width:100%;max-height:100vh;max-height:100dvh;height:100%;padding:calc(14px + env(safe-area-inset-top)) 13px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:0;overflow-y:auto;-webkit-overflow-scrolling:touch}.edit-grid{grid-template-columns:1fr}.edit-content .permission-group{width:100%;margin-right:0}.edit-dialog-heading{font-size:14px}.edit-content .permission-row{grid-template-columns:minmax(0,1fr)}.edit-content .permission-mode{width:100%}}
 .status-cell{white-space:nowrap}
 .empty-state{padding:22px!important;text-align:center!important;color:var(--muted);background:#fbfcfe}
 .production-card{margin-top:20px}
@@ -245,9 +245,30 @@ details.edit-details[open]::before{content:"";position:fixed;inset:0;background:
 </main>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+  // پنجره ویرایش را از جدول خارج می‌کنیم تا overflow جدول در موبایل آن را نبُرد.
+  document.querySelectorAll('details.edit-details').forEach(function(details) {
+    const panel = details.querySelector('.edit-content');
+    if (!panel) return;
+    const placeholder = document.createComment('edit-panel-position');
+    details.addEventListener('toggle', function() {
+      if (details.open) {
+        if (!panel.parentNode || panel.parentNode === details) {
+          panel.parentNode.insertBefore(placeholder, panel);
+          panel._ownerDetails = details;
+          document.body.appendChild(panel);
+        }
+        document.body.classList.add('edit-modal-open');
+      } else {
+        if (placeholder.parentNode) placeholder.parentNode.insertBefore(panel, placeholder);
+        placeholder.remove();
+        document.body.classList.remove('edit-modal-open');
+      }
+    });
+  });
   document.querySelectorAll('.close-edit').forEach(function(button) {
     button.addEventListener('click', function () {
-      const details = button.closest('details.edit-details');
+      const panel = button.closest('.edit-content');
+      const details = panel && panel._ownerDetails;
       if (details) details.open = false;
     });
   });
