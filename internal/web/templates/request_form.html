@@ -166,14 +166,7 @@ function setListening(value){
  button.setAttribute('aria-pressed',value?'true':'false');
  button.textContent=value?'■ توقف ضبط':'🎙️ شروع گفتار فارسی';
 }
-button.addEventListener('click',function(){
- if(listening){recognition.stop();return;}
- if(starting)return;
- baseText=field.value;
- lastError='';
- starting=true;
- button.disabled=true;
- status.textContent='در حال آماده‌سازی میکروفون...';
+function startRecognition(){
  try{
   recognition.start();
  }catch(err){
@@ -182,11 +175,40 @@ button.addEventListener('click',function(){
   var name=err&&err.name?err.name:'خطای نامشخص';
   var details={
    'InvalidStateError':'ضبط قبلی هنوز پایان نیافته است؛ چند ثانیه صبر کنید و دوباره بزنید.',
-   'NotAllowedError':'دسترسی میکروفون یا تشخیص گفتار توسط مرورگر مسدود شده است.',
+   'NotAllowedError':'مرورگر اجازه شروع تشخیص گفتار را نداد. مجوز میکروفون همین سایت را در تنظیمات Chrome بررسی کنید.',
    'SecurityError':'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.',
    'NotSupportedError':'این مرورگر از شروع تشخیص گفتار پشتیبانی نمی‌کند.'
   };
   status.textContent=(details[name]||'شروع تشخیص گفتار ناموفق بود.')+' ('+name+(err&&err.message?': '+err.message:'')+')';
+ }
+}
+button.addEventListener('click',function(){
+ if(listening){recognition.stop();return;}
+ if(starting)return;
+ baseText=field.value;
+ lastError='';
+ starting=true;
+ button.disabled=true;
+ status.textContent='در حال بررسی دسترسی میکروفون...';
+ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+   stream.getTracks().forEach(function(track){track.stop();});
+   status.textContent='میکروفون در دسترس است؛ در حال اتصال به سرویس تشخیص گفتار...';
+   startRecognition();
+  }).catch(function(err){
+   starting=false;
+   button.disabled=false;
+   var name=err&&err.name?err.name:'خطای نامشخص';
+   var messages={
+    'NotAllowedError':'Chrome اجازه دسترسی این سایت به میکروفون را نداده است. مجوز میکروفون سایت را در تنظیمات Chrome فعال کنید.',
+    'NotFoundError':'هیچ میکروفونی در گوشی پیدا نشد.',
+    'NotReadableError':'میکروفون در برنامه دیگری مشغول استفاده است.',
+    'SecurityError':'دسترسی میکروفون فقط در صفحه امن HTTPS امکان‌پذیر است.'
+   };
+   status.textContent=(messages[name]||'بررسی میکروفون ناموفق بود.')+' ('+name+')';
+  });
+ }else{
+  startRecognition();
  }
 });
 recognition.onstart=function(){
@@ -212,7 +234,7 @@ recognition.onerror=function(event){
   'audio-capture':'میکروفون پیدا نشد یا در دسترس نیست.',
   'network':'ارتباط اینترنت یا سرویس تشخیص گفتار برقرار نشد.'
  };
- status.textContent=messages[lastError]||'در تشخیص گفتار خطایی رخ داد. می‌توانید متن را تایپ کنید.';
+ status.textContent=(messages[lastError]||'در تشخیص گفتار خطایی رخ داد. می‌توانید متن را تایپ کنید.')+' (کد خطا: '+lastError+')';
 };
 recognition.onend=function(){
  setListening(false);
