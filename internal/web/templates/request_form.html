@@ -166,6 +166,17 @@ function setListening(value){
  button.setAttribute('aria-pressed',value?'true':'false');
  button.textContent=value?'■ توقف ضبط':'🎙️ شروع گفتار فارسی';
 }
+function openMicrophoneSettings(reason){
+ var settingsURL='chrome://settings/content/siteDetails?site='+encodeURIComponent(location.origin);
+ status.textContent=reason+' در حال باز کردن تنظیمات مجوز همین سایت در Chrome...';
+ // Chrome may block navigation from a webpage to its internal settings pages.
+ try{window.location.href=settingsURL;}catch(e){}
+ window.setTimeout(function(){
+  if(document.visibilityState==='visible'){
+   status.textContent=reason+' اگر تنظیمات باز نشد، در Chrome وارد تنظیمات سایت شوید و مجوز «میکروفون» را روی «اجازه دادن» بگذارید؛ سپس به این صفحه برگردید و دوباره همین دکمه را بزنید.';
+  }
+ },1200);
+}
 function startRecognition(){
  try{
   recognition.start();
@@ -205,7 +216,12 @@ button.addEventListener('click',function(){
     'NotReadableError':'میکروفون در برنامه دیگری مشغول استفاده است.',
     'SecurityError':'دسترسی میکروفون فقط در صفحه امن HTTPS امکان‌پذیر است.'
    };
-   status.textContent=(messages[name]||'بررسی میکروفون ناموفق بود.')+' ('+name+')';
+   var reason=(messages[name]||'بررسی میکروفون ناموفق بود.')+' ('+name+')';
+   if(name==='NotAllowedError'||name==='SecurityError'){
+    openMicrophoneSettings('Chrome دسترسی میکروفون این سایت را رد کرده است.');
+   }else{
+    status.textContent=reason;
+   }
   });
  }else{
   startRecognition();
@@ -234,7 +250,11 @@ recognition.onerror=function(event){
   'audio-capture':'میکروفون پیدا نشد یا در دسترس نیست.',
   'network':'ارتباط اینترنت یا سرویس تشخیص گفتار برقرار نشد.'
  };
- status.textContent=(messages[lastError]||'در تشخیص گفتار خطایی رخ داد. می‌توانید متن را تایپ کنید.')+' (کد خطا: '+lastError+')';
+ if(lastError==='not-allowed'||lastError==='service-not-allowed'){
+  openMicrophoneSettings('Chrome اجازه استفاده از میکروفون یا سرویس گفتار را نداده است.');
+ }else{
+  status.textContent=(messages[lastError]||'در تشخیص گفتار خطایی رخ داد. می‌توانید متن را تایپ کنید.')+' (کد خطا: '+lastError+')';
+ }
 };
 recognition.onend=function(){
  setListening(false);
