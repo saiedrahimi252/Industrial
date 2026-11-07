@@ -190,7 +190,11 @@ function startRecognition(){
    'SecurityError':'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.',
    'NotSupportedError':'این مرورگر از شروع تشخیص گفتار پشتیبانی نمی‌کند.'
   };
-  status.textContent=(details[name]||'شروع تشخیص گفتار ناموفق بود.')+' ('+name+(err&&err.message?': '+err.message:'')+')';
+  if(name==='NotAllowedError'||name==='SecurityError'){
+   openMicrophoneSettings('Chrome اجازه شروع تشخیص گفتار را نداده است.');
+  }else{
+   status.textContent=(details[name]||'شروع تشخیص گفتار ناموفق بود.')+' ('+name+(err&&err.message?': '+err.message:'')+')';
+  }
  }
 }
 button.addEventListener('click',function(){
