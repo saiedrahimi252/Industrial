@@ -1408,8 +1408,12 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 			gs = append(gs, x)
 		}
 	}
-	if err := contractors.Err(); err != nil { log.Printf("request edit contractor rows error: request_id=%d err=%v", id, err) }
-	if err := goods.Err(); err != nil { log.Printf("request edit goods rows error: request_id=%d err=%v", id, err) }
+	if err := contractors.Err(); err != nil {
+		log.Printf("request edit contractor rows error: request_id=%d err=%v", id, err)
+	}
+	if err := goods.Err(); err != nil {
+		log.Printf("request edit goods rows error: request_id=%d err=%v", id, err)
+	}
 	log.Printf("request_edit_timing request_id=%d stage=full_catalogs elapsed=%s contractors=%d goods=%d", id, time.Since(editStage), len(cs), len(gs))
 	editStage = time.Now()
 	type ExistingContractor struct{ Cod, Name, Date, Hours string }
