@@ -1020,6 +1020,9 @@ func (h RequestHandler) RequestEditLock(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
+	editStarted := time.Now()
+	editStage := editStarted
+	defer func() { log.Printf("request_edit_timing path=%q total=%s", r.URL.Path, time.Since(editStarted)) }()
 	d, s, e := h.db(r)
 	if e != nil {
 		http.Error(w, "company database unavailable", 500)
@@ -1029,6 +1032,11 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	if err := ensureRequestDetailIndexes(d); err != nil {
+		log.Printf("request edit index initialization failed: %v", err)
+	}
+	log.Printf("request_edit_timing path=%q stage=index_check elapsed=%s", r.URL.Path, time.Since(editStage))
+	editStage = time.Now()
 	path := strings.TrimPrefix(r.URL.Path, "/requests/")
 	isCompletePath := strings.HasSuffix(path, "/complete")
 	path = strings.TrimSuffix(path, "/edit")
@@ -1056,6 +1064,8 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id = resolvedID
+	log.Printf("request_edit_timing request_id=%d stage=identifier_resolution elapsed=%s", id, time.Since(editStage))
+	editStage = time.Now()
 	if r.Method == http.MethodGet {
 		owner, lockErr := acquireRequestEditLock(d, id, s)
 		if lockErr != nil {
@@ -1081,6 +1091,8 @@ func (h RequestHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	log.Printf("request_edit_timing request_id=%d stage=lock elapsed=%s", id, time.Since(editStage))
+	editStage = time.Now()
 	if r.Method == "POST" {
 		if e = r.ParseForm(); e != nil {
 			http.Error(w, "invalid form", 400)
@@ -1362,6 +1374,8 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 		http.NotFound(w, r)
 		return
 	}
+	log.Printf("request_edit_timing request_id=%d stage=main_request elapsed=%s", id, time.Since(editStage))
+	editStage = time.Now()
 	if row.Status == "completed" && isCompletePath {
 		_ = releaseRequestEditLock(d, id, s)
 		http.Redirect(w, r, "/requests/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
@@ -1394,6 +1408,10 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 			gs = append(gs, x)
 		}
 	}
+	if err := contractors.Err(); err != nil { log.Printf("request edit contractor rows error: request_id=%d err=%v", id, err) }
+	if err := goods.Err(); err != nil { log.Printf("request edit goods rows error: request_id=%d err=%v", id, err) }
+	log.Printf("request_edit_timing request_id=%d stage=full_catalogs elapsed=%s contractors=%d goods=%d", id, time.Since(editStage), len(cs), len(gs))
+	editStage = time.Now()
 	type ExistingContractor struct{ Cod, Name, Date, Hours string }
 	type ExistingMaterial struct{ Cod, Name, Qty, Vahed string }
 	var existingContractors []ExistingContractor
@@ -1418,8 +1436,11 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 			}
 		}
 	}
+	log.Printf("request_edit_timing request_id=%d stage=existing_rows elapsed=%s contractors=%d materials=%d", id, time.Since(editStage), len(existingContractors), len(existingMaterials))
+	editStage = time.Now()
 	workSelected := map[string]bool{"etefaghi": row.EtE != 0, "pishgirane": row.Pi != 0, "asasy": row.As != 0, "tekrary": row.Te != 0, "sayer": row.Sa != 0}
 	web.Render(w, "request_edit.html", map[string]any{"CSRFToken": s.CSRFToken, "Request": row, "WorkTypes": workTypes, "Statuses": operationalStatuses, "Contractors": cs, "Goods": gs, "ExistingContractors": existingContractors, "ExistingMaterials": existingMaterials, "WorkSelected": workSelected, "Today": jalali.TodayString(), "Now": jalali.NowTimeString(), "LockRequestID": id, "IsAdmin": s.Role == "admin"})
+	log.Printf("request_edit_timing request_id=%d stage=template_render elapsed=%s", id, time.Since(editStage))
 }
 
 func formatRequestEventTime(value string) string {
