@@ -1599,8 +1599,8 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	_ = rows.Close()
 	er, eventErr := d.QueryContext(r.Context(), "SELECT event_type,description,ISNULL(username,''),CONVERT(nvarchar(40),event_time,126) FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC", id)
 	if eventErr == nil {
-			defer er.Close()
-			for er.Next() {
+		defer er.Close()
+		for er.Next() {
 			var z Event
 			if er.Scan(&z.Type, &z.Description, &z.Username, &z.Time) == nil {
 				switch strings.ToLower(strings.TrimSpace(z.Type)) {
