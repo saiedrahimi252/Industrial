@@ -368,6 +368,10 @@ func main() {
 		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.DeviceSearch(w, r)
 	})
+	mux.HandleFunc("/api/materials-search", func(w http.ResponseWriter, r *http.Request) {
+		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		h.MaterialSearch(w, r)
+	})
 	mux.HandleFunc("/api/request-lock/", func(w http.ResponseWriter, r *http.Request) {
 		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.RequestEditLock(w, r)
