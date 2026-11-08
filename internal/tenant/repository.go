@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
@@ -39,8 +40,20 @@ type Company struct {
 }
 
 type Repository struct {
-	Config config.Config
-	Pool   *database.Pool
+	Config     config.Config
+	Pool       *database.Pool
+	masterInit *masterInitState
+}
+
+type masterInitState struct {
+	mu    sync.Mutex
+	ready bool
+}
+
+// NewRepository creates a tenant repository with one shared master-schema
+// initializer. Repository values copied into handlers share this state.
+func NewRepository(cfg config.Config, pool *database.Pool) Repository {
+	return Repository{Config: cfg, Pool: pool, masterInit: &masterInitState{}}
 }
 
 func intPtr(v int) *int { return &v }
@@ -60,6 +73,22 @@ func (r Repository) MasterDB(ctx context.Context) (*sql.DB, error) {
 }
 
 func (r Repository) EnsureMasterDatabase(ctx context.Context) error {
+	if r.masterInit == nil {
+		return r.ensureMasterDatabase(ctx)
+	}
+	r.masterInit.mu.Lock()
+	defer r.masterInit.mu.Unlock()
+	if r.masterInit.ready {
+		return nil
+	}
+	if err := r.ensureMasterDatabase(ctx); err != nil {
+		return err
+	}
+	r.masterInit.ready = true
+	return nil
+}
+
+func (r Repository) ensureMasterDatabase(ctx context.Context) error {
 	root, err := database.OpenDatabase(r.Config, "master")
 	if err != nil {
 		return fmt.Errorf("open SQL Server master database: %w", err)
