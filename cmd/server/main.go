@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/config"
@@ -36,7 +37,12 @@ func main() {
 		log.Fatal(err)
 	}
 
-	tenantRepo := tenant.Repository{Config: cfg, Pool: pool}
+	tenantRepo := tenant.NewRepository(cfg, pool)
+	masterInitCtx, cancelMasterInit := context.WithTimeout(context.Background(), 30*time.Second)
+	if err := tenantRepo.EnsureMasterDatabase(masterInitCtx); err != nil {
+		log.Printf("master database initialization will be retried on demand: %v", err)
+	}
+	cancelMasterInit()
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
 
 	mux := http.NewServeMux()
