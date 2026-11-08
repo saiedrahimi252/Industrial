@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -1448,11 +1449,57 @@ func formatRequestEventTime(value string) string {
 	return fmt.Sprintf("%04d/%02d/%02d %s", y, m, d, parsed.Format("15:04:05.0000000"))
 }
 
+var requestDetailIndexMu sync.Mutex
+var requestDetailIndexesReady = map[*sql.DB]bool{}
+
+// Ensure indexes used by request-detail child lookups exist once per company DB.
+func ensureRequestDetailIndexes(db *sql.DB) error {
+	requestDetailIndexMu.Lock()
+	defer requestDetailIndexMu.Unlock()
+	if requestDetailIndexesReady[db] {
+		return nil
+	}
+	const stmt = `
+	IF OBJECT_ID('dbo.mojry','U') IS NOT NULL
+	AND COL_LENGTH('dbo.mojry','shomare_darkhast') IS NOT NULL
+	AND COL_LENGTH('dbo.mojry','id') IS NOT NULL
+	AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.mojry') AND name='IX_mojry_request_id_id')
+	BEGIN
+		BEGIN TRY
+			CREATE NONCLUSTERED INDEX IX_mojry_request_id_id ON dbo.mojry(shomare_darkhast,id)
+		END TRY
+		BEGIN CATCH
+			IF ERROR_NUMBER() <> 1913 THROW;
+		END CATCH
+	END;
+	IF OBJECT_ID('dbo.mvademasrafi','U') IS NOT NULL
+	AND COL_LENGTH('dbo.mvademasrafi','shomare_darkhast') IS NOT NULL
+	AND COL_LENGTH('dbo.mvademasrafi','id') IS NOT NULL
+	AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.mvademasrafi') AND name='IX_mvademasrafi_request_id_id')
+	BEGIN
+		BEGIN TRY
+			CREATE NONCLUSTERED INDEX IX_mvademasrafi_request_id_id ON dbo.mvademasrafi(shomare_darkhast,id)
+		END TRY
+		BEGIN CATCH
+			IF ERROR_NUMBER() <> 1913 THROW;
+		END CATCH
+	END;`
+	if _, err := db.Exec(stmt); err != nil {
+		return err
+	}
+	requestDetailIndexesReady[db] = true
+	return nil
+}
+
 func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	d, s, e := h.db(r)
 	if e != nil {
 		http.Error(w, "company database unavailable", 500)
 		return
+	}
+	if err := ensureRequestDetailIndexes(d); err != nil {
+		// Keep request access available if an older/custom schema cannot accept the indexes.
+		log.Printf("request detail index initialization failed: %v", err)
 	}
 	if !allowed(s, "repair.request_search") {
 		http.Error(w, "forbidden", 403)
