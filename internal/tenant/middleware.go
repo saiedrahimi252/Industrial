@@ -1,6 +1,8 @@
 package tenant
 
 import (
+	"context"
+	"database/sql"
 	"net/http"
 	"net/url"
 	"strings"
@@ -8,6 +10,20 @@ import (
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 )
+
+
+type companyDBContextKey struct{}
+
+// WithCompanyDB stores the already validated pooled company connection for handlers.
+func WithCompanyDB(ctx context.Context, db *sql.DB) context.Context {
+	return context.WithValue(ctx, companyDBContextKey{}, db)
+}
+
+// CompanyDBFromContext returns the validated pooled company connection, if present.
+func CompanyDBFromContext(ctx context.Context) (*sql.DB, bool) {
+	db, ok := ctx.Value(companyDBContextKey{}).(*sql.DB)
+	return db, ok && db != nil
+}
 
 func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -41,12 +57,13 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 			return
 		}
 
-		_, err = repo.ConfiguredCompanyDB(r.Context(), company.DBName)
+		companyDB, err := repo.ConfiguredCompanyDB(r.Context(), company.DBName)
 		if err != nil {
 			http.Error(w, "company database unavailable", http.StatusInternalServerError)
 			return
 		}
 		// pooled: do not close company DB
+		r = r.WithContext(WithCompanyDB(r.Context(), companyDB))
 
 		if s.UserID > 0 && path != "/section-select" && path != "/logout" {
 			if s.AppSection == "" {
