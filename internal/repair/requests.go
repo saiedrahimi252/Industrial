@@ -1528,9 +1528,7 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		       AND CAST(shomare_darkhast AS NVARCHAR(50))=@p2)
 		ORDER BY CASE WHEN id=@p1 THEN 0 ELSE 1 END, id DESC;
 		SELECT nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=@p1 ORDER BY id;
-		SELECT name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=@p1 ORDER BY id;
-		SELECT event_type,description,ISNULL(username,''),CONVERT(nvarchar(40),event_time,126)
-		FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC;`,
+		SELECT name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=@p1 ORDER BY id;`,
 		id, lookupNumber)
 	if e != nil {
 		log.Printf("request detail query failed: request_id=%d err=%v", id, e)
@@ -1584,10 +1582,16 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	type Event struct{ Type, Description, Username, Time string }
 	var evs []Event
-	if rows.NextResultSet() {
-		for rows.Next() {
+	if err := rows.Err(); err != nil {
+		log.Printf("request detail related data read failed: request_id=%d err=%v", id, err)
+	}
+	_ = rows.Close()
+	er, eventErr := d.QueryContext(r.Context(), "SELECT event_type,description,ISNULL(username,''),CONVERT(nvarchar(40),event_time,126) FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC", id)
+	if eventErr == nil {
+		defer er.Close()
+		for er.Next() {
 			var z Event
-			if rows.Scan(&z.Type, &z.Description, &z.Username, &z.Time) == nil {
+			if er.Scan(&z.Type, &z.Description, &z.Username, &z.Time) == nil {
 				switch strings.ToLower(strings.TrimSpace(z.Type)) {
 				case "created", "create", "ثبت":
 					z.Type = "ثبت"
@@ -1604,9 +1608,6 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 				evs = append(evs, z)
 			}
 		}
-	}
-	if err := rows.Err(); err != nil {
-		log.Printf("request detail related data read failed: request_id=%d err=%v", id, err)
 	}
 	returnTo := strings.TrimSpace(r.URL.Query().Get("return_to"))
 	if !strings.HasPrefix(returnTo, "/reports/management?") || strings.ContainsAny(returnTo, "\r\n") {
