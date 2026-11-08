@@ -27,25 +27,21 @@ func NewPool(cfg config.Config) *Pool {
 
 // Get returns a shared *sql.DB for the given database name.
 // Callers must NOT Close the returned DB; call Pool.Close on shutdown.
-func (p *Pool) Get(ctx context.Context, databaseName string) (*sql.DB, error) {
+// A cached *sql.DB is a connection-pool manager, not a single connection.
+// database/sql handles stale connections itself, so do not Ping it on every
+// request. Only a newly created pool is checked by OpenDatabase.
+func (p *Pool) Get(_ context.Context, databaseName string) (*sql.DB, error) {
 	if databaseName == "" {
 		return nil, fmt.Errorf("MSSQL database is not configured")
 	}
+
 	p.mu.Lock()
 	defer p.mu.Unlock()
+
 	if db, ok := p.dbs[databaseName]; ok {
-		// A shared pool handle must remain open for the lifetime of the process.
-		// If a caller accidentally closed it, detect that here and replace it
-		// instead of returning a permanently unusable *sql.DB.
-		pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		pingErr := db.PingContext(pingCtx)
-		cancel()
-		if pingErr == nil {
-			return db, nil
-		}
-		_ = db.Close()
-		delete(p.dbs, databaseName)
+		return db, nil
 	}
+
 	db, err := OpenDatabase(p.cfg, databaseName)
 	if err != nil {
 		return nil, err
