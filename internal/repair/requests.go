@@ -1497,13 +1497,13 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "company database unavailable", 500)
 		return
 	}
-	if err := ensureRequestDetailIndexes(d); err != nil {
-		// Keep request access available if an older/custom schema cannot accept the indexes.
-		log.Printf("request detail index initialization failed: %v", err)
-	}
 	if !allowed(s, "repair.request_search") {
 		http.Error(w, "forbidden", 403)
 		return
+	}
+	if err := ensureRequestDetailIndexes(d); err != nil {
+		// Keep request access available if an older/custom schema cannot accept the indexes.
+		log.Printf("request detail index initialization failed: %v", err)
 	}
 	idStr := strings.TrimPrefix(r.URL.Path, "/requests/")
 	idStr = strings.TrimSuffix(idStr, "/")
