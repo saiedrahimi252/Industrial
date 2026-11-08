@@ -23,6 +23,49 @@ func TestCSRFMiddlewareRejectsMissingToken(t *testing.T) {
 	}
 }
 
+
+func TestCSRFMiddlewareRefreshesSessionForCurrentRequest(t *testing.T) {
+	s, _ := NewSessionManager(strings.Repeat("x", 32), false)
+	rec := httptest.NewRecorder()
+	if err := s.Set(rec, Session{UserID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/devices/1/profile?components=1", nil)
+	req.Header.Set("Cookie", rec.Header().Get("Set-Cookie"))
+	rec = httptest.NewRecorder()
+
+	var token string
+	CSRFMiddleware(s, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		current, err := s.Get(r)
+		if err != nil {
+			t.Fatalf("handler could not read refreshed session: %v", err)
+		}
+		token = current.CSRFToken
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("got %d", rec.Code)
+	}
+	if token == "" {
+		t.Fatal("handler received an empty CSRF token after middleware refresh")
+	}
+	cookies := rec.Result().Cookies()
+	found := false
+	for _, cookie := range cookies {
+		if cookie.Name == SessionCookieName {
+			refreshed, err := s.Verify(cookie.Value)
+			if err != nil || refreshed.CSRFToken != token {
+				t.Fatalf("response cookie does not contain refreshed token: %v", err)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("middleware did not refresh the session cookie")
+	}
+}
+
 func TestCSRFMiddlewareAcceptsValidToken(t *testing.T) {
 	s, _ := NewSessionManager(strings.Repeat("x", 32), false)
 	token, _ := NewCSRFToken()
