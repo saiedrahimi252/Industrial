@@ -23,7 +23,6 @@ func TestCSRFMiddlewareRejectsMissingToken(t *testing.T) {
 	}
 }
 
-
 func TestCSRFMiddlewareRefreshesSessionForCurrentRequest(t *testing.T) {
 	s, _ := NewSessionManager(strings.Repeat("x", 32), false)
 	rec := httptest.NewRecorder()
