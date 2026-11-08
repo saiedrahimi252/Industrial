@@ -426,6 +426,8 @@ func notifyReviewers(tx *sql.Tx, requestID int64, number int64, cod, kind string
 
 func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 	d, s, e := h.db(r)
+	log.Printf("request_detail_timing path=%q stage=handler_db elapsed=%s", r.URL.Path, time.Since(detailStage))
+	detailStage = time.Now()
 	if e != nil {
 		http.Error(w, "company database unavailable", 500)
 		return
@@ -1492,6 +1494,11 @@ func ensureRequestDetailIndexes(db *sql.DB) error {
 }
 
 func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
+	detailStarted := time.Now()
+	detailStage := detailStarted
+	defer func() {
+		log.Printf("request_detail_timing path=%q total=%s", r.URL.Path, time.Since(detailStarted))
+	}()
 	d, s, e := h.db(r)
 	if e != nil {
 		http.Error(w, "company database unavailable", 500)
@@ -1505,6 +1512,8 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		// Keep request access available if an older/custom schema cannot accept the indexes.
 		log.Printf("request detail index initialization failed: %v", err)
 	}
+	log.Printf("request_detail_timing path=%q stage=index_check elapsed=%s", r.URL.Path, time.Since(detailStage))
+	detailStage = time.Now()
 	idStr := strings.TrimPrefix(r.URL.Path, "/requests/")
 	idStr = strings.TrimSuffix(idStr, "/")
 	id, e := strconv.ParseInt(idStr, 10, 64)
@@ -1580,6 +1589,8 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	log.Printf("request_detail_timing request_id=%d stage=main_contractors_materials elapsed=%s", id, time.Since(detailStage))
+	detailStage = time.Now()
 	type Event struct{ Type, Description, Username, Time string }
 	var evs []Event
 	if err := rows.Err(); err != nil {
@@ -1588,8 +1599,8 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	_ = rows.Close()
 	er, eventErr := d.QueryContext(r.Context(), "SELECT event_type,description,ISNULL(username,''),CONVERT(nvarchar(40),event_time,126) FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC", id)
 	if eventErr == nil {
-		defer er.Close()
-		for er.Next() {
+			defer er.Close()
+			for er.Next() {
 			var z Event
 			if er.Scan(&z.Type, &z.Description, &z.Username, &z.Time) == nil {
 				switch strings.ToLower(strings.TrimSpace(z.Type)) {
@@ -1609,6 +1620,8 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	log.Printf("request_detail_timing request_id=%d stage=event_history elapsed=%s", id, time.Since(detailStage))
+	detailStage = time.Now()
 	returnTo := strings.TrimSpace(r.URL.Query().Get("return_to"))
 	if !strings.HasPrefix(returnTo, "/reports/management?") || strings.ContainsAny(returnTo, "\r\n") {
 		returnTo = ""
@@ -1617,5 +1630,6 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		ID, Number                                                                                                                            int64
 		Code, Name, Date, Time, Requester, Desc, Status, StatusFa, Operational, Work, DateStart, TimeStart, DateEnd, TimeEnd, Downtime, Notes string
 	}{x.ID, x.Number, x.Code, x.Name, x.Date, x.Time, x.Requester, x.Desc, x.Status, sf, x.Operational, x.Work, x.DateStart, x.TimeStart, x.DateEnd, x.TimeEnd, x.Downtime, x.Notes}, "Contractors": cs, "Materials": ms, "Events": evs})
+	log.Printf("request_detail_timing request_id=%d stage=template_render elapsed=%s", id, time.Since(detailStage))
 
 }
