@@ -35,6 +35,9 @@ func (h RequestHandler) db(r *http.Request) (*sql.DB, *auth.Session, error) {
 	if e != nil || s.CompanyDB == "" {
 		return nil, nil, fmt.Errorf("company database unavailable")
 	}
+	if d, ok := tenant.CompanyDBFromContext(r.Context()); ok {
+		return d, &s, nil
+	}
 	d, e := h.Tenants.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
 	return d, &s, e
 }
