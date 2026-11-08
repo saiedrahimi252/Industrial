@@ -1512,40 +1512,49 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// Resolve either internal ID or displayed request number, matching the edit handler.
-	var resolvedID int64
-	e = d.QueryRowContext(r.Context(), "SELECT id FROM data WHERE id=@p1", id).Scan(&resolvedID)
-	if e == sql.ErrNoRows {
-		e = d.QueryRowContext(r.Context(), "SELECT TOP 1 id FROM data WHERE CAST(shomare_darkhast AS NVARCHAR(50))=@p1 ORDER BY id DESC", strconv.FormatInt(id, 10)).Scan(&resolvedID)
-	}
-	if e != nil {
-		if e != sql.ErrNoRows {
-			log.Printf("request detail identifier resolution failed: url_id=%d err=%v", id, e)
-		} else {
-			log.Printf("request detail request not found: url_id=%d", id)
-		}
-		http.NotFound(w, r)
-		return
-	}
-	id = resolvedID
-	// A report link carries the displayed request number too. Never show a different
-	// request if an internal ID and displayed number no longer match.
-	if expected := strings.TrimSpace(r.URL.Query().Get("expected_number")); expected != "" {
-		var actual string
-		if err := d.QueryRowContext(r.Context(), "SELECT CAST(shomare_darkhast AS NVARCHAR(50)) FROM data WHERE id=@p1", id).Scan(&actual); err != nil || actual != expected {
-			http.Error(w, "شماره درخواست با لینک گزارش مطابقت ندارد؛ گزارش را تازه‌سازی کنید.", http.StatusConflict)
-			return
-		}
-	}
-
+	// Resolve the internal ID (or displayed request number), validate any
+	// expected number, and load the main row in one database round-trip.
+	expectedNumber := strings.TrimSpace(r.URL.Query().Get("expected_number"))
+	lookupNumber := strconv.FormatInt(id, 10)
 	var x struct {
 		ID, Number                                                                                                                  int64
 		Code, Name, Date, Time, Requester, Desc, Status, Operational, Work, DateStart, TimeStart, DateEnd, TimeEnd, Downtime, Notes string
 	}
-	e = d.QueryRowContext(r.Context(), "SELECT id,shomare_darkhast,ISNULL(codedastgah,''),ISNULL(namdastgah,''),ISNULL(tarikhdarkhast,''),ISNULL(timedarkhast,''),ISNULL(darkhastkonande,''),ISNULL(sharhenaghs,''),ISNULL(status,''),ISNULL(device_operational_status,''),ISNULL(sharhekareanjamshode,''),ISNULL(tarikhstart,''),ISNULL(timestart,''),ISNULL(tarikhend,''),ISNULL(timeEnd,''),ISNULL(timetavaghofdastgah,''),ISNULL(tozihat,'') FROM data WHERE id=@p1", id).Scan(&x.ID, &x.Number, &x.Code, &x.Name, &x.Date, &x.Time, &x.Requester, &x.Desc, &x.Status, &x.Operational, &x.Work, &x.DateStart, &x.TimeStart, &x.DateEnd, &x.TimeEnd, &x.Downtime, &x.Notes)
+	rows, e := d.QueryContext(r.Context(), `
+		SELECT TOP 1 id,shomare_darkhast,ISNULL(codedastgah,''),ISNULL(namdastgah,''),ISNULL(tarikhdarkhast,''),ISNULL(timedarkhast,''),ISNULL(darkhastkonande,''),ISNULL(sharhenaghs,''),ISNULL(status,''),ISNULL(device_operational_status,''),ISNULL(sharhekareanjamshode,''),ISNULL(tarikhstart,''),ISNULL(timestart,''),ISNULL(tarikhend,''),ISNULL(timeEnd,''),ISNULL(timetavaghofdastgah,''),ISNULL(tozihat,'')
+		FROM data
+		WHERE id=@p1
+		   OR (NOT EXISTS (SELECT 1 FROM data WHERE id=@p1)
+		       AND CAST(shomare_darkhast AS NVARCHAR(50))=@p2)
+		ORDER BY CASE WHEN id=@p1 THEN 0 ELSE 1 END, id DESC;
+		SELECT nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=@p1 ORDER BY id;
+		SELECT name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=@p1 ORDER BY id;
+		SELECT event_type,description,ISNULL(username,''),CONVERT(nvarchar(40),event_time,126)
+		FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC;`,
+		id, lookupNumber)
 	if e != nil {
 		log.Printf("request detail query failed: request_id=%d err=%v", id, e)
 		http.NotFound(w, r)
+		return
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			log.Printf("request detail main row read failed: url_id=%d err=%v", id, err)
+		}
+		http.NotFound(w, r)
+		return
+	}
+	if e = rows.Scan(&x.ID, &x.Number, &x.Code, &x.Name, &x.Date, &x.Time, &x.Requester, &x.Desc, &x.Status, &x.Operational, &x.Work, &x.DateStart, &x.TimeStart, &x.DateEnd, &x.TimeEnd, &x.Downtime, &x.Notes); e != nil {
+		log.Printf("request detail main row scan failed: url_id=%d err=%v", id, e)
+		http.NotFound(w, r)
+		return
+	}
+	id = x.ID
+	// Preserve the report-link guard: if the URL matched an internal ID, do not
+	// silently fall back to another request whose displayed number matches.
+	if expectedNumber != "" && strconv.FormatInt(x.Number, 10) != expectedNumber {
+		http.Error(w, "شماره درخواست با لینک گزارش مطابقت ندارد؛ گزارش را تازه‌سازی کنید.", http.StatusConflict)
 		return
 	}
 	statusFa := map[string]string{"pending": "در انتظار بررسی", "in_progress": "در حال بررسی", "completed": "تکمیل شده"}
@@ -1555,9 +1564,7 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	type Contractor struct{ Name, Date, Hours string }
 	var cs []Contractor
-	rows, e := d.QueryContext(r.Context(), "SELECT nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=@p1 ORDER BY id", id)
-	if e == nil {
-		defer rows.Close()
+	if rows.NextResultSet() {
 		for rows.Next() {
 			var z Contractor
 			if rows.Scan(&z.Name, &z.Date, &z.Hours) == nil {
@@ -1567,24 +1574,20 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	type Material struct{ Name, Qty, Unit string }
 	var ms []Material
-	rows2, e := d.QueryContext(r.Context(), "SELECT name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=@p1 ORDER BY id", id)
-	if e == nil {
-		defer rows2.Close()
-		for rows2.Next() {
+	if rows.NextResultSet() {
+		for rows.Next() {
 			var z Material
-			if rows2.Scan(&z.Name, &z.Qty, &z.Unit) == nil {
+			if rows.Scan(&z.Name, &z.Qty, &z.Unit) == nil {
 				ms = append(ms, z)
 			}
 		}
 	}
 	type Event struct{ Type, Description, Username, Time string }
 	var evs []Event
-	er, e := d.QueryContext(r.Context(), "SELECT event_type,description,ISNULL(username,''),CONVERT(nvarchar(40),event_time,126) FROM repair_request_events WHERE request_id=@p1 ORDER BY id DESC", id)
-	if e == nil {
-		defer er.Close()
-		for er.Next() {
+	if rows.NextResultSet() {
+		for rows.Next() {
 			var z Event
-			if er.Scan(&z.Type, &z.Description, &z.Username, &z.Time) == nil {
+			if rows.Scan(&z.Type, &z.Description, &z.Username, &z.Time) == nil {
 				switch strings.ToLower(strings.TrimSpace(z.Type)) {
 				case "created", "create", "ثبت":
 					z.Type = "ثبت"
@@ -1601,6 +1604,9 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 				evs = append(evs, z)
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("request detail related data read failed: request_id=%d err=%v", id, err)
 	}
 	returnTo := strings.TrimSpace(r.URL.Query().Get("return_to"))
 	if !strings.HasPrefix(returnTo, "/reports/management?") || strings.ContainsAny(returnTo, "\r\n") {
