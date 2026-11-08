@@ -15,7 +15,25 @@ func CSRFMiddleware(sessions *SessionManager, next http.Handler) http.Handler {
 						return e
 					}
 					s.CSRFToken = t
-					return sessions.Set(w, s)
+					if err := sessions.Set(w, s); err != nil {
+						return err
+					}
+					// Make the refreshed session visible to handlers in this same request.
+					// Otherwise pages rendered immediately after token initialization
+					// still receive the old empty CSRF token from the incoming cookie.
+					value, err := sessions.Sign(s)
+					if err != nil {
+						return err
+					}
+					cookies := r.Cookies()
+					r.Header.Del("Cookie")
+					for _, cookie := range cookies {
+						if cookie.Name != sessions.Cookie {
+							r.AddCookie(cookie)
+						}
+					}
+					r.AddCookie(&http.Cookie{Name: sessions.Cookie, Value: value, Path: "/"})
+					return nil
 				}(); tokenErr != nil {
 					http.Error(w, "session error", http.StatusInternalServerError)
 					return
