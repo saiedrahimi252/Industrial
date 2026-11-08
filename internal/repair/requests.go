@@ -426,8 +426,6 @@ func notifyReviewers(tx *sql.Tx, requestID int64, number int64, cod, kind string
 
 func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 	d, s, e := h.db(r)
-	log.Printf("request_detail_timing path=%q stage=handler_db elapsed=%s", r.URL.Path, time.Since(detailStage))
-	detailStage = time.Now()
 	if e != nil {
 		http.Error(w, "company database unavailable", 500)
 		return
