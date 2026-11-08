@@ -3,6 +3,7 @@ package tenant
 import (
 	"context"
 	"database/sql"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -27,6 +28,20 @@ func CompanyDBFromContext(ctx context.Context) (*sql.DB, bool) {
 func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
+		trackRequestDetail := r.Method == http.MethodGet && strings.HasPrefix(path, "/requests/")
+		middlewareStarted := time.Now()
+		middlewareStage := middlewareStarted
+		logDetailStage := func(stage string) {
+			if trackRequestDetail {
+				log.Printf("request_detail_timing path=%q stage=%s elapsed=%s", path, stage, time.Since(middlewareStage))
+				middlewareStage = time.Now()
+			}
+		}
+		if trackRequestDetail {
+			defer func() {
+				log.Printf("request_detail_timing path=%q stage=middleware_total elapsed=%s", path, time.Since(middlewareStarted))
+			}()
+		}
 		if path == "/login" || path == "/setup" || path == "/select-company" ||
 			path == "/master/setup" || path == "/master/login" || path == "/master/logout" ||
 			strings.HasPrefix(path, "/static/") {
@@ -44,12 +59,14 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		}
 
 		s, err := sessions.Get(r)
+		logDetailStage("session_read")
 		if err != nil || s.CompanyID == 0 {
 			http.Redirect(w, r, "/select-company", http.StatusFound)
 			return
 		}
 
 		company, err := repo.GetCompany(r.Context(), s.CompanyID)
+		logDetailStage("company_lookup_and_access")
 		if err != nil || !repo.Allowed(company, time.Now()) {
 			sessions.Clear(w)
 			http.Redirect(w, r, "/select-company", http.StatusFound)
@@ -57,6 +74,7 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		}
 
 		companyDB, err := repo.ConfiguredCompanyDB(r.Context(), company.DBName)
+		logDetailStage("company_db_resolution")
 		if err != nil {
 			http.Error(w, "company database unavailable", http.StatusInternalServerError)
 			return
@@ -89,6 +107,8 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		}
 
 		// Pass the validated company session to handlers that use SessionFromContext.
+		logDetailStage("session_sync_and_authorization")
 		next.ServeHTTP(w, auth.WithSession(r, &s))
+		logDetailStage("handler_execution")
 	})
 }
