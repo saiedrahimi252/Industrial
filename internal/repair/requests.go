@@ -1019,26 +1019,56 @@ func (h RequestHandler) RequestEditLock(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-
 func (h RequestHandler) MaterialSearch(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet { http.Error(w, "method not allowed", http.StatusMethodNotAllowed); return }
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	d, s, err := h.db(r)
-	if err != nil { http.Error(w, "company database unavailable", http.StatusUnauthorized); return }
-	if !allowed(s, "repair.request_review", "repair.request_search") { http.Error(w, "forbidden", http.StatusForbidden); return }
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusUnauthorized)
+		return
+	}
+	if !allowed(s, "repair.request_review", "repair.request_search") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if len([]rune(q)) < 2 { w.Header().Set("Content-Type", "application/json; charset=utf-8"); _, _ = w.Write([]byte("[]")); return }
+	if len([]rune(q)) < 2 {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write([]byte("[]"))
+		return
+	}
 	rows, err := d.QueryContext(r.Context(), `
 		SELECT TOP 30 CAST(cod AS NVARCHAR(100)), name, vahed
 		FROM kalajadid
 		WHERE CAST(cod AS NVARCHAR(100)) LIKE @p1 OR name LIKE @p2
 		ORDER BY CASE WHEN CAST(cod AS NVARCHAR(100))=@p3 THEN 0 WHEN name=@p4 THEN 1 ELSE 2 END, name
 	`, "%"+q+"%", "%"+q+"%", q, q)
-	if err != nil { log.Printf("material search failed: %v", err); http.Error(w, "material search failed", http.StatusInternalServerError); return }
+	if err != nil {
+		log.Printf("material search failed: %v", err)
+		http.Error(w, "material search failed", http.StatusInternalServerError)
+		return
+	}
 	defer rows.Close()
-	type item struct { Code string `json:"code"`; Name string `json:"name"`; Unit string `json:"unit"` }
+	type item struct {
+		Code string `json:"code"`
+		Name string `json:"name"`
+		Unit string `json:"unit"`
+	}
 	items := make([]item, 0, 30)
-	for rows.Next() { var x item; if err := rows.Scan(&x.Code, &x.Name, &x.Unit); err != nil { http.Error(w, "material search failed", http.StatusInternalServerError); return }; items = append(items, x) }
-	if err := rows.Err(); err != nil { http.Error(w, "material search failed", http.StatusInternalServerError); return }
+	for rows.Next() {
+		var x item
+		if err := rows.Scan(&x.Code, &x.Name, &x.Unit); err != nil {
+			http.Error(w, "material search failed", http.StatusInternalServerError)
+			return
+		}
+		items = append(items, x)
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "material search failed", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(items)
 }
@@ -1406,12 +1436,22 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 		return
 	}
 	contractors, ce := d.QueryContext(r.Context(), "SELECT CAST(cod AS NVARCHAR(100)) AS cod, name FROM dbo.mojryjadid ORDER BY name")
-	if ce != nil { http.Error(w, "contractor query failed", 500); return }
+	if ce != nil {
+		http.Error(w, "contractor query failed", 500)
+		return
+	}
 	defer contractors.Close()
 	type Ref struct{ Cod, Name string }
 	var cs []Ref
-	for contractors.Next() { var x Ref; if contractors.Scan(&x.Cod, &x.Name) == nil { cs = append(cs, x) } }
-	if err := contractors.Err(); err != nil { log.Printf("request edit contractor rows error: request_id=%d err=%v", id, err) }
+	for contractors.Next() {
+		var x Ref
+		if contractors.Scan(&x.Cod, &x.Name) == nil {
+			cs = append(cs, x)
+		}
+	}
+	if err := contractors.Err(); err != nil {
+		log.Printf("request edit contractor rows error: request_id=%d err=%v", id, err)
+	}
 	log.Printf("request_edit_timing request_id=%d stage=contractors elapsed=%s count=%d", id, time.Since(editStage), len(cs))
 	editStage = time.Now()
 	type ExistingContractor struct{ Cod, Name, Date, Hours string }
