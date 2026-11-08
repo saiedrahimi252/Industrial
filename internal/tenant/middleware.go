@@ -11,7 +11,6 @@ import (
 	"github.com/saiedrahimi252/industrial/internal/auth"
 )
 
-
 type companyDBContextKey struct{}
 
 // WithCompanyDB stores the already validated pooled company connection for handlers.
