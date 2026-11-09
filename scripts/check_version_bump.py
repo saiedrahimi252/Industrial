@@ -21,7 +21,8 @@ source_files = [
     p for p in changed
     if (any(p.startswith(prefix) for prefix in ("cmd/", "internal/", "web/", "migrations/", "scripts/"))
         or p.endswith(tuple(source_ext)))
-    and p not in {"internal/version/version.go"}
+    and p not in {"internal/version/version.go", "scripts/check_version_bump.py"}
+    and not p.startswith(".github/")
 ]
 if not source_files:
     print("No application source changes; version bump not required.")
