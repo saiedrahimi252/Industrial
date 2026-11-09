@@ -45,6 +45,11 @@ func CSRFMiddleware(sessions *SessionManager, next http.Handler) http.Handler {
 					return
 				}
 				supplied := r.FormValue("csrf_token")
+				// JavaScript requests may send the CSRF token in the standard header.
+				// Fall back to it when the form field is absent (for example, multipart fetch requests).
+				if supplied == "" {
+					supplied = r.Header.Get("X-CSRF-Token")
+				}
 				if !ValidCSRFToken(s.CSRFToken, supplied) {
 					http.Error(w, "invalid csrf token", http.StatusBadRequest)
 					return
