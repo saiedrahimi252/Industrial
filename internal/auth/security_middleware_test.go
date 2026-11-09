@@ -80,6 +80,21 @@ func TestCSRFMiddlewareAcceptsValidToken(t *testing.T) {
 	}
 }
 
+func TestCSRFMiddlewareAcceptsHeaderToken(t *testing.T) {
+	s, _ := NewSessionManager(strings.Repeat("x", 32), false)
+	token, _ := NewCSRFToken()
+	req := httptest.NewRequest(http.MethodPost, "/", nil)
+	req.Header.Set("X-CSRF-Token", token)
+	rec := httptest.NewRecorder()
+	_ = s.Set(rec, Session{UserID: 1, CSRFToken: token})
+	req.Header.Set("Cookie", rec.Header().Get("Set-Cookie"))
+	rec = httptest.NewRecorder()
+	CSRFMiddleware(s, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })).ServeHTTP(rec, req)
+	if rec.Code != 204 {
+		t.Fatalf("got %d", rec.Code)
+	}
+}
+
 func TestCSRFMiddlewareBlocksMasterImpersonationWrites(t *testing.T) {
 	s, _ := NewSessionManager(strings.Repeat("x", 32), false)
 	token, _ := NewCSRFToken()
