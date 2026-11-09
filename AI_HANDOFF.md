@@ -558,3 +558,11 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Added focused tests in internal/repair/mtbf_test.go for same-month, cross-month, and invalid ranges.
 - Commits: c7229da6d2a5e87204619bade8d61e2136c96ab5, 655c75978d590e8cba2fe8b2834964db1b00d358, 0b914d96803655be43999366900804d8ad30e591, a6c6d7f9af82f5b6d65701dd154680e31e654c41, b3f280a998ee05bd060a7496745b80ccf7e0da48.
 - IMPORTANT: No local gofmt/build/test or SQL Server/browser runtime verification has been performed yet. Check GitHub Actions before claiming test success. Repair remains strictly read-only.
+
+
+## Mandatory versioning gate for every future AI change
+- Before finishing or committing ANY application code change (including Go, templates, JavaScript, CSS, SQL/schema, UI-only changes, and bug fixes), increment `Current` in `internal/version/version.go` using semantic versioning and add a dated entry for that exact version at the top of `CHANGELOG.md`.
+- This is mandatory, not a suggestion. Never leave a code change unversioned. If version or changelog is missing, stop and complete both before committing.
+- Confirm the company-selection page reads the central version constant; never hard-code the displayed version.
+- Only a pure HTTP listening port/address change is exempt. If any other code behavior changes in the same work, increment the version.
+- Run/check the repository's version validation workflow before declaring the change ready. Do not claim tests passed unless they actually passed.
