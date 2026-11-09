@@ -34,7 +34,7 @@ changed_lines = [
     if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))
 ]
 port_only_pattern = re.compile(
-    r"(HTTP_ADDR|ListenAndServe|net\\.Listen|listenAddr|listenAddress|httpAddr|port|پورت|آدرس.*(گوش|شنو)|گوش.?دادن)",
+    r"(HTTP_ADDR|ListenAndServe|net\.Listen|listenAddr|listenAddress|httpAddr|port|پورت|آدرس.*(گوش|شنو)|گوش.?دادن)",
     re.IGNORECASE,
 )
 if changed_lines and all(port_only_pattern.search(line) for line in changed_lines):
@@ -49,7 +49,7 @@ def read_at(path, ref):
 
 old_version_text = read_at("internal/version/version.go", BASE)
 new_version_text = read_at("internal/version/version.go", HEAD)
-version_re = re.compile(r'const\\s+Current\\s*=\\s*"([^"]+)"')
+version_re = re.compile(r'const\s+Current\s*=\s*"([^"]+)"')
 old_match = version_re.search(old_version_text)
 new_match = version_re.search(new_version_text)
 if not new_match:
@@ -61,7 +61,7 @@ if not old_match:
     bumped = True
 else:
     def parts(value):
-        match = re.fullmatch(r"(\\d+)\\.(\\d+)\\.(\\d+)", value)
+        match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", value)
         return tuple(map(int, match.groups())) if match else None
     old_parts, new_parts = parts(old_match.group(1)), parts(new_version)
     bumped = bool(old_parts and new_parts and new_parts > old_parts)
@@ -71,7 +71,7 @@ if not bumped:
     raise SystemExit(1)
 
 changelog = read_at("CHANGELOG.md", HEAD)
-header_re = re.compile(r"^##\\s+.*\\bv?" + re.escape(new_version) + r"\\b", re.MULTILINE)
+header_re = re.compile(r"^##\s+.*\bv?" + re.escape(new_version) + r"\b", re.MULTILINE)
 if not header_re.search(changelog):
     print(f"ERROR: CHANGELOG.md must contain a dated heading for version {new_version}.")
     raise SystemExit(1)
