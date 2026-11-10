@@ -166,7 +166,7 @@ function watchSilence(media){
    analyser.getFloatTimeDomainData(samples);
    var sum=0;for(var i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
    var rms=Math.sqrt(sum/samples.length),now=Date.now();
-   if(now<calibrationUntil){noiseFloor=Math.max(noiseFloor,rms);}
+   if(now<calibrationUntil){noiseFloor=noiseFloor===0?rms:(noiseFloor*0.85+rms*0.15);}
    else{
     var threshold=Math.max(MIN_VOICE_LEVEL,noiseFloor*2.4);
     if(rms>threshold){speechSeen=true;lastVoiceAt=now;}
@@ -215,5 +215,5 @@ button.addEventListener('click',function(){
  }).catch(function(e){stopMeter();state(false);var n=e&&e.name;var m={NotAllowedError:'مجوز میکروفون سایت را در مرورگر فعال کنید.',NotFoundError:'میکروفونی پیدا نشد.',NotReadableError:'میکروفون در برنامه دیگری مشغول است.',SecurityError:'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.'};status.textContent=m[n]||'دسترسی به میکروفون ممکن نشد.';});
 });
 })();
-</script>>
+</script>
 </body></html>
