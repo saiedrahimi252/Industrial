@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/saiedrahimi252/industrial/internal/config"
 	"github.com/saiedrahimi252/industrial/internal/database"
 	"github.com/saiedrahimi252/industrial/internal/repair"
+	"github.com/saiedrahimi252/industrial/internal/speech"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
 	"github.com/saiedrahimi252/industrial/internal/web"
 )
@@ -255,6 +257,19 @@ func main() {
 		}
 		h := repair.DeviceHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
 		h.Devices(w, r)
+	})
+	mux.HandleFunc("/api/speech/transcribe", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method != http.MethodPost { http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed); return }
+		s, err := sessions.Get(r)
+		if err != nil || s.UserID == 0 || s.MasterImpersonation { http.Error(w, "برای استفاده از تشخیص گفتار وارد سامانه شوید.", http.StatusUnauthorized); return }
+		r.Body = http.MaxBytesReader(w, r.Body, 20<<20)
+		pcm, err := io.ReadAll(r.Body)
+		if err != nil || len(pcm) < 3200 || len(pcm)%2 != 0 { http.Error(w, "داده صوتی نامعتبر یا بیش از حد مجاز است.", http.StatusBadRequest); return }
+		transcript, err := speech.RecognizePCM(pcm)
+		if err != nil { log.Printf("offline speech recognition failed: %v", err); http.Error(w, "موتور تشخیص گفتار آماده نیست: "+err.Error(), http.StatusServiceUnavailable); return }
+		_ = json.NewEncoder(w).Encode(map[string]string{"text": transcript})
 	})
 	mux.HandleFunc("/requests/new", func(w http.ResponseWriter, r *http.Request) {
 		h := repair.RequestHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
