@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/ebitengine/purego"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
 	"unsafe"
+
+	"github.com/ebitengine/purego"
 )
 
 type voskAPI struct {
@@ -33,7 +34,11 @@ var (
 	initErr error
 )
 
-func cstr(s string) *byte { b := append([]byte(s), 0); return &b[0] }
+func cstr(s string) *byte {
+	b := append([]byte(s), 0)
+	return &b[0]
+}
+
 func ctext(p uintptr) string {
 	if p == 0 {
 		return ""
@@ -48,6 +53,7 @@ func ctext(p uintptr) string {
 	}
 	return string(b)
 }
+
 func initialize() {
 	mp := strings.TrimSpace(os.Getenv("VOSK_MODEL_PATH"))
 	if mp == "" {
@@ -88,6 +94,7 @@ func initialize() {
 	}
 	api = a
 }
+
 func RecognizePCM(pcm []byte) (string, error) {
 	if len(pcm) < 3200 || len(pcm)%2 != 0 {
 		return "", errors.New("داده صوتی PCM نامعتبر است")
