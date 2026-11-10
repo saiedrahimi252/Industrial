@@ -68,7 +68,7 @@ button{border:0;border-radius:8px;padding:11px 22px;font:inherit;cursor:pointer}
 <button type="button" id="speechButton" class="speech-button" aria-pressed="false">🎙️ شروع گفتار فارسی</button>
 <span id="speechStatus" class="help" role="status" aria-live="polite">برای تبدیل گفتار به متن، دکمه میکروفون را بزنید.</span>
 </div>
-<div class="help">شرح را تا حد ممکن دقیق بنویسید تا تشخیص خرابی و بررسی درخواست بعدی درست انجام شود. در مرورگرهای پشتیبانی‌شده، تشخیص گفتار به اینترنت نیاز دارد و ممکن است صدا برای پردازش به سرویس مرورگر ارسال شود.</div>
+<div class="help">شرح را تا حد ممکن دقیق بنویسید تا تشخیص خرابی و بررسی درخواست بعدی درست انجام شود. تشخیص گفتار با مدل فارسی روی سرور و بدون ارسال صدا به سرویس‌های اینترنتی انجام می‌شود.</div>
 </div>
 </div>
 </div>
@@ -143,127 +143,39 @@ code.addEventListener('change',function(){loadHistory(code.value)});
 </script>
 <script>
 (function(){
-var field=document.getElementById('sharhenaghs');
-var button=document.getElementById('speechButton');
-var status=document.getElementById('speechStatus');
-if(!field||!button||!status)return;
-var SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SpeechRecognition){
- button.disabled=true;
- status.textContent='مرورگر شما از تشخیص گفتار پشتیبانی نمی‌کند. لطفاً از مرورگر دیگری استفاده کنید یا متن را تایپ کنید.';
- return;
+var field=document.getElementById('sharhenaghs'),button=document.getElementById('speechButton'),status=document.getElementById('speechStatus'),csrf=document.querySelector('input[name="csrf_token"]');
+if(!field||!button||!status||!csrf)return;
+var recorder=null,stream=null,chunks=[],baseText='';
+function state(active){button.disabled=false;button.setAttribute('aria-pressed',active?'true':'false');button.textContent=active?'■ توقف ضبط':'🎙️ شروع گفتار فارسی';}
+function convert(blob){
+ var AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('مرورگر امکان پردازش صدا را ندارد.');
+ var context=new AC();
+ return blob.arrayBuffer().then(function(data){return context.decodeAudioData(data);}).then(function(audio){
+  var Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!Offline)throw new Error('مرورگر امکان تبدیل صدا را ندارد.');
+  var offline=new Offline(1,Math.max(1,Math.ceil(audio.duration*16000)),16000),source=offline.createBufferSource();source.buffer=audio;source.connect(offline.destination);source.start(0);return offline.startRendering();
+ }).then(function(audio){var samples=audio.getChannelData(0),pcm=new Int16Array(samples.length);for(var i=0;i<samples.length;i++){var v=Math.max(-1,Math.min(1,samples[i]));pcm[i]=v<0?v*32768:v*32767;}return pcm.buffer;}).then(function(pcm){return context.close().then(function(){return pcm;});},function(e){try{context.close();}catch(x){}throw e;});
 }
-var recognition=new SpeechRecognition();
-recognition.lang='fa-IR';
-recognition.continuous=false;
-recognition.interimResults=true;
-recognition.maxAlternatives=1;
-var listening=false,starting=false,baseText='',lastError='';
-function setListening(value){
- listening=value;
- starting=false;
- button.disabled=false;
- button.setAttribute('aria-pressed',value?'true':'false');
- button.textContent=value?'■ توقف ضبط':'🎙️ شروع گفتار فارسی';
-}
-function openMicrophoneSettings(reason){
- var settingsURL='chrome://settings/content/siteDetails?site='+encodeURIComponent(location.origin);
- status.textContent=reason+' در حال باز کردن تنظیمات مجوز همین سایت در Chrome...';
- // Chrome may block navigation from a webpage to its internal settings pages.
- try{window.location.href=settingsURL;}catch(e){}
- window.setTimeout(function(){
-  if(document.visibilityState==='visible'){
-   status.textContent=reason+' اگر تنظیمات باز نشد، در Chrome وارد تنظیمات سایت شوید و مجوز «میکروفون» را روی «اجازه دادن» بگذارید؛ سپس به این صفحه برگردید و دوباره همین دکمه را بزنید.';
-  }
- },1200);
-}
-function startRecognition(){
- try{
-  recognition.start();
- }catch(err){
-  starting=false;
-  button.disabled=false;
-  var name=err&&err.name?err.name:'خطای نامشخص';
-  var details={
-   'InvalidStateError':'ضبط قبلی هنوز پایان نیافته است؛ چند ثانیه صبر کنید و دوباره بزنید.',
-   'NotAllowedError':'مرورگر اجازه شروع تشخیص گفتار را نداد. مجوز میکروفون همین سایت را در تنظیمات Chrome بررسی کنید.',
-   'SecurityError':'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.',
-   'NotSupportedError':'این مرورگر از شروع تشخیص گفتار پشتیبانی نمی‌کند.'
-  };
-  if(name==='NotAllowedError'||name==='SecurityError'){
-   openMicrophoneSettings('Chrome اجازه شروع تشخیص گفتار را نداده است.');
-  }else{
-   status.textContent=(details[name]||'شروع تشخیص گفتار ناموفق بود.')+' ('+name+(err&&err.message?': '+err.message:'')+')';
-  }
- }
+function transcribe(blob){
+ status.textContent='در حال آماده‌سازی صدا...';
+ convert(blob).then(function(pcm){
+  status.textContent='در حال تبدیل گفتار فارسی به متن با مدل آفلاین...';
+  return fetch('/api/speech/transcribe',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/octet-stream','X-CSRF-Token':csrf.value},body:pcm});
+ }).then(function(r){return r.text().then(function(body){if(!r.ok)throw new Error(body||'تشخیص گفتار ناموفق بود.');return JSON.parse(body);});}).then(function(data){
+  var text=(data.text||'').trim();if(text){field.value=baseText+(baseText.trim()?'\n':'')+text;status.textContent='تبدیل انجام شد. متن را بررسی و اصلاح کنید.';}else status.textContent='گفتاری تشخیص داده نشد. دوباره ضبط کنید.';
+ }).catch(function(e){status.textContent=(e&&e.message?e.message:'خطا در تبدیل گفتار')+' مسیر مدل و فایل‌های DLL در C:\\voise را بررسی کنید.';}).finally(function(){state(false);});
 }
 button.addEventListener('click',function(){
- if(listening){recognition.stop();return;}
- if(starting)return;
- baseText=field.value;
- lastError='';
- starting=true;
- button.disabled=true;
- status.textContent='در حال بررسی دسترسی میکروفون...';
- if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
-  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-   stream.getTracks().forEach(function(track){track.stop();});
-   status.textContent='میکروفون در دسترس است؛ در حال اتصال به سرویس تشخیص گفتار...';
-   startRecognition();
-  }).catch(function(err){
-   starting=false;
-   button.disabled=false;
-   var name=err&&err.name?err.name:'خطای نامشخص';
-   var messages={
-    'NotAllowedError':'Chrome اجازه دسترسی این سایت به میکروفون را نداده است. مجوز میکروفون سایت را در تنظیمات Chrome فعال کنید.',
-    'NotFoundError':'هیچ میکروفونی در گوشی پیدا نشد.',
-    'NotReadableError':'میکروفون در برنامه دیگری مشغول استفاده است.',
-    'SecurityError':'دسترسی میکروفون فقط در صفحه امن HTTPS امکان‌پذیر است.'
-   };
-   var reason=(messages[name]||'بررسی میکروفون ناموفق بود.')+' ('+name+')';
-   if(name==='NotAllowedError'||name==='SecurityError'){
-    openMicrophoneSettings('Chrome دسترسی میکروفون این سایت را رد کرده است.');
-   }else{
-    status.textContent=reason;
-   }
-  });
- }else{
-  startRecognition();
- }
+ if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){status.textContent='برای ضبط صدا از Chrome یا Edge جدید و اتصال HTTPS استفاده کنید.';return;}
+ baseText=field.value;chunks=[];button.disabled=true;status.textContent='در حال دریافت اجازه میکروفون...';
+ navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(media){
+  stream=media;var mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+  recorder.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+  recorder.onstop=function(){var blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(stream)stream.getTracks().forEach(function(t){t.stop();});stream=null;recorder=null;state(false);if(blob.size)transcribe(blob);else status.textContent='صدایی ضبط نشد.';};
+  recorder.start();state(true);status.textContent='در حال شنیدن... برای پایان ضبط دکمه توقف را بزنید.';
+ }).catch(function(e){state(false);var n=e&&e.name;var m={NotAllowedError:'مجوز میکروفون سایت را در مرورگر فعال کنید.',NotFoundError:'میکروفونی پیدا نشد.',NotReadableError:'میکروفون در برنامه دیگری مشغول است.',SecurityError:'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.'};status.textContent=m[n]||'دسترسی به میکروفون ممکن نشد.';});
 });
-recognition.onstart=function(){
- setListening(true);
- status.textContent='در حال شنیدن... برای پایان، دکمه توقف را بزنید.';
-};
-recognition.onresult=function(event){
- var finalText='',interimText='';
- for(var i=0;i<event.results.length;i++){
-  var part=event.results[i][0].transcript;
-  if(event.results[i].isFinal)finalText+=part;
-  else interimText+=part;
- }
- var separator=baseText.trim()?'\n':'';
- field.value=baseText+separator+finalText+interimText;
-};
-recognition.onerror=function(event){
- lastError=event.error||'unknown';
- var messages={
-  'not-allowed':'اجازه دسترسی به میکروفون داده نشد.',
-  'service-not-allowed':'سرویس تشخیص گفتار در دسترس نیست.',
-  'no-speech':'گفتاری تشخیص داده نشد.',
-  'audio-capture':'میکروفون پیدا نشد یا در دسترس نیست.',
-  'network':'ارتباط اینترنت یا سرویس تشخیص گفتار برقرار نشد.'
- };
- if(lastError==='not-allowed'||lastError==='service-not-allowed'){
-  openMicrophoneSettings('Chrome اجازه استفاده از میکروفون یا سرویس گفتار را نداده است.');
- }else{
-  status.textContent=(messages[lastError]||'در تشخیص گفتار خطایی رخ داد. می‌توانید متن را تایپ کنید.')+' (کد خطا: '+lastError+')';
- }
-};
-recognition.onend=function(){
- setListening(false);
- if(!lastError)status.textContent='پایان ضبط. متن را بررسی و در صورت نیاز اصلاح کنید.';
-};
 })();
 </script>
 </body></html>
