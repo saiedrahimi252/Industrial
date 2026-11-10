@@ -145,8 +145,41 @@ code.addEventListener('change',function(){loadHistory(code.value)});
 (function(){
 var field=document.getElementById('sharhenaghs'),button=document.getElementById('speechButton'),status=document.getElementById('speechStatus'),csrf=document.querySelector('input[name="csrf_token"]');
 if(!field||!button||!status||!csrf)return;
-var recorder=null,stream=null,chunks=[],baseText='';
+var recorder=null,stream=null,chunks=[],baseText='',audioContext=null,meterFrame=0,speechSeen=false,lastVoiceAt=0,noiseFloor=0,calibrationUntil=0;
+var SILENCE_MS=1600,MIN_VOICE_LEVEL=0.012,CALIBRATION_MS=500;
 function state(active){button.disabled=false;button.setAttribute('aria-pressed',active?'true':'false');button.textContent=active?'■ توقف ضبط':'🎙️ شروع گفتار فارسی';}
+function stopMeter(){
+ if(meterFrame)cancelAnimationFrame(meterFrame);
+ meterFrame=0;
+ if(audioContext){try{audioContext.close();}catch(e){}audioContext=null;}
+}
+function watchSilence(media){
+ var AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+ try{
+  audioContext=new AC();
+  var analyser=audioContext.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=0.15;
+  audioContext.createMediaStreamSource(media).connect(analyser);
+  var samples=new Float32Array(analyser.fftSize),started=Date.now();calibrationUntil=started+CALIBRATION_MS;noiseFloor=0;speechSeen=false;lastVoiceAt=0;
+  function tick(){
+   if(!recorder||recorder.state!=='recording'||!audioContext)return;
+   analyser.getFloatTimeDomainData(samples);
+   var sum=0;for(var i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
+   var rms=Math.sqrt(sum/samples.length),now=Date.now();
+   if(now<calibrationUntil){noiseFloor=Math.max(noiseFloor,rms);}
+   else{
+    var threshold=Math.max(MIN_VOICE_LEVEL,noiseFloor*2.4);
+    if(rms>threshold){speechSeen=true;lastVoiceAt=now;}
+    else if(speechSeen&&lastVoiceAt&&now-lastVoiceAt>=SILENCE_MS){
+     status.textContent='۱٫۶ ثانیه سکوت تشخیص داده شد؛ ضبط پایان یافت.';
+     recorder.stop();return;
+    }
+   }
+   meterFrame=requestAnimationFrame(tick);
+  }
+  meterFrame=requestAnimationFrame(tick);
+ }catch(e){stopMeter();}
+}
 function convert(blob){
  var AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('مرورگر امکان پردازش صدا را ندارد.');
  var context=new AC();
@@ -168,14 +201,19 @@ button.addEventListener('click',function(){
  if(recorder&&recorder.state==='recording'){recorder.stop();return;}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){status.textContent='برای ضبط صدا از Chrome یا Edge جدید و اتصال HTTPS استفاده کنید.';return;}
  baseText=field.value;chunks=[];button.disabled=true;status.textContent='در حال دریافت اجازه میکروفون...';
- navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(media){
+ navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},sampleRate:{ideal:16000},echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true}}}).then(function(media){
   stream=media;var mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
-  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:64000}:{audioBitsPerSecond:64000});
   recorder.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
-  recorder.onstop=function(){var blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(stream)stream.getTracks().forEach(function(t){t.stop();});stream=null;recorder=null;state(false);if(blob.size)transcribe(blob);else status.textContent='صدایی ضبط نشد.';};
-  recorder.start();state(true);status.textContent='در حال شنیدن... برای پایان ضبط دکمه توقف را بزنید.';
- }).catch(function(e){state(false);var n=e&&e.name;var m={NotAllowedError:'مجوز میکروفون سایت را در مرورگر فعال کنید.',NotFoundError:'میکروفونی پیدا نشد.',NotReadableError:'میکروفون در برنامه دیگری مشغول است.',SecurityError:'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.'};status.textContent=m[n]||'دسترسی به میکروفون ممکن نشد.';});
+  recorder.onstop=function(){
+   stopMeter();var blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+   if(stream)stream.getTracks().forEach(function(t){t.stop();});stream=null;recorder=null;state(false);
+   if(blob.size)transcribe(blob);else status.textContent='صدایی ضبط نشد.';
+  };
+  recorder.start(250);state(true);status.textContent='در حال شنیدن... پس از ۱٫۶ ثانیه سکوت ضبط خودکار متوقف می‌شود؛ توقف دستی هم فعال است.';
+  watchSilence(media);
+ }).catch(function(e){stopMeter();state(false);var n=e&&e.name;var m={NotAllowedError:'مجوز میکروفون سایت را در مرورگر فعال کنید.',NotFoundError:'میکروفونی پیدا نشد.',NotReadableError:'میکروفون در برنامه دیگری مشغول است.',SecurityError:'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.'};status.textContent=m[n]||'دسترسی به میکروفون ممکن نشد.';});
 });
 })();
-</script>
+</script>>
 </body></html>
