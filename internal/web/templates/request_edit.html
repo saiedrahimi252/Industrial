@@ -88,22 +88,7 @@ function applyInputMask(el){if(!el||!el.dataset.mask)return;var start=el.selecti
 document.querySelectorAll('[data-mask]').forEach(function(el){applyInputMask(el);el.addEventListener('input',function(){applyInputMask(el)})});
 // Downtime duration intentionally has no automatic clock-time mask or colon insertion.
 document.addEventListener('input',function(e){var el=e.target;if(!el||el.tagName!=='INPUT'||el.dataset.mask)return;if(el.name==='contractor_date[]')el.dataset.mask='date';else if(el.name==='contractor_hours[]')el.dataset.mask='time';else return;applyInputMask(el)});
-document.getElementById('materialSelect').addEventListener('input',function(){
- var input=this,list=document.getElementById('materialOptions'),unit=document.getElementById('materialUnit'),q=input.value.trim();
- selectedMaterialData=null;unit.value='';clearTimeout(materialSearchTimer);list.replaceChildren();
- if(q.length<2)return;
- materialSearchTimer=setTimeout(function(){
-  fetch('/api/materials-search?q='+encodeURIComponent(q),{credentials:'same-origin',headers:{'Accept':'application/json'}})
-   .then(function(res){if(!res.ok)throw new Error('search failed');return res.json();})
-   .then(function(items){list.replaceChildren();(Array.isArray(items)?items:[]).forEach(function(x){var opt=document.createElement('option');opt.value=x.name+' ('+x.code+')';opt.dataset.code=x.code;opt.dataset.name=x.name;opt.dataset.unit=x.unit;list.appendChild(opt);});})
-   .catch(function(){unit.value='';});
- },180);
-});
-document.getElementById('materialSelect').addEventListener('change',function(){
- var opts=document.getElementById('materialOptions').options;
- for(var i=0;i<opts.length;i++){if(opts[i].value===this.value){selectedMaterialData={code:opts[i].dataset.code,name:opts[i].dataset.name,unit:opts[i].dataset.unit};document.getElementById('materialUnit').value=selectedMaterialData.unit||'';return;}}
- selectedMaterialData=null;document.getElementById('materialUnit').value='';
-});
+
 (function(){
  var nameInput=document.getElementById('namdastgah'), codeInput=document.getElementById('codedastgah');
  var list=document.getElementById('deviceOptions'), codeList=document.getElementById('deviceCodeOptions'), hint=document.getElementById('deviceSearchHint');
