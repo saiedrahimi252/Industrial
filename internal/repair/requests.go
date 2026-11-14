@@ -974,7 +974,7 @@ func (h RequestHandler) RequestEditLock(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "company database unavailable", http.StatusUnauthorized)
 		return
 	}
-	if !allowed(s, "repair.request_review", "repair.request_search") {
+	if !allowed(s, "repair.request_create", "repair.request_review", "repair.request_search") {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
