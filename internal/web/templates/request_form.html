@@ -73,6 +73,16 @@ button{border:0;border-radius:8px;padding:11px 22px;font:inherit;cursor:pointer}
 </div>
 </div>
 </div>
+<div class="card">
+<div class="header"><strong>قطعات و مواد مصرفی</strong><span class="help">در صورت مصرف قطعه، آن را اضافه کنید.</span></div>
+<div class="body"><div class="grid">
+<div class="relative"><label>جست‌وجوی قطعه با نام یا کد</label><input id="materialSelect" list="materialOptions" autocomplete="off" placeholder="حداقل دو حرف از نام یا کد قطعه را وارد کنید"><datalist id="materialOptions"></datalist><div class="help">قطعه را از پیشنهادها انتخاب کنید تا کد و واحد آن خودکار ثبت شود.</div></div>
+<div><label>تعداد مصرف‌شده</label><input id="materialQty" inputmode="decimal" placeholder="تعداد یا مقدار"></div>
+<div><label>واحد</label><input id="materialUnit" readonly placeholder="خودکار"></div>
+<div><button type="button" class="speech-button" id="addMaterialButton">+ افزودن قطعه</button></div>
+</div>
+<div style="overflow:auto;margin-top:14px"><table id="materialTable" style="width:100%;border-collapse:collapse"><thead><tr><th>کد کالا</th><th>نام قطعه</th><th>تعداد</th><th>واحد</th><th>عملیات</th></tr></thead><tbody></tbody></table></div>
+</div></div>
 <div class="card history" id="historyCard">
 <div class="header"><strong>تعمیرات قبلی این دستگاه</strong></div>
 <div class="body">
@@ -214,6 +224,27 @@ button.addEventListener('click',function(){
   watchSilence(media);
  }).catch(function(e){stopMeter();state(false);var n=e&&e.name;var m={NotAllowedError:'مجوز میکروفون سایت را در مرورگر فعال کنید.',NotFoundError:'میکروفونی پیدا نشد.',NotReadableError:'میکروفون در برنامه دیگری مشغول است.',SecurityError:'برای استفاده از میکروفون، صفحه باید با HTTPS باز شود.'};status.textContent=m[n]||'دسترسی به میکروفون ممکن نشد.';});
 });
+})();
+</script>
+<script>
+(function(){
+ var input=document.getElementById('materialSelect'),list=document.getElementById('materialOptions'),qty=document.getElementById('materialQty'),unit=document.getElementById('materialUnit'),tbody=document.querySelector('#materialTable tbody'),add=document.getElementById('addMaterialButton');
+ if(!input||!list||!qty||!unit||!tbody||!add)return;
+ var timer=null,selected=null;
+ input.addEventListener('input',function(){
+  var q=input.value.trim();selected=null;unit.value='';list.replaceChildren();clearTimeout(timer);if(q.length<2)return;
+  timer=setTimeout(function(){fetch('/api/materials-search?q='+encodeURIComponent(q),{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error('search failed');return r.json();}).then(function(items){list.replaceChildren();(Array.isArray(items)?items:[]).forEach(function(x){var o=document.createElement('option');o.value=x.name+' ('+x.code+')';o.dataset.code=x.code;o.dataset.name=x.name;o.dataset.unit=x.unit||'';list.appendChild(o);});}).catch(function(e){console.error(e);});},180);
+ });
+ input.addEventListener('change',function(){selected=null;unit.value='';Array.prototype.forEach.call(list.options,function(o){if(o.value===input.value)selected={code:o.dataset.code,name:o.dataset.name,unit:o.dataset.unit};});if(selected)unit.value=selected.unit;});
+ add.addEventListener('click',function(){
+  if(!selected){alert('قطعه را از فهرست پیشنهادها انتخاب کنید.');return;}
+  var amount=qty.value.trim().replace(/[۰-۹]/g,function(c){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c));}).replace(/[٠-٩]/g,function(c){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(c));});
+  if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0){alert('تعداد یا مقدار معتبر وارد کنید.');return;}
+  var tr=document.createElement('tr'),values=[selected.code,selected.name,amount,selected.unit];
+  values.forEach(function(v,i){var td=document.createElement('td'),el=document.createElement('input');el.name=['material_cod[]','material_name[]','material_qty[]','material_vahed[]'][i];el.value=v;el.style.width='100%';td.appendChild(el);tr.appendChild(td);});
+  var td=document.createElement('td'),del=document.createElement('button');del.type='button';del.textContent='حذف';del.className='speech-button';del.addEventListener('click',function(){tr.remove();});td.appendChild(del);tr.appendChild(td);tbody.appendChild(tr);
+  input.value='';qty.value='';unit.value='';selected=null;list.replaceChildren();input.focus();
+ });
 })();
 </script>
 </body></html>
