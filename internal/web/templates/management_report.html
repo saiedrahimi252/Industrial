@@ -87,7 +87,7 @@
 <section class="mr-panel">
 <h2 style="font-size:17px;margin:0 0 14px">دستگاه‌های دارای خرابی تکراری</h2>
 <div style="overflow:auto"><table class="mr-table"><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>خرابی تکراری</th><th>کل درخواست</th></tr></thead><tbody>
-{{range .RepeatedDevices}}<tr style="cursor:pointer" title="نمایش همه درخواست‌های این دستگاه" onclick="window.location.href='{{call $.RepeatedDeviceURL .Code}}'"><td><a href="{{call $.RepeatedDeviceURL .Code}}" onclick="event.stopPropagation()">{{.Code}}</a></td><td><a href="{{call $.RepeatedDeviceURL .Code}}" onclick="event.stopPropagation()">{{.Name}}</a></td><td>{{.Repeated}}</td><td>{{.Total}}</td></tr>{{else}}<tr><td colspan="4">در این فیلتر خرابی تکراری ثبت نشده است.</td></tr>{{end}}
+{{range .RepeatedDevices}}<tr style="cursor:pointer" title="نمایش درخواست‌های دارای تیک خرابی تکراری" onclick="window.location.href='{{call $.RepeatedDeviceURL .Code}}'"><td><a href="{{call $.RepeatedDeviceURL .Code}}" onclick="event.stopPropagation()">{{.Code}}</a></td><td><a href="{{call $.RepeatedDeviceURL .Code}}" onclick="event.stopPropagation()">{{.Name}}</a></td><td>{{.Repeated}}</td><td>{{.Total}}</td></tr>{{else}}<tr><td colspan="4">در این فیلتر خرابی تکراری ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div>
 </section>
 <section class="mr-panel">
