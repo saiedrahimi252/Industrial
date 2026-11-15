@@ -392,6 +392,18 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		p.Set("view", "requests")
 		return "/reports/management?" + p.Encode()
 	}
+	repeatedDeviceURL := func(code string) string {
+		p := url.Values{}
+		for k, v := range q {
+			if k != "view" && k != "device" && k != "work_type" {
+				p.Set(k, v[0])
+			}
+		}
+		p.Set("device", code)
+		p.Set("work_type", "tekrary")
+		p.Set("view", "requests")
+		return "/reports/management?" + p.Encode()
+	}
 	web.Render(w, "management_report.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "DeviceNames": deviceNames,
 		"From": from, "To": to, "Device": device, "DeviceName": deviceName, "Status": status, "Operational": operational, "WorkType": workType,
@@ -402,6 +414,6 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			}
 			return 0
 		}(),
-		"Rows": all, "ShowRows": q.Get("view") == "requests", "ReportReturnURL": "/reports/management?" + q.Encode(), "DeviceRows": deviceRows, "AllDeviceRows": allDeviceRows, "RepeatedDevices": repeatedDevices, "DowntimeDevices": downtimeDevices, "Monthly": monthly, "Month": monthFilter, "StatusChart": statusChart, "OperationalChart": operationalChart, "DeviceChart": deviceChart, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL, "MonthlyExportURL": "/reports/management/monthly/export?" + q.Encode(), "RequestExportURL": "/reports/management/requests/export?" + q.Encode(), "MonthURL": monthURL,
+		"Rows": all, "ShowRows": q.Get("view") == "requests", "ReportReturnURL": "/reports/management?" + q.Encode(), "DeviceRows": deviceRows, "AllDeviceRows": allDeviceRows, "RepeatedDevices": repeatedDevices, "DowntimeDevices": downtimeDevices, "Monthly": monthly, "Month": monthFilter, "StatusChart": statusChart, "OperationalChart": operationalChart, "DeviceChart": deviceChart, "StatusLabels": statusLabels, "OperationalLabels": operationalLabels, "WorkLabels": workLabels, "FilterURL": filterURL, "RepeatedDeviceURL": repeatedDeviceURL, "MonthlyExportURL": "/reports/management/monthly/export?" + q.Encode(), "RequestExportURL": "/reports/management/requests/export?" + q.Encode(), "MonthURL": monthURL,
 	})
 }
