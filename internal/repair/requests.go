@@ -844,11 +844,11 @@ func (h RequestHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	desc := fmt.Sprintf("درخواست شماره %d حذف شد.", number.Int64)
 	_ = recordRequestEvent(tx, id, s, "deleted", desc)
 	_ = auditRequest(tx, id, s, fmt.Sprintf("حذف درخواست شماره %d", number.Int64))
-	if _, e = tx.ExecContext(r.Context(), "DELETE FROM mojry WHERE shomare_darkhast=@p1", id); e != nil {
+	if _, e = tx.ExecContext(r.Context(), "DELETE FROM mojry WHERE shomare_darkhast IN (@p1,@p2)", id, number); e != nil {
 		http.Error(w, "delete failed", 500)
 		return
 	}
-	if _, e = tx.ExecContext(r.Context(), "DELETE FROM mvademasrafi WHERE shomare_darkhast=@p1", id); e != nil {
+	if _, e = tx.ExecContext(r.Context(), "DELETE FROM mvademasrafi WHERE shomare_darkhast IN (@p1,@p2)", id, number); e != nil {
 		http.Error(w, "delete failed", 500)
 		return
 	}
@@ -1325,11 +1325,11 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 			http.Error(w, "ذخیره درخواست انجام نشد.", 500)
 			return
 		}
-		if _, e = tx.ExecContext(r.Context(), "DELETE FROM mojry WHERE shomare_darkhast=@p1", id); e != nil {
+		if _, e = tx.ExecContext(r.Context(), "DELETE FROM mojry WHERE shomare_darkhast IN (@p1,@p2)", id, number); e != nil {
 			http.Error(w, "حذف مجری‌های قبلی انجام نشد.", 500)
 			return
 		}
-		if _, e = tx.ExecContext(r.Context(), "DELETE FROM mvademasrafi WHERE shomare_darkhast=@p1", id); e != nil {
+		if _, e = tx.ExecContext(r.Context(), "DELETE FROM mvademasrafi WHERE shomare_darkhast IN (@p1,@p2)", id, number); e != nil {
 			http.Error(w, "حذف مواد قبلی انجام نشد.", 500)
 			return
 		}
@@ -1350,7 +1350,7 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 			if i < len(hours) {
 				hr = strings.TrimSpace(hours[i])
 			}
-			if _, e = tx.ExecContext(r.Context(), "INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", strings.TrimSpace(cods[i]), nm, id, dt, hr, cod); e != nil {
+			if _, e = tx.ExecContext(r.Context(), "INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", strings.TrimSpace(cods[i]), nm, number, dt, hr, cod); e != nil {
 				http.Error(w, "ثبت مجری انجام نشد.", 500)
 				return
 			}
@@ -1370,7 +1370,7 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 			if i < len(mv) {
 				v = strings.TrimSpace(mv[i])
 			}
-			if _, e = tx.ExecContext(r.Context(), "INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7)", strings.TrimSpace(mc[i]), nm, q, v, id, cod, r.FormValue("tarikhend")); e != nil {
+			if _, e = tx.ExecContext(r.Context(), "INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7)", strings.TrimSpace(mc[i]), nm, q, v, number, cod, r.FormValue("tarikhend")); e != nil {
 				http.Error(w, "ثبت ماده مصرفی انجام نشد.", 500)
 				return
 			}
@@ -1457,7 +1457,7 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 	type ExistingContractor struct{ Cod, Name, Date, Hours string }
 	type ExistingMaterial struct{ Cod, Name, Qty, Vahed string }
 	var existingContractors []ExistingContractor
-	cr, ecr := d.QueryContext(r.Context(), "SELECT kod_mojri,nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=@p1 ORDER BY id", id)
+	cr, ecr := d.QueryContext(r.Context(), "SELECT kod_mojri,nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast IN (@p1,@p2) ORDER BY id", id, row.Number)
 	if ecr == nil {
 		defer cr.Close()
 		for cr.Next() {
@@ -1468,7 +1468,7 @@ AND LOWER(LTRIM(RTRIM(ISNULL(role,''))))='admin' AND ISNULL(is_active,1)=1`, cod
 		}
 	}
 	var existingMaterials []ExistingMaterial
-	mr, emr := d.QueryContext(r.Context(), "SELECT code,name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=@p1 ORDER BY id", id)
+	mr, emr := d.QueryContext(r.Context(), "SELECT code,name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast IN (@p1,@p2) ORDER BY id", id, row.Number)
 	if emr == nil {
 		defer mr.Close()
 		for mr.Next() {
@@ -1596,9 +1596,7 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		WHERE id=@p1
 		   OR (NOT EXISTS (SELECT 1 FROM data WHERE id=@p1)
 		       AND CAST(shomare_darkhast AS NVARCHAR(50))=@p2)
-		ORDER BY CASE WHEN id=@p1 THEN 0 ELSE 1 END, id DESC;
-		SELECT nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast=@p1 ORDER BY id;
-		SELECT name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast=@p1 ORDER BY id;`,
+		ORDER BY CASE WHEN id=@p1 THEN 0 ELSE 1 END, id DESC;`,
 		id, lookupNumber)
 	if e != nil {
 		log.Printf("request detail query failed: request_id=%d err=%v", id, e)
@@ -1630,27 +1628,34 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if sf == "" {
 		sf = x.Status
 	}
+	_ = rows.Close()
 	type Contractor struct{ Name, Date, Hours string }
 	var cs []Contractor
-	if rows.NextResultSet() {
-		for rows.Next() {
+	cr, contractorErr := d.QueryContext(r.Context(), "SELECT nam_mojri,tarikh,saat FROM mojry WHERE shomare_darkhast IN (@p1,@p2) ORDER BY id", x.ID, x.Number)
+	if contractorErr != nil {
+		log.Printf("request detail contractors query failed: request_id=%d number=%d err=%v", x.ID, x.Number, contractorErr)
+	} else {
+		for cr.Next() {
 			var z Contractor
-			if rows.Scan(&z.Name, &z.Date, &z.Hours) == nil {
-				cs = append(cs, z)
-			}
+			if cr.Scan(&z.Name, &z.Date, &z.Hours) == nil { cs = append(cs, z) }
 		}
+		if err := cr.Err(); err != nil { log.Printf("request detail contractors read failed: request_id=%d err=%v", x.ID, err) }
+		_ = cr.Close()
 	}
 	type Material struct{ Name, Qty, Unit string }
 	var ms []Material
-	if rows.NextResultSet() {
-		for rows.Next() {
+	mr, materialErr := d.QueryContext(r.Context(), "SELECT name,qty,vahed FROM mvademasrafi WHERE shomare_darkhast IN (@p1,@p2) ORDER BY id", x.ID, x.Number)
+	if materialErr != nil {
+		log.Printf("request detail materials query failed: request_id=%d number=%d err=%v", x.ID, x.Number, materialErr)
+	} else {
+		for mr.Next() {
 			var z Material
-			if rows.Scan(&z.Name, &z.Qty, &z.Unit) == nil {
-				ms = append(ms, z)
-			}
+			if mr.Scan(&z.Name, &z.Qty, &z.Unit) == nil { ms = append(ms, z) }
 		}
+		if err := mr.Err(); err != nil { log.Printf("request detail materials read failed: request_id=%d err=%v", x.ID, err) }
+		_ = mr.Close()
 	}
-	log.Printf("request_detail_timing request_id=%d stage=main_contractors_materials elapsed=%s", id, time.Since(detailStage))
+	log.Printf("request_detail_timing request_id=%d stage=main_contractors_materials elapsed=%s contractors=%d materials=%d", id, time.Since(detailStage), len(cs), len(ms))
 	detailStage = time.Now()
 	type Event struct{ Type, Description, Username, Time string }
 	var evs []Event
