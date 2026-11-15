@@ -244,6 +244,45 @@ func (h OrganizationalKPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		http.Redirect(w, r, fmt.Sprintf("/reports/organizational-kpi?year=%d&saved=1", year), http.StatusSeeOther)
 		return
 	}
+	selectedMonth := 0
+	var repeatedRequests []struct {
+		ID int64
+		Number int64
+		Date, Code, Name, Description string
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("month")); raw != "" {
+		month, parseErr := strconv.Atoi(raw)
+		if parseErr != nil || month < 1 || month > 12 {
+			http.Error(w, "ماه نامعتبر است", http.StatusBadRequest)
+			return
+		}
+		selectedMonth = month
+		prefix := fmt.Sprintf("%04d/%02d/%%", year, month)
+		rows, queryErr := db.QueryContext(r.Context(), `SELECT id,shomare_darkhast,ISNULL(tarikhdarkhast,''),ISNULL(codedastgah,''),ISNULL(namdastgah,''),ISNULL(sharhenaghs,'') FROM dbo.data WHERE ISNULL(tekrary,0)=1 AND tarikhdarkhast LIKE @p1 ORDER BY id DESC`, prefix)
+		if queryErr != nil {
+			http.Error(w, "خطا در دریافت درخواست‌های تکراری", http.StatusInternalServerError)
+			return
+		}
+		for rows.Next() {
+			var item struct {
+				ID int64
+				Number int64
+				Date, Code, Name, Description string
+			}
+			if scanErr := rows.Scan(&item.ID, &item.Number, &item.Date, &item.Code, &item.Name, &item.Description); scanErr != nil {
+				rows.Close()
+				http.Error(w, "خطا در خواندن درخواست‌های تکراری", http.StatusInternalServerError)
+				return
+			}
+			repeatedRequests = append(repeatedRequests, item)
+		}
+		if rowsErr := rows.Err(); rowsErr != nil {
+			rows.Close()
+			http.Error(w, "خطا در خواندن درخواست‌های تکراری", http.StatusInternalServerError)
+			return
+		}
+		rows.Close()
+	}
 	months, err := h.load(r, db, year)
 	if err != nil {
 		http.Error(w, "خطا در محاسبه شاخص‌های سازمانی", 500)
@@ -293,5 +332,6 @@ func (h OrganizationalKPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 	web.Render(w, "organizational_kpi.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken,
 		"Year": year, "Monthly": months, "CanEditCost": s.Role == "admin", "Saved": r.URL.Query().Get("saved") == "1",
+		"SelectedMonth": selectedMonth, "SelectedMonthName": func() string { if selectedMonth >= 1 && selectedMonth <= 12 { return jalali.MonthNamesFA[selectedMonth-1] }; return "" }(), "RepeatedRequests": repeatedRequests,
 	})
 }
