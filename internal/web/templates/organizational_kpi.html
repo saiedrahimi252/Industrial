@@ -14,9 +14,17 @@
 <tr><th>هزینه تعمیرات</th>{{range .Monthly}}<td>{{if $.CanEditCost}}<input name="cost_{{.Month}}" inputmode="decimal" value="{{if .Cost.Valid}}{{printf "%.0f" .Cost.Float64}}{{end}}" placeholder="—">{{else}}{{if .Cost.Valid}}{{printf "%.0f" .Cost.Float64}}{{else}}-{{end}}{{end}}</td>{{end}}</tr>
 <tr><th>MTTR</th>{{range .Monthly}}<td>{{if .MTTR.Valid}}{{printf "%.4f" .MTTR.Float64}}{{else}}-{{end}}</td>{{end}}</tr>
 <tr><th>MTBF</th>{{range .Monthly}}<td>{{if .MTBF.Valid}}{{printf "%.3f" .MTBF.Float64}}{{else}}-{{end}}</td>{{end}}</tr>
-<tr><th>تعداد خرابی‌های تکراری</th>{{range .Monthly}}<td>{{.Repeated}}</td>{{end}}</tr>
+<tr><th>تعداد خرابی‌های تکراری</th>{{range .Monthly}}<td><a href="/reports/organizational-kpi?year={{$.Year}}&month={{.Month}}">{{.Repeated}}</a></td>{{end}}</tr>
 </tbody></table></div>{{if .CanEditCost}}<button type="submit">ذخیره هزینه‌های تعمیرات</button>{{end}}
-</form></section></main>
+</form>
+{{if .SelectedMonth}}
+<section class="report-card" style="margin-top:16px">
+<header><strong>درخواست‌های دارای تیک خرابی تکراری، {{.SelectedMonthName}} {{.Year}}</strong><a href="/reports/organizational-kpi?year={{.Year}}">بازگشت به شاخص‌ها</a></header>
+<div class="table-wrap"><table><thead><tr><th>شماره درخواست</th><th>تاریخ</th><th>کد دستگاه</th><th>نام دستگاه</th><th>شرح خرابی</th><th>جزئیات</th></tr></thead><tbody>
+{{range .RepeatedRequests}}<tr><td>{{.Number}}</td><td>{{.Date}}</td><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Description}}</td><td><a href="/requests/{{.ID}}">مشاهده درخواست</a></td></tr>{{else}}<tr><td colspan="6">درخواستی برای این ماه پیدا نشد.</td></tr>{{end}}
+</tbody></table></div></section>
+{{end}}
+</section></main>
 <style>
 body{margin:0;background:#f5f7fa;color:#263238;font-family:Tahoma,Arial,sans-serif}.page{width:100%;box-sizing:border-box;padding:22px}.report-card{background:white;border:1px solid #dce3ec;border-radius:12px;padding:18px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header form{display:flex;align-items:center;gap:8px}p{font-size:13px;line-height:2;color:#5d6b7c;margin:18px 0}.table-wrap{overflow:auto;border:1px solid #dce3ec;border-radius:9px}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid #e8edf3;text-align:center}thead th{background:#f1f5f9}tbody th{text-align:right;min-width:220px;background:#f8fafc}input,button{font:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;background:white}button{cursor:pointer;background:#1769aa;color:white;border-color:#1769aa}.saved{background:#e8f7ee;color:#17633a;padding:10px;border-radius:8px}@media(max-width:700px){.page{padding:10px}.report-card{padding:12px}}
 </style></body></html>
