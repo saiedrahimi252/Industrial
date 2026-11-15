@@ -1637,9 +1637,13 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	} else {
 		for cr.Next() {
 			var z Contractor
-			if cr.Scan(&z.Name, &z.Date, &z.Hours) == nil { cs = append(cs, z) }
+			if cr.Scan(&z.Name, &z.Date, &z.Hours) == nil {
+				cs = append(cs, z)
+			}
 		}
-		if err := cr.Err(); err != nil { log.Printf("request detail contractors read failed: request_id=%d err=%v", x.ID, err) }
+		if err := cr.Err(); err != nil {
+			log.Printf("request detail contractors read failed: request_id=%d err=%v", x.ID, err)
+		}
 		_ = cr.Close()
 	}
 	type Material struct{ Name, Qty, Unit string }
@@ -1650,9 +1654,13 @@ func (h RequestHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	} else {
 		for mr.Next() {
 			var z Material
-			if mr.Scan(&z.Name, &z.Qty, &z.Unit) == nil { ms = append(ms, z) }
+			if mr.Scan(&z.Name, &z.Qty, &z.Unit) == nil {
+				ms = append(ms, z)
+			}
 		}
-		if err := mr.Err(); err != nil { log.Printf("request detail materials read failed: request_id=%d err=%v", x.ID, err) }
+		if err := mr.Err(); err != nil {
+			log.Printf("request detail materials read failed: request_id=%d err=%v", x.ID, err)
+		}
 		_ = mr.Close()
 	}
 	log.Printf("request_detail_timing request_id=%d stage=main_contractors_materials elapsed=%s contractors=%d materials=%d", id, time.Since(detailStage), len(cs), len(ms))
