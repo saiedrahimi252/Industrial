@@ -248,6 +248,9 @@ func (h DeviceHandler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
+	// This page contains a session-bound CSRF token; never let browsers or proxies cache it.
+	w.Header().Set("Cache-Control", "no-store, private")
+	w.Header().Add("Vary", "Cookie")
 	db, s, err := h.db(r)
 	if err != nil {
 		http.Error(w, "company database unavailable", http.StatusInternalServerError)
