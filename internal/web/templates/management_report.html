@@ -47,7 +47,7 @@
 <a class="mr-card" href="{{call .FilterURL "operational_status=stopped"}}"><div>■ دستگاه متوقف شده</div><div class="mr-num">{{.Stopped}}</div></a>
 <a class="mr-card" href="{{call .FilterURL "operational_status=will_stop"}}"><div>⚠ دستگاه متوقف خواهد شد</div><div class="mr-num">{{.WillStop}}</div></a>
 <a class="mr-card" href="{{call .FilterURL "operational_status=running"}}"><div>▶ دستگاه در حال کار</div><div class="mr-num">{{.Running}}</div></a>
-<a class="mr-card" href="{{call .FilterURL ""}}"><div>◷ مجموع توقف معتبر</div><div class="mr-num">{{printf "%.2f" .Downtime}}</div><small>ساعت، خرابی اتفاقی و تکراری · مشاهده درخواست‌ها</small></a>
+<a class="mr-card" href="{{call .FilterURL ""}}"><div>◷ مجموع توقف تعمیرات اتفاقی</div><div class="mr-num">{{printf "%.2f" .Downtime}}</div><small>ساعت، فقط درخواست‌های دارای تیک اتفاقی · مشاهده درخواست‌ها</small></a>
 <a class="mr-card" href="{{call .FilterURL "status=completed"}}"><div>◴ میانگین توقف خرابی تکمیل‌شده</div><div class="mr-num">{{printf "%.2f" .AvgDowntime}}</div><small>ساعت برای هر رکورد دارای توقف · مشاهده درخواست‌های تکمیل‌شده</small></a>
 </div>
 {{if .ShowRows}}
