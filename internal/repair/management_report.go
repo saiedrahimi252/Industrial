@@ -333,7 +333,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if r.URL.Path == "/reports/management/export" {
-		headers := []string{"کد دستگاه", "نام دستگاه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف (ساعت)"}
+		headers := []string{"کد دستگاه", "نام دستگاه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف اتفاقی (ساعت)"}
 		data := make([][]string, 0, len(allDeviceRows))
 		for _, d := range allDeviceRows {
 			data = append(data, []string{d.Code, d.Name, strconv.Itoa(d.Total), strconv.Itoa(d.Pending), strconv.Itoa(d.InProgress), strconv.Itoa(d.Completed), strconv.Itoa(d.Repeated), fmt.Sprintf("%.2f", d.Downtime)})
@@ -349,7 +349,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if strings.HasSuffix(r.URL.Path, "/requests/export") {
-		headers := []string{"شماره درخواست", "تاریخ", "کد دستگاه", "نام دستگاه", "درخواست‌کننده", "وضعیت درخواست", "وضعیت دستگاه", "شرح نقص", "توقف (ساعت)"}
+		headers := []string{"شماره درخواست", "تاریخ", "کد دستگاه", "نام دستگاه", "درخواست‌کننده", "وضعیت درخواست", "وضعیت دستگاه", "شرح نقص", "توقف اتفاقی (ساعت)"}
 		data := make([][]string, 0, len(all))
 		for _, x := range all {
 			data = append(data, []string{x.Number, x.Date, x.Device, x.Name, x.Requester, statusLabels[x.Status], operationalLabels[x.Operational], x.Description, fmt.Sprintf("%.2f", x.Downtime)})
