@@ -94,7 +94,7 @@
 <h2 style="font-size:17px;margin:0 0 14px">دستگاه‌ها بر اساس مجموع توقف تعمیرات اتفاقی</h2>
 <div style="overflow:auto"><table class="mr-table"><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>مجموع توقف اتفاقی (ساعت)</th><th>کل درخواست</th><th>تکمیل‌شده</th><th>خرابی تکراری</th></tr></thead><tbody>
 {{range .DowntimeDevices}}<tr style="cursor:pointer" title="نمایش همه درخواست‌های این دستگاه" onclick="window.location.href='{{call $.FilterURL (printf "device=%s" .Code)}}'"><td><a href="{{call $.FilterURL (printf "device=%s" .Code)}}" onclick="event.stopPropagation()">{{.Code}}</a></td><td><a href="{{call $.FilterURL (printf "device=%s" .Code)}}" onclick="event.stopPropagation()">{{.Name}}</a></td><td>{{printf "%.2f" .Downtime}}</td><td>{{.Total}}</td><td>{{.Completed}}</td><td>{{.Repeated}}</td></tr>{{else}}<tr><td colspan="6">توقف ثبت‌شده‌ای برای این فیلتر وجود ندارد.</td></tr>{{end}}
-</tbody></table></div>
+</tbody><tfoot><tr style="font-weight:800;background:#eaf3f3"><td colspan="2">جمع کل توقف تعمیرات اتفاقی</td><td>{{printf "%.2f" .Downtime}}</td><td colspan="3">ساعت</td></tr></tfoot></table></div>
 </section>
 </main>
 <script>
