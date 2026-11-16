@@ -47,13 +47,13 @@
 <a class="mr-card" href="{{call .FilterURL "operational_status=stopped"}}"><div>■ دستگاه متوقف شده</div><div class="mr-num">{{.Stopped}}</div></a>
 <a class="mr-card" href="{{call .FilterURL "operational_status=will_stop"}}"><div>⚠ دستگاه متوقف خواهد شد</div><div class="mr-num">{{.WillStop}}</div></a>
 <a class="mr-card" href="{{call .FilterURL "operational_status=running"}}"><div>▶ دستگاه در حال کار</div><div class="mr-num">{{.Running}}</div></a>
-<a class="mr-card" href="{{call .FilterURL ""}}"><div>◷ مجموع توقف معتبر</div><div class="mr-num">{{printf "%.2f" .Downtime}}</div><small>ساعت، خرابی اتفاقی و تکراری · مشاهده درخواست‌ها</small></a>
+<a class="mr-card" href="{{call .FilterURL ""}}"><div>◷ مجموع توقف تعمیرات اتفاقی</div><div class="mr-num">{{printf "%.2f" .Downtime}}</div><small>ساعت، فقط درخواست‌های دارای تیک اتفاقی · مشاهده درخواست‌ها</small></a>
 <a class="mr-card" href="{{call .FilterURL "status=completed"}}"><div>◴ میانگین توقف خرابی تکمیل‌شده</div><div class="mr-num">{{printf "%.2f" .AvgDowntime}}</div><small>ساعت برای هر رکورد دارای توقف · مشاهده درخواست‌های تکمیل‌شده</small></a>
 </div>
 {{if .ShowRows}}
 <section class="mr-panel" id="requests">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-size:17px;margin:0">درخواست‌های منطبق با فیلتر ({{len .Rows}})</h2><div><a class="mr-btn alt" href="{{.RequestExportURL}}">Excel درخواست‌ها</a> <a class="mr-btn alt" href="/reports/management">بازگشت به خلاصه</a></div></div>
-<div style="overflow:auto;margin-top:14px"><table class="mr-table"><thead><tr><th>شماره</th><th>تاریخ</th><th>کد دستگاه</th><th>نام دستگاه</th><th>درخواست‌کننده</th><th>وضعیت درخواست</th><th>وضعیت دستگاه</th><th>شرح نقص</th><th>توقف (ساعت)</th><th>جزئیات</th></tr></thead><tbody>
+<div style="overflow:auto;margin-top:14px"><table class="mr-table"><thead><tr><th>شماره</th><th>تاریخ</th><th>کد دستگاه</th><th>نام دستگاه</th><th>درخواست‌کننده</th><th>وضعیت درخواست</th><th>وضعیت دستگاه</th><th>شرح نقص</th><th>توقف اتفاقی (ساعت)</th><th>جزئیات</th></tr></thead><tbody>
 {{range .Rows}}<tr style="cursor:pointer" title="برای باز کردن جزئیات درخواست کلیک کنید" onclick="window.location.href='/requests/{{.ID}}?return_to={{urlquery $.ReportReturnURL}}'"><td><a href="/requests/{{.ID}}?return_to={{urlquery $.ReportReturnURL}}" onclick="event.stopPropagation()">{{.Number}}</a></td><td>{{.Date}}</td><td>{{.Device}}</td><td>{{.Name}}</td><td>{{.Requester}}</td><td>{{index $.StatusLabels .Status}}</td><td>{{index $.OperationalLabels .Operational}}</td><td style="white-space:normal;min-width:200px">{{.Description}}</td><td>{{printf "%.2f" .Downtime}}</td><td><a href="/requests/{{.ID}}?return_to={{urlquery $.ReportReturnURL}}" onclick="event.stopPropagation()">مشاهده</a></td></tr>{{else}}<tr><td colspan="10" style="text-align:center">درخواستی با این فیلتر پیدا نشد.</td></tr>{{end}}
 </tbody></table></div></section>
 {{end}}
@@ -91,8 +91,8 @@
 </tbody></table></div>
 </section>
 <section class="mr-panel">
-<h2 style="font-size:17px;margin:0 0 14px">دستگاه‌ها بر اساس مجموع توقف ثبت‌شده</h2>
-<div style="overflow:auto"><table class="mr-table"><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>مجموع توقف (ساعت)</th><th>کل درخواست</th><th>تکمیل‌شده</th><th>خرابی تکراری</th></tr></thead><tbody>
+<h2 style="font-size:17px;margin:0 0 14px">دستگاه‌ها بر اساس مجموع توقف تعمیرات اتفاقی</h2>
+<div style="overflow:auto"><table class="mr-table"><thead><tr><th>کد دستگاه</th><th>نام دستگاه</th><th>مجموع توقف اتفاقی (ساعت)</th><th>کل درخواست</th><th>تکمیل‌شده</th><th>خرابی تکراری</th></tr></thead><tbody>
 {{range .DowntimeDevices}}<tr style="cursor:pointer" title="نمایش همه درخواست‌های این دستگاه" onclick="window.location.href='{{call $.FilterURL (printf "device=%s" .Code)}}'"><td><a href="{{call $.FilterURL (printf "device=%s" .Code)}}" onclick="event.stopPropagation()">{{.Code}}</a></td><td><a href="{{call $.FilterURL (printf "device=%s" .Code)}}" onclick="event.stopPropagation()">{{.Name}}</a></td><td>{{printf "%.2f" .Downtime}}</td><td>{{.Total}}</td><td>{{.Completed}}</td><td>{{.Repeated}}</td></tr>{{else}}<tr><td colspan="6">توقف ثبت‌شده‌ای برای این فیلتر وجود ندارد.</td></tr>{{end}}
 </tbody></table></div>
 </section>

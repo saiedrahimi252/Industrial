@@ -126,7 +126,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		}
 		x.Number, x.Date, x.Device, x.Name, x.Requester, x.Status, x.Operational, x.Description = number.String, date.String, code.String, name.String, requester.String, st.String, op.String, desc.String
 		x.Downtime = parseLegacyHours(raw.String)
-		if x.Unexpected != 1 && x.Repeated != 1 {
+		if x.Unexpected != 1 {
 			x.Downtime = 0
 		}
 		all = append(all, x)
@@ -254,9 +254,6 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	if len(repeatedDevices) > 10 {
 		repeatedDevices = repeatedDevices[:10]
 	}
-	if len(downtimeDevices) > 10 {
-		downtimeDevices = downtimeDevices[:10]
-	}
 	monthly := make([]managementMonth, 0, len(monthlyMap))
 	for _, m := range monthlyMap {
 		monthly = append(monthly, *m)
@@ -320,7 +317,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		deviceChart = append(deviceChart, managementChartItem{Key: "device=" + x.Code, Label: x.Code + " · " + x.Name, Count: x.Total, Width: x.Total * 100 / maxDevice})
 	}
 	if strings.HasSuffix(r.URL.Path, "/monthly/export") {
-		headers := []string{"ماه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف (ساعت)"}
+		headers := []string{"ماه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف اتفاقی (ساعت)"}
 		data := make([][]string, 0, len(monthly))
 		for _, m := range monthly {
 			data = append(data, []string{m.Key, strconv.Itoa(m.Total), strconv.Itoa(m.Pending), strconv.Itoa(m.InProgress), strconv.Itoa(m.Completed), strconv.Itoa(m.Repeated), fmt.Sprintf("%.2f", m.Downtime)})
@@ -336,7 +333,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if r.URL.Path == "/reports/management/export" {
-		headers := []string{"کد دستگاه", "نام دستگاه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف (ساعت)"}
+		headers := []string{"کد دستگاه", "نام دستگاه", "کل درخواست", "در انتظار بررسی", "در حال بررسی", "تکمیل شده", "خرابی تکراری", "مجموع توقف اتفاقی (ساعت)"}
 		data := make([][]string, 0, len(allDeviceRows))
 		for _, d := range allDeviceRows {
 			data = append(data, []string{d.Code, d.Name, strconv.Itoa(d.Total), strconv.Itoa(d.Pending), strconv.Itoa(d.InProgress), strconv.Itoa(d.Completed), strconv.Itoa(d.Repeated), fmt.Sprintf("%.2f", d.Downtime)})
@@ -352,7 +349,7 @@ func (h ManagementReportHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if strings.HasSuffix(r.URL.Path, "/requests/export") {
-		headers := []string{"شماره درخواست", "تاریخ", "کد دستگاه", "نام دستگاه", "درخواست‌کننده", "وضعیت درخواست", "وضعیت دستگاه", "شرح نقص", "توقف (ساعت)"}
+		headers := []string{"شماره درخواست", "تاریخ", "کد دستگاه", "نام دستگاه", "درخواست‌کننده", "وضعیت درخواست", "وضعیت دستگاه", "شرح نقص", "توقف اتفاقی (ساعت)"}
 		data := make([][]string, 0, len(all))
 		for _, x := range all {
 			data = append(data, []string{x.Number, x.Date, x.Device, x.Name, x.Requester, statusLabels[x.Status], operationalLabels[x.Operational], x.Description, fmt.Sprintf("%.2f", x.Downtime)})
