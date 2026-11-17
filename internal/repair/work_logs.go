@@ -820,7 +820,7 @@ ORDER BY display_name`)
 	totalHours := 0.0
 
 	// Historical executor entries from maintenance requests.
-	q := "SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''), ISNULL(m.nam_mojri,''), CASE WHEN d.id IS NOT NULL THEN COALESCE(NULLIF(CAST(d.shomare_darkhast AS NVARCHAR(50)),''), CONCAT(N'درخواست #',CAST(d.id AS NVARCHAR(50)))) ELSE CONCAT(N'ثبت کارکرد #',CAST(m.id AS NVARCHAR(50))) END, ISNULL(d.id,0), ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), COALESCE(NULLIF(LTRIM(RTRIM(d.namdastgah)),''), NULLIF(LTRIM(RTRIM(dev.name)),''), ''), ISNULL(d.sharhekareanjamshode,'') FROM dbo.mojry m LEFT JOIN dbo.data d ON d.id=m.shomare_darkhast LEFT JOIN dbo.dastgahjadid dev ON dev.cod=m.kod_dastgah WHERE 1=1"
+	q := "SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''), ISNULL(m.nam_mojri,''), CASE WHEN d.id IS NOT NULL THEN COALESCE(NULLIF(CAST(d.shomare_darkhast AS NVARCHAR(50)),''), CONCAT(N'درخواست #',CAST(d.id AS NVARCHAR(50)))) ELSE CONCAT(N'ثبت کارکرد #',CAST(m.id AS NVARCHAR(50))) END, ISNULL(d.id,0), ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), COALESCE(NULLIF(LTRIM(RTRIM(d.namdastgah)),''), NULLIF(LTRIM(RTRIM(dev.name)),''), ''), ISNULL(d.sharhekareanjamshode,'') FROM dbo.mojry m OUTER APPLY (SELECT TOP 1 dx.id,dx.shomare_darkhast,dx.namdastgah,dx.sharhekareanjamshode FROM dbo.data dx WHERE dx.id=TRY_CONVERT(BIGINT,m.shomare_darkhast) OR dx.shomare_darkhast=TRY_CONVERT(BIGINT,m.shomare_darkhast) ORDER BY CASE WHEN dx.id=TRY_CONVERT(BIGINT,m.shomare_darkhast) THEN 0 ELSE 1 END,dx.id DESC) d LEFT JOIN dbo.dastgahjadid dev ON dev.cod=m.kod_dastgah WHERE 1=1"
 	args := []any{}
 	if strings.TrimSpace(from) != "" {
 		args = append(args, strings.TrimSpace(from))
