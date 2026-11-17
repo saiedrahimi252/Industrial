@@ -820,7 +820,7 @@ ORDER BY display_name`)
 	totalHours := 0.0
 
 	// Historical executor entries from maintenance requests.
-	q := "SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''), ISNULL(m.nam_mojri,''), CAST(ISNULL(d.shomare_darkhast,0) AS NVARCHAR(50)), ISNULL(d.id,0), ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), ISNULL(d.namdastgah,''), ISNULL(d.sharhekareanjamshode,'') FROM dbo.mojry m LEFT JOIN dbo.data d ON d.id=m.shomare_darkhast WHERE 1=1"
+	q := "SELECT ISNULL(CAST(m.kod_mojri AS NVARCHAR(100)),''), ISNULL(m.nam_mojri,''), CASE WHEN d.id IS NOT NULL THEN COALESCE(NULLIF(CAST(d.shomare_darkhast AS NVARCHAR(50)),''), CONCAT(N'درخواست #',CAST(d.id AS NVARCHAR(50)))) ELSE CONCAT(N'ثبت کارکرد #',CAST(m.id AS NVARCHAR(50))) END, ISNULL(d.id,0), ISNULL(m.tarikh,''), ISNULL(m.saat,''), ISNULL(m.kod_dastgah,''), COALESCE(NULLIF(LTRIM(RTRIM(d.namdastgah)),''), NULLIF(LTRIM(RTRIM(dev.name)),''), ''), ISNULL(d.sharhekareanjamshode,'') FROM dbo.mojry m LEFT JOIN dbo.data d ON d.id=m.shomare_darkhast LEFT JOIN dbo.dastgahjadid dev ON dev.cod=m.kod_dastgah WHERE 1=1"
 	args := []any{}
 	if strings.TrimSpace(from) != "" {
 		args = append(args, strings.TrimSpace(from))
@@ -860,7 +860,7 @@ ORDER BY display_name`)
 		out = append(out, EmployeeHoursRow{
 			UserID: person.UserID, PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
 			RequestNumber: request, Date: date, Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
-			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: fmt.Sprintf("/requests/%d?expected_number=%s", requestID, request),
+			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone, Source: "درخواست تعمیرات", DetailURL: func() string { if requestID > 0 { return fmt.Sprintf("/requests/%d?expected_number=%s", requestID, request) }; return "" }(),
 		})
 	}
 	if err := workRows.Err(); err != nil {
