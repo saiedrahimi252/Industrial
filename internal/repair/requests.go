@@ -487,30 +487,6 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		mc, mn, mq, mv := r.Form["material_cod[]"], r.Form["material_name[]"], r.Form["material_qty[]"], r.Form["material_vahed[]"]
-		if len(mc) != len(mn) || len(mc) != len(mq) || len(mc) != len(mv) {
-			http.Error(w, "ساختار اطلاعات مواد نامعتبر است.", 400)
-			return
-		}
-		for i := range mc {
-			mcode, mname, mqty := strings.TrimSpace(mc[i]), strings.TrimSpace(mn[i]), strings.TrimSpace(mq[i])
-			if mcode == "" && mname == "" {
-				continue
-			}
-			if mcode == "" || mname == "" || mqty == "" {
-				http.Error(w, "اطلاعات ماده مصرفی ناقص است.", 400)
-				return
-			}
-			if _, e := strconv.ParseFloat(mqty, 64); e != nil {
-				http.Error(w, "تعداد ماده مصرفی نامعتبر است.", 400)
-				return
-			}
-			var expected string
-			if e = d.QueryRowContext(r.Context(), "SELECT name FROM kalajadid WHERE cod=@p1", mcode).Scan(&expected); e != nil || strings.TrimSpace(expected) != mname {
-				http.Error(w, "این قطعه در فهرست کالاها وجود ندارد یا کد و نام آن مطابقت ندارند؛ درخواست ثبت نشد.", 400)
-				return
-			}
-		}
 		tx, e := d.BeginTx(r.Context(), &sql.TxOptions{Isolation: sql.LevelSerializable})
 		if e != nil {
 			http.Error(w, "ثبت درخواست انجام نشد.", 500)
@@ -550,15 +526,6 @@ func (h RequestHandler) New(w http.ResponseWriter, r *http.Request) {
 			}
 			if _, e = tx.ExecContext(r.Context(), "INSERT INTO mojry(kod_mojri,nam_mojri,shomare_darkhast,tarikh,saat,kod_dastgah) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", strings.TrimSpace(cods[i]), strings.TrimSpace(names[i]), id, strings.TrimSpace(dates[i]), strings.TrimSpace(hours[i]), cod); e != nil {
 				http.Error(w, "ثبت مجری انجام نشد.", 500)
-				return
-			}
-		}
-		for i := range mc {
-			if strings.TrimSpace(mc[i]) == "" {
-				continue
-			}
-			if _, e = tx.ExecContext(r.Context(), "INSERT INTO mvademasrafi(code,name,qty,vahed,shomare_darkhast,kod_dastgah,tarikh) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7)", strings.TrimSpace(mc[i]), strings.TrimSpace(mn[i]), strings.TrimSpace(mq[i]), strings.TrimSpace(mv[i]), id, cod, date); e != nil {
-				http.Error(w, "ثبت ماده مصرفی انجام نشد.", 500)
 				return
 			}
 		}
