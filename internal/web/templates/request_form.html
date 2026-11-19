@@ -73,16 +73,6 @@ button{border:0;border-radius:8px;padding:11px 22px;font:inherit;cursor:pointer}
 </div>
 </div>
 </div>
-<div class="card">
-<div class="header"><strong>قطعات و مواد مصرفی</strong><span class="help">در صورت مصرف قطعه، آن را اضافه کنید.</span></div>
-<div class="body"><div class="grid">
-<div class="relative"><label>جست‌وجوی قطعه با نام یا کد</label><input id="materialSelect" autocomplete="off" placeholder="حداقل دو حرف از نام یا کد قطعه را وارد کنید" aria-autocomplete="list" aria-controls="materialOptions"><div id="materialOptions" class="suggest" style="display:none"></div><div class="help">برای ثبت، روی یکی از پیشنهادها کلیک کنید.</div></div>
-<div><label>تعداد مصرف‌شده</label><input id="materialQty" inputmode="decimal" placeholder="تعداد یا مقدار"></div>
-<div><label>واحد</label><input id="materialUnit" readonly placeholder="خودکار"></div>
-<div><button type="button" class="speech-button" id="addMaterialButton">+ افزودن قطعه</button></div>
-</div>
-<div style="overflow:auto;margin-top:14px"><table id="materialTable" style="width:100%;border-collapse:collapse"><thead><tr><th>کد کالا</th><th>نام قطعه</th><th>تعداد</th><th>واحد</th><th>عملیات</th></tr></thead><tbody></tbody></table></div>
-</div></div>
 <div class="card history" id="historyCard">
 <div class="header"><strong>تعمیرات قبلی این دستگاه</strong></div>
 <div class="body">
@@ -226,62 +216,5 @@ button.addEventListener('click',function(){
 });
 })();
 </script>
-<script>
-(function(){
- var input=document.getElementById('materialSelect'),list=document.getElementById('materialOptions'),qty=document.getElementById('materialQty'),unit=document.getElementById('materialUnit'),tbody=document.querySelector('#materialTable tbody'),add=document.getElementById('addMaterialButton');
- if(!input||!list||!qty||!unit||!tbody||!add)return;
- var timer=null,selected=null,results=[],requestNo=0;
- function clearSelection(){selected=null;unit.value='';}
- function closeList(){list.style.display='none';list.replaceChildren();}
- function selectItem(item){
-  selected=item;
-  input.value=item.name+' ('+item.code+')';
-  unit.value=item.unit||'واحد ثبت نشده';
-  closeList();
- }
- input.addEventListener('input',function(){
-  var q=input.value.trim(),current=++requestNo;
-  clearSelection();closeList();clearTimeout(timer);
-  if(q.length<2)return;
-  timer=setTimeout(function(){
-   fetch('/api/materials-search?q='+encodeURIComponent(q),{credentials:'same-origin',headers:{'Accept':'application/json'},cache:'no-store'})
-    .then(function(r){if(!r.ok)throw new Error('search failed');return r.json();})
-    .then(function(items){
-     if(current!==requestNo)return;
-     results=Array.isArray(items)?items:[];
-     list.replaceChildren();
-     results.forEach(function(x){
-      var item={code:String(x.code||''),name:String(x.name||''),unit:String(x.unit||'')};
-      var b=document.createElement('button');b.type='button';b.className='material-option';
-      b.textContent=item.name+' ('+item.code+')'+(item.unit?' · '+item.unit:' · واحد ثبت نشده');
-      b.addEventListener('click',function(){selectItem(item);});
-      list.appendChild(b);
-     });
-     if(results.length){list.style.display='block';}
-     else closeList();
-    }).catch(function(e){if(current===requestNo){closeList();console.error(e);}});
-  },180);
- });
- input.addEventListener('change',function(){
-  if(selected)return;
-  var value=input.value.trim(),match=results.find(function(x){return x.name+' ('+x.code+')'===value;});
-  if(match)selectItem({code:String(match.code||''),name:String(match.name||''),unit:String(match.unit||'')});
- });
- input.addEventListener('keydown',function(e){
-  if(e.key==='Escape')closeList();
-  if(e.key==='Enter'&&list.style.display==='block'){
-   var first=list.querySelector('button');if(first){e.preventDefault();first.click();}
-  }
- });
- document.addEventListener('click',function(e){if(!e.target.closest('#materialSelect')&&!e.target.closest('#materialOptions'))closeList();});
- add.addEventListener('click',function(){
-  if(!selected){alert('ابتدا قطعه را با کلیک روی پیشنهاد انتخاب کنید.');return;}
-  var amount=qty.value.trim().replace(/[۰-۹]/g,function(c){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c));}).replace(/[٠-٩]/g,function(c){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(c));});
-  if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0){alert('تعداد یا مقدار معتبر وارد کنید.');return;}
-  var tr=document.createElement('tr'),values=[selected.code,selected.name,amount,selected.unit];
-  values.forEach(function(v,i){var td=document.createElement('td'),el=document.createElement('input');el.name=['material_cod[]','material_name[]','material_qty[]','material_vahed[]'][i];el.value=v;el.style.width='100%';td.appendChild(el);tr.appendChild(td);});
-  var td=document.createElement('td'),del=document.createElement('button');del.type='button';del.textContent='حذف';del.className='speech-button';del.addEventListener('click',function(){tr.remove();});td.appendChild(del);tr.appendChild(td);tbody.appendChild(tr);
-  input.value='';qty.value='';unit.value='';clearSelection();closeList();input.focus();
- });
-})();</script>
+
 </body></html>
