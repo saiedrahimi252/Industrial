@@ -572,18 +572,27 @@ func (h RequestHandler) DeviceSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// pooled: do not close company DB
-	if !allowed(s, "repair.request_create", "repair.request_search", "repair.daily_inspection") {
+	if !allowed(s, "repair.request_create", "repair.request_search", "repair.daily_inspection", "repair.preventive") {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]any{"devices": []any{}, "error": "forbidden"})
 		return
 	}
+	if err := ensureDeviceInspectionEligibility(r, d); err != nil {
+		log.Printf("device inspection settings unavailable for autocomplete: %v", err)
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]any{"devices": []any{}, "error": "device_settings_unavailable"})
+		return
+	}
 	q := norm(r.URL.Query().Get("q"))
 	type D struct {
-		Cod  string `json:"cod"`
-		Name string `json:"name"`
+		Cod               string `json:"cod"`
+		Name              string `json:"name"`
+		PreventiveEnabled bool   `json:"preventive_enabled"`
+		PredictiveEnabled bool   `json:"predictive_enabled"`
 	}
-	rows, e := d.QueryContext(r.Context(), "SELECT cod,name FROM dastgahjadid ORDER BY name")
+	rows, e := d.QueryContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid ORDER BY name")
 	if e != nil {
 		log.Printf("device autocomplete SQL error: %v", e)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -595,7 +604,7 @@ func (h RequestHandler) DeviceSearch(w http.ResponseWriter, r *http.Request) {
 	out := []D{}
 	for rows.Next() {
 		var x D
-		if rows.Scan(&x.Cod, &x.Name) != nil {
+		if rows.Scan(&x.Cod, &x.Name, &x.PreventiveEnabled, &x.PredictiveEnabled) != nil {
 			continue
 		}
 		if q == "" || strings.Contains(norm(x.Name), q) || strings.Contains(norm(x.Cod), q) {

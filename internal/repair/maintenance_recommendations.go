@@ -22,9 +22,9 @@ type MaintenanceRecommendationHandler struct {
 }
 
 type maintenanceRecommendation struct {
-	Cod, Name, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency string
-	FailureCount, DaysRemaining                                             int
-	AverageInterval                                                         any
+	Cod, Name, Type, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency string
+	FailureCount, DaysRemaining                                                   int
+	AverageInterval                                                               any
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -70,13 +70,13 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Disposition", "attachment; filename=maintenance_recommendations.csv")
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
+	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "نوع بازدید", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
 	for _, x := range results {
 		avg := "-"
 		if x.AverageInterval != nil {
 			avg = fmt.Sprint(x.AverageInterval)
 		}
-		_ = cw.Write([]string{x.Cod, x.Name, strconv.Itoa(x.FailureCount), avg, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
+		_ = cw.Write([]string{x.Cod, x.Name, x.Type, strconv.Itoa(x.FailureCount), avg, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
 	}
 	cw.Flush()
 }
@@ -106,6 +106,9 @@ func isRecommendationMachine(cod, name string) bool {
 }
 
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
+	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
+		return nil, err
+	}
 	nowJ, ok := jalali.ParseJalaliDate(jalali.TodayString())
 	if !ok {
 		return nil, fmt.Errorf("invalid current Jalali date")
@@ -113,15 +116,18 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 	cutoff := nowJ.AddDate(-1, 0, 0)
 	today := jalali.TodayString()
 
-	devices, err := db.QueryContext(r.Context(), "SELECT cod,name FROM dastgahjadid ORDER BY name")
+	devices, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid ORDER BY name")
 	if err != nil {
 		return nil, err
 	}
-	type device struct{ cod, name string }
+	type device struct {
+		cod, name                            string
+		preventiveEnabled, predictiveEnabled bool
+	}
 	var all []device
 	for devices.Next() {
 		var d device
-		if err := devices.Scan(&d.cod, &d.name); err != nil {
+		if err := devices.Scan(&d.cod, &d.name, &d.preventiveEnabled, &d.predictiveEnabled); err != nil {
 			devices.Close()
 			return nil, err
 		}
@@ -135,6 +141,12 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 
 	results := make([]maintenanceRecommendation, 0, len(all))
 	for _, d := range all {
+		// Per-device opt-in is authoritative; name heuristics remain as a second
+		// guard against generic locations such as production halls.
+		if (!d.preventiveEnabled && !d.predictiveEnabled) || !isRecommendationMachine(d.cod, d.name) {
+			continue
+		}
+
 		rows, err := db.QueryContext(r.Context(), "SELECT tarikhdarkhast FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1", d.cod)
 		if err != nil {
 			return nil, err
@@ -168,53 +180,65 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			basis = "فاصله پیشنهادی بر اساس ۱۲ ماه تقسیم بر تعداد خرابی‌های ۱۲ ماه اخیر"
 		}
 
-		var lastPreventive sql.NullString
-		err = db.QueryRowContext(r.Context(), "SELECT TOP 1 tarikh FROM bazdid_pishgirane WHERE kod_dastgah=@p1 AND ISNULL(tarikh,'')<>'' ORDER BY tarikh DESC", d.cod).Scan(&lastPreventive)
-		if err != nil && err != sql.ErrNoRows {
-			return nil, err
+		inspectionTypes := []struct {
+			name    string
+			enabled bool
+		}{
+			{name: "پیشگیرانه", enabled: d.preventiveEnabled},
+			{name: "پیش‌بینانه", enabled: d.predictiveEnabled},
 		}
-		base := ""
-		baseLabel := ""
-		if lastPreventive.Valid {
-			if _, ok := jalali.ParseJalaliDate(lastPreventive.String); ok {
-				base, baseLabel = lastPreventive.String, "آخرین بازدید پیشگیرانه"
+		for _, inspectionType := range inspectionTypes {
+			if !inspectionType.enabled {
+				continue
 			}
+			var lastInspection sql.NullString
+			err = db.QueryRowContext(r.Context(), "SELECT TOP 1 tarikh FROM bazdid_pishgirane WHERE kod_dastgah=@p1 AND noe_bazdid=@p2 AND ISNULL(tarikh,'')<>'' ORDER BY tarikh DESC", d.cod, inspectionType.name).Scan(&lastInspection)
+			if err != nil && err != sql.ErrNoRows {
+				return nil, err
+			}
+			base, baseLabel := "", ""
+			if lastInspection.Valid {
+				if _, ok := jalali.ParseJalaliDate(lastInspection.String); ok {
+					base, baseLabel = lastInspection.String, "آخرین بازدید "+inspectionType.name
+				}
+			}
+			if base == "" && count > 0 {
+				y, m, day := jalali.GregorianToJalali(dates[count-1].Year(), int(dates[count-1].Month()), dates[count-1].Day())
+				base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
+				baseLabel = "آخرین خرابی ثبت‌شده در ۱۲ ماه اخیر"
+			}
+			if base == "" {
+				base = strings.Split(today, "/")[0] + "/01/01"
+				baseLabel = "اول سال جاری؛ بدون بازدید یا خرابی قبلی"
+			}
+			baseDate, ok := jalali.ParseJalaliDate(base)
+			if !ok {
+				return nil, fmt.Errorf("invalid baseline date for device %s", d.cod)
+			}
+			recommended := baseDate.AddDate(0, 0, int(avgDays+0.5))
+			ry, rm, rd := jalali.GregorianToJalali(recommended.Year(), int(recommended.Month()), recommended.Day())
+			recommendedJ := fmt.Sprintf("%04d/%02d/%02d", ry, rm, rd)
+			todayDate, _ := jalali.ParseJalaliDate(today)
+			daysRemaining := int(recommended.Sub(*todayDate).Hours() / 24)
+			urgency := "عادی"
+			switch {
+			case daysRemaining < 0:
+				urgency = "عقب‌افتاده"
+			case daysRemaining <= 14:
+				urgency = "فوری (کمتر از دو هفته)"
+			case daysRemaining <= 30:
+				urgency = "نزدیک (کمتر از یک ماه)"
+			}
+			var avg any
+			if count > 0 {
+				avg = mathRoundRecommendation(avgDays)
+			}
+			results = append(results, maintenanceRecommendation{
+				Cod: d.cod, Name: d.name, Type: inspectionType.name, Basis: basis,
+				BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ,
+				Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining,
+			})
 		}
-		if base == "" && count > 0 {
-			y, m, day := jalali.GregorianToJalali(dates[count-1].Year(), int(dates[count-1].Month()), dates[count-1].Day())
-			base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
-			baseLabel = "آخرین خرابی ثبت‌شده در ۱۲ ماه اخیر"
-		}
-		if base == "" {
-			base = strings.Split(today, "/")[0] + "/01/01"
-			baseLabel = "اول سال جاری؛ بدون بازدید یا خرابی قبلی"
-		}
-		baseDate, ok := jalali.ParseJalaliDate(base)
-		if !ok {
-			return nil, fmt.Errorf("invalid baseline date for device %s", d.cod)
-		}
-		recommended := baseDate.AddDate(0, 0, int(avgDays+0.5))
-		ry, rm, rd := jalali.GregorianToJalali(recommended.Year(), int(recommended.Month()), recommended.Day())
-		recommendedJ := fmt.Sprintf("%04d/%02d/%02d", ry, rm, rd)
-		todayDate, _ := jalali.ParseJalaliDate(today)
-		daysRemaining := int(recommended.Sub(*todayDate).Hours() / 24)
-		urgency := "عادی"
-		switch {
-		case daysRemaining < 0:
-			urgency = "عقب‌افتاده"
-		case daysRemaining <= 14:
-			urgency = "فوری (کمتر از دو هفته)"
-		case daysRemaining <= 30:
-			urgency = "نزدیک (کمتر از یک ماه)"
-		}
-		var avg any
-		if count > 0 {
-			avg = mathRoundRecommendation(avgDays)
-		}
-		if !isRecommendationMachine(d.cod, d.name) {
-			continue
-		}
-		results = append(results, maintenanceRecommendation{Cod: d.cod, Name: d.name, Basis: basis, BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining})
 	}
 	urgencyOrder := map[string]int{"عقب‌افتاده": 0, "فوری (کمتر از دو هفته)": 1, "نزدیک (کمتر از یک ماه)": 2, "عادی": 3}
 	sort.SliceStable(results, func(i, j int) bool {

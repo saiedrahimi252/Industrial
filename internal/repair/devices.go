@@ -262,13 +262,19 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
+		http.Error(w, "آماده‌سازی تنظیمات بازدید دستگاه ناموفق بود", http.StatusInternalServerError)
+		return
+	}
 	var d struct {
 		Cod, Name                                                string
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
+		PreventiveInspectionEnabled, PredictiveInspectionEnabled bool
 	}
-	// Load the identity separately so a legacy company database missing optional
-	// target columns can still open and edit the machine passport.
-	err = db.QueryRowContext(r.Context(), "SELECT cod,name FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.Cod, &d.Name)
+	// Load the identity and inspection settings separately so optional target
+	// metrics remain independent of the per-device inspection configuration.
+	var preventiveEnabled, predictiveEnabled sql.NullBool
+	err = db.QueryRowContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.Cod, &d.Name, &preventiveEnabled, &predictiveEnabled)
 	if err != nil {
 		log.Printf("device passport identity query failed for cod %q: %v", cod, err)
 		if err == sql.ErrNoRows {
@@ -278,6 +284,8 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "device query failed", http.StatusInternalServerError)
 		return
 	}
+	d.PreventiveInspectionEnabled = preventiveEnabled.Bool
+	d.PredictiveInspectionEnabled = predictiveEnabled.Bool
 	// Target metrics are supplementary to the passport form. Keep the profile
 	// usable if an older tenant schema does not yet contain these columns.
 	if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
@@ -291,6 +299,8 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		for _, key := range passportKeys {
 			passport[key] = strings.TrimSpace(r.FormValue(key))
 		}
+		preventiveInspectionEnabled := r.FormValue("inspection_preventive_enabled") == "1"
+		predictiveInspectionEnabled := r.FormValue("inspection_predictive_enabled") == "1"
 		productFlags := ""
 		productNames := r.Form["product_name"]
 		productUsages := r.Form["product_usage"]
@@ -339,6 +349,12 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer tx.Rollback()
+
+		// Save the opt-in flags in the same company-database transaction as the passport.
+		if _, err := tx.ExecContext(r.Context(), "UPDATE dastgahjadid SET inspection_preventive_enabled=@p1,inspection_predictive_enabled=@p2 WHERE cod=@p3", preventiveInspectionEnabled, predictiveInspectionEnabled, d.Cod); err != nil {
+			http.Error(w, "ذخیره تنظیمات بازدید دستگاه ناموفق بود", http.StatusInternalServerError)
+			return
+		}
 
 		// Keep the SQL Server schema contract already used by Repair.
 		passportArgs := make([]any, 0, 22)
