@@ -587,10 +587,10 @@ func (h RequestHandler) DeviceSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	q := norm(r.URL.Query().Get("q"))
 	type D struct {
-		Cod                string `json:"cod"`
-		Name               string `json:"name"`
-		PreventiveEnabled  bool   `json:"preventive_enabled"`
-		PredictiveEnabled  bool   `json:"predictive_enabled"`
+		Cod               string `json:"cod"`
+		Name              string `json:"name"`
+		PreventiveEnabled bool   `json:"preventive_enabled"`
+		PredictiveEnabled bool   `json:"predictive_enabled"`
 	}
 	rows, e := d.QueryContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid ORDER BY name")
 	if e != nil {
