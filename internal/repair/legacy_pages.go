@@ -441,6 +441,10 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "آماده‌سازی ساختار بازدیدها ناموفق بود", 500)
 		return
 	}
+	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
+		http.Error(w, "آماده‌سازی تنظیمات بازدید دستگاه ناموفق بود", 500)
+		return
+	}
 	users, err := loadInspectionUsers(r, db)
 	if err != nil {
 		http.Error(w, "خواندن فهرست کاربران ناموفق بود", 500)
