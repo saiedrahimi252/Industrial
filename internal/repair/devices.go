@@ -275,8 +275,6 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 	// metrics remain independent of the per-device inspection configuration.
 	var preventiveEnabled, predictiveEnabled sql.NullBool
 	err = db.QueryRowContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.Cod, &d.Name, &preventiveEnabled, &predictiveEnabled)
-	d.PreventiveInspectionEnabled = preventiveEnabled.Bool
-	d.PredictiveInspectionEnabled = predictiveEnabled.Bool
 	if err != nil {
 		log.Printf("device passport identity query failed for cod %q: %v", cod, err)
 		if err == sql.ErrNoRows {
@@ -286,6 +284,8 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "device query failed", http.StatusInternalServerError)
 		return
 	}
+	d.PreventiveInspectionEnabled = preventiveEnabled.Bool
+	d.PredictiveInspectionEnabled = predictiveEnabled.Bool
 	// Target metrics are supplementary to the passport form. Keep the profile
 	// usable if an older tenant schema does not yet contain these columns.
 	if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
