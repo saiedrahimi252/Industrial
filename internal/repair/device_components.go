@@ -24,6 +24,23 @@ type DeviceComponentTemplate struct {
 	Items []DeviceComponent `json:"items"`
 }
 
+// ensureDeviceInspectionEligibility adds per-device opt-in flags. Existing devices are
+// intentionally disabled so generic locations and legacy records do not enter visit plans.
+func ensureDeviceInspectionEligibility(r *http.Request, db *sql.DB) error {
+	stmts := []string{
+		`IF COL_LENGTH(N'dbo.dastgahjadid', N'inspection_preventive_enabled') IS NULL
+ ALTER TABLE dbo.dastgahjadid ADD inspection_preventive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled DEFAULT (0) WITH VALUES`,
+		`IF COL_LENGTH(N'dbo.dastgahjadid', N'inspection_predictive_enabled') IS NULL
+ ALTER TABLE dbo.dastgahjadid ADD inspection_predictive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_predictive_enabled DEFAULT (0) WITH VALUES`,
+	}
+	for _, stmt := range stmts {
+		if _, err := db.ExecContext(r.Context(), stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func ensureDeviceComponents(r *http.Request, db *sql.DB) error {
 	_, err := db.ExecContext(r.Context(), `IF OBJECT_ID(N'dbo.device_components', N'U') IS NULL
  CREATE TABLE dbo.device_components (
