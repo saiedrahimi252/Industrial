@@ -454,9 +454,28 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 	}
 	if r.Method == http.MethodPost {
 		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
+		typ := strings.TrimSpace(r.FormValue("noe_bazdid"))
 		userID, parseErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("bazresh_user_id")), 10, 64)
-		if cod == "" || name == "" || date == "" || parseErr != nil || userID <= 0 {
-			http.Error(w, "اطلاعات دستگاه، تاریخ و مسئول بازدید الزامی است", 400)
+		if cod == "" || name == "" || date == "" || parseErr != nil || userID <= 0 || (typ != "پیشگیرانه" && typ != "پیش‌بینانه") {
+			http.Error(w, "اطلاعات دستگاه، نوع بازدید، تاریخ و مسئول بازدید الزامی است", 400)
+			return
+		}
+		var registeredDeviceName string
+		var inspectionEnabled bool
+		if err := db.QueryRowContext(r.Context(), `SELECT name, CASE WHEN @p2=N'پیشگیرانه' THEN ISNULL(inspection_preventive_enabled,0) WHEN @p2=N'پیش‌بینانه' THEN ISNULL(inspection_predictive_enabled,0) ELSE 0 END FROM dastgahjadid WHERE cod=@p1`, cod, typ).Scan(&registeredDeviceName, &inspectionEnabled); err != nil {
+			if err == sql.ErrNoRows {
+				http.Error(w, "دستگاه انتخاب‌شده در فهرست دستگاه‌ها وجود ندارد", 400)
+				return
+			}
+			http.Error(w, "بررسی مجوز بازدید دستگاه ناموفق بود", 500)
+			return
+		}
+		if registeredDeviceName != name || !isRecommendationMachine(cod, registeredDeviceName) {
+			http.Error(w, "فقط دستگاه واقعی را از فهرست دستگاه‌ها انتخاب کنید", 400)
+			return
+		}
+		if !inspectionEnabled {
+			http.Error(w, "این دستگاه برای نوع بازدید انتخاب‌شده فعال نشده است؛ تنظیمات را در شناسنامه دستگاه بررسی کنید", 400)
 			return
 		}
 		var visitor string
@@ -470,7 +489,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			http.Error(w, "ساعت شروع و پایان را درست وارد کنید", 400)
 			return
 		}
-		args := []any{cod, name, date, strings.TrimSpace(r.FormValue("noe_bazdid"))}
+		args := []any{cod, name, date, typ}
 		for _, item := range checklist {
 			args = append(args, legacyBool(r, "chk_"+item.Key))
 		}
@@ -484,7 +503,6 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			http.Error(w, "خواندن قطعات ناموفق بود", 500)
 			return
 		}
-		typ := strings.TrimSpace(r.FormValue("noe_bazdid"))
 		for _, component := range components {
 			if component.InspectionType != "هر دو" && component.InspectionType != typ {
 				continue
