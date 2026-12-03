@@ -3,6 +3,7 @@ package repair
 import (
 	"database/sql"
 	"encoding/json"
+	"html/template"
 	"log"
 	"net/http"
 	"net/url"
@@ -423,6 +424,26 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	components := []DeviceComponent{}
+	componentsJSON := template.JS("[]")
+	if r.URL.Query().Get("components") == "1" {
+		if err := ensureDeviceComponents(r, db); err != nil {
+			http.Error(w, "آماده‌سازی موارد بازدید ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		components, err = listDeviceComponents(r, db, cod)
+		if err != nil {
+			http.Error(w, "خواندن موارد بازدید ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		encoded, err := json.Marshal(components)
+		if err != nil {
+			http.Error(w, "آماده‌سازی موارد بازدید ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		componentsJSON = template.JS(encoded)
+	}
+
 	productFlags := ""
 	productUsage := []ProductUsageItem{}
 	var rawFlags sql.NullString
@@ -441,5 +462,5 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		productUsage = append(productUsage, ProductUsageItem{})
 	}
 
-	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags, "ProductUsage": productUsage, "ComponentsOnly": r.URL.Query().Get("components")})
+	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags, "ProductUsage": productUsage, "ComponentsOnly": r.URL.Query().Get("components"), "ComponentsJSON": componentsJSON})
 }
