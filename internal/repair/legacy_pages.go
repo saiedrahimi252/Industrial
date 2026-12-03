@@ -630,7 +630,7 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 		http.Error(w, "خطا در خواندن بازدیدها", 500)
 		return
 	}
-	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
+	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
 
 func (h LegacyPageHandler) PreventiveDelete(w http.ResponseWriter, r *http.Request) {
@@ -849,7 +849,7 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 			rows.Close()
 		}
 	}
-	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Entry": entry, "ComponentResults": componentResults, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer"})
+	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Entry": entry, "ComponentResults": componentResults, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer", "CanDelete": s.Role == "admin"})
 }
 
 func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Request) {
