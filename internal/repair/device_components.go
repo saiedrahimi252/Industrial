@@ -31,7 +31,12 @@ func ensureDeviceInspectionEligibility(r *http.Request, db *sql.DB) error {
 	stmts := []string{
 		`IF COL_LENGTH(N'dbo.dastgahjadid', N'inspection_preventive_enabled') IS NULL
  ALTER TABLE dbo.dastgahjadid ADD inspection_preventive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled DEFAULT (1) WITH VALUES
- ELSE
+ ELSE IF NOT EXISTS (
+   SELECT 1 FROM sys.default_constraints
+   WHERE parent_object_id=OBJECT_ID(N'dbo.dastgahjadid')
+     AND name=N'DF_dastgahjadid_inspection_preventive_enabled'
+     AND REPLACE(definition, ' ', '') IN (N'(1)', N'((1))')
+ )
  BEGIN
    IF OBJECT_ID(N'dbo.DF_dastgahjadid_inspection_preventive_enabled', N'D') IS NOT NULL
      ALTER TABLE dbo.dastgahjadid DROP CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled;
@@ -39,7 +44,12 @@ func ensureDeviceInspectionEligibility(r *http.Request, db *sql.DB) error {
  END`,
 		`IF COL_LENGTH(N'dbo.dastgahjadid', N'inspection_predictive_enabled') IS NULL
  ALTER TABLE dbo.dastgahjadid ADD inspection_predictive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_predictive_enabled DEFAULT (1) WITH VALUES
- ELSE
+ ELSE IF NOT EXISTS (
+   SELECT 1 FROM sys.default_constraints
+   WHERE parent_object_id=OBJECT_ID(N'dbo.dastgahjadid')
+     AND name=N'DF_dastgahjadid_inspection_predictive_enabled'
+     AND REPLACE(definition, ' ', '') IN (N'(1)', N'((1))')
+ )
  BEGIN
    IF OBJECT_ID(N'dbo.DF_dastgahjadid_inspection_predictive_enabled', N'D') IS NOT NULL
      ALTER TABLE dbo.dastgahjadid DROP CONSTRAINT DF_dastgahjadid_inspection_predictive_enabled;
@@ -53,21 +63,13 @@ func ensureDeviceInspectionEligibility(r *http.Request, db *sql.DB) error {
 		`BEGIN TRANSACTION;
  IF NOT EXISTS (SELECT 1 FROM dbo.device_inspection_eligibility_migrations WITH (UPDLOCK, HOLDLOCK) WHERE migration_key=N'enable-existing-devices-v1')
  BEGIN
-   UPDATE dbo.dbo_does_not_exist SET x=1;
- END
- COMMIT TRANSACTION`,
-	}
-	// The migration batch is kept separate so the one-time initialization is
-	// idempotent and never overwrites a user's later choice to disable a type.
-	stmts[3] = `BEGIN TRANSACTION;
- IF NOT EXISTS (SELECT 1 FROM dbo.device_inspection_eligibility_migrations WITH (UPDLOCK, HOLDLOCK) WHERE migration_key=N'enable-existing-devices-v1')
- BEGIN
    UPDATE dbo.dastgahjadid
      SET inspection_preventive_enabled=1, inspection_predictive_enabled=1;
    INSERT INTO dbo.device_inspection_eligibility_migrations(migration_key)
      VALUES(N'enable-existing-devices-v1');
  END
- COMMIT TRANSACTION`
+ COMMIT TRANSACTION`,
+	}
 	for _, stmt := range stmts {
 		if _, err := db.ExecContext(r.Context(), stmt); err != nil {
 			return err
