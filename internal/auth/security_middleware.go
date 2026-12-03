@@ -44,11 +44,12 @@ func CSRFMiddleware(sessions *SessionManager, next http.Handler) http.Handler {
 					http.Error(w, "master impersonation is read-only", http.StatusForbidden)
 					return
 				}
-				supplied := r.FormValue("csrf_token")
-				// JavaScript requests may send the CSRF token in the standard header.
-				// Fall back to it when the form field is absent (for example, multipart fetch requests).
+				// Prefer the explicit header for JavaScript requests. FormValue parses the
+				// request body and may consume multipart form data before the handler.
+				// Traditional HTML forms continue to use the csrf_token field.
+				supplied := r.Header.Get("X-CSRF-Token")
 				if supplied == "" {
-					supplied = r.Header.Get("X-CSRF-Token")
+					supplied = r.FormValue("csrf_token")
 				}
 				if !ValidCSRFToken(s.CSRFToken, supplied) {
 					http.Error(w, "invalid csrf token", http.StatusBadRequest)
