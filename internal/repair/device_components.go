@@ -24,14 +24,51 @@ type DeviceComponentTemplate struct {
 	Items []DeviceComponent `json:"items"`
 }
 
-// ensureDeviceInspectionEligibility adds per-device opt-in flags. Existing devices are
-// intentionally disabled so generic locations and legacy records do not enter visit plans.
+// ensureDeviceInspectionEligibility enables both inspection types for existing and
+// newly registered devices by default. A one-time migration initializes legacy rows;
+// later user opt-outs are preserved across requests.
 func ensureDeviceInspectionEligibility(r *http.Request, db *sql.DB) error {
 	stmts := []string{
 		`IF COL_LENGTH(N'dbo.dastgahjadid', N'inspection_preventive_enabled') IS NULL
- ALTER TABLE dbo.dastgahjadid ADD inspection_preventive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled DEFAULT (0) WITH VALUES`,
+ ALTER TABLE dbo.dastgahjadid ADD inspection_preventive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled DEFAULT (1) WITH VALUES
+ ELSE IF NOT EXISTS (
+   SELECT 1 FROM sys.default_constraints
+   WHERE parent_object_id=OBJECT_ID(N'dbo.dastgahjadid')
+     AND name=N'DF_dastgahjadid_inspection_preventive_enabled'
+     AND REPLACE(definition, ' ', '') IN (N'(1)', N'((1))')
+ )
+ BEGIN
+   IF OBJECT_ID(N'dbo.DF_dastgahjadid_inspection_preventive_enabled', N'D') IS NOT NULL
+     ALTER TABLE dbo.dastgahjadid DROP CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled;
+   ALTER TABLE dbo.dastgahjadid ADD CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled DEFAULT (1) FOR inspection_preventive_enabled;
+ END`,
 		`IF COL_LENGTH(N'dbo.dastgahjadid', N'inspection_predictive_enabled') IS NULL
- ALTER TABLE dbo.dastgahjadid ADD inspection_predictive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_predictive_enabled DEFAULT (0) WITH VALUES`,
+ ALTER TABLE dbo.dastgahjadid ADD inspection_predictive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_predictive_enabled DEFAULT (1) WITH VALUES
+ ELSE IF NOT EXISTS (
+   SELECT 1 FROM sys.default_constraints
+   WHERE parent_object_id=OBJECT_ID(N'dbo.dastgahjadid')
+     AND name=N'DF_dastgahjadid_inspection_predictive_enabled'
+     AND REPLACE(definition, ' ', '') IN (N'(1)', N'((1))')
+ )
+ BEGIN
+   IF OBJECT_ID(N'dbo.DF_dastgahjadid_inspection_predictive_enabled', N'D') IS NOT NULL
+     ALTER TABLE dbo.dastgahjadid DROP CONSTRAINT DF_dastgahjadid_inspection_predictive_enabled;
+   ALTER TABLE dbo.dastgahjadid ADD CONSTRAINT DF_dastgahjadid_inspection_predictive_enabled DEFAULT (1) FOR inspection_predictive_enabled;
+ END`,
+		`IF OBJECT_ID(N'dbo.device_inspection_eligibility_migrations', N'U') IS NULL
+ CREATE TABLE dbo.device_inspection_eligibility_migrations (
+   migration_key NVARCHAR(100) NOT NULL PRIMARY KEY,
+   applied_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+ )`,
+		`BEGIN TRANSACTION;
+ IF NOT EXISTS (SELECT 1 FROM dbo.device_inspection_eligibility_migrations WITH (UPDLOCK, HOLDLOCK) WHERE migration_key=N'enable-existing-devices-v1')
+ BEGIN
+   UPDATE dbo.dastgahjadid
+     SET inspection_preventive_enabled=1, inspection_predictive_enabled=1;
+   INSERT INTO dbo.device_inspection_eligibility_migrations(migration_key)
+     VALUES(N'enable-existing-devices-v1');
+ END
+ COMMIT TRANSACTION`,
 	}
 	for _, stmt := range stmts {
 		if _, err := db.ExecContext(r.Context(), stmt); err != nil {

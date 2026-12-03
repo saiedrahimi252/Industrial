@@ -633,6 +633,79 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
 
+func (h LegacyPageHandler) PreventiveDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	// Deleting inspection history is an administrator-only destructive action.
+	if s.Role != "admin" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	path := strings.TrimSuffix(r.URL.Path, "/")
+	idPart := strings.TrimSuffix(strings.TrimPrefix(path, "/inspections/preventive/"), "/delete")
+	id, err := strconv.ParseInt(idPart, 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "شناسه بازدید نامعتبر است", http.StatusBadRequest)
+		return
+	}
+	if err := ensureDeviceComponents(r, db); err != nil {
+		http.Error(w, "آماده‌سازی اطلاعات قطعات ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	tx, err := db.BeginTx(r.Context(), nil)
+	if err != nil {
+		http.Error(w, "شروع عملیات حذف ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+
+	var cod, name, date, typ sql.NullString
+	if err := tx.QueryRowContext(r.Context(), "SELECT kod_dastgah,nam_dastgah,tarikh,noe_bazdid FROM bazdid_pishgirane WHERE id=@p1", id).Scan(&cod, &name, &date, &typ); err != nil {
+		if err == sql.ErrNoRows {
+			http.NotFound(w, r)
+			return
+		}
+		log.Printf("preventive inspection delete lookup failed: id=%d err=%v", id, err)
+		http.Error(w, "خواندن اطلاعات بازدید برای حذف ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), "DELETE FROM dbo.device_component_inspections WHERE inspection_id=@p1", id); err != nil {
+		log.Printf("preventive inspection component delete failed: id=%d err=%v", id, err)
+		http.Error(w, "حذف نتایج قطعات بازدید ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	result, err := tx.ExecContext(r.Context(), "DELETE FROM dbo.bazdid_pishgirane WHERE id=@p1", id)
+	if err != nil {
+		log.Printf("preventive inspection delete failed: id=%d err=%v", id, err)
+		http.Error(w, "حذف بازدید ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		http.Error(w, "بررسی نتیجه حذف ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	if affected == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		log.Printf("preventive inspection delete commit failed: id=%d err=%v", id, err)
+		http.Error(w, "ثبت نهایی حذف ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	log.Printf("audit event=preventive_inspection_deleted company=%q user_id=%d inspection_id=%d device_code=%q device_name=%q inspection_type=%q date=%q",
+		s.CompanyName, s.UserID, id, cod.String, name.String, typ.String, date.String)
+	http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
+}
+
 func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {

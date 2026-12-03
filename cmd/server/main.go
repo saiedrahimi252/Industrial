@@ -309,7 +309,14 @@ func main() {
 	})
 	mux.HandleFunc("/inspections/preventive/new", legacy.PreventiveNew)
 	mux.HandleFunc("/inspections/preventive/export", legacy.PreventiveExport)
-	mux.HandleFunc("/inspections/preventive/", legacy.PreventiveRecord)
+	mux.HandleFunc("/inspections/preventive/", func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimSuffix(r.URL.Path, "/")
+		if strings.HasSuffix(path, "/delete") {
+			legacy.PreventiveDelete(w, r)
+			return
+		}
+		legacy.PreventiveRecord(w, r)
+	})
 	mux.HandleFunc("/inspections/preventive", legacy.PreventiveList)
 	mux.HandleFunc("/reports/hours/export", legacy.ReportsHoursExport)
 	mux.HandleFunc("/reports/hours", legacy.ReportsHours)
