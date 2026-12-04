@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"bytes"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -107,5 +109,42 @@ func TestCSRFMiddlewareBlocksMasterImpersonationWrites(t *testing.T) {
 	CSRFMiddleware(s, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("got %d", rec.Code)
+	}
+}
+
+func TestCSRFMismatchLogsFingerprintsWithoutTokens(t *testing.T) {
+	sessions, _ := NewSessionManager(strings.Repeat("x", 32), false)
+	expected, _ := NewCSRFToken()
+	supplied, _ := NewCSRFToken()
+	req := httptest.NewRequest(http.MethodPost, "/api/device-components", nil)
+	req.Header.Set("X-CSRF-Token", supplied)
+	cookieResponse := httptest.NewRecorder()
+	if err := sessions.Set(cookieResponse, Session{UserID: 1, CSRFToken: expected}); err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Cookie", cookieResponse.Header().Get("Set-Cookie"))
+
+	var logs bytes.Buffer
+	previousOutput := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(previousOutput)
+
+	rec := httptest.NewRecorder()
+	CSRFMiddleware(sessions, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Fatal("handler must not run for a mismatched CSRF token")
+	})).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("got status %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	line := logs.String()
+	if !strings.Contains(line, "csrf_rejected") ||
+		!strings.Contains(line, "path=\"/api/device-components\"") ||
+		!strings.Contains(line, "expected_fp="+csrfFingerprint(expected)) ||
+		!strings.Contains(line, "supplied_fp="+csrfFingerprint(supplied)) {
+		t.Fatalf("diagnostic log is missing expected fields: %q", line)
+	}
+	if strings.Contains(line, expected) || strings.Contains(line, supplied) {
+		t.Fatal("diagnostic log must never contain raw CSRF tokens")
 	}
 }
