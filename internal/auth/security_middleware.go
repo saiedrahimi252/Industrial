@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"log"
 	"net/http"
 )
 
@@ -47,11 +50,17 @@ func CSRFMiddleware(sessions *SessionManager, next http.Handler) http.Handler {
 				// Prefer the explicit header for JavaScript requests. FormValue parses the
 				// request body and may consume multipart form data before the handler.
 				// Traditional HTML forms continue to use the csrf_token field.
+				source := "header"
 				supplied := r.Header.Get("X-CSRF-Token")
 				if supplied == "" {
+					source = "form"
 					supplied = r.FormValue("csrf_token")
 				}
 				if !ValidCSRFToken(s.CSRFToken, supplied) {
+					_, cookieErr := r.Cookie(sessions.Cookie)
+					log.Printf("csrf_rejected method=%s path=%q source=%s cookie_present=%t expected_len=%d supplied_len=%d expected_fp=%s supplied_fp=%s",
+						r.Method, r.URL.Path, source, cookieErr == nil,
+						len(s.CSRFToken), len(supplied), csrfFingerprint(s.CSRFToken), csrfFingerprint(supplied))
 					http.Error(w, "invalid csrf token", http.StatusBadRequest)
 					return
 				}
@@ -73,4 +82,14 @@ func SecurityHeaders(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// csrfFingerprint provides a short correlation value for diagnostics without
+// writing the CSRF token itself to application logs.
+func csrfFingerprint(token string) string {
+	if token == "" {
+		return "empty"
+	}
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:6])
 }
