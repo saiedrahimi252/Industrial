@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main", "feature/gemini-ai-provider"]
+    branches: ["main"]
   pull_request:
 
 permissions:
@@ -33,7 +33,6 @@ jobs:
           if [ -n "$files" ]; then
             echo "These Go files need gofmt:"
             echo "$files"
-            gofmt -d $(find . -name '*.go' -not -path './vendor/*')
             exit 1
           fi
       - run: go mod download
