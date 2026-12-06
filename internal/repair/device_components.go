@@ -358,6 +358,9 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else if action == "delete" {
 		id := strings.TrimSpace(r.FormValue("id"))
 		if id == "" {
+			id = strings.TrimSpace(r.URL.Query().Get("id"))
+		}
+		if id == "" {
 			http.Error(w, "شناسه مورد برای حذف ارسال نشده است", http.StatusBadRequest)
 			return
 		}
