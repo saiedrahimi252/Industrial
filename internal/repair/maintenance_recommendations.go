@@ -197,41 +197,41 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				base, baseLabel = lastInspection.String, "آخرین بازدید دوره‌ای"
 			}
 		}
-			if base == "" && count > 0 {
-				y, m, day := jalali.GregorianToJalali(dates[count-1].Year(), int(dates[count-1].Month()), dates[count-1].Day())
-				base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
-				baseLabel = "آخرین خرابی ثبت‌شده در ۱۲ ماه اخیر"
-			}
-			if base == "" {
-				base = strings.Split(today, "/")[0] + "/01/01"
-				baseLabel = "اول سال جاری؛ بدون بازدید یا خرابی قبلی"
-			}
-			baseDate, ok := jalali.ParseJalaliDate(base)
-			if !ok {
-				return nil, fmt.Errorf("invalid baseline date for device %s", d.cod)
-			}
-			recommended := baseDate.AddDate(0, 0, int(avgDays+0.5))
-			ry, rm, rd := jalali.GregorianToJalali(recommended.Year(), int(recommended.Month()), recommended.Day())
-			recommendedJ := fmt.Sprintf("%04d/%02d/%02d", ry, rm, rd)
-			todayDate, _ := jalali.ParseJalaliDate(today)
-			daysRemaining := int(recommended.Sub(*todayDate).Hours() / 24)
-			urgency := "عادی"
-			switch {
-			case daysRemaining < 0:
-				urgency = "عقب‌افتاده"
-			case daysRemaining <= 14:
-				urgency = "فوری (کمتر از دو هفته)"
-			case daysRemaining <= 30:
-				urgency = "نزدیک (کمتر از یک ماه)"
-			}
-			var avg any
-			if count > 0 {
-				avg = mathRoundRecommendation(avgDays)
-			}
+		if base == "" && count > 0 {
+			y, m, day := jalali.GregorianToJalali(dates[count-1].Year(), int(dates[count-1].Month()), dates[count-1].Day())
+			base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
+			baseLabel = "آخرین خرابی ثبت‌شده در ۱۲ ماه اخیر"
+		}
+		if base == "" {
+			base = strings.Split(today, "/")[0] + "/01/01"
+			baseLabel = "اول سال جاری؛ بدون بازدید یا خرابی قبلی"
+		}
+		baseDate, ok := jalali.ParseJalaliDate(base)
+		if !ok {
+			return nil, fmt.Errorf("invalid baseline date for device %s", d.cod)
+		}
+		recommended := baseDate.AddDate(0, 0, int(avgDays+0.5))
+		ry, rm, rd := jalali.GregorianToJalali(recommended.Year(), int(recommended.Month()), recommended.Day())
+		recommendedJ := fmt.Sprintf("%04d/%02d/%02d", ry, rm, rd)
+		todayDate, _ := jalali.ParseJalaliDate(today)
+		daysRemaining := int(recommended.Sub(*todayDate).Hours() / 24)
+		urgency := "عادی"
+		switch {
+		case daysRemaining < 0:
+			urgency = "عقب‌افتاده"
+		case daysRemaining <= 14:
+			urgency = "فوری (کمتر از دو هفته)"
+		case daysRemaining <= 30:
+			urgency = "نزدیک (کمتر از یک ماه)"
+		}
+		var avg any
+		if count > 0 {
+			avg = mathRoundRecommendation(avgDays)
+		}
 		results = append(results, maintenanceRecommendation{
-				Cod: d.cod, Name: d.name, Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Basis: basis,
-				BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ,
-				Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining,
+			Cod: d.cod, Name: d.name, Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Basis: basis,
+			BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ,
+			Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining,
 		})
 	}
 	urgencyOrder := map[string]int{"عقب‌افتاده": 0, "فوری (کمتر از دو هفته)": 1, "نزدیک (کمتر از یک ماه)": 2, "عادی": 3}
