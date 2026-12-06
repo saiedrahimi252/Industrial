@@ -43,7 +43,7 @@ func FromEnv() Config {
 		SessionSecret:          os.Getenv("SESSION_SECRET"),
 		AIAPIKey:               os.Getenv("AI_API_KEY"),
 		AIAPIURL:               env("AI_API_URL", ""),
-		AIModel:                env("AI_MODEL", "gemini-2.5-flash"),
+		AIModel:                env("AI_MODEL", "gemini-3.8-flash"),
 		AIProvider:             env("AI_PROVIDER", "gemini"),
 		AIQuotaCooldown:        env("AI_QUOTA_COOLDOWN", "10m"),
 	}
