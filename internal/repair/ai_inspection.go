@@ -174,19 +174,18 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 		body, err = json.Marshal(requestBody)
 	}
 	if err != nil { return nil, fmt.Errorf("ساخت درخواست هوش مصنوعی ناموفق بود.") }
-	if provider == "gemini" {
-		q := parsedURL.Query()
-		q.Set("key", strings.TrimSpace(cfg.AIAPIKey))
-		parsedURL.RawQuery = q.Encode()
-		endpoint = parsedURL.String()
-	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("ساخت اتصال هوش مصنوعی ناموفق بود.")
 	}
-	if provider == "openai" { req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(cfg.AIAPIKey)) }
+	if provider == "openai" {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(cfg.AIAPIKey))
+	} else {
+		req.Header.Set("x-goog-api-key", strings.TrimSpace(cfg.AIAPIKey))
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	client := &http.Client{Timeout: 55 * time.Second}
