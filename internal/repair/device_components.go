@@ -356,8 +356,23 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/devices/"+cod+"/profile?components=1", http.StatusSeeOther)
 		return
 	} else if action == "delete" {
-		if _, err = db.ExecContext(r.Context(), "DELETE FROM dbo.device_components WHERE id=@p1 AND device_cod=@p2", r.FormValue("id"), cod); err != nil {
-			http.Error(w, "خطای حذف", 500)
+		id := strings.TrimSpace(r.FormValue("id"))
+		if id == "" {
+			http.Error(w, "شناسه مورد برای حذف ارسال نشده است", http.StatusBadRequest)
+			return
+		}
+		result, execErr := db.ExecContext(r.Context(), "DELETE FROM dbo.device_components WHERE id=@p1 AND device_cod=@p2", id, cod)
+		if execErr != nil {
+			http.Error(w, "خطای حذف", http.StatusInternalServerError)
+			return
+		}
+		deleted, rowsErr := result.RowsAffected()
+		if rowsErr != nil {
+			http.Error(w, "بررسی نتیجه حذف ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		if deleted == 0 {
+			http.Error(w, "موردی با این شناسه برای دستگاه انتخاب‌شده پیدا نشد؛ فهرست را تازه‌سازی کنید", http.StatusNotFound)
 			return
 		}
 	} else if action == "add" {
