@@ -33,23 +33,43 @@ func TestFilterUniqueAIInspectionItemsNormalizesPersianDigitsAndLetters(t *testi
 
 func TestBuildGeminiInspectionRequest(t *testing.T) {
 	body, err := buildGeminiInspectionRequest("system rules", "device details")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got map[string]any
-	if err := json.Unmarshal(body, &got); err != nil { t.Fatal(err) }
-	if _, ok := got["systemInstruction"]; !ok { t.Fatal("systemInstruction missing") }
-	if _, ok := got["contents"]; !ok { t.Fatal("contents missing") }
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got["systemInstruction"]; !ok {
+		t.Fatal("systemInstruction missing")
+	}
+	if _, ok := got["contents"]; !ok {
+		t.Fatal("contents missing")
+	}
 	generation := got["generationConfig"].(map[string]any)
-	if generation["responseMimeType"] != "application/json" { t.Fatalf("unexpected response mime type: %v", generation["responseMimeType"]) }
-	if strings.Contains(string(body), "api_key") { t.Fatal("request body must not contain API key") }
+	if generation["responseMimeType"] != "application/json" {
+		t.Fatalf("unexpected response mime type: %v", generation["responseMimeType"])
+	}
+	if strings.Contains(string(body), "api_key") {
+		t.Fatal("request body must not contain API key")
+	}
 }
 
 func TestParseGeminiInspectionResponse(t *testing.T) {
 	got, err := parseGeminiInspectionResponse([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"items\":[\"کنترل فشار روغن\"]}"}]}}]}`))
-	if err != nil { t.Fatal(err) }
-	if !strings.Contains(got, "کنترل فشار روغن") { t.Fatalf("unexpected response text: %s", got) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "کنترل فشار روغن") {
+		t.Fatalf("unexpected response text: %s", got)
+	}
 }
 
 func TestAIQuotaCooldownBounds(t *testing.T) {
-	if got := aiQuotaCooldown(config.Config{AIQuotaCooldown:"invalid"}); got != 10*60*1e9 { t.Fatalf("unexpected default cooldown: %v", got) }
-	if got := aiQuotaCooldown(config.Config{AIQuotaCooldown:"30s"}); got != 10*60*1e9 { t.Fatalf("short cooldown should use safe default: %v", got) }
+	if got := aiQuotaCooldown(config.Config{AIQuotaCooldown: "invalid"}); got != 10*60*1e9 {
+		t.Fatalf("unexpected default cooldown: %v", got)
+	}
+	if got := aiQuotaCooldown(config.Config{AIQuotaCooldown: "30s"}); got != 10*60*1e9 {
+		t.Fatalf("short cooldown should use safe default: %v", got)
+	}
 }
