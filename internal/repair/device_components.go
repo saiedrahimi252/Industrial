@@ -3,10 +3,12 @@ package repair
 import (
 	"database/sql"
 	"encoding/json"
-	"github.com/saiedrahimi252/industrial/internal/auth"
-	"github.com/saiedrahimi252/industrial/internal/tenant"
 	"net/http"
 	"strings"
+
+	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/config"
+	"github.com/saiedrahimi252/industrial/internal/tenant"
 )
 
 type DeviceComponent struct {
@@ -136,6 +138,7 @@ func listDeviceComponents(r *http.Request, db *sql.DB, cod string) ([]DeviceComp
 
 // ComponentHandler keeps all component records inside the selected company's database.
 type ComponentHandler struct {
+	Config   config.Config
 	Tenants  tenant.Repository
 	Sessions *auth.SessionManager
 }
@@ -238,6 +241,77 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	action := r.FormValue("action")
 	if action == "" {
 		action = strings.TrimSpace(r.URL.Query().Get("action"))
+	}
+	if action == "ai_generate" {
+		items, generateErr := generateDeviceInspection(r, h.Config, db, cod)
+		if generateErr != nil {
+			http.Error(w, generateErr.Error(), http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": items})
+		return
+	}
+	if action == "ai_apply" {
+		rawItems := strings.TrimSpace(r.FormValue("items"))
+		if rawItems == "" || len(rawItems) > 128*1024 {
+			http.Error(w, "فهرست موارد هوشمند نامعتبر است.", http.StatusBadRequest)
+			return
+		}
+		var proposed []string
+		if err := json.Unmarshal([]byte(rawItems), &proposed); err != nil || len(proposed) == 0 || len(proposed) > 50 {
+			http.Error(w, "حداقل یک و حداکثر ۵۰ مورد معتبر لازم است.", http.StatusBadRequest)
+			return
+		}
+		existing, err := listDeviceComponents(r, db, cod)
+		if err != nil {
+			http.Error(w, "خواندن چک‌لیست فعلی ناموفق بود.", http.StatusInternalServerError)
+			return
+		}
+		seen := make(map[string]bool, len(existing)+len(proposed))
+		for _, item := range existing {
+			seen[normalizeAIInspectionName(item.Name)] = true
+		}
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			http.Error(w, "شروع ذخیره موارد هوشمند ناموفق بود.", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+		added, skipped := 0, 0
+		for _, proposedName := range proposed {
+			name := strings.TrimSpace(proposedName)
+			if name == "" || len([]rune(name)) > 200 {
+				skipped++
+				continue
+			}
+			key := normalizeAIInspectionName(name)
+			if key == "" || seen[key] {
+				skipped++
+				continue
+			}
+			var id int64
+			if err := tx.QueryRowContext(r.Context(), "INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',N'',N'',N'هر دو')", cod, name).Scan(&id); err != nil {
+				http.Error(w, "ذخیره یکی از موارد هوشمند ناموفق بود؛ هیچ موردی ثبت نشد.", http.StatusInternalServerError)
+				return
+			}
+			if _, err := tx.ExecContext(r.Context(), "UPDATE dbo.device_components SET code=CONCAT('CHK-', RIGHT(CONCAT('000000',CONVERT(VARCHAR(20),id)),6)) WHERE id=@p1 AND device_cod=@p2", id, cod); err != nil {
+				http.Error(w, "تکمیل شناسه موارد هوشمند ناموفق بود؛ هیچ موردی ثبت نشد.", http.StatusInternalServerError)
+				return
+			}
+			seen[key] = true
+			added++
+		}
+		if err := tx.Commit(); err != nil {
+			http.Error(w, "ثبت نهایی موارد هوشمند ناموفق بود.", http.StatusInternalServerError)
+			return
+		}
+		log.Printf("AI inspection checklist approved: device=%q user_id=%d added=%d skipped=%d", cod, s.UserID, added, skipped)
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(map[string]int{"added": added, "skipped": skipped})
+		return
 	}
 	if action == "save_template" {
 		name := strings.TrimSpace(r.FormValue("template_name"))

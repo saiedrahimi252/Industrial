@@ -112,6 +112,16 @@ a:hover{text-decoration:underline}
 <div class="panel" id="inspection-items">
 <h2>چک‌لیست بازدید دستگاه</h2>
 <p class="help">هر مورد را در یک خط وارد کن. نوع بازدید جداگانه ندارد و همه موارد برای بازدید دستگاه استفاده می‌شوند.</p>
+<div class="panel" style="background:#f2f8ff;border-color:#c8dff2" id="ai-inspection-panel">
+<h3>تولید چک‌لیست اختصاصی با هوش مصنوعی</h3>
+<p class="help">هوش مصنوعی مشخصات فنی و سوابق خرابی همین دستگاه را تحلیل می‌کند. موارد پیشنهادی ابتدا نمایش داده می‌شوند؛ پس از بررسی و ویرایش، خودت آن‌ها را به چک‌لیست اضافه می‌کنی. موارد فعلی حذف یا جایگزین نمی‌شوند.</p>
+<button type="button" id="ai-generate">تحلیل سوابق و تولید موارد بازدید</button>
+<label>پیشنهادهای هوش مصنوعی (هر مورد در یک خط، قابل ویرایش)
+<textarea id="ai-preview" rows="9" placeholder="پس از تحلیل، موارد پیشنهادی اینجا نمایش داده می‌شوند."></textarea>
+</label>
+<button type="button" id="ai-apply" disabled>تأیید و افزودن موارد به چک‌لیست</button>
+<p class="help" id="ai-status" aria-live="polite"></p>
+</div>
 <div class="panel" style="background:#f8fbff">
 <h3>الگوهای شخصی</h3>
 <div class="grid">
@@ -189,6 +199,29 @@ document.getElementById('delete-saved-template').onclick=()=>{
  const id=templateSelect.value;if(!id){alert('یک الگو انتخاب کن.');return}
  if(!confirm('الگوی انتخاب‌شده حذف شود؟'))return;
  post({action:'delete_template',template_id:id}).then(()=>{loadTemplates();alert('الگو حذف شد.')}).catch(e=>alert('حذف الگو انجام نشد: '+e.message));
+};
+const aiGenerate=document.getElementById('ai-generate');
+const aiPreview=document.getElementById('ai-preview');
+const aiApply=document.getElementById('ai-apply');
+const aiStatus=document.getElementById('ai-status');
+aiGenerate.onclick=()=>{
+ aiGenerate.disabled=true;aiApply.disabled=true;aiStatus.textContent='در حال تحلیل مشخصات و سوابق خرابی دستگاه...';
+ post({action:'ai_generate'}).then(r=>r.json()).then(data=>{
+  aiPreview.value=(data.items||[]).join('\n');
+  aiApply.disabled=!aiPreview.value.trim();
+  aiStatus.textContent=data.items&&data.items.length?'پیشنهادها آماده شد. موارد را بررسی و در صورت نیاز ویرایش کن.':'مورد جدیدی برای پیشنهاد پیدا نشد.';
+ }).catch(e=>{aiStatus.textContent='تولید چک‌لیست ناموفق بود: '+e.message;}).finally(()=>{aiGenerate.disabled=false;});
+};
+aiPreview.addEventListener('input',()=>{aiApply.disabled=!aiPreview.value.trim();});
+aiApply.onclick=()=>{
+ const names=aiPreview.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(!names.length){alert('موردی برای ثبت وجود ندارد.');return}
+ if(!confirm('فقط موارد نمایش‌داده‌شده به چک‌لیست همین دستگاه اضافه شوند؟ موارد فعلی حذف نمی‌شوند.'))return;
+ aiApply.disabled=true;aiStatus.textContent='در حال ثبت موارد تأییدشده...';
+ post({action:'ai_apply',items:JSON.stringify(names)}).then(r=>r.json()).then(data=>{
+  aiStatus.textContent='ثبت انجام شد: '+data.added+' مورد جدید اضافه شد و '+data.skipped+' مورد تکراری یا نامعتبر رد شد.';
+  aiPreview.value='';return refresh();
+ }).catch(e=>{aiStatus.textContent='ثبت موارد ناموفق بود: '+e.message;}).finally(()=>{aiApply.disabled=!aiPreview.value.trim();});
 };
 refresh().catch(e=>{box.textContent=e.message});loadTemplates();
 })();
