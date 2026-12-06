@@ -148,7 +148,7 @@ function render(){
  items.forEach(it=>{
   const row=document.createElement('div');row.className='item';row.style.display='flex';row.style.alignItems='center';row.style.gap='10px';
   const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:10px;flex:1;margin:0;font-weight:400';
-  const check=document.createElement('input');check.type='checkbox';check.disabled=true;check.style.width='auto';check.style.margin='0';
+  const check=document.createElement('input');check.type='checkbox';check.style.width='auto';check.style.margin='0';
   const text=document.createElement('span');text.textContent=it.name;
   label.append(check,text);row.append(label);
   const edit=document.createElement('button');edit.type='button';edit.textContent='ویرایش';edit.style.width='auto';
