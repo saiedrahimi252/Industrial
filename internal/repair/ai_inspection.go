@@ -89,7 +89,9 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 	endpoint := strings.TrimSpace(cfg.AIAPIURL)
 	if provider == "gemini" {
 		if endpoint == "" { endpoint = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" }
-		if strings.Contains(endpoint, "%s") { endpoint = fmt.Sprintf(endpoint, url.PathEscape(strings.TrimSpace(cfg.AIModel))) }
+		model := strings.TrimSpace(cfg.AIModel)
+		if model == "" { model = "gemini-3.8-flash" }
+		if strings.Contains(endpoint, "%s") { endpoint = fmt.Sprintf(endpoint, url.PathEscape(model)) }
 	} else if endpoint == "" {
 		endpoint = "https://api.openai.com/v1/chat/completions"
 	}
@@ -161,12 +163,7 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 	userPrompt := "اطلاعات دستگاه و سوابق تعمیراتی به صورت JSON:\n" + string(payload) + "\nفقط موارد جدید و اختصاصی این دستگاه را در خروجی قرار بده."
 	var body []byte
 	if provider == "gemini" {
-		geminiRequest := map[string]any{
-			"systemInstruction": map[string]any{"parts": []any{map[string]string{"text": systemPrompt}}},
-			"contents": []any{map[string]any{"role":"user","parts":[]any{map[string]string{"text":userPrompt}}}},
-			"generationConfig": map[string]any{"temperature":0.2,"responseMimeType":"application/json"},
-		}
-		body, err = json.Marshal(geminiRequest)
+		body, err = buildGeminiInspectionRequest(systemPrompt, userPrompt)
 	} else {
 		requestBody := aiChatCompletionRequest{
 			Model: strings.TrimSpace(cfg.AIModel), Temperature: 0.2,
@@ -200,7 +197,7 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		errorBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		if resp.StatusCode == http.StatusTooManyRequests || strings.Contains(string(errorBytes), "RESOURCE_EXHAUSTED") || strings.Contains(string(errorBytes), "quota") {
+		if resp.StatusCode == http.StatusTooManyRequests || strings.Contains(string(errorBytes), "RESOURCE_EXHAUSTED") || strings.Contains(strings.ToLower(string(errorBytes)), "quota") {
 			aiQuotaCooldownMu.Lock()
 			aiQuotaBlockedUntil = time.Now().Add(aiQuotaCooldown(cfg))
 			aiQuotaCooldownMu.Unlock()
@@ -217,13 +214,8 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 	}
 	var responseText string
 	if provider == "gemini" {
-		var completion struct {
-			Candidates []struct { Content struct { Parts []struct { Text string `json:"text"` } `json:"parts"` } `json:"content"` } `json:"candidates"`
-		}
-		if err := json.Unmarshal(responseBytes, &completion); err != nil || len(completion.Candidates) == 0 || len(completion.Candidates[0].Content.Parts) == 0 {
-			return nil, fmt.Errorf("ساختار پاسخ Gemini معتبر نیست.")
-		}
-		responseText = completion.Candidates[0].Content.Parts[0].Text
+		responseText, err = parseGeminiInspectionResponse(responseBytes)
+		if err != nil { return nil, err }
 	} else {
 		var completion aiChatCompletionResponse
 		if err := json.Unmarshal(responseBytes, &completion); err != nil || len(completion.Choices) == 0 {
@@ -236,6 +228,29 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 		return nil, err
 	}
 	return filterUniqueAIInspectionItems(items, input.ExistingChecklist), nil
+}
+
+func buildGeminiInspectionRequest(systemPrompt, userPrompt string) ([]byte, error) {
+	request := map[string]any{
+		"systemInstruction": map[string]any{"parts": []any{map[string]string{"text": systemPrompt}}},
+		"contents": []any{map[string]any{"role": "user", "parts": []any{map[string]string{"text": userPrompt}}}},
+		"generationConfig": map[string]any{"temperature": 0.2, "responseMimeType": "application/json"},
+	}
+	return json.Marshal(request)
+}
+
+func parseGeminiInspectionResponse(data []byte) (string, error) {
+	var response struct {
+		Candidates []struct {
+			Content struct {
+				Parts []struct { Text string `json:"text"` } `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(data, &response); err != nil || len(response.Candidates) == 0 || len(response.Candidates[0].Content.Parts) == 0 {
+		return "", fmt.Errorf("ساختار پاسخ Gemini معتبر نیست.")
+	}
+	return response.Candidates[0].Content.Parts[0].Text, nil
 }
 
 func parseAIInspectionContent(content string) ([]string, error) {
