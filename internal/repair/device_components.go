@@ -236,6 +236,9 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := r.FormValue("action")
+	if action == "" {
+		action = strings.TrimSpace(r.URL.Query().Get("action"))
+	}
 	if action == "save_template" {
 		name := strings.TrimSpace(r.FormValue("template_name"))
 		if name == "" || len([]rune(name)) > 200 {
