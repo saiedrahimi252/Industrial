@@ -80,12 +80,8 @@ a:hover{text-decoration:underline}
     <p class="help">فقط گزینه‌هایی که فعال می‌کنید وارد پیشنهاد زمان‌بندی و ثبت بازدید مربوط به همین دستگاه می‌شوند. دستگاه‌های عمومی مثل سالن تولید را فعال نکنید.</p>
     <div class="grid">
       <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #dbe3ec;border-radius:8px">
-        <input type="checkbox" name="inspection_preventive_enabled" value="1" {{if .Device.PreventiveInspectionEnabled}}checked{{end}} style="width:auto;margin:0">
-        مشمول بازدید پیشگیرانه باشد
-      </label>
-      <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #dbe3ec;border-radius:8px">
-        <input type="checkbox" name="inspection_predictive_enabled" value="1" {{if .Device.PredictiveInspectionEnabled}}checked{{end}} style="width:auto;margin:0">
-        مشمول بازدید پیش‌بینانه باشد
+        <input type="checkbox" name="inspection_enabled" value="1" {{if or .Device.PreventiveInspectionEnabled .Device.PredictiveInspectionEnabled}}checked{{end}} style="width:auto;margin:0">
+        مشمول بازدید دوره‌ای (پیشگیرانه و پیش‌بینانه) باشد
       </label>
     </div>
 

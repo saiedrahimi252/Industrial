@@ -285,8 +285,9 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "device query failed", http.StatusInternalServerError)
 		return
 	}
-	d.PreventiveInspectionEnabled = preventiveEnabled.Bool
-	d.PredictiveInspectionEnabled = predictiveEnabled.Bool
+	inspectionEnabled := isDeviceInspectionEnabled(preventiveEnabled.Bool, predictiveEnabled.Bool)
+	d.PreventiveInspectionEnabled = inspectionEnabled
+	d.PredictiveInspectionEnabled = inspectionEnabled
 	// Target metrics are supplementary to the passport form. Keep the profile
 	// usable if an older tenant schema does not yet contain these columns.
 	if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
@@ -300,8 +301,9 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		for _, key := range passportKeys {
 			passport[key] = strings.TrimSpace(r.FormValue(key))
 		}
-		preventiveInspectionEnabled := r.FormValue("inspection_preventive_enabled") == "1"
-		predictiveInspectionEnabled := r.FormValue("inspection_predictive_enabled") == "1"
+		inspectionEnabled := r.FormValue("inspection_enabled") == "1" ||
+			r.FormValue("inspection_preventive_enabled") == "1" ||
+			r.FormValue("inspection_predictive_enabled") == "1"
 		productFlags := ""
 		productNames := r.Form["product_name"]
 		productUsages := r.Form["product_usage"]
@@ -352,7 +354,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		defer tx.Rollback()
 
 		// Save the opt-in flags in the same company-database transaction as the passport.
-		if _, err := tx.ExecContext(r.Context(), "UPDATE dastgahjadid SET inspection_preventive_enabled=@p1,inspection_predictive_enabled=@p2 WHERE cod=@p3", preventiveInspectionEnabled, predictiveInspectionEnabled, d.Cod); err != nil {
+		if _, err := tx.ExecContext(r.Context(), "UPDATE dastgahjadid SET inspection_preventive_enabled=@p1,inspection_predictive_enabled=@p1 WHERE cod=@p2", inspectionEnabled, d.Cod); err != nil {
 			http.Error(w, "ذخیره تنظیمات بازدید دستگاه ناموفق بود", http.StatusInternalServerError)
 			return
 		}
