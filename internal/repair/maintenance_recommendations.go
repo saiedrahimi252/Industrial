@@ -105,6 +105,10 @@ func isRecommendationMachine(cod, name string) bool {
 	return true
 }
 
+func isDeviceInspectionEnabled(preventiveEnabled, predictiveEnabled bool) bool {
+	return preventiveEnabled || predictiveEnabled
+}
+
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
 	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
 		return nil, err
@@ -143,7 +147,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 	for _, d := range all {
 		// Per-device opt-in is authoritative; name heuristics remain as a second
 		// guard against generic locations such as production halls.
-		if (!d.preventiveEnabled && !d.predictiveEnabled) || !isRecommendationMachine(d.cod, d.name) {
+		if !isDeviceInspectionEnabled(d.preventiveEnabled, d.predictiveEnabled) || !isRecommendationMachine(d.cod, d.name) {
 			continue
 		}
 
@@ -180,28 +184,19 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			basis = "فاصله پیشنهادی بر اساس ۱۲ ماه تقسیم بر تعداد خرابی‌های ۱۲ ماه اخیر"
 		}
 
-		inspectionTypes := []struct {
-			name    string
-			enabled bool
-		}{
-			{name: "پیشگیرانه", enabled: d.preventiveEnabled},
-			{name: "پیش‌بینانه", enabled: d.predictiveEnabled},
+		// Both visit categories share one recommendation and use the latest
+		// recorded visit of either category as their common baseline.
+		var lastInspection sql.NullString
+		err = db.QueryRowContext(r.Context(), "SELECT TOP 1 tarikh FROM bazdid_pishgirane WHERE kod_dastgah=@p1 AND noe_bazdid IN (N'پیشگیرانه',N'پیش‌بینانه') AND ISNULL(tarikh,'')<>'' ORDER BY tarikh DESC,id DESC", d.cod).Scan(&lastInspection)
+		if err != nil && err != sql.ErrNoRows {
+			return nil, err
 		}
-		for _, inspectionType := range inspectionTypes {
-			if !inspectionType.enabled {
-				continue
+		base, baseLabel := "", ""
+		if lastInspection.Valid {
+			if _, ok := jalali.ParseJalaliDate(lastInspection.String); ok {
+				base, baseLabel = lastInspection.String, "آخرین بازدید دوره‌ای"
 			}
-			var lastInspection sql.NullString
-			err = db.QueryRowContext(r.Context(), "SELECT TOP 1 tarikh FROM bazdid_pishgirane WHERE kod_dastgah=@p1 AND noe_bazdid=@p2 AND ISNULL(tarikh,'')<>'' ORDER BY tarikh DESC", d.cod, inspectionType.name).Scan(&lastInspection)
-			if err != nil && err != sql.ErrNoRows {
-				return nil, err
-			}
-			base, baseLabel := "", ""
-			if lastInspection.Valid {
-				if _, ok := jalali.ParseJalaliDate(lastInspection.String); ok {
-					base, baseLabel = lastInspection.String, "آخرین بازدید "+inspectionType.name
-				}
-			}
+		}
 			if base == "" && count > 0 {
 				y, m, day := jalali.GregorianToJalali(dates[count-1].Year(), int(dates[count-1].Month()), dates[count-1].Day())
 				base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
@@ -233,12 +228,11 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			if count > 0 {
 				avg = mathRoundRecommendation(avgDays)
 			}
-			results = append(results, maintenanceRecommendation{
-				Cod: d.cod, Name: d.name, Type: inspectionType.name, Basis: basis,
+		results = append(results, maintenanceRecommendation{
+				Cod: d.cod, Name: d.name, Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Basis: basis,
 				BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ,
 				Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining,
-			})
-		}
+		})
 	}
 	urgencyOrder := map[string]int{"عقب‌افتاده": 0, "فوری (کمتر از دو هفته)": 1, "نزدیک (کمتر از یک ماه)": 2, "عادی": 3}
 	sort.SliceStable(results, func(i, j int) bool {
