@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -38,6 +39,20 @@ type aiInspectionInput struct {
 	ExistingChecklist []string                  `json:"existing_checklist"`
 }
 
+var aiQuotaCooldownMu sync.Mutex
+var aiQuotaBlockedUntil time.Time
+
+func aiQuotaCooldown(cfg config.Config) time.Duration {
+	d, err := time.ParseDuration(strings.TrimSpace(cfg.AIQuotaCooldown))
+	if err != nil || d < time.Minute {
+		return 10 * time.Minute
+	}
+	if d > 24*time.Hour {
+		return 24 * time.Hour
+	}
+	return d
+}
+
 type aiChatCompletionRequest struct {
 	Model          string                    `json:"model"`
 	Temperature    float64                   `json:"temperature"`
@@ -62,8 +77,34 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 	if strings.TrimSpace(cfg.AIAPIKey) == "" {
 		return nil, fmt.Errorf("کلید API هوش مصنوعی روی سرور تنظیم نشده است؛ مقدار AI_API_KEY را در محیط سرویس ثبت کنید.")
 	}
+	provider := strings.ToLower(strings.TrimSpace(cfg.AIProvider))
+	if provider == "" {
+		provider = "gemini"
+	}
+	if provider != "gemini" && provider != "openai" {
+		return nil, fmt.Errorf("ارائه‌دهنده هوش مصنوعی پشتیبانی نمی‌شود.")
+	}
+	if provider == "gemini" {
+		aiQuotaCooldownMu.Lock()
+		blockedUntil := aiQuotaBlockedUntil
+		aiQuotaCooldownMu.Unlock()
+		if time.Now().Before(blockedUntil) {
+			return nil, fmt.Errorf("سهمیه یا محدودیت درخواست هوش مصنوعی فعال است. پس از پایان زمان انتظار دوباره تلاش کنید.")
+		}
+	}
 	endpoint := strings.TrimSpace(cfg.AIAPIURL)
-	if endpoint == "" {
+	if provider == "gemini" {
+		if endpoint == "" {
+			endpoint = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
+		}
+		model := strings.TrimSpace(cfg.AIModel)
+		if model == "" {
+			model = "gemini-3.8-flash"
+		}
+		if strings.Contains(endpoint, "%s") {
+			endpoint = fmt.Sprintf(endpoint, url.PathEscape(model))
+		}
+	} else if endpoint == "" {
 		endpoint = "https://api.openai.com/v1/chat/completions"
 	}
 	parsedURL, err := url.ParseRequestURI(endpoint)
@@ -132,29 +173,35 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 
 	systemPrompt := "شما کارشناس ارشد نگهداری و تعمیرات ماشین‌آلات صنعتی هستید. فقط بر اساس مشخصات همین دستگاه و سوابق خرابی ارسالی، چک‌لیست بازدید اختصاصی و اجرایی تولید کنید. نام و نوع دستگاه را جدی بگیرید؛ چک‌لیست عمومی و یکسان برای همه دستگاه‌ها نسازید. خرابی‌های پرتکرار و تعمیرات قبلی را به کنترل‌های قابل مشاهده یا قابل اندازه‌گیری تبدیل کنید. موارد موجود در چک‌لیست فعلی را تکرار نکنید. اگر اطلاعات کافی نیست، از ساختن قطعه، سیستم، عدد، تلرانس یا دستورالعمل سازنده خودداری کنید و فقط کنترل‌های قابل دفاع پیشنهاد دهید. موارد باید کوتاه، روشن و قابل ثبت توسط بازرس باشند. برای کارهای برقی یا مکانیکی خطرناک، رعایت توقف دستگاه، ایزوله‌سازی انرژی و قفل و برچسب‌گذاری را در متن کنترل یادآوری کنید؛ هیچ تست خطرناک روی دستگاه در حال کار پیشنهاد نکنید. حداکثر ۳۵ مورد ارائه کنید. فقط JSON معتبر با ساختار {\"items\":[\"...\"]} برگردانید و هیچ متن دیگری ننویسید."
 	userPrompt := "اطلاعات دستگاه و سوابق تعمیراتی به صورت JSON:\n" + string(payload) + "\nفقط موارد جدید و اختصاصی این دستگاه را در خروجی قرار بده."
-	requestBody := aiChatCompletionRequest{
-		Model:          strings.TrimSpace(cfg.AIModel),
-		Temperature:    0.2,
-		ResponseFormat: map[string]string{"type": "json_object"},
-		Messages: []aiChatCompletionMessage{
-			{Role: "system", Content: systemPrompt},
-			{Role: "user", Content: userPrompt},
-		},
+	var body []byte
+	if provider == "gemini" {
+		body, err = buildGeminiInspectionRequest(systemPrompt, userPrompt)
+	} else {
+		requestBody := aiChatCompletionRequest{
+			Model: strings.TrimSpace(cfg.AIModel), Temperature: 0.2,
+			ResponseFormat: map[string]string{"type": "json_object"},
+			Messages:       []aiChatCompletionMessage{{Role: "system", Content: systemPrompt}, {Role: "user", Content: userPrompt}},
+		}
+		if requestBody.Model == "" {
+			requestBody.Model = "gpt-4.1-mini"
+		}
+		body, err = json.Marshal(requestBody)
 	}
-	if requestBody.Model == "" {
-		requestBody.Model = "gpt-4.1-mini"
-	}
-	body, err := json.Marshal(requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("ساخت درخواست هوش مصنوعی ناموفق بود.")
 	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("ساخت اتصال هوش مصنوعی ناموفق بود.")
 	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(cfg.AIAPIKey))
+	if provider == "openai" {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(cfg.AIAPIKey))
+	} else {
+		req.Header.Set("x-goog-api-key", strings.TrimSpace(cfg.AIAPIKey))
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	client := &http.Client{Timeout: 55 * time.Second}
@@ -164,21 +211,65 @@ func generateDeviceInspection(r *http.Request, cfg config.Config, db *sql.DB, co
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("سرویس هوش مصنوعی درخواست را نپذیرفت (HTTP %d). تنظیمات کلید، مدل و سرویس را بررسی کنید.", resp.StatusCode)
+		errorBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if resp.StatusCode == http.StatusTooManyRequests || strings.Contains(string(errorBytes), "RESOURCE_EXHAUSTED") || strings.Contains(strings.ToLower(string(errorBytes)), "quota") {
+			aiQuotaCooldownMu.Lock()
+			aiQuotaBlockedUntil = time.Now().Add(aiQuotaCooldown(cfg))
+			aiQuotaCooldownMu.Unlock()
+			return nil, fmt.Errorf("سهمیه رایگان هوش مصنوعی تمام شده یا محدودیت درخواست فعال شده است. لطفاً بعداً دوباره تلاش کنید.")
+		}
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			return nil, fmt.Errorf("کلید API هوش مصنوعی معتبر نیست یا دسترسی لازم را ندارد.")
+		}
+		return nil, fmt.Errorf("سرویس هوش مصنوعی پاسخ ناموفق داد (HTTP %d). تنظیمات سرویس را بررسی کنید.", resp.StatusCode)
 	}
 	responseBytes, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
 		return nil, fmt.Errorf("پاسخ سرویس هوش مصنوعی خوانده نشد.")
 	}
-	var completion aiChatCompletionResponse
-	if err := json.Unmarshal(responseBytes, &completion); err != nil || len(completion.Choices) == 0 {
-		return nil, fmt.Errorf("ساختار پاسخ هوش مصنوعی معتبر نیست.")
+	var responseText string
+	if provider == "gemini" {
+		responseText, err = parseGeminiInspectionResponse(responseBytes)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		var completion aiChatCompletionResponse
+		if err := json.Unmarshal(responseBytes, &completion); err != nil || len(completion.Choices) == 0 {
+			return nil, fmt.Errorf("ساختار پاسخ هوش مصنوعی معتبر نیست.")
+		}
+		responseText = completion.Choices[0].Message.Content
 	}
-	items, err := parseAIInspectionContent(completion.Choices[0].Message.Content)
+	items, err := parseAIInspectionContent(responseText)
 	if err != nil {
 		return nil, err
 	}
 	return filterUniqueAIInspectionItems(items, input.ExistingChecklist), nil
+}
+
+func buildGeminiInspectionRequest(systemPrompt, userPrompt string) ([]byte, error) {
+	request := map[string]any{
+		"systemInstruction": map[string]any{"parts": []any{map[string]string{"text": systemPrompt}}},
+		"contents":          []any{map[string]any{"role": "user", "parts": []any{map[string]string{"text": userPrompt}}}},
+		"generationConfig":  map[string]any{"temperature": 0.2, "responseMimeType": "application/json"},
+	}
+	return json.Marshal(request)
+}
+
+func parseGeminiInspectionResponse(data []byte) (string, error) {
+	var response struct {
+		Candidates []struct {
+			Content struct {
+				Parts []struct {
+					Text string `json:"text"`
+				} `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(data, &response); err != nil || len(response.Candidates) == 0 || len(response.Candidates[0].Content.Parts) == 0 {
+		return "", fmt.Errorf("ساختار پاسخ Gemini معتبر نیست.")
+	}
+	return response.Candidates[0].Content.Parts[0].Text, nil
 }
 
 func parseAIInspectionContent(content string) ([]string, error) {

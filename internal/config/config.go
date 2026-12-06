@@ -17,6 +17,8 @@ type Config struct {
 	AIAPIKey               string
 	AIAPIURL               string
 	AIModel                string
+	AIProvider             string
+	AIQuotaCooldown        string
 }
 
 func env(key, fallback string) string {
@@ -40,7 +42,9 @@ func FromEnv() Config {
 		MSSQLTrustServerCert:   env("MSSQL_TRUST_SERVER_CERTIFICATE", "true"),
 		SessionSecret:          os.Getenv("SESSION_SECRET"),
 		AIAPIKey:               os.Getenv("AI_API_KEY"),
-		AIAPIURL:               env("AI_API_URL", "https://api.openai.com/v1/chat/completions"),
-		AIModel:                env("AI_MODEL", "gpt-4.1-mini"),
+		AIAPIURL:               env("AI_API_URL", ""),
+		AIModel:                env("AI_MODEL", "gemini-3.8-flash"),
+		AIProvider:             env("AI_PROVIDER", "gemini"),
+		AIQuotaCooldown:        env("AI_QUOTA_COOLDOWN", "10m"),
 	}
 }
