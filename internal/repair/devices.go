@@ -301,7 +301,9 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		for _, key := range passportKeys {
 			passport[key] = strings.TrimSpace(r.FormValue(key))
 		}
-		inspectionEnabled := r.FormValue("inspection_enabled") == "1"
+		inspectionEnabled := r.FormValue("inspection_enabled") == "1" ||
+			r.FormValue("inspection_preventive_enabled") == "1" ||
+			r.FormValue("inspection_predictive_enabled") == "1"
 		productFlags := ""
 		productNames := r.Form["product_name"]
 		productUsages := r.Form["product_usage"]
