@@ -963,47 +963,72 @@ ORDER BY display_name`)
 		}
 		taskRows.Close()
 	}
-	// Include recorded preventive/predictive inspections in personnel work hours.
-	var inspectionsExist int
-	if err := d.QueryRowContext(ctx, "SELECT CASE WHEN OBJECT_ID('dbo.bazdid_pishgirane','U') IS NULL THEN 0 ELSE 1 END").Scan(&inspectionsExist); err != nil {
+	// Add the same recorded inspection data used by the maintenance work report
+	// to the employee-level repair work details, attributed to the actual inspector.
+	inspectionQuery := `SELECT p.id, ISNULL(p.bazresh_user_id,0),
+		COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''), NULLIF(LTRIM(RTRIM(u.username)),''), NULLIF(LTRIM(RTRIM(p.bazresh_konande)),''), ''),
+		ISNULL(p.tarikh,''), ISNULL(p.kod_dastgah,''),
+		COALESCE(NULLIF(LTRIM(RTRIM(dev.name)),''), NULLIF(LTRIM(RTRIM(p.nam_dastgah)),''), ''),
+		p.modat_daghighe, ISNULL(p.noe_bazdid,''), ISNULL(p.saat_shoro,''), ISNULL(p.saat_payan,'')
+		FROM dbo.bazdid_pishgirane p
+		LEFT JOIN dbo.users u ON u.id=p.bazresh_user_id
+		LEFT JOIN dbo.dastgahjadid dev ON dev.cod=p.kod_dastgah
+		WHERE p.modat_daghighe IS NOT NULL AND p.modat_daghighe > 0`
+	inspectionArgs := []any{}
+	if strings.TrimSpace(from) != "" {
+		inspectionArgs = append(inspectionArgs, strings.TrimSpace(from))
+		inspectionQuery += fmt.Sprintf(" AND p.tarikh >= @p%d", len(inspectionArgs))
+	}
+	if strings.TrimSpace(to) != "" {
+		inspectionArgs = append(inspectionArgs, strings.TrimSpace(to))
+		inspectionQuery += fmt.Sprintf(" AND p.tarikh <= @p%d", len(inspectionArgs))
+	}
+	if selectedUserID > 0 {
+		inspectionArgs = append(inspectionArgs, selectedUserID)
+		inspectionQuery += fmt.Sprintf(" AND p.bazresh_user_id = @p%d", len(inspectionArgs))
+	}
+	inspectionQuery += " ORDER BY p.tarikh DESC, p.id DESC"
+	inspectionRows, err := d.QueryContext(ctx, inspectionQuery, inspectionArgs...)
+	if err != nil {
 		return nil, nil, 0, err
 	}
-	if inspectionsExist == 1 {
-		var hasInspectorID int
-		if err := d.QueryRowContext(ctx, "SELECT CASE WHEN COL_LENGTH('dbo.bazdid_pishgirane','bazresh_user_id') IS NULL THEN 0 ELSE 1 END").Scan(&hasInspectorID); err != nil {
+	for inspectionRows.Next() {
+		var id, inspectorID int64
+		var inspectorName, date, device, deviceName, inspectionType, startText, endText string
+		var duration sql.NullInt64
+		if err := inspectionRows.Scan(&id, &inspectorID, &inspectorName, &date, &device, &deviceName, &duration, &inspectionType, &startText, &endText); err != nil {
+			inspectionRows.Close()
 			return nil, nil, 0, err
 		}
-		inspectorIDExpr := "CAST(0 AS BIGINT)"
-		if hasInspectorID == 1 { inspectorIDExpr = "ISNULL(p.bazresh_user_id,0)" }
-		inspectionQuery := "SELECT p.id, " + inspectorIDExpr + ", ISNULL(p.bazresh_konande,''), ISNULL(p.tarikh,''), ISNULL(p.kod_dastgah,''), COALESCE(NULLIF(LTRIM(RTRIM(dev.name)),''), NULLIF(LTRIM(RTRIM(p.nam_dastgah)),''), ''), p.modat_daghighe, ISNULL(p.noe_bazdid,''), ISNULL(p.saat_shoro,''), ISNULL(p.saat_payan,'') FROM dbo.bazdid_pishgirane p LEFT JOIN dbo.dastgahjadid dev ON dev.cod=p.kod_dastgah WHERE p.modat_daghighe IS NOT NULL AND p.modat_daghighe > 0"
-		inspectionArgs := []any{}
-		if strings.TrimSpace(from) != "" { inspectionArgs=append(inspectionArgs,strings.TrimSpace(from)); inspectionQuery+=fmt.Sprintf(" AND p.tarikh >= @p%d",len(inspectionArgs)) }
-		if strings.TrimSpace(to) != "" { inspectionArgs=append(inspectionArgs,strings.TrimSpace(to)); inspectionQuery+=fmt.Sprintf(" AND p.tarikh <= @p%d",len(inspectionArgs)) }
-		if selectedUserID > 0 {
-			if hasInspectorID == 1 { inspectionArgs=append(inspectionArgs,selectedUserID,selectedPerson.FullName); inspectionQuery+=fmt.Sprintf(" AND (p.bazresh_user_id = @p%d OR p.bazresh_konande = @p%d)",len(inspectionArgs)-1,len(inspectionArgs))
-			} else { inspectionArgs=append(inspectionArgs,selectedPerson.FullName); inspectionQuery+=fmt.Sprintf(" AND p.bazresh_konande = @p%d",len(inspectionArgs)) }
+		person, ok := byUser[inspectorID]
+		if !ok && inspectorID == 0 {
+			matches := byName[normalizeReportSearch(inspectorName)]
+			if len(matches) == 1 {
+				person, ok = matches[0], true
+			}
 		}
-		inspectionQuery += " ORDER BY p.tarikh DESC, p.id DESC"
-		inspectionRows, err := d.QueryContext(ctx, inspectionQuery, inspectionArgs...)
-		if err != nil { return nil, nil, 0, err }
-		for inspectionRows.Next() {
-			var id, inspectorID int64
-			var name,date,device,deviceName,inspectionType,startText,endText string
-			var duration sql.NullInt64
-			if err:=inspectionRows.Scan(&id,&inspectorID,&name,&date,&device,&deviceName,&duration,&inspectionType,&startText,&endText); err!=nil { inspectionRows.Close(); return nil,nil,0,err }
-			var person EmployeeHoursPerson
-			var ok bool
-			if inspectorID>0 { person,ok=byUser[inspectorID] } else { matches:=byName[normalizeReportSearch(name)]; if len(matches)==1 { person,ok=matches[0],true } }
-			if !ok || !matchesSelected(person) || !duration.Valid || duration.Int64<=0 { continue }
-			minutes:=duration.Int64
-			workDone:="بازدید "+strings.TrimSpace(inspectionType)
-			if startText!="" || endText!="" { workDone+=" ("+strings.TrimSpace(startText)+" تا "+strings.TrimSpace(endText)+")" }
-			out=append(out,EmployeeHoursRow{UserID:person.UserID,PersonnelCode:person.PersonnelCode,EmployeeName:person.FullName,RequestNumber:fmt.Sprintf("بازدید #%d",id),Date:date,Hours:fmt.Sprintf("%02d:%02d",minutes/60,minutes%60),DeviceCode:device,DeviceName:deviceName,WorkDone:workDone,Source:"بازدید دوره‌ای",DetailURL:fmt.Sprintf("/inspections/preventive/%d",id)})
-			totalHours+=float64(minutes)/60
+		if !ok || !matchesSelected(person) || !duration.Valid || duration.Int64 <= 0 {
+			continue
 		}
-		if err:=inspectionRows.Err(); err!=nil { inspectionRows.Close(); return nil,nil,0,err }
-		inspectionRows.Close()
+		minutes := duration.Int64
+		workDone := "بازدید " + strings.TrimSpace(inspectionType)
+		if startText != "" || endText != "" {
+			workDone += " (" + strings.TrimSpace(startText) + " تا " + strings.TrimSpace(endText) + ")"
+		}
+		out = append(out, EmployeeHoursRow{
+			UserID: person.UserID, PersonnelCode: person.PersonnelCode, EmployeeName: person.FullName,
+			RequestNumber: fmt.Sprintf("بازدید #%d", id), Date: date,
+			Hours: fmt.Sprintf("%02d:%02d", minutes/60, minutes%60),
+			DeviceCode: device, DeviceName: deviceName, WorkDone: workDone,
+			Source: "بازدید دوره‌ای", DetailURL: fmt.Sprintf("/inspections/preventive/%d", id),
+		})
+		totalHours += float64(minutes) / 60
 	}
+	if err := inspectionRows.Err(); err != nil {
+		inspectionRows.Close()
+		return nil, nil, 0, err
+	}
+	inspectionRows.Close()
 	// Registered missions count as daily work and appear as separate detail rows.
 	// This does not change presence time, which already includes mission intervals.
 	var missionTableExists int
