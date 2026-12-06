@@ -130,7 +130,7 @@ a:hover{text-decoration:underline}
 </div>
 <script>
 (function(){
-const cod={{printf "%q" .Device.Cod}},csrf={{printf "%q" .CSRFToken}};
+const cod={{.Device.Cod}},csrf={{.CSRFToken}};
 const box=document.getElementById('component-list');
 const templateSelect=document.getElementById('saved-template');
 let items=[];
