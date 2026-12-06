@@ -138,7 +138,7 @@ function post(data){
  const f=new FormData();
  Object.keys(data).forEach(k=>f.set(k,data[k]));
  f.set('csrf_token',csrf); f.set('cod',cod); f.set('return_to','items');
- return fetch('/api/device-components?cod='+encodeURIComponent(cod),{method:'POST',body:f,credentials:'same-origin',headers:{'X-CSRF-Token':csrf}})
+ return fetch('/api/device-components?cod='+encodeURIComponent(cod)+'&action='+encodeURIComponent(data.action||''),{method:'POST',body:f,credentials:'same-origin',headers:{'X-CSRF-Token':csrf}})
   .then(async r=>{if(!r.ok)throw Error((await r.text()).trim()||('خطای سرور '+r.status));return r;});
 }
 function refresh(){return fetch('/api/device-components?cod='+encodeURIComponent(cod),{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('خواندن چک‌لیست ناموفق بود');return r.json()}).then(a=>{items=a||[];render()})}
