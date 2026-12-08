@@ -1,0 +1,28 @@
+name: Temporary maintenance formatting and tests
+on:
+  pull_request:
+    branches: ["main"]
+permissions:
+  contents: write
+jobs:
+  format-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+      - name: Format Go files and commit if needed
+        run: |
+          gofmt -w internal/repair/maintenance_recommendations.go internal/repair/maintenance_recommendations_test.go
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add internal/repair/maintenance_recommendations.go internal/repair/maintenance_recommendations_test.go
+            git commit -m "Format maintenance recommendation code"
+            git push
+          fi
+      - run: go test ./...
