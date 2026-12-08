@@ -114,12 +114,13 @@ a:hover{text-decoration:underline}
 <p class="help">هر مورد را در یک خط وارد کن. نوع بازدید جداگانه ندارد و همه موارد برای بازدید دستگاه استفاده می‌شوند.</p>
 <div class="panel" style="background:#f2f8ff;border-color:#c8dff2" id="ai-inspection-panel">
 <h3>تولید خودکار چک‌لیست آفلاین</h3>
-<p class="help">برنامه مشخصات فنی و سوابق خرابی همین دستگاه را بدون اینترنت و بدون کلید API بررسی می‌کند. موارد پیشنهادی را بازبینی و در صورت نیاز ویرایش کن؛ موارد فعلی حذف نمی‌شوند.</p>
+<p class="help">برنامه مشخصات فنی و سوابق خرابی همین دستگاه را بدون اینترنت بررسی می‌کند. موارد پیشنهادی را بازبینی و ویرایش کن. می‌توانی آن‌ها را به فهرست فعلی اضافه کنی یا جایگزین کنی؛ سوابق بازدیدهای قبلی حفظ می‌شوند.</p>
 <button type="button" id="ai-generate">ساخت چک‌لیست از اطلاعات دستگاه</button>
 <label>موارد پیشنهادی (هر مورد در یک خط، قابل ویرایش)
 <textarea id="ai-preview" rows="9" placeholder="پس از تحلیل، موارد پیشنهادی اینجا نمایش داده می‌شوند."></textarea>
 </label>
-<button type="button" id="ai-apply" disabled>تأیید و افزودن موارد به چک‌لیست</button>
+<label>نحوه اعمال فهرست<select id="ai-apply-mode"><option value="append">افزودن به موارد فعلی</option><option value="replace">جایگزینی کامل موارد فعلی</option></select></label>
+<button type="button" id="ai-apply" disabled>تأیید و اعمال موارد</button>
 <p class="help" id="ai-status" aria-live="polite"></p>
 </div>
 <div class="panel" style="background:#f8fbff">
@@ -220,12 +221,16 @@ aiPreview.addEventListener('input',()=>{aiApply.disabled=!aiPreview.value.trim()
 aiApply.onclick=()=>{
  const names=aiPreview.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  if(!names.length){alert('موردی برای ثبت وجود ندارد.');return}
- if(!confirm('فقط موارد نمایش‌داده‌شده به چک‌لیست همین دستگاه اضافه شوند؟ موارد فعلی حذف نمی‌شوند.'))return;
- aiApply.disabled=true;aiStatus.textContent='در حال ثبت موارد تأییدشده...';
- post({action:'ai_apply',items:JSON.stringify(names)}).then(r=>r.json()).then(data=>{
-  aiStatus.textContent='ثبت انجام شد: '+data.added+' مورد جدید اضافه شد و '+data.skipped+' مورد تکراری یا نامعتبر رد شد.';
+ const mode=document.getElementById('ai-apply-mode').value;
+ const confirmation=mode==='replace'
+  ?'تمام موارد فعلی چک‌لیست این دستگاه با موارد پیشنهادی جایگزین شوند؟ سوابق بازدیدهای قبلی حذف نمی‌شوند.'
+  :'فقط موارد نمایش‌داده‌شده به چک‌لیست فعلی اضافه شوند؟ موارد فعلی حذف نمی‌شوند.';
+ if(!confirm(confirmation))return;
+ aiApply.disabled=true;aiStatus.textContent=mode==='replace'?'در حال جایگزینی چک‌لیست...':'در حال افزودن موارد تأییدشده...';
+ post({action:'ai_apply',items:JSON.stringify(names),mode}).then(r=>r.json()).then(data=>{
+  aiStatus.textContent=(mode==='replace'?'جایگزینی انجام شد: ':'ثبت انجام شد: ')+data.added+' مورد ثبت شد و '+data.skipped+' مورد تکراری یا نامعتبر رد شد.';
   aiPreview.value='';return refresh();
- }).catch(e=>{aiStatus.textContent='ثبت موارد ناموفق بود: '+e.message;}).finally(()=>{aiApply.disabled=!aiPreview.value.trim();});
+ }).catch(e=>{aiStatus.textContent='اعمال موارد ناموفق بود: '+e.message;}).finally(()=>{aiApply.disabled=!aiPreview.value.trim();});
 };
 refresh().catch(e=>{box.textContent=e.message});loadTemplates();
 })();
