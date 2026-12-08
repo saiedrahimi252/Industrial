@@ -566,3 +566,12 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Confirm the company-selection page reads the central version constant; never hard-code the displayed version.
 - Only a pure HTTP listening port/address change is exempt. If any other code behavior changes in the same work, increment the version.
 - Run/check the repository's version validation workflow before declaring the change ready. Do not claim tests passed unless they actually passed.
+
+
+### 2026-12-08 — PM checklist generation correction (Industrial 1.15.0)
+- Fixed `internal/repair/offline_inspection.go`: failure history is now used only to infer preventive inspection controls; original failure descriptions are never copied into the checklist as “پیگیری مجدد”.
+- Only repair records with a non-empty `sharhekareanjamshode` are treated as completed history. Open requests are not converted into PM checklist items.
+- Similar failure themes are consolidated into a single inspection control, existing checklist items are skipped, and generated suggestions are capped at 15.
+- Added focused tests for failure-to-control conversion, raw-text exclusion, deduplication, and the 15-item limit in `internal/repair/offline_inspection_test.go`.
+- Version and changelog updated to 1.15.0. GitHub commit: `5bd7c06292d604e2db226f49ffb9feccb93bedb1`.
+- Automated test/CI status is pending; do not claim tests passed until a completed workflow is available.
