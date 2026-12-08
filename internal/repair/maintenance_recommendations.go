@@ -465,7 +465,7 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 	by, bm, bd := jalali.GregorianToJalali(baseDate.Year(), int(baseDate.Month()), baseDate.Day())
 	baselineJ := fmt.Sprintf("%04d/%02d/%02d", by, bm, bd)
 	return maintenanceRecommendation{
-		Cod: cod, Name: deviceName, ComponentID: component.ID, Name: deviceName, ComponentName: component.Name, Type: component.InspectionType,
+		Cod: cod, Name: deviceName, ComponentID: component.ID, ComponentName: component.Name, Type: component.InspectionType,
 		Basis: basis, BaselineLabel: baseLabel, BaselineDate: baselineJ,
 		RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: failureCount,
 		DaysRemaining: daysRemaining, BaseIntervalMonths: baseMonths,
