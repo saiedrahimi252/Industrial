@@ -24,9 +24,13 @@ BEGIN
 		reason NVARCHAR(1000) NOT NULL DEFAULT '',
 		recorded_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 	);
+	END;
+IF OBJECT_ID(N'dbo.maintenance_recommendation_history', N'U') IS NOT NULL
+	AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.maintenance_recommendation_history') AND name=N'IX_maintenance_recommendation_history_device_component')
+BEGIN
 	CREATE INDEX IX_maintenance_recommendation_history_device_component
 		ON dbo.maintenance_recommendation_history(device_cod, component_id, id DESC);
-END\`);
+\`);
 	return err
 }
 
