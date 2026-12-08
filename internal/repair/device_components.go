@@ -248,7 +248,13 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "مجوز ویرایش ندارید", 403)
 		return
 	}
-	if err = r.ParseForm(); err != nil {
+	contentType := strings.ToLower(strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]))
+	if contentType == "multipart/form-data" {
+		if err := r.ParseMultipartForm(8 << 20); err != nil {
+			http.Error(w, "فرم نامعتبر", 400)
+			return
+		}
+	} else if err = r.ParseForm(); err != nil {
 		http.Error(w, "فرم نامعتبر", 400)
 		return
 	}
@@ -273,19 +279,34 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "فهرست موارد هوشمند نامعتبر است.", http.StatusBadRequest)
 			return
 		}
-		var proposed []string
-		if err := json.Unmarshal([]byte(rawItems), &proposed); err != nil || len(proposed) == 0 || len(proposed) > 50 {
+		var submitted []string
+		if err := json.Unmarshal([]byte(rawItems), &submitted); err != nil || len(submitted) == 0 || len(submitted) > 50 {
 			http.Error(w, "حداقل یک و حداکثر ۵۰ مورد معتبر لازم است.", http.StatusBadRequest)
 			return
 		}
-		existing, err := listDeviceComponents(r, db, cod)
-		if err != nil {
-			http.Error(w, "خواندن چک‌لیست فعلی ناموفق بود.", http.StatusInternalServerError)
+		proposed, skipped := normalizeAIApplyItems(submitted)
+		if len(proposed) == 0 {
+			http.Error(w, "حداقل یک مورد معتبر برای ثبت لازم است.", http.StatusBadRequest)
 			return
 		}
-		seen := make(map[string]bool, len(existing)+len(proposed))
-		for _, item := range existing {
-			seen[normalizeAIInspectionName(item.Name)] = true
+		mode := strings.TrimSpace(r.FormValue("mode"))
+		if mode == "" {
+			mode = "append"
+		}
+		if mode != "append" && mode != "replace" {
+			http.Error(w, "حالت اعمال فهرست نامعتبر است.", http.StatusBadRequest)
+			return
+		}
+		seen := make(map[string]bool, len(proposed))
+		if mode == "append" {
+			existing, err := listDeviceComponents(r, db, cod)
+			if err != nil {
+				http.Error(w, "خواندن چک‌لیست فعلی ناموفق بود.", http.StatusInternalServerError)
+				return
+			}
+			for _, item := range existing {
+				seen[normalizeAIInspectionName(item.Name)] = true
+			}
 		}
 		tx, err := db.BeginTx(r.Context(), nil)
 		if err != nil {
@@ -293,25 +314,26 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer tx.Rollback()
-		added, skipped := 0, 0
-		for _, proposedName := range proposed {
-			name := strings.TrimSpace(proposedName)
-			if name == "" || len([]rune(name)) > 200 {
-				skipped++
-				continue
+		if mode == "replace" {
+			if _, err := tx.ExecContext(r.Context(), "DELETE FROM dbo.device_components WHERE device_cod=@p1", cod); err != nil {
+				http.Error(w, "جایگزینی موارد فعلی ناموفق بود؛ سوابق بازدید تغییر نکردند.", http.StatusInternalServerError)
+				return
 			}
+		}
+		added := 0
+		for _, name := range proposed {
 			key := normalizeAIInspectionName(name)
-			if key == "" || seen[key] {
+			if mode == "append" && seen[key] {
 				skipped++
 				continue
 			}
 			var id int64
 			if err := tx.QueryRowContext(r.Context(), "INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type,interval_months,is_critical) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',N'',N'',N'هر دو',6,@p3)", cod, name, isCriticalInspectionItem(name)).Scan(&id); err != nil {
-				http.Error(w, "ذخیره یکی از موارد هوشمند ناموفق بود؛ هیچ موردی ثبت نشد.", http.StatusInternalServerError)
+				http.Error(w, "ذخیره یکی از موارد هوشمند ناموفق بود؛ هیچ تغییری ثبت نشد.", http.StatusInternalServerError)
 				return
 			}
 			if _, err := tx.ExecContext(r.Context(), "UPDATE dbo.device_components SET code=CONCAT('CHK-', RIGHT(CONCAT('000000',CONVERT(VARCHAR(20),id)),6)) WHERE id=@p1 AND device_cod=@p2", id, cod); err != nil {
-				http.Error(w, "تکمیل شناسه موارد هوشمند ناموفق بود؛ هیچ موردی ثبت نشد.", http.StatusInternalServerError)
+				http.Error(w, "تکمیل شناسه موارد هوشمند ناموفق بود؛ هیچ تغییری ثبت نشد.", http.StatusInternalServerError)
 				return
 			}
 			seen[key] = true
@@ -321,10 +343,10 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "ثبت نهایی موارد هوشمند ناموفق بود.", http.StatusInternalServerError)
 			return
 		}
-		log.Printf("AI inspection checklist approved: device=%q user_id=%d added=%d skipped=%d", cod, s.UserID, added, skipped)
+		log.Printf("AI inspection checklist approved: device=%q user_id=%d mode=%s added=%d skipped=%d", cod, s.UserID, mode, added, skipped)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(map[string]int{"added": added, "skipped": skipped})
+		_ = json.NewEncoder(w).Encode(map[string]any{"added": added, "skipped": skipped, "mode": mode})
 		return
 	}
 	if action == "save_template" {
@@ -512,6 +534,27 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		destination += "?components=1"
 	}
 	http.Redirect(w, r, destination, http.StatusSeeOther)
+}
+
+func normalizeAIApplyItems(items []string) ([]string, int) {
+	seen := make(map[string]bool, len(items))
+	out := make([]string, 0, len(items))
+	skipped := 0
+	for _, raw := range items {
+		name := strings.TrimSpace(raw)
+		if name == "" || len([]rune(name)) > 200 {
+			skipped++
+			continue
+		}
+		key := normalizeAIInspectionName(name)
+		if key == "" || seen[key] {
+			skipped++
+			continue
+		}
+		seen[key] = true
+		out = append(out, name)
+	}
+	return out, skipped
 }
 
 func validComponentInterval(months int) int {
