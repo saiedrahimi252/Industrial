@@ -105,19 +105,19 @@ func TestRepeatedFailurePatternsRemainIndependent(t *testing.T) {
 }
 
 func TestRecommendationIntervalPreservesBaseWhenNoRepeatedFault(t *testing.T) {
-	if got := recommendationIntervalDays(6, 0); got != 180 {
+	if _, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 0); got != 180 {
 		t.Fatalf("six-month base interval = %d days, want 180", got)
 	}
-	if got := recommendationIntervalDays(12, 0); got != 360 {
+	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 12, 0); got != 360 || !next.Equal(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("twelve-month base interval = %d days, want 360", got)
 	}
-	if got := recommendationIntervalDays(6, 40); got != 40 {
+	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 40); got != 40 || !next.Equal(time.Date(2026, 4, 10, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("repeated 40-day fault interval = %d, want 40", got)
 	}
-	if got := recommendationIntervalDays(12, 60); got != 60 {
+	if _, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 12, 60); got != 60 {
 		t.Fatalf("repeated 60-day fault interval = %d, want 60", got)
 	}
-	if got := recommendationIntervalDays(6, 240); got != 180 {
+	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 240); got != 180 || !next.Equal(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("interval must not exceed the configured base: got %d, want 180", got)
 	}
 }
