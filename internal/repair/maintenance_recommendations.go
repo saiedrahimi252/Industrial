@@ -212,7 +212,7 @@ func failureDescriptionSimilarity(a, b string) float64 {
 }
 
 // repeatedFailurePatternsFor keeps every independent recurring-failure cluster.
-// It uses the same description similarity score and threshold as duplicateRecent.
+// Known subsystem aliases are checked before the normalized fuzzy-match fallback.
 func repeatedFailurePatternsFor(events []recommendationFailureOccurrence) []repeatedFailurePattern {
 	sort.Slice(events, func(i, j int) bool { return events[i].Date.Before(events[j].Date) })
 	clusters := make([]recommendationFailureCluster, 0)
