@@ -248,8 +248,8 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		if !ok {
 			return nil, fmt.Errorf("invalid baseline date for device %s", d.cod)
 		}
-		if count > 0 && dates[count-1].After(baseDate) {
-			baseDate = dates[count-1]
+		if count > 0 && dates[count-1].After(*baseDate) {
+			baseDate = &dates[count-1]
 			y, m, day := jalali.GregorianToJalali(baseDate.Year(), int(baseDate.Month()), baseDate.Day())
 			base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
 			baseLabel = "آخرین خرابی ثبت‌شده"
