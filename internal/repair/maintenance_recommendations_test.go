@@ -71,7 +71,6 @@ func TestGroupMaintenanceRecommendations(t *testing.T) {
 	}
 }
 
-
 func TestRepeatedFailurePatternUsesActualIntervalsAndSimilarity(t *testing.T) {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	got, ok := repeatedFailurePatternFor([]recommendationFailureOccurrence{

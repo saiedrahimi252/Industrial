@@ -22,15 +22,15 @@ type MaintenanceRecommendationHandler struct {
 }
 
 type maintenanceRecommendation struct {
-	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency string
+	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency        string
 	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths, RecommendedIntervalDays int
-	RecommendedIntervalText string
-	ComponentID                                                                                  int64
-	ComponentIDs                                                                                 []int64
-	ComponentIDsCSV                                                                              string
-	ComponentCount                                                                               int
-	Critical                                                                                     bool
-	AverageInterval                                                                              any
+	RecommendedIntervalText                                                                             string
+	ComponentID                                                                                         int64
+	ComponentIDs                                                                                        []int64
+	ComponentIDsCSV                                                                                     string
+	ComponentCount                                                                                      int
+	Critical                                                                                            bool
+	AverageInterval                                                                                     any
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -363,7 +363,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	type groupKey struct {
 		cod, inspectionType, recommendedDate string
 		recommendedInterval                  int
-		recommendedIntervalDays             int
+		recommendedIntervalDays              int
 	}
 	groups := make([]maintenanceRecommendation, 0, len(items))
 	indexByKey := make(map[groupKey]int)
@@ -375,8 +375,8 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 		}
 		key := groupKey{
 			cod: item.Cod, inspectionType: item.Type,
-			recommendedDate:     item.RecommendedDate,
-			recommendedInterval: item.RecommendedIntervalMonths,
+			recommendedDate:         item.RecommendedDate,
+			recommendedInterval:     item.RecommendedIntervalMonths,
 			recommendedIntervalDays: item.RecommendedIntervalDays,
 		}
 		index, exists := indexByKey[key]
@@ -570,7 +570,7 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: failureCount,
 		DaysRemaining: daysRemaining, BaseIntervalMonths: baseMonths,
 		RecommendedIntervalMonths: maxRecommendationMonths(float64(intervalDays)),
-		RecommendedIntervalDays: intervalDays, RecommendedIntervalText: intervalText,
+		RecommendedIntervalDays:   intervalDays, RecommendedIntervalText: intervalText,
 		Critical: component.Critical, AverageInterval: avg,
 	}, nil
 }
