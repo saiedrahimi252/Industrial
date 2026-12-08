@@ -105,11 +105,11 @@ func TestRepeatedFailurePatternsRemainIndependent(t *testing.T) {
 }
 
 func TestRecommendationIntervalPreservesBaseWhenNoRepeatedFault(t *testing.T) {
-	if _, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 0); got != 180 {
-		t.Fatalf("six-month base interval = %d days, want 180", got)
+	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 0); got != 184 || !next.Equal(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("six-month calendar interval = %d days, want 184", got)
 	}
-	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 12, 0); got != 360 || !next.Equal(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)) {
-		t.Fatalf("twelve-month base interval = %d days, want 360", got)
+	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 12, 0); got != 365 || !next.Equal(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("twelve-month calendar interval = %d days, want 365", got)
 	}
 	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 40); got != 40 || !next.Equal(time.Date(2026, 4, 10, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("repeated 40-day fault interval = %d, want 40", got)
@@ -117,7 +117,7 @@ func TestRecommendationIntervalPreservesBaseWhenNoRepeatedFault(t *testing.T) {
 	if _, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 12, 60); got != 60 {
 		t.Fatalf("repeated 60-day fault interval = %d, want 60", got)
 	}
-	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 240); got != 180 || !next.Equal(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)) {
-		t.Fatalf("interval must not exceed the configured base: got %d, want 180", got)
+	if next, got := recommendationNextDate(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 6, 240); got != 184 || !next.Equal(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("interval must not exceed the configured calendar base: got %d, want 184", got)
 	}
 }
