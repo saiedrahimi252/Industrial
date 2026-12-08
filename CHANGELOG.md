@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.7 — 2026-12-08
+- Include breakdown records marked as either unexpected (`etefaghi`) or repeated (`tekrary`) in recurring-maintenance analysis.
+- Normalize common Persian operator aliases for water-soap/coolant failures, tool-gripper sensor failures, and tool-changer failures before fuzzy matching, while keeping these fault families separate.
+- Remove generic words such as «خرابی» and «سیستم» before fallback similarity matching to reduce unrelated clusters.
+- Add regression tests using the CNC007/EMAG5 description variants supplied for coolant, gripper sensor, and tool changer failures.
+
 ## 1.15.6 — 2026-12-08
 - شناسایی همه گروه‌های خرابی مشابه در سوابق هر دستگاه، بدون وابستگی به ذکر نام جزء چک‌لیست در شرح خرابی.
 - ایجاد ردیف مستقل برای هر گروه تکراری و محاسبه تاریخ بازدید از آخرین وقوع به‌علاوه میانگین فاصله واقعی همان گروه؛ گروه‌های مختلف روی هم اثر نمی‌گذارند.

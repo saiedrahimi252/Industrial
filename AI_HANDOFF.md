@@ -1,3 +1,8 @@
+### 2026-12-08 — Recurring-failure type and alias correction (Industrial 1.15.7)
+- Recurring-failure analysis includes requests with either `etefaghi=1` or `tekrary=1`.
+- Canonicalize known Persian description variants into independent fault families: water-soap/coolant, tool-gripper sensor, and tool changer. Generic terms are removed before fuzzy fallback matching.
+- Added regression coverage for the CNC007/EMAG5 examples. Verify GitHub Actions before deployment; production SQL Server/browser validation remains pending.
+
 ### 2026-12-08 — Maintenance recurring-failure groups (Industrial 1.15.6)
 - Analyze unexpected breakdown requests per device, independent of checklist component names; render every recurring description cluster as its own preventive recommendation row.
 - Each cluster uses distinct occurrence dates, the average actual day gap, and its own latest occurrence. Base checklist intervals remain unchanged. Same-day duplicate records do not create an extra interval.

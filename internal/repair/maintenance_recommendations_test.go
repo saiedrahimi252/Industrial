@@ -154,3 +154,36 @@ func TestRepeatedFailurePatternNeedsTwoDistinctDates(t *testing.T) {
 		t.Fatalf("same-day duplicate records must not count as recurrence: %+v", got)
 	}
 }
+
+
+func TestRepeatedFailureDescriptionsRecognizeOperatorAliases(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	got := repeatedFailurePatternsFor([]recommendationFailureOccurrence{
+		{Date: base, Description: "قطع شدن اب صابون"},
+		{Date: base.AddDate(0, 0, 1), Description: "اب صابون قطع شده"},
+		{Date: base.AddDate(0, 1, 9), Description: "خرابی پمپ آبصابون"},
+		{Date: base, Description: "خرابی سنسور چنگک"},
+		{Date: base.AddDate(0, 0, 5), Description: "خرابی سنسور چنگک ابزار گیر"},
+		{Date: base, Description: "خرابی چنگک تعویض ابزار"},
+		{Date: base.AddDate(0, 0, 10), Description: "خرابی سیستم تعویض ابزار"},
+	})
+	if len(got) != 3 {
+		t.Fatalf("got %d patterns, want 3 independent subsystem groups: %+v", len(got), got)
+	}
+	intervals := map[string]int{}
+	counts := map[string]int{}
+	for _, pattern := range got {
+		key := failureDescriptionKey(pattern.Description)
+		intervals[key] = pattern.AverageDays
+		counts[key] = pattern.Count
+	}
+	if intervals["سیستم آب صابون"] != 20 || counts["سیستم آب صابون"] != 3 {
+		t.Fatalf("water-soap aliases were not grouped: intervals=%v counts=%v", intervals, counts)
+	}
+	if intervals["سنسور چنگک ابزارگیر"] != 5 || counts["سنسور چنگک ابزارگیر"] != 2 {
+		t.Fatalf("tool-gripper sensor aliases were not grouped: intervals=%v counts=%v", intervals, counts)
+	}
+	if intervals["سیستم تعویض ابزار"] != 10 || counts["سیستم تعویض ابزار"] != 2 {
+		t.Fatalf("tool-changer aliases were not grouped: intervals=%v counts=%v", intervals, counts)
+	}
+}
