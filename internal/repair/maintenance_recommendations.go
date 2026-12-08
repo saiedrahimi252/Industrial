@@ -26,6 +26,7 @@ type maintenanceRecommendation struct {
 	Name                      string
 	Type                      string
 	ComponentName             string
+	ComponentID               int64
 	Basis                     string
 	BaselineLabel             string
 	BaselineDate              string
