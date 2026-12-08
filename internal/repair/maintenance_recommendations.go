@@ -194,12 +194,13 @@ func repeatedFailurePatternFor(events []recommendationFailureOccurrence) (repeat
 	return best, found
 }
 
-func recommendationIntervalDays(baseMonths, repeatedDays int) int {
-	baseDays := validComponentInterval(baseMonths) * 30
+func recommendationNextDate(base time.Time, baseMonths, repeatedDays int) (time.Time, int) {
+	baseMonths = validComponentInterval(baseMonths)
+	baseDays := baseMonths * 30
 	if repeatedDays > 0 && repeatedDays < baseDays {
-		return repeatedDays
+		return base.AddDate(0, 0, repeatedDays), repeatedDays
 	}
-	return baseDays
+	return base.AddDate(0, baseMonths, 0), baseDays
 }
 
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
@@ -323,12 +324,11 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			average = pattern.AverageDays
 			basis = fmt.Sprintf("خرابی مشابه %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays)
 		}
-		intervalDays := recommendationIntervalDays(baseMonths, repeatedDays)
+		recommended, intervalDays := recommendationNextDate(baseDate, baseMonths, repeatedDays)
 		intervalText := fmt.Sprintf("%d ماه", baseMonths)
 		if hasRepeatedFailure {
 			intervalText = fmt.Sprintf("%d روز", intervalDays)
 		}
-		recommended := baseDate.AddDate(0, 0, intervalDays)
 		recommendedJ := jalaliDateString(recommended)
 		daysRemaining := int(recommended.Sub(*nowJ).Hours() / 24)
 		urgency := "عادی"
@@ -537,8 +537,7 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		baseDate = pattern.Latest
 		baseLabel = "آخرین وقوع خرابی تکراری همین مورد"
 	}
-	intervalDays := recommendationIntervalDays(baseMonths, repeatedDays)
-	recommended := baseDate.AddDate(0, 0, intervalDays)
+	recommended, intervalDays := recommendationNextDate(baseDate, baseMonths, repeatedDays)
 	recommendedJ := jalaliDateString(recommended)
 	daysRemaining := int(recommended.Sub(today).Hours() / 24)
 	urgency := "عادی"
