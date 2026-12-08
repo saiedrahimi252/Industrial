@@ -231,7 +231,6 @@ aiApply.onclick=()=>{
   aiStatus.textContent=(mode==='replace'?'جایگزینی انجام شد: ':'ثبت انجام شد: ')+data.added+' مورد ثبت شد و '+data.skipped+' مورد تکراری یا نامعتبر رد شد.';
   aiPreview.value='';return refresh();
  }).catch(e=>{aiStatus.textContent='اعمال موارد ناموفق بود: '+e.message;}).finally(()=>{aiApply.disabled=!aiPreview.value.trim();});
-}
 };
 refresh().catch(e=>{box.textContent=e.message});loadTemplates();
 })();
