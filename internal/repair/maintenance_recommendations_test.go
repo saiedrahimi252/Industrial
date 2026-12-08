@@ -1,6 +1,10 @@
 package repair
 
-import ("math"; "testing"; "time")
+import (
+	"math"
+	"testing"
+	"time"
+)
 
 func TestIsDeviceInspectionEnabled(t *testing.T) {
 	tests := []struct {
