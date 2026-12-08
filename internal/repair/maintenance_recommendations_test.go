@@ -22,3 +22,26 @@ func TestIsDeviceInspectionEnabled(t *testing.T) {
 		})
 	}
 }
+
+func TestAdaptiveInspectionInterval(t *testing.T) {
+	tests := []struct {
+		name                    string
+		base, failures, healthy int
+		critical                bool
+		want                    int
+	}{
+		{name: "one failure halves interval", base: 12, failures: 1, want: 6},
+		{name: "repeated failures shorten more", base: 12, failures: 2, want: 4},
+		{name: "many failures force monthly", base: 12, failures: 4, want: 1},
+		{name: "two healthy inspections extend", base: 6, healthy: 2, want: 12},
+		{name: "critical item never extends", base: 6, healthy: 3, critical: true, want: 6},
+		{name: "critical item still shortens after failure", base: 6, failures: 1, healthy: 3, critical: true, want: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := adaptiveInspectionInterval(tt.base, tt.failures, tt.healthy, tt.critical); got != tt.want {
+				t.Fatalf("adaptiveInspectionInterval(...) = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}

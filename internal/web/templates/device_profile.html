@@ -113,10 +113,10 @@ a:hover{text-decoration:underline}
 <h2>چک‌لیست بازدید دستگاه</h2>
 <p class="help">هر مورد را در یک خط وارد کن. نوع بازدید جداگانه ندارد و همه موارد برای بازدید دستگاه استفاده می‌شوند.</p>
 <div class="panel" style="background:#f2f8ff;border-color:#c8dff2" id="ai-inspection-panel">
-<h3>تولید چک‌لیست اختصاصی با هوش مصنوعی</h3>
-<p class="help">هوش مصنوعی مشخصات فنی و سوابق خرابی همین دستگاه را تحلیل می‌کند. موارد پیشنهادی ابتدا نمایش داده می‌شوند؛ پس از بررسی و ویرایش، خودت آن‌ها را به چک‌لیست اضافه می‌کنی. موارد فعلی حذف یا جایگزین نمی‌شوند.</p>
-<button type="button" id="ai-generate">تحلیل سوابق و تولید موارد بازدید</button>
-<label>پیشنهادهای هوش مصنوعی (هر مورد در یک خط، قابل ویرایش)
+<h3>تولید خودکار چک‌لیست آفلاین</h3>
+<p class="help">برنامه مشخصات فنی و سوابق خرابی همین دستگاه را بدون اینترنت و بدون کلید API بررسی می‌کند. موارد پیشنهادی را بازبینی و در صورت نیاز ویرایش کن؛ موارد فعلی حذف نمی‌شوند.</p>
+<button type="button" id="ai-generate">ساخت چک‌لیست از اطلاعات دستگاه</button>
+<label>موارد پیشنهادی (هر مورد در یک خط، قابل ویرایش)
 <textarea id="ai-preview" rows="9" placeholder="پس از تحلیل، موارد پیشنهادی اینجا نمایش داده می‌شوند."></textarea>
 </label>
 <button type="button" id="ai-apply" disabled>تأیید و افزودن موارد به چک‌لیست</button>
@@ -135,6 +135,8 @@ a:hover{text-decoration:underline}
 <div id="component-list">در حال دریافت چک‌لیست...</div>
 <form id="add-line-form">
 <label>افزودن مورد جدید<input id="new-line" maxlength="200" required placeholder="متن مورد بازدید را بنویس"></label>
+<label>فاصله پایه بازدید (ماه، ۱ تا ۱۲)<input id="new-line-interval" type="number" min="1" max="12" value="6"></label>
+<label style="display:flex;align-items:center;gap:8px"><input id="new-line-critical" type="checkbox" style="width:auto"> مورد بحرانی یا ایمنی است و نباید خودکار دیرتر بازدید شود</label>
 <button type="submit">+ افزودن به چک‌لیست</button>
 </form>
 </div>
@@ -160,11 +162,13 @@ function render(){
   const row=document.createElement('div');row.className='item';row.style.display='flex';row.style.alignItems='center';row.style.gap='10px';
   const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:10px;flex:1;margin:0;font-weight:400';
   const check=document.createElement('input');check.type='checkbox';check.style.width='auto';check.style.margin='0';
-  const text=document.createElement('span');text.textContent=it.name;
+  const text=document.createElement('span');text.textContent=it.name+' · هر '+(it.interval_months||6)+' ماه'+(it.critical?' · بحرانی':'');
   label.append(check,text);row.append(label);
   const edit=document.createElement('button');edit.type='button';edit.textContent='ویرایش';edit.style.width='auto';
   edit.onclick=()=>{const v=prompt('متن مورد بازدید:',it.name);if(v===null)return;if(!v.trim()){alert('متن مورد نمی‌تواند خالی باشد.');return}
-   post({action:'update',id:String(it.id),name:v.trim(),location:'',checklist:'',inspection_type:'هر دو'}).then(refresh).catch(e=>alert('ویرایش انجام نشد: '+e.message))};
+   const interval=prompt('فاصله پایه بازدید به ماه (۱ تا ۱۲):',String(it.interval_months||6));if(interval===null)return;if(!/^(?:[1-9]|1[0-2])$/.test(interval)){alert('فاصله باید بین ۱ تا ۱۲ ماه باشد.');return}
+   const criticalInput=prompt('مورد بحرانی یا ایمنی است؟ 1=بله، 0=خیر',it.critical?'1':'0');if(criticalInput===null)return;const critical=criticalInput.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));if(critical!=='1'&&critical!=='0'){alert('فقط ۱ یا ۰ وارد کن.');return}
+   post({action:'update',id:String(it.id),name:v.trim(),location:it.location||'',checklist:it.checklist||'',inspection_type:it.inspection_type||'هر دو',interval_months:interval,is_critical:critical}).then(refresh).catch(e=>alert('ویرایش انجام نشد: '+e.message))};
   const del=document.createElement('button');del.type='button';del.textContent='حذف';del.style.width='auto';
   del.onclick=()=>{if(!confirm('این مورد از چک‌لیست حذف شود؟'))return;post({action:'delete',id:String(it.id)}).then(refresh).catch(e=>alert('حذف انجام نشد: '+e.message))};
   row.append(edit,del);box.append(row);
@@ -172,7 +176,7 @@ function render(){
 }
 document.getElementById('add-line-form').onsubmit=e=>{
  e.preventDefault();const field=document.getElementById('new-line'),v=field.value.trim();if(!v)return;
- post({action:'add',name:v,location:'',checklist:'',inspection_type:'هر دو'}).then(()=>{field.value='';return refresh()}).catch(err=>alert('افزودن مورد انجام نشد: '+err.message));
+ post({action:'add',name:v,location:'',checklist:'',inspection_type:'هر دو',interval_months:document.getElementById('new-line-interval').value,is_critical:document.getElementById('new-line-critical').checked?'1':'0'}).then(()=>{field.value='';return refresh()}).catch(err=>alert('افزودن مورد انجام نشد: '+err.message));
 };
 function loadTemplates(){
  fetch('/api/device-components?templates=1',{credentials:'same-origin'}).then(r=>r.json()).then(list=>{
@@ -184,13 +188,13 @@ document.getElementById('save-current-template').onclick=()=>{
  const name=document.getElementById('template-name').value.trim();
  if(!name){alert('ابتدا نام الگو را وارد کن.');return}
  if(!items.length){alert('چک‌لیست خالی است.');return}
- const data=items.map(x=>({name:x.name,location:'',checklist:'',inspection_type:'هر دو'}));
+ const data=items.map(x=>({name:x.name,location:x.location||'',checklist:x.checklist||'',inspection_type:x.inspection_type||'هر دو',interval_months:x.interval_months||6,critical:!!x.critical}));
  post({action:'save_template',template_name:name,items:JSON.stringify(data)}).then(()=>{alert('الگو ذخیره شد.');loadTemplates()}).catch(e=>alert('ذخیره الگو انجام نشد: '+e.message));
 };
 document.getElementById('load-saved').onclick=()=>{
  const o=templateSelect.options[templateSelect.selectedIndex];if(!o||!o.value){alert('یک الگو انتخاب کن.');return}
  let data=[];try{data=JSON.parse(o.dataset.items||'[]')}catch(e){}
- data=data.map(x=>({name:x.name,location:'',checklist:'',inspection_type:'هر دو'})).filter(x=>x.name&&x.name.trim());
+ data=data.map(x=>({name:x.name,location:x.location||'',checklist:x.checklist||'',inspection_type:x.inspection_type||'هر دو',interval_months:x.interval_months||6,critical:!!x.critical})).filter(x=>x.name&&x.name.trim());
  if(!data.length){alert('این الگو موردی ندارد.');return}
  if(!confirm('موارد الگو به انتهای چک‌لیست فعلی اضافه شوند؟'))return;
  post({action:'bulk_add',mode:'append',items:JSON.stringify(data)}).then(refresh).catch(e=>alert('بارگذاری الگو انجام نشد: '+e.message));
@@ -205,8 +209,8 @@ const aiPreview=document.getElementById('ai-preview');
 const aiApply=document.getElementById('ai-apply');
 const aiStatus=document.getElementById('ai-status');
 aiGenerate.onclick=()=>{
- aiGenerate.disabled=true;aiApply.disabled=true;aiStatus.textContent='در حال تحلیل مشخصات و سوابق خرابی دستگاه...';
- post({action:'ai_generate'}).then(r=>r.json()).then(data=>{
+ aiGenerate.disabled=true;aiApply.disabled=true;aiStatus.textContent='در حال ساخت چک‌لیست از مشخصات و سوابق دستگاه...';
+ post({action:'offline_generate'}).then(r=>r.json()).then(data=>{
   aiPreview.value=(data.items||[]).join('\n');
   aiApply.disabled=!aiPreview.value.trim();
   aiStatus.textContent=data.items&&data.items.length?'پیشنهادها آماده شد. موارد را بررسی و در صورت نیاز ویرایش کن.':'مورد جدیدی برای پیشنهاد پیدا نشد.';

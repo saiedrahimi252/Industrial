@@ -531,9 +531,14 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		err = tx.QueryRowContext(r.Context(), "INSERT INTO bazdid_pishgirane(kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,created_at,saat_shoro,saat_payan,modat_daghighe,bazresh_user_id) OUTPUT INSERTED.id VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22,@p23,@p24,@p25,@p26,@p27)", args...).Scan(&inspectionID)
 		if err == nil {
 			for _, component := range activeComponents {
-				status := "نیاز به بررسی"
-				if r.FormValue(fmt.Sprintf("component_checked_%d", component.ID)) != "" {
-					status = "سالم"
+				status := strings.TrimSpace(r.FormValue(fmt.Sprintf("component_status_%d", component.ID)))
+				switch status {
+				case "سالم", "نیاز به تعمیر", "خرابی بحرانی", "نیاز به بررسی":
+				default:
+					status = "نیاز به بررسی"
+					if r.FormValue(fmt.Sprintf("component_checked_%d", component.ID)) != "" {
+						status = "سالم"
+					}
 				}
 				notes := strings.TrimSpace(r.FormValue(fmt.Sprintf("component_notes_%d", component.ID)))
 				if len([]rune(notes)) > 1000 {
@@ -541,6 +546,9 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 					break
 				}
 				_, err = tx.ExecContext(r.Context(), `INSERT INTO dbo.device_component_inspections(inspection_id,component_id,component_name,status,notes) VALUES(@p1,@p2,@p3,@p4,@p5)`, inspectionID, component.ID, component.Name, status, notes)
+				if err == nil && status == "خرابی بحرانی" {
+					_, err = tx.ExecContext(r.Context(), "UPDATE dbo.device_components SET is_critical=1 WHERE id=@p1 AND device_cod=@p2", component.ID, cod)
+				}
 				if err != nil {
 					break
 				}
