@@ -121,3 +121,37 @@ func TestRecommendationIntervalPreservesBaseWhenNoRepeatedFault(t *testing.T) {
 		t.Fatalf("interval must not exceed the configured calendar base: got %d, want 184", got)
 	}
 }
+
+
+func TestRepeatedFailurePatternsReturnEveryIndependentCluster(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	got := repeatedFailurePatternsFor([]recommendationFailureOccurrence{
+		{Date: base, Description: "خرابی درایو محور X"},
+		{Date: base.AddDate(0, 0, 40), Description: "خرابی درایو محور X"},
+		{Date: base.AddDate(0, 0, 80), Description: "خرابی درایو محور X"},
+		{Date: base, Description: "نشتی روغن سیستم هیدرولیک"},
+		{Date: base.AddDate(0, 0, 60), Description: "نشتی روغن سیستم هیدرولیک"},
+		{Date: base.AddDate(0, 0, 15), Description: "خرابی سنسور درب"},
+	})
+	if len(got) != 2 {
+		t.Fatalf("got %d recurring clusters, want 2: %+v", len(got), got)
+	}
+	intervals := map[string]int{}
+	for _, pattern := range got {
+		intervals[pattern.Description] = pattern.AverageDays
+	}
+	if intervals["خرابی درایو محور X"] != 40 || intervals["نشتی روغن سیستم هیدرولیک"] != 60 {
+		t.Fatalf("independent intervals were mixed: %+v", intervals)
+	}
+}
+
+func TestRepeatedFailurePatternNeedsTwoDistinctDates(t *testing.T) {
+	date := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	got := repeatedFailurePatternsFor([]recommendationFailureOccurrence{
+		{Date: date, Description: "خرابی موتور"},
+		{Date: date, Description: "خرابی موتور"},
+	})
+	if len(got) != 0 {
+		t.Fatalf("same-day duplicate records must not count as recurrence: %+v", got)
+	}
+}
