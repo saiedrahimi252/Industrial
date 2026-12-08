@@ -22,24 +22,24 @@ type MaintenanceRecommendationHandler struct {
 }
 
 type maintenanceRecommendation struct {
-	Cod                         string
-	Name                        string
-	Type                        string
-	ComponentName               string
-	Basis                       string
-	BaselineLabel               string
-	BaselineDate                string
-	RecommendedDate             string
-	Urgency                     string
-	Trend                       string
-	RiskLevel                   string
-	FailureCount                int
-	DaysRemaining               int
-	BaseIntervalMonths          int
-	RecommendedIntervalMonths   int
-	RecommendedIntervalDays     int
-	Critical                    bool
-	AverageInterval             any
+	Cod                       string
+	Name                      string
+	Type                      string
+	ComponentName             string
+	Basis                     string
+	BaselineLabel             string
+	BaselineDate              string
+	RecommendedDate           string
+	Urgency                   string
+	Trend                     string
+	RiskLevel                 string
+	FailureCount              int
+	DaysRemaining             int
+	BaseIntervalMonths        int
+	RecommendedIntervalMonths int
+	RecommendedIntervalDays   int
+	Critical                  bool
+	AverageInterval           any
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
