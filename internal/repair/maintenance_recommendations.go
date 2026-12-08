@@ -326,7 +326,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		}
 		recommended, intervalDays := recommendationNextDate(baseDate, baseMonths, repeatedDays)
 		intervalText := fmt.Sprintf("%d ماه", baseMonths)
-		if hasRepeatedFailure {
+		if hasRepeatedFailure && intervalDays < baseMonths*30 {
 			intervalText = fmt.Sprintf("%d روز", intervalDays)
 		}
 		recommendedJ := jalaliDateString(recommended)
