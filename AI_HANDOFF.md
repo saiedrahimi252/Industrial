@@ -595,3 +595,13 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - The change is presentation-only: grouped component IDs, the full checklist shown on the preventive-visit form, and item-level CSV export remain unchanged.
 - Updated `internal/version/version.go` and `CHANGELOG.md` to 1.15.3. GitHub commit sequence starts with template commit `5d78aef1a45b4ac83bff976b79670e626aae8221`.
 - Verify the latest GitHub Actions workflows before deployment. Windows Server/browser runtime verification is still required; this change has not been installed on the production server.
+
+
+### 2026-12-08 — Repeated-failure interval scheduling (Industrial 1.15.4)
+- Component recommendations cluster repair-request descriptions using the existing `similarity()` algorithm and its 0.72 threshold from `duplicateRecent`; the component-name match remains the component scope.
+- For a repeated description cluster, the average gap between distinct occurrence dates (in days) becomes that component's interval, capped at its configured base interval. The next date is calculated from the latest occurrence in that same cluster.
+- Components without a qualifying repeated-description cluster retain their configured base interval; a repeated fault on one component does not shorten other components.
+- Whole-device fallback recommendations use the same repeated-description rule with a six-month baseline.
+- The recommendation table and CSV show the actual interval unit (days for recurrence-driven intervals, months for base intervals).
+- Added unit tests for 40-day and 60-day independent recurrence patterns and base-interval preservation.
+- Runtime/database verification on the Windows Server has not been performed. Check GitHub Actions before deployment; do not install automatically.
