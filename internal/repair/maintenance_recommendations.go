@@ -288,7 +288,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 		}
 		key := groupKey{
 			cod: item.Cod, inspectionType: item.Type,
-			recommendedDate: item.RecommendedDate,
+			recommendedDate:     item.RecommendedDate,
 			recommendedInterval: item.RecommendedIntervalMonths,
 		}
 		index, exists := indexByKey[key]
