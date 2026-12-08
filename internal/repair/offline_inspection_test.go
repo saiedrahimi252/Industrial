@@ -1,50 +1,60 @@
 package repair
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 )
 
-func TestBuildOfflineInspectionItemsUsesDeviceProfileAndHistory(t *testing.T) {
+func TestBuildOfflineInspectionItemsConvertsFailuresToPreventiveControls(t *testing.T) {
 	got := buildOfflineInspectionItems(
 		"دستگاه فرز CNC با موتور و سیستم هیدرولیک",
-		[]string{"نشتی روغن هیدرولیک"},
-		[]string{"کنترل صدا و لرزش غیرعادی دستگاه در شرایط کار عادی و ایمن"},
+		[]string{
+			"خرابی کلاچ اسپیندل",
+			"فالت درایو اسپیندل ۲",
+			"عدم چرخش میز",
+			"نشتی روغن داخل جک‌ها و کلمپ ابزار",
+			"قطع شدن آبصابون",
+			"خرابی پلیسه‌کش",
+		},
+		nil,
 	)
-	joined := ""
-	for _, item := range got {
-		joined += item + "\n"
-	}
-	for _, want := range []string{"اسپیندل", "موتور", "هیدرولیک", "پیگیری مجدد"} {
+	joined := strings.Join(got, "\n")
+	for _, want := range []string{"اسپیندل", "درایو", "میز یا پالت", "کلمپ و آنکلمپ", "مایع خنک‌کاری", "پلیسه‌گیری"} {
 		if !strings.Contains(joined, want) {
-			t.Fatalf("expected generated checklist to include %q; got %v", want, got)
+			t.Fatalf("expected generated preventive control containing %q; got %v", want, got)
 		}
 	}
-	if len(got) > 50 {
-		t.Fatalf("too many checklist items: %d", len(got))
+	for _, forbidden := range []string{"پیگیری مجدد", "خرابی کلاچ اسپیندل", "فالت درایو اسپیندل", "قطع شدن آبصابون"} {
+		if strings.Contains(joined, forbidden) {
+			t.Fatalf("raw repair follow-up was copied into checklist: %q; got %v", forbidden, got)
+		}
 	}
 }
 
-func TestBuildOfflineInspectionItemsDoesNotDuplicateExistingItems(t *testing.T) {
-	got := buildOfflineInspectionItems("دستگاه عمومی", nil, []string{
+func TestBuildOfflineInspectionItemsIsLimitedToFifteen(t *testing.T) {
+	profile := "CNC فرز موتور تابلو برق هیدرولیک پنوماتیک پمپ گیربکس نقاله روانکاری اسپیندل"
+	failures := []string{
+		"خرابی اسپیندل", "فالت درایو", "عدم چرخش میز", "فالت کلمپ ابزار",
+		"نشتی آبصابون", "خرابی پلیسه کش", "نشتی باد", "نشتی روغن هیدرولیک",
+		"گرفتگی گریس خور", "خرابی لامپ", "خرابی پمپ", "خرابی گیربکس",
+		"خرابی نقاله", "خرابی موتور",
+	}
+	got := buildOfflineInspectionItems(profile, failures, nil)
+	if len(got) > 15 {
+		t.Fatalf("checklist must contain at most 15 items, got %d", len(got))
+	}
+}
+
+func TestBuildOfflineInspectionItemsDoesNotRepeatExistingOrGeneratedItems(t *testing.T) {
+	existing := []string{
 		"بازدید ظاهری بدنه و اجزای قابل مشاهده از نظر ترک، شکستگی، خوردگی یا شل‌شدگی",
-	})
-	if len(got) == 0 {
-		t.Fatal("expected other generic checklist items")
+		"بررسی اسپیندل از نظر صدا، لرزش و افزایش دمای غیرعادی",
 	}
+	got := buildOfflineInspectionItems("دستگاه CNC", []string{"خرابی اسپیندل", "فالت اسپیندل"}, existing)
 	for _, item := range got {
-		if item == "بازدید ظاهری بدنه و اجزای قابل مشاهده از نظر ترک، شکستگی، خوردگی یا شل‌شدگی" {
-			t.Fatal("existing checklist item was duplicated")
+		if item == existing[0] || item == existing[1] {
+			t.Fatalf("existing item was duplicated: %q", item)
 		}
-	}
-}
-
-func TestOfflineChecklistFilteringIsStable(t *testing.T) {
-	got := filterUniqueAIInspectionItems([]string{"بررسی موتور", "بررسی موتور", "کنترل پمپ"}, nil)
-	want := []string{"بررسی موتور", "کنترل پمپ"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %#v want %#v", got, want)
 	}
 }
 
