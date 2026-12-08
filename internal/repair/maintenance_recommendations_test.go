@@ -76,3 +76,26 @@ func TestAverageFailureIntervalDays(t *testing.T) {
 		})
 	}
 }
+
+func TestRecommendationRisk(t *testing.T) {
+	tests := []struct {
+		name      string
+		failures  int
+		critical  bool
+		worsening bool
+		want      string
+	}{
+		{name: "critical component", critical: true, want: "زیاد"},
+		{name: "worsening recurrence", failures: 2, worsening: true, want: "زیاد"},
+		{name: "three failures", failures: 3, want: "زیاد"},
+		{name: "two failures", failures: 2, want: "متوسط"},
+		{name: "one failure", failures: 1, want: "کم"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := recommendationRisk(tt.failures, tt.critical, tt.worsening); got != tt.want {
+				t.Fatalf("recommendationRisk(...) = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
