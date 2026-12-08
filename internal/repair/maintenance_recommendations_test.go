@@ -45,3 +45,25 @@ func TestAdaptiveInspectionInterval(t *testing.T) {
 		})
 	}
 }
+
+func TestGroupMaintenanceRecommendations(t *testing.T) {
+	items := []maintenanceRecommendation{
+		{Cod: "AR001", Name: "اره نواری", Type: "هر دو", ComponentID: 1, ComponentName: "بدنه", RecommendedDate: "1406/02/09", RecommendedIntervalMonths: 6, DaysRemaining: 142},
+		{Cod: "AR001", Name: "اره نواری", Type: "هر دو", ComponentID: 2, ComponentName: "حفاظ", RecommendedDate: "1406/02/09", RecommendedIntervalMonths: 6, DaysRemaining: 142},
+		{Cod: "AR001", Name: "اره نواری", Type: "هر دو", ComponentID: 3, ComponentName: "تیغه", RecommendedDate: "1406/03/09", RecommendedIntervalMonths: 6, DaysRemaining: 172},
+		{Cod: "AR001", Name: "اره نواری", Type: "هر دو", ComponentID: 4, ComponentName: "موتور", RecommendedDate: "1406/02/09", RecommendedIntervalMonths: 3, DaysRemaining: 142},
+		{Cod: "TM002", Name: "ترک متر", Type: "هر دو", ComponentID: 5, ComponentName: "بدنه", RecommendedDate: "1406/02/09", RecommendedIntervalMonths: 6, DaysRemaining: 142},
+	}
+	got := groupMaintenanceRecommendations(items)
+	if len(got) != 4 {
+		t.Fatalf("got %d groups, want 4", len(got))
+	}
+	if got[0].ComponentCount != 2 || got[0].ComponentName != "بدنه، حفاظ" || got[0].ComponentIDsCSV != "1,2" {
+		t.Fatalf("first group was not combined correctly: %+v", got[0])
+	}
+	for _, group := range got {
+		if group.ComponentCount > 1 && (group.Cod != "AR001" || group.RecommendedDate != "1406/02/09" || group.RecommendedIntervalMonths != 6) {
+			t.Fatalf("unrelated recommendations were grouped: %+v", group)
+		}
+	}
+}
