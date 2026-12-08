@@ -584,3 +584,7 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - CSV export remains item-level and unchanged.
 - Added `TestGroupMaintenanceRecommendations` in `internal/repair/maintenance_recommendations_test.go`.
 - Version/changelog updated to 1.15.1. Automated tests and Windows Server/browser runtime verification have NOT yet been performed.
+
+### 2026-12-08 — Formatting follow-up (Industrial 1.15.2)
+- Applied gofmt to the recommendation grouping implementation after the initial CI formatting step. GitHub Actions created formatting commit `e15756332b299bac5c900151456ca24741fae1af`.
+- Version/changelog updated to 1.15.2 for this formatting code commit. The previous Go workflow completed successfully for the implementation commit; recheck the latest workflow after this atomic metadata update.
