@@ -70,8 +70,20 @@ func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *ht
 		http.Error(w, "خطا در محاسبه زمان‌بندی بازدید", http.StatusInternalServerError)
 		return
 	}
+	riskHigh, riskMedium, riskLow := 0, 0, 0
+	for _, row := range results {
+		switch row.RiskLevel {
+		case "زیاد":
+			riskHigh++
+		case "متوسط":
+			riskMedium++
+		default:
+			riskLow++
+		}
+	}
 	web.Render(w, "maintenance_recommendations.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Today": jalali.TodayString(), "Rows": results,
+		"RiskHigh": riskHigh, "RiskMedium": riskMedium, "RiskLow": riskLow,
 	})
 }
 
@@ -295,6 +307,9 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		}
 		return results[i].DaysRemaining < results[j].DaysRemaining
 	})
+	if err := recordMaintenanceRecommendationHistory(r.Context(), db, results); err != nil {
+		return nil, err
+	}
 	return results, nil
 }
 
@@ -572,7 +587,7 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		}
 	}
 	return maintenanceRecommendation{
-		Cod: cod, Name: deviceName, ComponentName: component.Name, Type: component.InspectionType,
+		Cod: cod, Name: deviceName, ComponentName: component.Name, ComponentID: component.ID, Type: component.InspectionType,
 		Basis: basis, BaselineLabel: baseLabel, BaselineDate: baselineJ,
 		RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: failureCount,
 		DaysRemaining: daysRemaining, BaseIntervalMonths: baseMonths,
