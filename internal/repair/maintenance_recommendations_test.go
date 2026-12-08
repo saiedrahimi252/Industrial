@@ -122,7 +122,6 @@ func TestRecommendationIntervalPreservesBaseWhenNoRepeatedFault(t *testing.T) {
 	}
 }
 
-
 func TestRepeatedFailurePatternsReturnEveryIndependentCluster(t *testing.T) {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	got := repeatedFailurePatternsFor([]recommendationFailureOccurrence{

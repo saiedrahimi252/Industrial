@@ -139,10 +139,10 @@ type recommendationFailureCluster struct {
 }
 
 type repeatedFailurePattern struct {
-	Description	string
-	Count		int
-	AverageDays	int
-	Latest		time.Time
+	Description string
+	Count       int
+	AverageDays int
+	Latest      time.Time
 }
 
 // repeatedFailurePatternsFor keeps every independent recurring-failure cluster.
@@ -356,9 +356,9 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
 			results = append(results, maintenanceRecommendation{
 				Cod: d.cod, Name: d.name,
-				ComponentName: "خرابی تکراری: " + pattern.Description,
-				Type: "پیشگیرانه",
-				Basis: fmt.Sprintf("این خرابی %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays),
+				ComponentName:      "خرابی تکراری: " + pattern.Description,
+				Type:               "پیشگیرانه",
+				Basis:              fmt.Sprintf("این خرابی %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays),
 				BaseIntervalMonths: 0, RecommendedIntervalMonths: maxRecommendationMonths(float64(pattern.AverageDays)),
 				RecommendedIntervalDays: pattern.AverageDays, RecommendedIntervalText: fmt.Sprintf("%d روز", pattern.AverageDays),
 				BaselineLabel: "آخرین وقوع همین خرابی تکراری", BaselineDate: jalaliDateString(pattern.Latest),
