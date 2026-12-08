@@ -1,6 +1,9 @@
 package repair
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestIsDeviceInspectionEnabled(t *testing.T) {
 	tests := []struct {
@@ -65,5 +68,57 @@ func TestGroupMaintenanceRecommendations(t *testing.T) {
 		if group.ComponentCount > 1 && (group.Cod != "AR001" || group.RecommendedDate != "1406/02/09" || group.RecommendedIntervalMonths != 6) {
 			t.Fatalf("unrelated recommendations were grouped: %+v", group)
 		}
+	}
+}
+
+
+func TestRepeatedFailurePatternUsesActualIntervalsAndSimilarity(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	got, ok := repeatedFailurePatternFor([]recommendationFailureOccurrence{
+		{Date: base, Description: "خرابی درایو محور X"},
+		{Date: base.AddDate(0, 0, 40), Description: "خرابی درایو محور X"},
+		{Date: base.AddDate(0, 0, 80), Description: "خرابی درایو محور X"},
+	})
+	if !ok {
+		t.Fatal("expected repeated drive failure pattern")
+	}
+	if got.Count != 3 || got.AverageDays != 40 || !got.Latest.Equal(base.AddDate(0, 0, 80)) {
+		t.Fatalf("unexpected repeated pattern: %+v", got)
+	}
+}
+
+func TestRepeatedFailurePatternsRemainIndependent(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	drive, ok := repeatedFailurePatternFor([]recommendationFailureOccurrence{
+		{Date: base, Description: "خرابی درایو محور X"},
+		{Date: base.AddDate(0, 0, 40), Description: "خرابی درایو محور X"},
+	})
+	if !ok || drive.AverageDays != 40 {
+		t.Fatalf("drive pattern should be 40 days: %+v, %v", drive, ok)
+	}
+	hydraulic, ok := repeatedFailurePatternFor([]recommendationFailureOccurrence{
+		{Date: base, Description: "نشتی روغن سیستم هیدرولیک"},
+		{Date: base.AddDate(0, 0, 60), Description: "نشتی روغن سیستم هیدرولیک"},
+	})
+	if !ok || hydraulic.AverageDays != 60 {
+		t.Fatalf("hydraulic pattern should be 60 days: %+v, %v", hydraulic, ok)
+	}
+}
+
+func TestRecommendationIntervalPreservesBaseWhenNoRepeatedFault(t *testing.T) {
+	if got := recommendationIntervalDays(6, 0); got != 180 {
+		t.Fatalf("six-month base interval = %d days, want 180", got)
+	}
+	if got := recommendationIntervalDays(12, 0); got != 360 {
+		t.Fatalf("twelve-month base interval = %d days, want 360", got)
+	}
+	if got := recommendationIntervalDays(6, 40); got != 40 {
+		t.Fatalf("repeated 40-day fault interval = %d, want 40", got)
+	}
+	if got := recommendationIntervalDays(12, 60); got != 60 {
+		t.Fatalf("repeated 60-day fault interval = %d, want 60", got)
+	}
+	if got := recommendationIntervalDays(6, 240); got != 180 {
+		t.Fatalf("interval must not exceed the configured base: got %d, want 180", got)
 	}
 }
