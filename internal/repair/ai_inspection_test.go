@@ -73,3 +73,19 @@ func TestAIQuotaCooldownBounds(t *testing.T) {
 		t.Fatalf("short cooldown should use safe default: %v", got)
 	}
 }
+
+func TestNormalizeAIApplyItems(t *testing.T) {
+	got, skipped := normalizeAIApplyItems([]string{
+		"  کنترل بلبرینگ ۶۰۰۲ ",
+		"كنترل بلبرينگ 6002",
+		"",
+		"بررسی موتور",
+	})
+	want := []string{"کنترل بلبرینگ ۶۰۰۲", "بررسی موتور"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("unexpected normalized items: got %#v want %#v", got, want)
+	}
+	if skipped != 2 {
+		t.Fatalf("unexpected skipped count: got %d want 2", skipped)
+	}
+}
