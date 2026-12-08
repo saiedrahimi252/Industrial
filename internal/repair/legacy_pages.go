@@ -508,6 +508,32 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 				activeComponents = append(activeComponents, component)
 			}
 		}
+		// A grouped recommendation submits only the component IDs shown in that
+		// row. Manual device visits (without component_ids) keep the full checklist.
+		componentSelection := strings.TrimSpace(r.FormValue("component_ids"))
+		if componentSelection != "" {
+			requested := make(map[int64]bool)
+			for _, rawID := range strings.Split(componentSelection, ",") {
+				id, parseErr := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
+				if parseErr != nil || id <= 0 || requested[id] {
+					http.Error(w, "فهرست موارد بازدید نامعتبر است", http.StatusBadRequest)
+					return
+				}
+				requested[id] = true
+			}
+			selected := make([]DeviceComponent, 0, len(requested))
+			for _, component := range activeComponents {
+				if requested[component.ID] {
+					selected = append(selected, component)
+					delete(requested, component.ID)
+				}
+			}
+			if len(requested) != 0 || len(selected) == 0 {
+				http.Error(w, "موارد انتخاب‌شده با دستگاه یا نوع بازدید مطابقت ندارند", http.StatusBadRequest)
+				return
+			}
+			activeComponents = selected
+		}
 		args := []any{cod, name, date, typ}
 		// A device-specific checklist replaces the legacy fixed checklist.
 		// Keep the legacy columns zero for new records; old records are untouched.
@@ -564,7 +590,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
 		return
 	}
-	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillVisitor": r.URL.Query().Get("visitor"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillVisitor": r.URL.Query().Get("visitor"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
 func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request) {
