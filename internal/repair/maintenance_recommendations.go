@@ -24,6 +24,10 @@ type MaintenanceRecommendationHandler struct {
 type maintenanceRecommendation struct {
 	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency string
 	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths                   int
+	ComponentID                                                                                  int64
+	ComponentIDs                                                                                 []int64
+	ComponentIDsCSV                                                                              string
+	ComponentCount                                                                               int
 	Critical                                                                                     bool
 	AverageInterval                                                                              any
 }
@@ -57,7 +61,7 @@ func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *ht
 		return
 	}
 	web.Render(w, "maintenance_recommendations.html", map[string]any{
-		"CompanyName": s.CompanyName, "FullName": s.FullName, "Today": jalali.TodayString(), "Rows": results,
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "Today": jalali.TodayString(), "Rows": groupMaintenanceRecommendations(results),
 	})
 }
 
@@ -269,6 +273,50 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 	return results, nil
 }
 
+func groupMaintenanceRecommendations(items []maintenanceRecommendation) []maintenanceRecommendation {
+	type groupKey struct {
+		cod, inspectionType, recommendedDate string
+		recommendedInterval                  int
+	}
+	groups := make([]maintenanceRecommendation, 0, len(items))
+	indexByKey := make(map[groupKey]int)
+	for _, item := range items {
+		// Whole-device recommendations have no component ID and remain separate.
+		if item.ComponentID <= 0 {
+			groups = append(groups, item)
+			continue
+		}
+		key := groupKey{
+			cod: item.Cod, inspectionType: item.Type,
+			recommendedDate: item.RecommendedDate,
+			recommendedInterval: item.RecommendedIntervalMonths,
+		}
+		index, exists := indexByKey[key]
+		if !exists {
+			item.ComponentIDs = []int64{item.ComponentID}
+			item.ComponentCount = 1
+			indexByKey[key] = len(groups)
+			groups = append(groups, item)
+			continue
+		}
+		group := &groups[index]
+		group.ComponentIDs = append(group.ComponentIDs, item.ComponentID)
+		group.ComponentCount++
+		group.ComponentName += "، " + item.ComponentName
+	}
+	for i := range groups {
+		if len(groups[i].ComponentIDs) == 0 {
+			continue
+		}
+		ids := make([]string, 0, len(groups[i].ComponentIDs))
+		for _, id := range groups[i].ComponentIDs {
+			ids = append(ids, strconv.FormatInt(id, 10))
+		}
+		groups[i].ComponentIDsCSV = strings.Join(ids, ",")
+	}
+	return groups
+}
+
 func mathRoundRecommendation(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
 
 func maxRecommendationMonths(days float64) int {
@@ -417,7 +465,7 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 	by, bm, bd := jalali.GregorianToJalali(baseDate.Year(), int(baseDate.Month()), baseDate.Day())
 	baselineJ := fmt.Sprintf("%04d/%02d/%02d", by, bm, bd)
 	return maintenanceRecommendation{
-		Cod: cod, Name: deviceName, ComponentName: component.Name, Type: component.InspectionType,
+		Cod: cod, Name: deviceName, ComponentID: component.ID, Name: deviceName, ComponentName: component.Name, Type: component.InspectionType,
 		Basis: basis, BaselineLabel: baseLabel, BaselineDate: baselineJ,
 		RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: failureCount,
 		DaysRemaining: daysRemaining, BaseIntervalMonths: baseMonths,
