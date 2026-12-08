@@ -605,3 +605,9 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - The recommendation table and CSV show the actual interval unit (days for recurrence-driven intervals, months for base intervals).
 - Added unit tests for 40-day and 60-day independent recurrence patterns and base-interval preservation.
 - Runtime/database verification on the Windows Server has not been performed. Check GitHub Actions before deployment; do not install automatically.
+
+
+### 2026-12-08 — Calendar interval follow-up (Industrial 1.15.5)
+- Corrected the base-interval cap to compare repeated-failure days against the actual calendar-month date difference, not a rough 30-days-per-month approximation.
+- Base intervals continue to advance by calendar months; recurrence-driven intervals advance by exact days.
+- Source, tests, version, and changelog are grouped in the versioned pull request so the mandatory version gate validates the complete change set.
