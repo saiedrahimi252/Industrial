@@ -23,7 +23,8 @@ type MaintenanceRecommendationHandler struct {
 
 type maintenanceRecommendation struct {
 	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency string
-	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths                   int
+	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths, RecommendedIntervalDays int
+	RecommendedIntervalText string
 	ComponentID                                                                                  int64
 	ComponentIDs                                                                                 []int64
 	ComponentIDsCSV                                                                              string
@@ -75,7 +76,7 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Disposition", "attachment; filename=maintenance_recommendations.csv")
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "مورد بازدید", "نوع بازدید", "فاصله پایه (ماه)", "فاصله پیشنهادی (ماه)", "بحرانی", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
+	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "مورد بازدید", "نوع بازدید", "فاصله پایه (ماه)", "فاصله پیشنهادی", "بحرانی", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
 	for _, x := range results {
 		avg := "-"
 		if x.AverageInterval != nil {
@@ -85,7 +86,11 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 		if x.Critical {
 			criticalLabel = "بله"
 		}
-		_ = cw.Write([]string{x.Cod, x.Name, x.ComponentName, x.Type, strconv.Itoa(x.BaseIntervalMonths), strconv.Itoa(x.RecommendedIntervalMonths), criticalLabel, strconv.Itoa(x.FailureCount), avg, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
+		intervalText := x.RecommendedIntervalText
+		if intervalText == "" {
+			intervalText = fmt.Sprintf("%d ماه", x.RecommendedIntervalMonths)
+		}
+		_ = cw.Write([]string{x.Cod, x.Name, x.ComponentName, x.Type, strconv.Itoa(x.BaseIntervalMonths), intervalText, criticalLabel, strconv.Itoa(x.FailureCount), avg, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
 	}
 	cw.Flush()
 }
@@ -118,6 +123,85 @@ func isDeviceInspectionEnabled(preventiveEnabled, predictiveEnabled bool) bool {
 	return preventiveEnabled || predictiveEnabled
 }
 
+func jalaliDateString(date time.Time) string {
+	y, m, d := jalali.GregorianToJalali(date.Year(), int(date.Month()), date.Day())
+	return fmt.Sprintf("%04d/%02d/%02d", y, m, d)
+}
+
+type recommendationFailureOccurrence struct {
+	Date        time.Time
+	Description string
+}
+
+type recommendationFailureCluster struct {
+	Description string
+	Dates       []time.Time
+}
+
+type repeatedFailurePattern struct {
+	Count       int
+	AverageDays int
+	Latest      time.Time
+}
+
+// repeatedFailurePatternFor applies the same 72% description similarity threshold
+// used by duplicateRecent when identifying recurring breakdowns.
+func repeatedFailurePatternFor(events []recommendationFailureOccurrence) (repeatedFailurePattern, bool) {
+	sort.Slice(events, func(i, j int) bool { return events[i].Date.Before(events[j].Date) })
+	clusters := make([]recommendationFailureCluster, 0)
+	for _, event := range events {
+		description := strings.TrimSpace(event.Description)
+		if description == "" {
+			continue
+		}
+		clusterIndex := -1
+		bestSimilarity := 0.0
+		for i := range clusters {
+			score := similarity(description, clusters[i].Description)
+			if score >= 0.72 && score > bestSimilarity {
+				clusterIndex, bestSimilarity = i, score
+			}
+		}
+		if clusterIndex < 0 {
+			clusters = append(clusters, recommendationFailureCluster{Description: description, Dates: []time.Time{event.Date}})
+			continue
+		}
+		clusters[clusterIndex].Dates = append(clusters[clusterIndex].Dates, event.Date)
+	}
+	var best repeatedFailurePattern
+	found := false
+	for _, cluster := range clusters {
+		sort.Slice(cluster.Dates, func(i, j int) bool { return cluster.Dates[i].Before(cluster.Dates[j]) })
+		unique := make([]time.Time, 0, len(cluster.Dates))
+		for _, date := range cluster.Dates {
+			if len(unique) == 0 || !date.Equal(unique[len(unique)-1]) {
+				unique = append(unique, date)
+			}
+		}
+		if len(unique) < 2 {
+			continue
+		}
+		totalDays := 0
+		for i := 1; i < len(unique); i++ {
+			totalDays += int(unique[i].Sub(unique[i-1]).Hours() / 24)
+		}
+		average := int(float64(totalDays)/float64(len(unique)-1) + 0.5)
+		candidate := repeatedFailurePattern{Count: len(unique), AverageDays: average, Latest: unique[len(unique)-1]}
+		if !found || candidate.Count > best.Count || (candidate.Count == best.Count && candidate.Latest.After(best.Latest)) {
+			best, found = candidate, true
+		}
+	}
+	return best, found
+}
+
+func recommendationIntervalDays(baseMonths, repeatedDays int) int {
+	baseDays := validComponentInterval(baseMonths) * 30
+	if repeatedDays > 0 && repeatedDays < baseDays {
+		return repeatedDays
+	}
+	return baseDays
+}
+
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
 	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
 		return nil, err
@@ -130,7 +214,6 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		return nil, fmt.Errorf("invalid current Jalali date")
 	}
 	cutoff := nowJ.AddDate(-1, 0, 0)
-	today := jalali.TodayString()
 
 	devices, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid ORDER BY name")
 	if err != nil {
@@ -178,21 +261,25 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			continue
 		}
 
-		rows, err := db.QueryContext(r.Context(), "SELECT tarikhdarkhast FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1", d.cod)
+		rows, err := db.QueryContext(r.Context(), "SELECT tarikhdarkhast, sharhenaghs FROM data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1", d.cod)
 		if err != nil {
 			return nil, err
 		}
 		var dates []time.Time
+		var failureEvents []recommendationFailureOccurrence
 		for rows.Next() {
-			var raw sql.NullString
-			if err := rows.Scan(&raw); err != nil {
+			var rawDate, rawDescription sql.NullString
+			if err := rows.Scan(&rawDate, &rawDescription); err != nil {
 				rows.Close()
 				return nil, err
 			}
-			if parsed, ok := jalali.ParseJalaliDate(raw.String); ok {
+			if parsed, ok := jalali.ParseJalaliDate(rawDate.String); ok {
 				parsedDate := *parsed
 				if !parsedDate.Before(cutoff) && !parsedDate.After(*nowJ) {
 					dates = append(dates, parsedDate)
+					if strings.TrimSpace(rawDescription.String) != "" {
+						failureEvents = append(failureEvents, recommendationFailureOccurrence{Date: parsedDate, Description: rawDescription.String})
+					}
 				}
 			}
 		}
@@ -201,47 +288,49 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			return nil, err
 		}
 		rows.Close()
-
 		sort.Slice(dates, func(i, j int) bool { return dates[i].Before(dates[j]) })
-		count := len(dates)
-		avgDays := 180.0
-		basis := "پیش‌فرض ۶ ماهه؛ در ۱۲ ماه اخیر خرابی ثبت نشده"
-		if count > 0 {
-			avgDays = 360.0 / float64(count)
-			basis = "فاصله پیشنهادی بر اساس ۱۲ ماه تقسیم بر تعداد خرابی‌های ۱۲ ماه اخیر"
+		uniqueDates := make([]time.Time, 0, len(dates))
+		for _, date := range dates {
+			if len(uniqueDates) == 0 || !date.Equal(uniqueDates[len(uniqueDates)-1]) {
+				uniqueDates = append(uniqueDates, date)
+			}
 		}
-
-		// Both visit categories share one recommendation and use the latest
-		// recorded visit of either category as their common baseline.
+		pattern, hasRepeatedFailure := repeatedFailurePatternFor(failureEvents)
 		var lastInspection sql.NullString
 		err = db.QueryRowContext(r.Context(), "SELECT TOP 1 tarikh FROM bazdid_pishgirane WHERE kod_dastgah=@p1 AND noe_bazdid IN (N'پیشگیرانه',N'پیش‌بینانه') AND ISNULL(tarikh,'')<>'' ORDER BY tarikh DESC,id DESC", d.cod).Scan(&lastInspection)
 		if err != nil && err != sql.ErrNoRows {
 			return nil, err
 		}
-		base, baseLabel := "", ""
+		baseDate := *nowJ
+		baseLabel := "تاریخ امروز؛ هنوز بازدید ثبت نشده"
 		if lastInspection.Valid {
-			if _, ok := jalali.ParseJalaliDate(lastInspection.String); ok {
-				base, baseLabel = lastInspection.String, "آخرین بازدید دوره‌ای"
+			if parsed, ok := jalali.ParseJalaliDate(lastInspection.String); ok {
+				baseDate = *parsed
+				baseLabel = "آخرین بازدید دوره‌ای"
 			}
+		} else if len(uniqueDates) > 0 {
+			baseDate = uniqueDates[len(uniqueDates)-1]
+			baseLabel = "آخرین خرابی ثبت‌شده"
 		}
-		if base == "" && count > 0 {
-			y, m, day := jalali.GregorianToJalali(dates[count-1].Year(), int(dates[count-1].Month()), dates[count-1].Day())
-			base = fmt.Sprintf("%04d/%02d/%02d", y, m, day)
-			baseLabel = "آخرین خرابی ثبت‌شده در ۱۲ ماه اخیر"
+		baseMonths := 6
+		repeatedDays := 0
+		var average any
+		basis := "فاصله پایه ۶ ماه؛ سابقه خرابی مشابهِ تکرارشونده کافی نیست"
+		if hasRepeatedFailure {
+			repeatedDays = pattern.AverageDays
+			baseDate = pattern.Latest
+			baseLabel = "آخرین وقوع خرابی تکراری همین دستگاه"
+			average = pattern.AverageDays
+			basis = fmt.Sprintf("خرابی مشابه %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays)
 		}
-		if base == "" {
-			base = strings.Split(today, "/")[0] + "/01/01"
-			baseLabel = "اول سال جاری؛ بدون بازدید یا خرابی قبلی"
+		intervalDays := recommendationIntervalDays(baseMonths, repeatedDays)
+		intervalText := fmt.Sprintf("%d ماه", baseMonths)
+		if hasRepeatedFailure {
+			intervalText = fmt.Sprintf("%d روز", intervalDays)
 		}
-		baseDate, ok := jalali.ParseJalaliDate(base)
-		if !ok {
-			return nil, fmt.Errorf("invalid baseline date for device %s", d.cod)
-		}
-		recommended := baseDate.AddDate(0, 0, int(avgDays+0.5))
-		ry, rm, rd := jalali.GregorianToJalali(recommended.Year(), int(recommended.Month()), recommended.Day())
-		recommendedJ := fmt.Sprintf("%04d/%02d/%02d", ry, rm, rd)
-		todayDate, _ := jalali.ParseJalaliDate(today)
-		daysRemaining := int(recommended.Sub(*todayDate).Hours() / 24)
+		recommended := baseDate.AddDate(0, 0, intervalDays)
+		recommendedJ := jalaliDateString(recommended)
+		daysRemaining := int(recommended.Sub(*nowJ).Hours() / 24)
 		urgency := "عادی"
 		switch {
 		case daysRemaining < 0:
@@ -251,15 +340,12 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		case daysRemaining <= 30:
 			urgency = "نزدیک (کمتر از یک ماه)"
 		}
-		var avg any
-		if count > 0 {
-			avg = mathRoundRecommendation(avgDays)
-		}
 		results = append(results, maintenanceRecommendation{
 			Cod: d.cod, Name: d.name, ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Basis: basis,
-			BaseIntervalMonths: 6, RecommendedIntervalMonths: maxRecommendationMonths(avgDays),
-			BaselineLabel: baseLabel, BaselineDate: base, RecommendedDate: recommendedJ,
-			Urgency: urgency, FailureCount: count, AverageInterval: avg, DaysRemaining: daysRemaining,
+			BaseIntervalMonths: baseMonths, RecommendedIntervalMonths: maxRecommendationMonths(float64(intervalDays)),
+			RecommendedIntervalDays: intervalDays, RecommendedIntervalText: intervalText,
+			BaselineLabel: baseLabel, BaselineDate: jalaliDateString(baseDate), RecommendedDate: recommendedJ,
+			Urgency: urgency, FailureCount: len(uniqueDates), AverageInterval: average, DaysRemaining: daysRemaining,
 		})
 	}
 	urgencyOrder := map[string]int{"عقب‌افتاده": 0, "فوری (کمتر از دو هفته)": 1, "نزدیک (کمتر از یک ماه)": 2, "عادی": 3}
@@ -277,6 +363,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	type groupKey struct {
 		cod, inspectionType, recommendedDate string
 		recommendedInterval                  int
+		recommendedIntervalDays             int
 	}
 	groups := make([]maintenanceRecommendation, 0, len(items))
 	indexByKey := make(map[groupKey]int)
@@ -290,6 +377,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 			cod: item.Cod, inspectionType: item.Type,
 			recommendedDate:     item.RecommendedDate,
 			recommendedInterval: item.RecommendedIntervalMonths,
+			recommendedIntervalDays: item.RecommendedIntervalDays,
 		}
 		index, exists := indexByKey[key]
 		if !exists {
@@ -394,20 +482,25 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 	}
 	_ = rows.Close()
 
-	// Also include historical repair requests that explicitly mention this checklist item.
+	// Keep repair history tied to this checklist component, then cluster its
+	// fault descriptions with the same similarity rule as duplicateRecent.
+	var failureEvents []recommendationFailureOccurrence
 	if strings.TrimSpace(component.Name) != "" {
-		failureRows, queryErr := db.QueryContext(r.Context(), "SELECT tarikhdarkhast FROM dbo.data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1 AND (ISNULL(sharhenaghs,'') LIKE N'%'+@p2+N'%' OR ISNULL(sharhekareanjamshode,'') LIKE N'%'+@p2+N'%')", cod, component.Name)
+		failureRows, queryErr := db.QueryContext(r.Context(), "SELECT tarikhdarkhast, sharhenaghs FROM dbo.data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1 AND (ISNULL(sharhenaghs,'') LIKE N'%'+@p2+N'%' OR ISNULL(sharhekareanjamshode,'') LIKE N'%'+@p2+N'%')", cod, component.Name)
 		if queryErr != nil {
 			return maintenanceRecommendation{}, queryErr
 		}
 		for failureRows.Next() {
-			var rawDate sql.NullString
-			if scanErr := failureRows.Scan(&rawDate); scanErr != nil {
+			var rawDate, rawDescription sql.NullString
+			if scanErr := failureRows.Scan(&rawDate, &rawDescription); scanErr != nil {
 				_ = failureRows.Close()
 				return maintenanceRecommendation{}, scanErr
 			}
 			if parsed, ok := jalali.ParseJalaliDate(rawDate.String); ok && !parsed.Before(cutoff) && !parsed.After(today) {
 				failureDays[parsed.Format("2006-01-02")] = true
+				if strings.TrimSpace(rawDescription.String) != "" {
+					failureEvents = append(failureEvents, recommendationFailureOccurrence{Date: *parsed, Description: rawDescription.String})
+				}
 			}
 		}
 		if queryErr = failureRows.Err(); queryErr != nil {
@@ -417,6 +510,7 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		_ = failureRows.Close()
 	}
 	failureCount := len(failureDays)
+	pattern, hasRepeatedFailure := repeatedFailurePatternFor(failureEvents)
 
 	baseLabel := "تاریخ امروز؛ هنوز برای این مورد بازدید ثبت نشده"
 	baseDate := today
@@ -436,12 +530,16 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 			}
 		}
 	}
-
 	baseMonths := validComponentInterval(component.IntervalMonths)
-	recommendedMonths := adaptiveInspectionInterval(baseMonths, failureCount, healthyStreak, component.Critical)
-	recommended := baseDate.AddDate(0, recommendedMonths, 0)
-	ry, rm, rd := jalali.GregorianToJalali(recommended.Year(), int(recommended.Month()), recommended.Day())
-	recommendedJ := fmt.Sprintf("%04d/%02d/%02d", ry, rm, rd)
+	repeatedDays := 0
+	if hasRepeatedFailure {
+		repeatedDays = pattern.AverageDays
+		baseDate = pattern.Latest
+		baseLabel = "آخرین وقوع خرابی تکراری همین مورد"
+	}
+	intervalDays := recommendationIntervalDays(baseMonths, repeatedDays)
+	recommended := baseDate.AddDate(0, 0, intervalDays)
+	recommendedJ := jalaliDateString(recommended)
 	daysRemaining := int(recommended.Sub(today).Hours() / 24)
 	urgency := "عادی"
 	switch {
@@ -452,23 +550,27 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 	case daysRemaining <= 30:
 		urgency = "نزدیک (کمتر از یک ماه)"
 	}
-	basis := fmt.Sprintf("فاصله پایه %d ماه", baseMonths)
-	if failureCount > 0 {
-		basis += fmt.Sprintf("؛ %d خرابی ثبت‌شده در ۱۲ ماه اخیر", failureCount)
+	intervalText := fmt.Sprintf("%d ماه", baseMonths)
+	basis := fmt.Sprintf("فاصله پایه %d ماه؛ سابقه خرابی مشابهِ تکرارشونده کافی نیست", baseMonths)
+	var avg any
+	if hasRepeatedFailure {
+		intervalText = fmt.Sprintf("%d روز", intervalDays)
+		basis = fmt.Sprintf("خرابی مشابه %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays)
+		avg = pattern.AverageDays
 	}
-	if healthyStreak >= 2 && failureCount == 0 && !component.Critical {
-		basis += "؛ دو بازدید سالم متوالی، افزایش فاصله"
+	if healthyStreak >= 2 && !component.Critical && !hasRepeatedFailure {
+		basis += "؛ فاصله پایه حفظ شده و سابقه سالم ثبت شده است"
 	}
 	if component.Critical {
-		basis += "؛ مورد بحرانی، افزایش خودکار غیرفعال"
+		basis += "؛ مورد بحرانی"
 	}
-	by, bm, bd := jalali.GregorianToJalali(baseDate.Year(), int(baseDate.Month()), baseDate.Day())
-	baselineJ := fmt.Sprintf("%04d/%02d/%02d", by, bm, bd)
 	return maintenanceRecommendation{
 		Cod: cod, Name: deviceName, ComponentID: component.ID, ComponentName: component.Name, Type: component.InspectionType,
-		Basis: basis, BaselineLabel: baseLabel, BaselineDate: baselineJ,
+		Basis: basis, BaselineLabel: baseLabel, BaselineDate: jalaliDateString(baseDate),
 		RecommendedDate: recommendedJ, Urgency: urgency, FailureCount: failureCount,
 		DaysRemaining: daysRemaining, BaseIntervalMonths: baseMonths,
-		RecommendedIntervalMonths: recommendedMonths, Critical: component.Critical,
+		RecommendedIntervalMonths: maxRecommendationMonths(float64(intervalDays)),
+		RecommendedIntervalDays: intervalDays, RecommendedIntervalText: intervalText,
+		Critical: component.Critical, AverageInterval: avg,
 	}, nil
 }
