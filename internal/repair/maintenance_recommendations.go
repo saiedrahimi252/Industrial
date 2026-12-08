@@ -511,6 +511,9 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 
 	baseMonths := validComponentInterval(component.IntervalMonths)
 	recommendedMonths := adaptiveInspectionInterval(baseMonths, failureCount, healthyStreak, component.Critical)
+	if hasAverage && avgDays >= float64(baseMonths*30) {
+		recommendedMonths = baseMonths
+	}
 	recommendedDays := recommendedMonths * 30
 	if hasAverage && avgDays < float64(baseMonths*30) {
 		recommendedDays = max(7, int(avgDays+0.5))
