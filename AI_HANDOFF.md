@@ -1,5 +1,13 @@
 # AI Handoff — Repair -> Go
 
+## 2026-12-08 — Smart maintenance interval checkpoint
+- Industrial version advanced to 1.15.0 on feature branch `feature/smart-failure-based-inspection`.
+- Component-level preventive recommendations now calculate the mean gap between distinct consecutive related failure dates; exact intervals are shown in days rather than rounded to months.
+- Healthy component inspections close the prior failure cycle, so old failures do not keep triggering special visits; the configured baseline interval is restored.
+- Recommendation output includes recurrence trend and a risk label; the CSV export includes the same fields.
+- Focused tests cover 30/40-day recurrence (35-day mean), shrinking gaps, duplicate dates, and healthy reset behavior.
+- Validation must be completed by CI before merge. This change does not deploy to the production server.
+
 ## Purpose
 Persistent handoff for every AI working on the Go rewrite.
 
