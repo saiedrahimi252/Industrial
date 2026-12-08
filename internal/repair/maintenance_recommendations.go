@@ -263,7 +263,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		if hasAverage {
 			trend = "پایدار"
 			if worsening {
-				trend = "رو به افزایش"
+				trend = "بدترشونده"
 			}
 		}
 		results = append(results, maintenanceRecommendation{
@@ -364,7 +364,7 @@ func adaptiveInspectionInterval(baseMonths, failureCount, healthyStreak int, cri
 		return baseMonths / 2
 	case healthyStreak >= 1:
 		// A healthy inspection closes the special failure cycle; return to the configured baseline.
-		return baseMonths * 2
+		return baseMonths
 	default:
 		return baseMonths
 	}
