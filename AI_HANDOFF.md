@@ -5,6 +5,7 @@
 - Component-level preventive recommendations now calculate the mean gap between distinct consecutive related failure dates; exact intervals are shown in days rather than rounded to months.
 - Healthy component inspections close the prior failure cycle, so old failures do not keep triggering special visits; the configured baseline interval is restored.
 - The latest completed repair mentioning the component becomes a scheduling baseline to avoid an immediate duplicate visit; a new related failure after that repair raises the component risk to high.
+- Company-scoped recommendation history stores snapshots only when a component/device recommendation changes. The report also summarizes high/medium/low risk counts.
 - Recommendation output includes recurrence trend and a risk label; the CSV export includes the same fields.
 - Focused tests cover 30/40-day recurrence (35-day mean), shrinking gaps, duplicate dates, and healthy reset behavior.
 - Validation must be completed by CI before merge. This change does not deploy to the production server.
