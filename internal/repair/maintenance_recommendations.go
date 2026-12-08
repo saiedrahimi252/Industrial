@@ -85,7 +85,7 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Disposition", "attachment; filename=maintenance_recommendations.csv")
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "مورد بازدید", "نوع بازدید", "فاصله پایه (ماه)", "فاصله پیشنهادی (روز)", "بحرانی", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "روند خرابی", "سطح ریسک", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
+	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "مورد بازدید", "نوع بازدید", "فاصله پایه (ماه)", "فاصله پیشنهادی (روز)", "بحرانی", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "روند خرابی", "سطح ریسک", "مبنای پیشنهاد", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
 	for _, x := range results {
 		avg := "-"
 		if x.AverageInterval != nil {
@@ -95,7 +95,7 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 		if x.Critical {
 			criticalLabel = "بله"
 		}
-		_ = cw.Write([]string{x.Cod, x.Name, x.ComponentName, x.Type, strconv.Itoa(x.BaseIntervalMonths), strconv.Itoa(x.RecommendedIntervalDays), criticalLabel, strconv.Itoa(x.FailureCount), avg, x.Trend, x.RiskLevel, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
+		_ = cw.Write([]string{x.Cod, x.Name, x.ComponentName, x.Type, strconv.Itoa(x.BaseIntervalMonths), strconv.Itoa(x.RecommendedIntervalDays), criticalLabel, strconv.Itoa(x.FailureCount), avg, x.Trend, x.RiskLevel, x.Basis, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
 	}
 	cw.Flush()
 }
@@ -502,7 +502,8 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		}
 	}
 
-	if !lastRepairDate.IsZero() && lastRepairDate.After(baseDate) {
+	repairUsed := !lastRepairDate.IsZero() && lastRepairDate.After(baseDate)
+	if repairUsed {
 		baseDate = lastRepairDate
 		baseLabel = "آخرین تعمیر مرتبط؛ جلوگیری از بازدید تکراری"
 	}
@@ -544,6 +545,9 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 	}
 	if healthyStreak >= 1 && failureCount == 0 {
 		basis += "؛ بازدید سالم، بازگشت به برنامه عادی"
+	}
+	if repairUsed {
+		basis += "؛ تعمیر اخیر به‌عنوان مبنای زمان‌بندی لحاظ شد"
 	}
 	if repairFailed {
 		basis += "؛ خرابی پس از تعمیر دوباره تکرار شده"
