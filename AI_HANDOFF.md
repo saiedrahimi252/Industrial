@@ -588,3 +588,10 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 ### 2026-12-08 — Formatting follow-up (Industrial 1.15.2)
 - Applied gofmt to the recommendation grouping implementation after the initial CI formatting step. GitHub Actions created formatting commit `e15756332b299bac5c900151456ca24741fae1af`.
 - Version/changelog updated to 1.15.2 for this formatting code commit. The previous Go workflow completed successfully for the implementation commit; recheck the latest workflow after this atomic metadata update.
+
+
+### 2026-12-08 — Maintenance recommendation summary (Industrial 1.15.3)
+- In `internal/web/templates/maintenance_recommendations.html`, renamed the table column to «خلاصه بازدید» and replaced long component-name lists with «بازدید دوره‌ای اجزای دستگاه» for component groups; device-wide rows display «کل دستگاه».
+- The change is presentation-only: grouped component IDs, the full checklist shown on the preventive-visit form, and item-level CSV export remain unchanged.
+- Updated `internal/version/version.go` and `CHANGELOG.md` to 1.15.3. GitHub commit sequence starts with template commit `5d78aef1a45b4ac83bff976b79670e626aae8221`.
+- Verify the latest GitHub Actions workflows before deployment. Windows Server/browser runtime verification is still required; this change has not been installed on the production server.
