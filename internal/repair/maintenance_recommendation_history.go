@@ -30,7 +30,7 @@ IF OBJECT_ID(N'dbo.maintenance_recommendation_history', N'U') IS NOT NULL
 BEGIN
 	CREATE INDEX IX_maintenance_recommendation_history_device_component
 		ON dbo.maintenance_recommendation_history(device_cod, component_id, id DESC);
-END`);
+END`)
 	return err
 }
 
