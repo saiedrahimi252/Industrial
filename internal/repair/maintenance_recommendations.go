@@ -445,6 +445,24 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		}
 		_ = failureRows.Close()
 	}
+	var lastRepairDate time.Time
+	if strings.TrimSpace(component.Name) != "" {
+		var rawRepairDate sql.NullString
+		repairErr := db.QueryRowContext(r.Context(), `SELECT TOP 1 tarikhend FROM dbo.data
+			WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1
+			AND (ISNULL(sharhenaghs,'') LIKE N'%'+@p2+N'%' OR ISNULL(sharhekareanjamshode,'') LIKE N'%'+@p2+N'%')
+			AND ISNULL(tarikhend,'')<>'' AND (ISNULL(is_completed,0)=1 OR ISNULL(status,'')=N'completed')
+			ORDER BY id DESC`, cod, component.Name).Scan(&rawRepairDate)
+		if repairErr != nil && repairErr != sql.ErrNoRows {
+			return maintenanceRecommendation{}, repairErr
+		}
+		if rawRepairDate.Valid {
+			if parsed, ok := jalali.ParseJalaliDate(rawRepairDate.String); ok && !parsed.After(today) {
+				lastRepairDate = *parsed
+			}
+		}
+	}
+
 	// A healthy inspection closes the previous failure cycle. Only failures after
 	// that inspection can trigger another special visit for this component.
 	if lastInspectionStatus == "سالم" && !lastDate.IsZero() {
@@ -484,6 +502,12 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		}
 	}
 
+	if !lastRepairDate.IsZero() && lastRepairDate.After(baseDate) {
+		baseDate = lastRepairDate
+		baseLabel = "آخرین تعمیر مرتبط؛ جلوگیری از بازدید تکراری"
+	}
+	repairFailed := !lastRepairDate.IsZero() && len(failureDates) > 0 && failureDates[len(failureDates)-1].After(lastRepairDate)
+
 	baseMonths := validComponentInterval(component.IntervalMonths)
 	recommendedMonths := adaptiveInspectionInterval(baseMonths, failureCount, healthyStreak, component.Critical)
 	recommendedDays := recommendedMonths * 30
@@ -521,6 +545,9 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 	if healthyStreak >= 1 && failureCount == 0 {
 		basis += "؛ بازدید سالم، بازگشت به برنامه عادی"
 	}
+	if repairFailed {
+		basis += "؛ خرابی پس از تعمیر دوباره تکرار شده"
+	}
 	if component.Critical {
 		basis += "؛ مورد بحرانی، افزایش خودکار غیرفعال"
 	}
@@ -544,6 +571,11 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 		DaysRemaining: daysRemaining, BaseIntervalMonths: baseMonths,
 		RecommendedIntervalMonths: maxRecommendationMonths(float64(recommendedDays)), RecommendedIntervalDays: recommendedDays,
 		Critical: component.Critical, AverageInterval: avgValue, Trend: trend,
-		RiskLevel: recommendationRisk(failureCount, component.Critical, worsening),
+		RiskLevel: func() string {
+			if repairFailed {
+				return "زیاد"
+			}
+			return recommendationRisk(failureCount, component.Critical, worsening)
+		}(),
 	}, nil
 }
