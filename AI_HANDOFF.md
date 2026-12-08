@@ -575,3 +575,12 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Added focused tests for failure-to-control conversion, raw-text exclusion, deduplication, and the 15-item limit in `internal/repair/offline_inspection_test.go`.
 - Version and changelog updated to 1.15.0. GitHub commit: `5bd7c06292d604e2db226f49ffb9feccb93bedb1`.
 - Automated test/CI status is pending; do not claim tests passed until a completed workflow is available.
+
+
+### 2026-12-08 — Group matching maintenance recommendations (Industrial 1.15.1)
+- Grouped recommendation rows by device code, inspection type, recommended date, and recommended interval. Different dates/intervals remain separate rows.
+- Grouped rows show the component names and count; the register-visit link passes the exact component IDs to the form.
+- Preventive visit GET filters the displayed checklist to the selected group; POST validates those IDs against the selected device/type and saves each component result separately. Manual visits without a component selection retain the full device checklist.
+- CSV export remains item-level and unchanged.
+- Added `TestGroupMaintenanceRecommendations` in `internal/repair/maintenance_recommendations_test.go`.
+- Version/changelog updated to 1.15.1. Automated tests and Windows Server/browser runtime verification have NOT yet been performed.
