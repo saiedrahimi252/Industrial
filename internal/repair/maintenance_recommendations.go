@@ -196,11 +196,12 @@ func repeatedFailurePatternFor(events []recommendationFailureOccurrence) (repeat
 
 func recommendationNextDate(base time.Time, baseMonths, repeatedDays int) (time.Time, int) {
 	baseMonths = validComponentInterval(baseMonths)
-	baseDays := baseMonths * 30
+	baseDate := base.AddDate(0, baseMonths, 0)
+	baseDays := int(baseDate.Sub(base).Hours() / 24)
 	if repeatedDays > 0 && repeatedDays < baseDays {
 		return base.AddDate(0, 0, repeatedDays), repeatedDays
 	}
-	return base.AddDate(0, baseMonths, 0), baseDays
+	return baseDate, baseDays
 }
 
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
