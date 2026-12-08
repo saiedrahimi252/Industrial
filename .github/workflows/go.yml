@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "fix/maintenance-device-failure-clusters-1-15-6"]
   pull_request:
 
 permissions:
