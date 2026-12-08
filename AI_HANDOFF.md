@@ -1,3 +1,9 @@
+### 2026-12-08 — Maintenance recurring-failure groups (Industrial 1.15.6)
+- Analyze unexpected breakdown requests per device, independent of checklist component names; render every recurring description cluster as its own preventive recommendation row.
+- Each cluster uses distinct occurrence dates, the average actual day gap, and its own latest occurrence. Base checklist intervals remain unchanged. Same-day duplicate records do not create an extra interval.
+- Component recommendations no longer associate request descriptions by SQL substring matching on component names.
+- Automated tests and SQL Server/browser runtime validation are pending; do not deploy until CI passes and the user requests installation.
+
 # AI Handoff — Repair -> Go
 
 ## Purpose
