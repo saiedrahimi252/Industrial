@@ -57,7 +57,9 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.device_
 
 func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sourceKey, title, inspectionType string) {
 	title = strings.TrimSpace(rec.ComponentName)
-	if rec.Discipline != "" { title = rec.Discipline + " | " + title }
+	if rec.Discipline != "" {
+		title = rec.Discipline + " | " + title
+	}
 	if runes := []rune(title); len(runes) > 500 {
 		title = string(runes[:500])
 	}
@@ -245,7 +247,9 @@ ORDER BY due_date,id`, cod)
 		}
 		if sourceType == "failure" {
 			title := item.Title
-			for _, prefix := range []string{"برق | ", "مکانیک | ", "نیازمند تعیین نوع | "} { title = strings.TrimPrefix(title, prefix) }
+			for _, prefix := range []string{"برق | ", "مکانیک | ", "نیازمند تعیین نوع | "} {
+				title = strings.TrimPrefix(title, prefix)
+			}
 			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:")))
 		}
 		item.FormURL = "/inspections/preventive/new?" + q.Encode()
