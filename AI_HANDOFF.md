@@ -18,12 +18,6 @@
 - Component recommendations no longer associate request descriptions by SQL substring matching on component names.
 - Automated tests and SQL Server/browser runtime validation are pending; do not deploy until CI passes and the user requests installation.
 
-### 2026-12-09 — Electrical/mechanical inspection separation (Industrial 1.16.2)
-- Classify component checklist items and recurring failure descriptions as electrical, mechanical, or «نیازمند تعیین نوع». Ambiguous descriptions are not forced into either discipline.
-- Recurring-failure clustering runs independently per discipline; discipline-aware grouping prevents electrical and mechanical components from being merged.
-- The recommendation table and CSV include the discipline; scheduled visit titles are prefixed with the discipline.
-- Added tests for common keywords, ambiguous descriptions, and discipline-aware grouping. GitHub Actions and SQL Server/browser runtime verification are pending; no deployment performed.
-
 # AI Handoff — Repair -> Go
 
 ## Purpose
