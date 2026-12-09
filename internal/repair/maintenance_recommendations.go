@@ -180,10 +180,10 @@ type recommendationFailureCluster struct {
 }
 
 type repeatedFailurePattern struct {
-	Description string
-	Count       int
-	AverageDays int
-	Latest      time.Time
+	Description  string
+	Count        int
+	AverageDays  int
+	Latest       time.Time
 	LatestRepair time.Time
 }
 
