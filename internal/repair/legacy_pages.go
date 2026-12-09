@@ -563,10 +563,24 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 				http.Error(w, "مورد بازدید خرابی نامعتبر است", http.StatusBadRequest)
 				return
 			}
-			switch status { case "نیاز به بررسی", "سالم", "نیاز به تعمیر", "خرابی بحرانی": default: http.Error(w, "وضعیت مورد بازدید نامعتبر است", http.StatusBadRequest); return }
+			switch status {
+			case "نیاز به بررسی", "سالم", "نیاز به تعمیر", "خرابی بحرانی":
+			default:
+				http.Error(w, "وضعیت مورد بازدید نامعتبر است", http.StatusBadRequest)
+				return
+			}
 			targetResult := "نتیجه بازدید مورد «" + target + "»: " + status
-			if detail := strings.TrimSpace(r.FormValue("target_notes")); detail != "" { if len([]rune(detail)) > 1000 { http.Error(w, "توضیحات مورد بازدید بیش از حد مجاز است", http.StatusBadRequest); return }; targetResult += "؛ توضیحات: " + detail }
-			if notes != "" { notes += "\n" }; notes += targetResult
+			if detail := strings.TrimSpace(r.FormValue("target_notes")); detail != "" {
+				if len([]rune(detail)) > 1000 {
+					http.Error(w, "توضیحات مورد بازدید بیش از حد مجاز است", http.StatusBadRequest)
+					return
+				}
+				targetResult += "؛ توضیحات: " + detail
+			}
+			if notes != "" {
+				notes += "\n"
+			}
+			notes += targetResult
 		}
 		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), visitor, notes, time.Now().UTC().Format(time.RFC3339), startTime, endTime, durationValue, userID)
 		tx, err := db.BeginTx(r.Context(), nil)
