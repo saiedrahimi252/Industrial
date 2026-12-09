@@ -57,6 +57,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.device_
 
 func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sourceKey, title, inspectionType string) {
 	title = strings.TrimSpace(rec.ComponentName)
+	if rec.Discipline != "" { title = rec.Discipline + " | " + title }
 	if runes := []rune(title); len(runes) > 500 {
 		title = string(runes[:500])
 	}
