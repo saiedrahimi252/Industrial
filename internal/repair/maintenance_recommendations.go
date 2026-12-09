@@ -490,17 +490,23 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	return groups
 }
 
-
- // repairTextMatchesComponent requires the complete normalized component name
+// repairTextMatchesComponent requires the complete normalized component name
 // to occur in the fault description or completed-work report.
 func repairTextMatchesComponent(componentName, faultText, workText string) bool {
 	componentName = strings.Join(strings.Fields(norm(componentName)), " ")
 	if componentName == "" {
 		return false
 	}
+	componentKey := failureDescriptionKey(componentName)
 	for _, value := range []string{faultText, workText} {
 		value = strings.Join(strings.Fields(norm(value)), " ")
-		if value != "" && strings.Contains(value, componentName) {
+		if value == "" {
+			continue
+		}
+		if strings.Contains(value, componentName) {
+			return true
+		}
+		if componentKey != "" && failureDescriptionKey(value) == componentKey {
 			return true
 		}
 	}
