@@ -519,6 +519,10 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 				activeComponents = append(activeComponents, component)
 			}
 		}
+		if discipline != "" && len(components) > 0 && len(activeComponents) == 0 && strings.TrimSpace(r.FormValue("component_ids")) == "" {
+			http.Error(w, "برای این گروه تخصصی هیچ جزء قابل بازدیدی ثبت نشده است", http.StatusBadRequest)
+			return
+		}
 		// A grouped recommendation submits only the component IDs shown in that
 		// row. Manual device visits (without component_ids) keep the full checklist.
 		componentSelection := strings.TrimSpace(r.FormValue("component_ids"))
