@@ -320,6 +320,9 @@ func recommendationUrgency(daysRemaining int) string {
 }
 
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
+	if err := ensureInspectionScheduleSchema(r.Context(), db); err != nil {
+		return nil, fmt.Errorf("ensure inspection schedule schema: %w", err)
+	}
 	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
 		return nil, err
 	}
@@ -426,15 +429,29 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				}
 			}
 			for _, discipline := range []string{"برق", "مکانیک", "نامشخص"} {
-				recommended, intervalDays := recommendationNextDate(baseDate, 6, 0)
+				groupBaseDate, err := inspectionDisciplineBaseline(r.Context(), db, d.cod, discipline, baseDate)
+				if err != nil {
+					return nil, fmt.Errorf("read %s inspection baseline for device %s: %w", discipline, d.cod, err)
+				}
+				groupBaseLabel := baseLabel
+				if !groupBaseDate.Equal(baseDate) {
+					groupBaseLabel = "آخرین بازدید همین گروه تخصصی"
+				}
+				recommended, intervalDays := recommendationNextDate(groupBaseDate, 6, 0)
 				daysRemaining := int(recommended.Sub(*nowJ).Hours() / 24)
+				groupFailureDates := make(map[string]bool)
+				for _, event := range failureEvents {
+					if event.Discipline == discipline {
+						groupFailureDates[event.Date.Format("2006-01-02")] = true
+					}
+				}
 				results = append(results, maintenanceRecommendation{
 					Cod: d.cod, Name: d.name, ComponentName: "بازدید گروه " + discipline, Discipline: discipline,
 					Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Basis: "فاصله پایه ۶ ماه؛ برنامه مستقل گروه",
 					BaseIntervalMonths: 6, RecommendedIntervalMonths: 6, RecommendedIntervalDays: intervalDays,
-					RecommendedIntervalText: "۶ ماه", BaselineLabel: baseLabel, BaselineDate: jalaliDateString(baseDate),
+					RecommendedIntervalText: "۶ ماه", BaselineLabel: groupBaseLabel, BaselineDate: jalaliDateString(groupBaseDate),
 					RecommendedDate: jalaliDateString(recommended), Urgency: recommendationUrgency(daysRemaining),
-					DaysRemaining: daysRemaining, FailureCount: len(uniqueFailureDates),
+					DaysRemaining: daysRemaining, FailureCount: len(groupFailureDates),
 				})
 			}
 		}
