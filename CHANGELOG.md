@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.7 — 2026-12-09
+- Apply the required Go formatting cleanup to the latest-repair maintenance recommendation change; no scheduling behavior changed.
+
+## 1.16.6 — 2026-12-09
+- Rebase component, recurring-fault, and whole-device inspection dates on the latest relevant completed repair when it is newer than the existing inspection/fault baseline.
+- Search full completed-repair history for recurring fault families so a repair older than the 12-month recurrence window can still reset the next due date.
+- Add regression tests proving older faults do not create stale due dates after a newer completed repair.
+
 ## 1.16.5 — 2026-12-09
 - Fix SQL Server `BIT` scanning for `dbo.data.is_completed` by reading it as Go `bool`; preserve the completed-status fallback.
 - Add regression tests for completed and incomplete repair records, including status fallback.
