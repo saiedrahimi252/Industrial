@@ -28,6 +28,11 @@
 - Component recommendations no longer associate request descriptions by SQL substring matching on component names.
 - Automated tests and SQL Server/browser runtime validation are pending; do not deploy until CI passes and the user requests installation.
 
+### 2026-12-09 — Targeted recurring-failure inspection checklist (Industrial 1.16.9)
+- Recurring-failure schedule links now carry the fault title as a targeted inspection item. The form suppresses the generic whole-device checklist and presents only that fault item.
+- Save the selected status and item notes in the inspection record notes. Manual whole-device inspections and component-ID schedules retain their existing behavior.
+- CI and production SQL Server/browser verification pending; no deployment performed.
+
 # AI Handoff — Repair -> Go
 
 ### 2026-12-09 — Device-wide repair baseline for all inspections (Industrial 1.16.8)

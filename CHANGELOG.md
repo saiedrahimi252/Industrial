@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.9 — 2026-12-09
+- Render recurring-failure inspection schedules as a single targeted fault checklist instead of falling back to the full-device legacy checklist when no device component ID exists.
+- Save the targeted item's status and notes with the inspection record; keep ordinary manual whole-device inspections unchanged.
+
+
 ## 1.16.8 — 2026-12-09
 - Use the latest completed repair for the entire device as the shared baseline for every component, electrical, mechanical, whole-device, and recurring-fault inspection recommendation.
 - Keep a later recorded inspection as the baseline; otherwise any newer completed repair resets all inspection schedules, even when it repaired a different component.
