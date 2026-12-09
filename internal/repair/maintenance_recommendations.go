@@ -490,6 +490,45 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	return groups
 }
 
+
+ // repairTextMatchesComponent requires the complete normalized component name
+ // to occur in the fault description or completed-work report.
+func repairTextMatchesComponent(componentName, faultText, workText string) bool {
+	componentName = strings.Join(strings.Fields(norm(componentName)), " ")
+	if componentName == "" { return false }
+	for _, value := range []string{faultText, workText} {
+		value = strings.Join(strings.Fields(norm(value)), " ")
+		if value != "" && strings.Contains(value, componentName) { return true }
+	}
+	return false
+}
+
+// latestCompletedRepairForComponent uses the actual repair end date. Open
+// requests, unrelated repairs, and records without a valid end date are ignored.
+func latestCompletedRepairForComponent(r *http.Request, db *sql.DB, cod, componentName string) (time.Time, bool, error) {
+	rows, err := db.QueryContext(r.Context(), `
+SELECT ISNULL(tarikhend,N''),ISNULL(sharhenaghs,N''),ISNULL(sharhekareanjamshode,N'')
+FROM dbo.data
+WHERE codedastgah=@p1
+  AND (ISNULL(is_completed,0)=1 OR status=N'completed')
+  AND NULLIF(LTRIM(RTRIM(ISNULL(sharhekareanjamshode,N''))),N'') IS NOT NULL
+  AND NULLIF(LTRIM(RTRIM(ISNULL(tarikhend,N''))),N'') IS NOT NULL`, cod)
+	if err != nil { return time.Time{}, false, err }
+	defer rows.Close()
+	var latest time.Time
+	found := false
+	for rows.Next() {
+		var rawDate, fault, work sql.NullString
+		if err := rows.Scan(&rawDate, &fault, &work); err != nil { return time.Time{}, false, err }
+		if !repairTextMatchesComponent(componentName, fault.String, work.String) { continue }
+		parsed, ok := jalali.ParseJalaliDate(rawDate.String)
+		if !ok { continue }
+		if !found || parsed.After(latest) { latest, found = *parsed, true }
+	}
+	if err := rows.Err(); err != nil { return time.Time{}, false, err }
+	return latest, found, nil
+}
+
 func mathRoundRecommendation(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
 
 func maxRecommendationMonths(days float64) int {
@@ -587,6 +626,18 @@ func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, co
 			}
 		}
 	}
+	// A completed repair only resets the interval of the component explicitly
+	// named in the fault description or completed-work report. Repairs to other
+	// parts leave this component's last-inspection baseline untouched.
+	repairDate, hasMatchingRepair, err := latestCompletedRepairForComponent(r, db, cod, component.Name)
+	if err != nil {
+		return maintenanceRecommendation{}, err
+	}
+	if hasMatchingRepair && repairDate.After(baseDate) {
+		baseDate = repairDate
+		baseLabel = "آخرین تعمیر ثبت‌شده همین قسمت"
+	}
+
 	baseMonths := validComponentInterval(component.IntervalMonths)
 	recommended, intervalDays := recommendationNextDate(baseDate, baseMonths, 0)
 	recommendedJ := jalaliDateString(recommended)
