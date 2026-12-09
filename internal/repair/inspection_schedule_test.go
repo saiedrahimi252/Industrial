@@ -2,6 +2,7 @@ package repair
 
 import (
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
 )
@@ -79,5 +80,18 @@ func TestRepairTextMatchesOnlyTheNamedComponent(t *testing.T) {
 		if got := repairTextMatchesComponent(tc.name, tc.fault, tc.work); got != tc.want {
 			t.Errorf("repairTextMatchesComponent(%q,%q,%q)=%v, want %v", tc.name, tc.fault, tc.work, got, tc.want)
 		}
+	}
+}
+
+func TestInspectionScheduleIdentityPreservesDisciplineAndFailureSource(t *testing.T) {
+	rec := maintenanceRecommendation{
+		Discipline:    "برق",
+		ComponentName: "خرابی تکراری: خرابی درایو محور X",
+		Type:          "پیشگیرانه",
+	}
+	sourceType, key, title, inspectionType := inspectionScheduleIdentity(rec)
+	if sourceType != "failure" || !strings.HasPrefix(key, "failure:") ||
+		title != "برق | خرابی تکراری: خرابی درایو محور X" || inspectionType != "پیشگیرانه" {
+		t.Fatalf("unexpected discipline-aware failure identity: %q %q %q %q", sourceType, key, title, inspectionType)
 	}
 }

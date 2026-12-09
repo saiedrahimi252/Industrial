@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.3 — 2026-12-09
+- Separate maintenance recommendations into electrical, mechanical, and «نیازمند تعیین نوع» groups. Ambiguous descriptions are not forced into either discipline.
+- Calculate recurring-failure patterns independently per discipline; include discipline in component grouping, CSV exports, and visible recommendations.
+- Prefix automatically scheduled inspection titles with the discipline while preserving the existing preventive/predictive visit workflow.
+- Add regression tests for classification ambiguity and electrical/mechanical group separation.
+
 ## 1.16.2 — 2026-12-09
 - Rebuild the in-app FM 073 / 8D form to follow the 13-section structure of the original workbook’s first sheet.
 - Keep completion, editing, persistence, and browser printing inside the application; no Excel export or secondary sheets are included.

@@ -57,6 +57,9 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.device_
 
 func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sourceKey, title, inspectionType string) {
 	title = strings.TrimSpace(rec.ComponentName)
+	if rec.Discipline != "" {
+		title = rec.Discipline + " | " + title
+	}
 	if runes := []rune(title); len(runes) > 500 {
 		title = string(runes[:500])
 	}
@@ -68,9 +71,9 @@ func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sour
 	default:
 		inspectionType = "پیشگیرانه"
 	}
-	if strings.HasPrefix(title, "خرابی تکراری:") {
+	if strings.HasPrefix(strings.TrimSpace(rec.ComponentName), "خرابی تکراری:") {
 		sourceType = "failure"
-		fault := strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:"))
+		fault := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rec.ComponentName), "خرابی تکراری:"))
 		hash := sha256.Sum256([]byte(norm(fault)))
 		sourceKey = "failure:" + hex.EncodeToString(hash[:])
 		return
@@ -243,7 +246,11 @@ ORDER BY due_date,id`, cod)
 			}
 		}
 		if sourceType == "failure" {
-			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+strings.TrimSpace(strings.TrimPrefix(item.Title, "خرابی تکراری:")))
+			title := item.Title
+			for _, prefix := range []string{"برق | ", "مکانیک | ", "نیازمند تعیین نوع | "} {
+				title = strings.TrimPrefix(title, prefix)
+			}
+			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:")))
 		}
 		item.FormURL = "/inspections/preventive/new?" + q.Encode()
 		items = append(items, item)
