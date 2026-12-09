@@ -125,6 +125,7 @@ func classifyInspectionDiscipline(description string) string {
 	electrical := []string{"برق","الکتریک","الکترونیک","تابلو","سیم کشی","سیمکشی","کابل","فیوز","کنتاکتور","رله","درایو","اینورتر","سنسور","میکروسوئیچ","میکرو سوئیچ","plc","انکودر","encoder","منبع تغذیه","پاور","ترانس","برد","فرمان","کنترل","اتصال کوتاه","ارت"}
 	mechanical := []string{"مکانیک","بلبرینگ","یاتاقان","اسپیندل","گیربکس","کوپلینگ","پمپ","هیدرولیک","پنوماتیک","روغن","نشتی","شیلنگ","شلنگ","تسمه","زنجیر","ریل","بال اسکرو","پیچ","مهره","روانکاری","آب صابون","اب صابون","کولانت","چنگک","ابزارگیر","ابزار گیر","تعویض ابزار","قلم بند","فک","گیره","کلاچ","ترمز"}
 	has := func(words []string) bool { for _, word := range words { if strings.Contains(value, norm(word)) { return true } }; return false }
+	if strings.Contains(value, "سنسور") && (strings.Contains(value, "چنگک") || strings.Contains(value, "ابزارگیر") || strings.Contains(value, "ابزار گیر")) { return "برق" }
 	e, mech := has(electrical), has(mechanical)
 	if e && !mech { return "برق" }; if mech && !e { return "مکانیک" }; return "نیازمند تعیین نوع"
 }
@@ -395,10 +396,10 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		if len(components) > 0 {
 			for _, component := range components {
 				recommendation, err := calculateComponentMaintenanceRecommendation(r, db, d.cod, d.name, component, *nowJ, cutoff)
-				recommendation.Discipline = classifyInspectionDiscipline(component.Name + " " + component.Checklist + " " + component.Location)
 				if err != nil {
 					return nil, err
 				}
+				recommendation.Discipline = classifyInspectionDiscipline(component.Name + " " + component.Checklist + " " + component.Location)
 				results = append(results, recommendation)
 			}
 		} else {
