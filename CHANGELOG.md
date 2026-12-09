@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.2 — 2026-12-09
+- Separate automatic inspection planning into electrical, mechanical, and unknown groups. Fault recurrence intervals are calculated only from records in the same discipline; ambiguous or mixed descriptions stay in the unknown group.
+- Classify device checklist components and filter the preventive-visit form by the scheduled discipline. Save the discipline on each inspection record so a visit in one group does not reset another group's baseline.
+- Preserve existing Jalali due dates, including overdue dates, and include discipline in schedule identity so the three plans remain independent.
+- Add regression tests for classification, grouping, and discipline-specific schedule identities.
+
 ## 1.16.1 — 2026-12-09
 - Add editable FM 073 / 8D problem reports for devices whose MTTR exceeds acceptance or whose MTBF falls below acceptance.
 - Store reports per company and device, retain the failed metric snapshot, and provide print-friendly A4 output.
