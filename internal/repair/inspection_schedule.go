@@ -93,6 +93,17 @@ func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sour
 
 
 func inspectionDisciplineBaseline(ctx context.Context, db *sql.DB, cod, discipline string, fallback time.Time) (time.Time, error) {
+	var groupVisit sql.NullString
+	err := db.QueryRowContext(ctx, `SELECT TOP 1 tarikh
+FROM dbo.bazdid_pishgirane
+WHERE kod_dastgah=@p1 AND inspection_discipline=@p2 AND ISNULL(tarikh,'')<>''
+ORDER BY tarikh DESC,id DESC`, cod, discipline).Scan(&groupVisit)
+	if err != nil && err != sql.ErrNoRows {
+		return time.Time{}, err
+	}
+	if groupVisit.Valid {
+		if parsed, ok := jalali.ParseJalaliDate(groupVisit.String); ok { return *parsed, nil }
+	}
 	prefix := "device:base|discipline:" + discipline + "|%"
 	var completedAt sql.NullTime
 	err := db.QueryRowContext(ctx, `SELECT TOP 1 completed_at
@@ -118,6 +129,22 @@ ORDER BY created_at DESC,id DESC`, cod, prefix).Scan(&dueDate, &intervalDays)
 		if parsed, ok := jalali.ParseJalaliDate(dueDate.String); ok {
 			return parsed.AddDate(0, 0, -int(intervalDays.Int64)), nil
 		}
+	}
+	var legacyVisit sql.NullString
+	err = db.QueryRowContext(ctx, `SELECT TOP 1 tarikh
+FROM dbo.bazdid_pishgirane
+WHERE kod_dastgah=@p1 AND (inspection_discipline IS NULL OR LTRIM(RTRIM(inspection_discipline))=N'') AND ISNULL(tarikh,'')<>''
+ORDER BY tarikh DESC,id DESC`, cod).Scan(&legacyVisit)
+	if err != nil && err != sql.ErrNoRows { return time.Time{}, err }
+	if legacyVisit.Valid {
+		if parsed, ok := jalali.ParseJalaliDate(legacyVisit.String); ok { return *parsed, nil }
+	}
+	var categorizedVisits int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(1) FROM dbo.bazdid_pishgirane WHERE kod_dastgah=@p1 AND ISNULL(inspection_discipline,N'')<>N''`, cod).Scan(&categorizedVisits); err != nil {
+		return time.Time{}, err
+	}
+	if categorizedVisits > 0 {
+		if today, ok := jalali.ParseJalaliDate(jalali.TodayString()); ok { return *today, nil }
 	}
 	return fallback, nil
 }
