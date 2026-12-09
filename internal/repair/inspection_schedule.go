@@ -24,6 +24,7 @@ type DeviceInspectionScheduleItem struct {
 	DueDate        string
 	IntervalText   string
 	InspectionType string
+	Discipline     string
 	StatusLabel    string
 	FormURL        string
 }
@@ -56,7 +57,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.device_
 }
 
 func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sourceKey, title, inspectionType string) {
-	title = strings.TrimSpace(rec.ComponentName)
+	rawTitle := strings.TrimSpace(rec.ComponentName)
+	discipline := strings.TrimSpace(rec.Discipline)
+	if discipline != "برق" && discipline != "مکانیک" {
+		discipline = "نامشخص"
+	}
+	title = discipline + " | " + rawTitle
 	if runes := []rune(title); len(runes) > 500 {
 		title = string(runes[:500])
 	}
@@ -68,20 +74,20 @@ func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sour
 	default:
 		inspectionType = "پیشگیرانه"
 	}
-	if strings.HasPrefix(title, "خرابی تکراری:") {
+	if strings.HasPrefix(rawTitle, "خرابی تکراری:") {
 		sourceType = "failure"
-		fault := strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:"))
+		fault := strings.TrimSpace(strings.TrimPrefix(rawTitle, "خرابی تکراری:"))
 		hash := sha256.Sum256([]byte(norm(fault)))
-		sourceKey = "failure:" + hex.EncodeToString(hash[:])
+		sourceKey = "failure:" + hex.EncodeToString(hash[:]) + "|discipline:" + discipline
 		return
 	}
 	if rec.ComponentID > 0 {
 		sourceType = "component"
-		sourceKey = fmt.Sprintf("component:%d", rec.ComponentID)
+		sourceKey = fmt.Sprintf("component:%d|discipline:%s", rec.ComponentID, discipline)
 		return
 	}
 	sourceType = "device"
-	sourceKey = "device:base"
+	sourceKey = "device:base|discipline:" + discipline
 	return
 }
 
@@ -236,6 +242,11 @@ ORDER BY due_date,id`, cod)
 		}
 		q.Set("type", formType)
 		q.Set("schedule_id", strconv.FormatInt(item.ID, 10))
+		parts := strings.Split(sourceKey, "|")
+		if len(parts) > 1 && strings.HasPrefix(parts[1], "discipline:") {
+			item.Discipline = strings.TrimPrefix(parts[1], "discipline:")
+		}
+		q.Set("discipline", item.Discipline)
 		if sourceType == "component" {
 			componentPart := strings.TrimPrefix(strings.SplitN(sourceKey, "|", 2)[0], "component:")
 			if _, err := strconv.ParseInt(componentPart, 10, 64); err == nil {
@@ -243,7 +254,7 @@ ORDER BY due_date,id`, cod)
 			}
 		}
 		if sourceType == "failure" {
-			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+strings.TrimSpace(strings.TrimPrefix(item.Title, "خرابی تکراری:")))
+			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(item.Title, item.Discipline+" | "), "خرابی تکراری:")))
 		}
 		item.FormURL = "/inspections/preventive/new?" + q.Encode()
 		items = append(items, item)
