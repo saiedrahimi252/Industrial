@@ -266,6 +266,30 @@ func TestInspectionDisciplinesComeOnlyFromSavedRepairFlags(t *testing.T) {
 	}
 }
 
+func TestRepeatedFailureRecommendationUsesLatestRepairEvenWhenOldOccurrenceIsLatestFault(t *testing.T) {
+	faultDate := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	latestRepair := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	pattern := repeatedFailurePattern{
+		Latest: faultDate, LatestRepair: latestRepair, AverageDays: 90,
+	}
+	baseline, next := repeatedFailureRecommendationDates(pattern)
+	if !baseline.Equal(latestRepair) {
+		t.Fatalf("baseline = %v, want latest repair %v", baseline, latestRepair)
+	}
+	if want := latestRepair.AddDate(0, 0, 90); !next.Equal(want) {
+		t.Fatalf("next recommendation = %v, want %v", next, want)
+	}
+}
+
+func TestRepeatedFailureRecommendationKeepsLatestFaultWhenNoRepair(t *testing.T) {
+	faultDate := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	pattern := repeatedFailurePattern{Latest: faultDate, AverageDays: 90}
+	baseline, next := repeatedFailureRecommendationDates(pattern)
+	if !baseline.Equal(faultDate) || !next.Equal(faultDate.AddDate(0, 0, 90)) {
+		t.Fatalf("unexpected dates without completed repair: baseline=%v next=%v", baseline, next)
+	}
+}
+
 func TestRecurringFailurePatternUsesLatestCompletedRepairAsNextBaseline(t *testing.T) {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repair := base.AddDate(0, 2, 0)
