@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.8 — 2026-12-09
+- Use the latest completed repair for the entire device as the shared baseline for every component, electrical, mechanical, whole-device, and recurring-fault inspection recommendation.
+- Keep a later recorded inspection as the baseline; otherwise any newer completed repair resets all inspection schedules, even when it repaired a different component.
+- Stop requiring matching fault/component wording to recognize a device-wide repair. Add regression tests for cross-component and cross-discipline schedule resets.
+
 ## 1.16.7 — 2026-12-09
 - Apply the required Go formatting cleanup to the latest-repair maintenance recommendation change; no scheduling behavior changed.
 
