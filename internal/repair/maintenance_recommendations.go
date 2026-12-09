@@ -122,12 +122,41 @@ func isRecommendationMachine(cod, name string) bool {
 
 func classifyInspectionDiscipline(description string) string {
 	value := norm(description)
-	electrical := []string{"برق","الکتریک","الکترونیک","تابلو","سیم کشی","سیمکشی","کابل","فیوز","کنتاکتور","رله","درایو","اینورتر","سنسور","میکروسوئیچ","میکرو سوئیچ","plc","انکودر","encoder","منبع تغذیه","پاور","ترانس","برد","فرمان","کنترل","اتصال کوتاه","ارت"}
-	mechanical := []string{"مکانیک","بلبرینگ","یاتاقان","اسپیندل","گیربکس","کوپلینگ","پمپ","هیدرولیک","پنوماتیک","روغن","نشتی","شیلنگ","شلنگ","تسمه","زنجیر","ریل","بال اسکرو","پیچ","مهره","روانکاری","آب صابون","اب صابون","کولانت","چنگک","ابزارگیر","ابزار گیر","تعویض ابزار","قلم بند","فک","گیره","کلاچ","ترمز"}
-	has := func(words []string) bool { for _, word := range words { if strings.Contains(value, norm(word)) { return true } }; return false }
-	if strings.Contains(value, "سنسور") && (strings.Contains(value, "چنگک") || strings.Contains(value, "ابزارگیر") || strings.Contains(value, "ابزار گیر")) { return "برق" }
-	e, mech := has(electrical), has(mechanical)
-	if e && !mech { return "برق" }; if mech && !e { return "مکانیک" }; return "نیازمند تعیین نوع"
+	electrical := []string{
+		"برق", "الکتریک", "الکترونیک", "تابلو", "سیم کشی", "سیمکشی",
+		"کابل", "فیوز", "کنتاکتور", "رله", "درایو", "اینورتر", "سنسور",
+		"میکروسوئیچ", "میکرو سوئیچ", "plc", "انکودر", "encoder",
+		"منبع تغذیه", "پاور", "ترانس", "برد", "فرمان", "کنترل",
+		"اتصال کوتاه", "ارت",
+	}
+	mechanical := []string{
+		"مکانیک", "بلبرینگ", "یاتاقان", "اسپیندل", "گیربکس", "کوپلینگ",
+		"پمپ", "هیدرولیک", "پنوماتیک", "روغن", "نشتی", "شیلنگ", "شلنگ",
+		"تسمه", "زنجیر", "ریل", "بال اسکرو", "پیچ", "مهره", "روانکاری",
+		"آب صابون", "اب صابون", "کولانت", "چنگک", "ابزارگیر", "ابزار گیر",
+		"تعویض ابزار", "قلم بند", "فک", "گیره", "کلاچ", "ترمز",
+	}
+	has := func(words []string) bool {
+		for _, word := range words {
+			if strings.Contains(value, norm(word)) {
+				return true
+			}
+		}
+		return false
+	}
+	if strings.Contains(value, "سنسور") &&
+		(strings.Contains(value, "چنگک") || strings.Contains(value, "ابزارگیر") || strings.Contains(value, "ابزار گیر")) {
+		return "برق"
+	}
+	isElectrical, isMechanical := has(electrical), has(mechanical)
+	switch {
+	case isElectrical && !isMechanical:
+		return "برق"
+	case isMechanical && !isElectrical:
+		return "مکانیک"
+	default:
+		return "نیازمند تعیین نوع"
+	}
 }
 
 func isDeviceInspectionEnabled(preventiveEnabled, predictiveEnabled bool) bool {
