@@ -186,3 +186,40 @@ func TestRepeatedFailureDescriptionsRecognizeOperatorAliases(t *testing.T) {
 		t.Fatalf("tool-changer aliases were not grouped: intervals=%v counts=%v", intervals, counts)
 	}
 }
+
+
+func TestClassifyInspectionDisciplineSeparatesElectricalMechanicalAndUnknown(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"خرابی تابلو برق و کنتاکتور", "برق"},
+		{"خرابی سنسور و انکودر", "برق"},
+		{"تعویض بلبرینگ اسپیندل", "مکانیک"},
+		{"نشتی پمپ هیدرولیک", "مکانیک"},
+		{"خرابی پمپ و کابل برق", "نامشخص"},
+		{"خرابی نامشخص دستگاه", "نامشخص"},
+	} {
+		if got := classifyInspectionDiscipline(tc.input); got != tc.want {
+			t.Errorf("classifyInspectionDiscipline(%q)=%q, want %q", tc.input, got, tc.want)
+		}
+	}
+}
+
+func TestGroupMaintenanceRecommendationsKeepsDisciplinesSeparate(t *testing.T) {
+	items := []maintenanceRecommendation{
+		{Cod: "CNC001", Type: "هر دو", Discipline: "برق", ComponentID: 11, ComponentName: "تابلو برق", RecommendedDate: "1406/01/01", RecommendedIntervalMonths: 6},
+		{Cod: "CNC001", Type: "هر دو", Discipline: "مکانیک", ComponentID: 12, ComponentName: "بلبرینگ اسپیندل", RecommendedDate: "1406/01/01", RecommendedIntervalMonths: 6},
+		{Cod: "CNC001", Type: "هر دو", Discipline: "نامشخص", ComponentID: 13, ComponentName: "مورد نامشخص", RecommendedDate: "1406/01/01", RecommendedIntervalMonths: 6},
+	}
+	got := groupMaintenanceRecommendations(items)
+	if len(got) != 3 {
+		t.Fatalf("got %d groups, want 3 independent disciplines: %+v", len(got), got)
+	}
+	seen := map[string]bool{}
+	for _, row := range got {
+		seen[row.Discipline] = true
+	}
+	for _, want := range []string{"برق", "مکانیک", "نامشخص"} {
+		if !seen[want] {
+			t.Errorf("missing discipline %q in groups: %+v", want, got)
+		}
+	}
+}
