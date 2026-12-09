@@ -22,6 +22,7 @@ type DeviceComponent struct {
 	InspectionType string `json:"inspection_type"`
 	IntervalMonths int    `json:"interval_months"`
 	Critical       bool   `json:"critical"`
+	Discipline     string `json:"discipline"`
 }
 
 type DeviceComponentTemplate struct {
@@ -145,6 +146,7 @@ func listDeviceComponents(r *http.Request, db *sql.DB, cod string) ([]DeviceComp
 		if err := rows.Scan(&c.ID, &c.Name, &c.Code, &c.Location, &c.Checklist, &c.InspectionType, &c.IntervalMonths, &c.Critical); err != nil {
 			return nil, err
 		}
+		c.Discipline = classifyInspectionDiscipline(strings.Join([]string{c.Name, c.Location, c.Checklist}, " "))
 		result = append(result, c)
 	}
 	return result, rows.Err()
