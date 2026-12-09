@@ -494,8 +494,8 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 func groupMaintenanceRecommendations(items []maintenanceRecommendation) []maintenanceRecommendation {
 	type groupKey struct {
 		cod, inspectionType, recommendedDate, discipline string
-		recommendedInterval                               int
-		recommendedIntervalDays                           int
+		recommendedInterval                              int
+		recommendedIntervalDays                          int
 	}
 	groups := make([]maintenanceRecommendation, 0, len(items))
 	indexByKey := make(map[groupKey]int)
