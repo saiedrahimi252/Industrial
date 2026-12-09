@@ -65,7 +65,10 @@ func TestInspectionScheduleTypesKeepsCombinedModeAsOneAppointment(t *testing.T) 
 }
 
 func TestRepairTextMatchesOnlyTheNamedComponent(t *testing.T) {
-	tests := []struct { name, fault, work string; want bool }{
+	tests := []struct {
+		name, fault, work string
+		want              bool
+	}{
 		{"اسپیندل", "صدای غیرعادی اسپیندل", "تعویض بلبرینگ", true},
 		{"اسپیندل", "خرابی پمپ", "تعمیر پمپ هیدرولیک", false},
 		{"پمپ آب صابون", "خرابی مدار", "تعمیر پمپ آب صابون و تعویض شیلنگ", true},
