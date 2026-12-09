@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.4 — 2026-12-09
+- Build recurring-failure discipline from the repair request's saved `barghi` and `mekanik` fields; a request marked both creates two independent inspection streams, and unselected requests remain unclassified.
+- Base recurrence counts on actual breakdown requests, not component inspection statuses. Completed repair end dates now postpone the next recurrence interval.
+- Apply adaptive component intervals using actual matching breakdown counts and healthy inspection streaks; duplicate discipline schedules use separate source identities.
+- Add regression tests for electrical/mechanical/both/unknown department selections and completed-repair rescheduling.
+
 ## 1.16.3 — 2026-12-09
 - Separate maintenance recommendations into electrical, mechanical, and «نیازمند تعیین نوع» groups. Ambiguous descriptions are not forced into either discipline.
 - Calculate recurring-failure patterns independently per discipline; include discipline in component grouping, CSV exports, and visible recommendations.

@@ -1,3 +1,9 @@
+### 2026-12-09 — Data-driven maintenance recommendations (Industrial 1.16.4)
+- Use the actual repair request department flags (`barghi`, `mekanik`) as the only discipline source. Both flags create separate electrical and mechanical recurrence streams; neither flag means «نیازمند تعیین نوع».
+- Recurrence counts come from unexpected/repeated breakdown requests, while a valid end date is considered only for completed repairs. The next interval is based on the later of the latest occurrence and latest matching completed repair.
+- Component intervals now adapt to matching real breakdown request counts and healthy inspection streaks. The discipline is no longer inferred from component/fault wording.
+- Regression tests cover department mapping and repair-based recurrence. CI and production SQL Server verification are pending; do not deploy without explicit user request.
+
 ### 2026-12-09 — Component-specific repair rescheduling (Industrial 1.16.0)
 - Component inspection recommendations inspect completed repair records for the same device and move the baseline to the latest valid repair end date only when the component's full normalized name appears in the fault description or completed-work report.
 - Repairs to other components, open/in-progress requests, and records without a valid end date do not change the component's inspection due date.

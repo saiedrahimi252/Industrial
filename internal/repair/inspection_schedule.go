@@ -74,7 +74,9 @@ func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sour
 	if strings.HasPrefix(strings.TrimSpace(rec.ComponentName), "خرابی تکراری:") {
 		sourceType = "failure"
 		fault := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rec.ComponentName), "خرابی تکراری:"))
-		hash := sha256.Sum256([]byte(norm(fault)))
+		// Discipline is part of the identity so a request marked "both"
+		// produces two independent schedules instead of one shared record.
+		hash := sha256.Sum256([]byte(norm(rec.Discipline + "|" + fault)))
 		sourceKey = "failure:" + hex.EncodeToString(hash[:])
 		return
 	}
