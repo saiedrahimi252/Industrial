@@ -1,3 +1,8 @@
+### 2026-12-09 — Component-specific repair rescheduling (Industrial 1.16.0)
+- Component inspection recommendations inspect completed repair records for the same device and move the baseline to the latest valid repair end date only when the component's full normalized name appears in the fault description or completed-work report.
+- Repairs to other components, open/in-progress requests, and records without a valid end date do not change the component's inspection due date.
+- Added matching/non-matching regression tests. GitHub Actions and production SQL Server verification are pending; no deployment performed.
+
 ### 2026-12-09 — Inspection schedule integration fix (Industrial 1.15.9)
 - Start the tenant-aware inspection schedule worker only after the master tenant database initialization attempt, preventing startup synchronization from racing tenant metadata setup.
 - Rebased the inspection scheduling feature on the merged 1.15.7 main branch; retain the dedicated future schedule table and actual inspection history separation.
