@@ -2,9 +2,9 @@ package repair
 
 import (
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
-	"strings"
 )
 
 func TestInspectionScheduleIdentityIsStableBySource(t *testing.T) {
