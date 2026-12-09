@@ -492,13 +492,17 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 
 
  // repairTextMatchesComponent requires the complete normalized component name
- // to occur in the fault description or completed-work report.
+// to occur in the fault description or completed-work report.
 func repairTextMatchesComponent(componentName, faultText, workText string) bool {
 	componentName = strings.Join(strings.Fields(norm(componentName)), " ")
-	if componentName == "" { return false }
+	if componentName == "" {
+		return false
+	}
 	for _, value := range []string{faultText, workText} {
 		value = strings.Join(strings.Fields(norm(value)), " ")
-		if value != "" && strings.Contains(value, componentName) { return true }
+		if value != "" && strings.Contains(value, componentName) {
+			return true
+		}
 	}
 	return false
 }
@@ -513,19 +517,32 @@ WHERE codedastgah=@p1
   AND (ISNULL(is_completed,0)=1 OR status=N'completed')
   AND NULLIF(LTRIM(RTRIM(ISNULL(sharhekareanjamshode,N''))),N'') IS NOT NULL
   AND NULLIF(LTRIM(RTRIM(ISNULL(tarikhend,N''))),N'') IS NOT NULL`, cod)
-	if err != nil { return time.Time{}, false, err }
+	if err != nil {
+		return time.Time{}, false, err
+	}
 	defer rows.Close()
+
 	var latest time.Time
 	found := false
 	for rows.Next() {
 		var rawDate, fault, work sql.NullString
-		if err := rows.Scan(&rawDate, &fault, &work); err != nil { return time.Time{}, false, err }
-		if !repairTextMatchesComponent(componentName, fault.String, work.String) { continue }
+		if err := rows.Scan(&rawDate, &fault, &work); err != nil {
+			return time.Time{}, false, err
+		}
+		if !repairTextMatchesComponent(componentName, fault.String, work.String) {
+			continue
+		}
 		parsed, ok := jalali.ParseJalaliDate(rawDate.String)
-		if !ok { continue }
-		if !found || parsed.After(latest) { latest, found = *parsed, true }
+		if !ok {
+			continue
+		}
+		if !found || parsed.After(latest) {
+			latest, found = *parsed, true
+		}
 	}
-	if err := rows.Err(); err != nil { return time.Time{}, false, err }
+	if err := rows.Err(); err != nil {
+		return time.Time{}, false, err
+	}
 	return latest, found, nil
 }
 
