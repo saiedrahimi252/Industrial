@@ -223,9 +223,9 @@ func TestGroupMaintenanceRecommendationsKeepsDisciplinesSeparate(t *testing.T) {
 
 func TestInspectionDisciplinesComeOnlyFromSavedRepairFlags(t *testing.T) {
 	tests := []struct {
-		name                  string
+		name                   string
 		electrical, mechanical int
-		want                  []string
+		want                   []string
 	}{
 		{name: "electrical", electrical: 1, want: []string{"برق"}},
 		{name: "mechanical", mechanical: 1, want: []string{"مکانیک"}},
