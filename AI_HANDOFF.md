@@ -30,6 +30,11 @@
 
 # AI Handoff — Repair -> Go
 
+### 2026-12-09 — Device-wide repair baseline for all inspections (Industrial 1.16.8)
+- Calculate the latest completed repair once per device and apply it to every component, whole-device, electrical, mechanical, and recurring-fault recommendation. A repair to any part resets all inspection streams.
+- Preserve a later inspection date when it is newer than the latest repair. Completed repair detection uses completion status and a valid repair end date, not component/fault text matching.
+- Added regression tests for a repair to a different part resetting recurring schedules. GitHub Actions and production SQL Server/browser verification are pending; no deployment performed.
+
 ### 2026-12-09 — Maintenance recommendation formatting follow-up (Industrial 1.16.7)
 - Apply Go formatting cleanup to the 1.16.6 latest-repair scheduling implementation. No behavior changes; automated checks must be rerun.
 
