@@ -694,7 +694,6 @@ WHERE codedastgah=@p1
 	return latest, found, nil
 }
 
-
 func latestCompletedRepairForDevice(r *http.Request, db *sql.DB, cod string, today time.Time) (time.Time, bool, error) {
 	rows, err := db.QueryContext(r.Context(), `
 SELECT ISNULL(tarikhend,N'')
