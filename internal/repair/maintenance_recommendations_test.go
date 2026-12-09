@@ -188,19 +188,35 @@ func TestRepeatedFailureDescriptionsRecognizeOperatorAliases(t *testing.T) {
 }
 
 func TestClassifyInspectionDisciplineSeparatesElectricalMechanicalAndUnknown(t *testing.T) {
-	tests := []struct{ description, want string }{
-		{"خرابی درایو محور X","برق"},{"خرابی سنسور چنگک ابزارگیر","برق"},{"سوختن فیوز تابلو برق","برق"},
-		{"تعویض بلبرینگ اسپیندل","مکانیک"},{"نشتی روغن پمپ هیدرولیک","مکانیک"},{"خرابی سیستم تعویض ابزار","مکانیک"},
-		{"خرابی دستگاه","نیازمند تعیین نوع"},{"خرابی موتور","نیازمند تعیین نوع"},{"خرابی موتور و درایو","نیازمند تعیین نوع"},
+	tests := []struct {
+		description string
+		want        string
+	}{
+		{"خرابی درایو محور X", "برق"},
+		{"خرابی سنسور چنگک ابزارگیر", "برق"},
+		{"سوختن فیوز تابلو برق", "برق"},
+		{"تعویض بلبرینگ اسپیندل", "مکانیک"},
+		{"نشتی روغن پمپ هیدرولیک", "مکانیک"},
+		{"خرابی سیستم تعویض ابزار", "مکانیک"},
+		{"خرابی دستگاه", "نیازمند تعیین نوع"},
+		{"خرابی موتور", "نیازمند تعیین نوع"},
+		{"خرابی موتور و درایو", "نیازمند تعیین نوع"},
 	}
-	for _, tc := range tests { if got:=classifyInspectionDiscipline(tc.description); got!=tc.want { t.Errorf("classifyInspectionDiscipline(%q)=%q, want %q",tc.description,got,tc.want) } }
+	for _, tc := range tests {
+		if got := classifyInspectionDiscipline(tc.description); got != tc.want {
+			t.Errorf("classifyInspectionDiscipline(%q)=%q, want %q", tc.description, got, tc.want)
+		}
+	}
 }
+
 func TestGroupMaintenanceRecommendationsKeepsDisciplinesSeparate(t *testing.T) {
-	items:=[]maintenanceRecommendation{
-		{Cod:"CNC001",Type:"پیشگیرانه",Discipline:"برق",ComponentID:11,ComponentName:"درایو",RecommendedDate:"1405/10/01",RecommendedIntervalDays:30},
-		{Cod:"CNC001",Type:"پیشگیرانه",Discipline:"مکانیک",ComponentID:12,ComponentName:"بلبرینگ",RecommendedDate:"1405/10/01",RecommendedIntervalDays:30},
-		{Cod:"CNC001",Type:"پیشگیرانه",Discipline:"برق",ComponentID:13,ComponentName:"سنسور",RecommendedDate:"1405/10/01",RecommendedIntervalDays:30},
+	items := []maintenanceRecommendation{
+		{Cod: "CNC001", Type: "پیشگیرانه", Discipline: "برق", ComponentID: 11, ComponentName: "درایو", RecommendedDate: "1405/10/01", RecommendedIntervalDays: 30},
+		{Cod: "CNC001", Type: "پیشگیرانه", Discipline: "مکانیک", ComponentID: 12, ComponentName: "بلبرینگ", RecommendedDate: "1405/10/01", RecommendedIntervalDays: 30},
+		{Cod: "CNC001", Type: "پیشگیرانه", Discipline: "برق", ComponentID: 13, ComponentName: "سنسور", RecommendedDate: "1405/10/01", RecommendedIntervalDays: 30},
 	}
-	got:=groupMaintenanceRecommendations(items)
-	if len(got)!=2 || got[0].Discipline!="برق" || got[0].ComponentCount!=2 || got[1].Discipline!="مکانیک" { t.Fatalf("electrical and mechanical groups were mixed: %+v",got) }
+	got := groupMaintenanceRecommendations(items)
+	if len(got) != 2 || got[0].Discipline != "برق" || got[0].ComponentCount != 2 || got[1].Discipline != "مکانیک" {
+		t.Fatalf("electrical and mechanical groups were mixed: %+v", got)
+	}
 }
