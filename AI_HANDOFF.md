@@ -1,3 +1,8 @@
+### 2026-12-09 — Electrical/mechanical inspection separation (Industrial 1.16.1)
+- Automatic inspection recommendations now classify checklist components and recurring breakdown descriptions into electrical, mechanical, or unknown. Mixed/ambiguous descriptions are isolated in unknown instead of being assigned to the wrong trade.
+- Recurrence intervals are computed independently per discipline. Schedule source keys include discipline; the scheduled form filters checklist components (and legacy checklist fields) to the selected group.
+- Past Jalali due dates remain unchanged and continue to display as overdue. GitHub Actions/build and production SQL Server/browser verification are pending; no deployment performed.
+
 ### 2026-12-09 — Component-specific repair rescheduling (Industrial 1.16.0)
 - Component inspection recommendations inspect completed repair records for the same device and move the baseline to the latest valid repair end date only when the component's full normalized name appears in the fault description or completed-work report.
 - Repairs to other components, open/in-progress requests, and records without a valid end date do not change the component's inspection due date.
