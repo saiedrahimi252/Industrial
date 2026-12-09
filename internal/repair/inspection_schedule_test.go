@@ -2,6 +2,7 @@ package repair
 
 import (
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
 )
