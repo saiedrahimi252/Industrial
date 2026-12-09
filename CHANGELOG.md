@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.2 — 2026-12-09
+- Rebuild the in-app FM 073 / 8D form to follow the 13-section structure of the original workbook’s first sheet.
+- Keep completion, editing, persistence, and browser printing inside the application; no Excel export or secondary sheets are included.
+
 ## 1.16.1 — 2026-12-09
 - Add editable FM 073 / 8D problem reports for devices whose MTTR exceeds acceptance or whose MTBF falls below acceptance.
 - Store reports per company and device, retain the failed metric snapshot, and provide print-friendly A4 output.
