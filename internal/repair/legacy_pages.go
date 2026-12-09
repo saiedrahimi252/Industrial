@@ -465,6 +465,11 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		}
 		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
 		typ := strings.TrimSpace(r.FormValue("noe_bazdid"))
+		discipline := strings.TrimSpace(r.FormValue("discipline"))
+		if discipline != "" && discipline != "برق" && discipline != "مکانیک" && discipline != "نامشخص" {
+			http.Error(w, "گروه تخصصی بازدید نامعتبر است", http.StatusBadRequest)
+			return
+		}
 		userID, parseErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("bazresh_user_id")), 10, 64)
 		if cod == "" || name == "" || date == "" || parseErr != nil || userID <= 0 || (typ != "پیشگیرانه" && typ != "پیش‌بینانه") {
 			http.Error(w, "اطلاعات دستگاه، نوع بازدید، تاریخ و مسئول بازدید الزامی است", 400)
@@ -510,7 +515,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		}
 		activeComponents := make([]DeviceComponent, 0, len(components))
 		for _, component := range components {
-			if component.InspectionType == "هر دو" || component.InspectionType == typ {
+			if (component.InspectionType == "هر دو" || component.InspectionType == typ) && (discipline == "" || component.Discipline == discipline) {
 				activeComponents = append(activeComponents, component)
 			}
 		}
@@ -545,7 +550,11 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		// Keep the legacy columns zero for new records; old records are untouched.
 		if len(activeComponents) == 0 {
 			for _, item := range checklist {
-				args = append(args, legacyBool(r, "chk_"+item.Key))
+				if discipline != "" && classifyInspectionDiscipline(item.Label) != discipline {
+					args = append(args, 0)
+				} else {
+					args = append(args, legacyBool(r, "chk_"+item.Key))
+				}
 			}
 		} else {
 			for range checklist {
@@ -614,7 +623,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		}
 		return
 	}
-	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillDiscipline": r.URL.Query().Get("discipline"), "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
 func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request) {
