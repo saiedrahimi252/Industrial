@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.9 — 2026-12-09
+- Start the inspection schedule background worker after master tenant database initialization to avoid a startup race.
+- Rebase automatic device inspection scheduling on the merged 1.15.7 maintenance fixes.
+
 ## 1.15.7 — 2026-12-08
 - Include breakdown records marked as either unexpected (`etefaghi`) or repeated (`tekrary`) in recurring-maintenance analysis.
 - Normalize common Persian operator aliases for water-soap/coolant failures, tool-gripper sensor failures, and tool-changer failures before fuzzy matching, while keeping these fault families separate.

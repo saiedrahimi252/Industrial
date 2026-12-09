@@ -6,6 +6,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -457,6 +458,11 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		{"zanjir_tasme_naghale", "زنجیر / تسمه نقاله"}, {"tamizkari_gireskari", "تمیزکاری و گریس‌کاری"}, {"panel_bargh_control", "تابلو برق و کنترل"},
 	}
 	if r.Method == http.MethodPost {
+		scheduleID, scheduleIDErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("schedule_id")), 10, 64)
+		if strings.TrimSpace(r.FormValue("schedule_id")) != "" && (scheduleIDErr != nil || scheduleID <= 0) {
+			http.Error(w, "شناسه برنامه بازدید نامعتبر است", http.StatusBadRequest)
+			return
+		}
 		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
 		typ := strings.TrimSpace(r.FormValue("noe_bazdid"))
 		userID, parseErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("bazresh_user_id")), 10, 64)
@@ -580,17 +586,35 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 				}
 			}
 		}
+		if err == nil && scheduleID > 0 {
+			var res sql.Result
+			res, err = tx.ExecContext(r.Context(), "UPDATE dbo.device_inspection_schedule SET status=N'completed',completed_inspection_id=@p1,completed_at=SYSUTCDATETIME() WHERE id=@p2 AND device_cod=@p3 AND status IN (N'planned',N'due')", inspectionID, scheduleID, cod)
+			if err == nil {
+				var affected int64
+				affected, err = res.RowsAffected()
+				if err == nil && affected == 0 {
+					err = fmt.Errorf("schedule is not active or does not belong to device")
+				}
+			}
+		}
 		if err == nil {
 			err = tx.Commit()
 		}
 		if err != nil {
-			http.Error(w, "ثبت بازدید پیشگیرانه ناموفق بود", 500)
+			http.Error(w, "ثبت بازدید پیشگیرانه یا تکمیل برنامه بازدید ناموفق بود", 500)
 			return
 		}
-		http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
+		if err := syncDeviceInspectionSchedule(r.Context(), db); err != nil {
+			log.Printf("inspection schedule refresh after inspection failed for device %q: %v", cod, err)
+		}
+		if scheduleID > 0 {
+			http.Redirect(w, r, "/devices/"+url.PathEscape(cod)+"/profile", http.StatusSeeOther)
+		} else {
+			http.Redirect(w, r, "/inspections/preventive", http.StatusSeeOther)
+		}
 		return
 	}
-	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillVisitor": r.URL.Query().Get("visitor"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
 func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request) {

@@ -38,6 +38,27 @@ a:hover{text-decoration:underline}
   <p><a href="/devices">← بازگشت به فهرست دستگاه‌ها</a></p>
 </div>
 
+<div class="panel" id="future-inspection-schedule">
+  <h2>برنامه بازدیدهای آینده</h2>
+  <p class="help">این موارد موعدهای برنامه‌ریزی‌شده هستند، نه بازدیدهای انجام‌شده. پس از ثبت واقعی بازدید، سابقه آن در بخش بازدیدها ذخیره می‌شود.</p>
+  {{if .ScheduleItems}}
+  <div style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr><th style="text-align:right;padding:8px">موعد</th><th style="text-align:right;padding:8px">مورد بازدید</th><th style="text-align:right;padding:8px">نوع بازدید</th><th style="text-align:right;padding:8px">فاصله</th><th style="text-align:right;padding:8px">وضعیت</th><th style="padding:8px">عملیات</th></tr></thead>
+      <tbody>{{range .ScheduleItems}}
+        <tr style="border-top:1px solid #e8ebef">
+          <td style="padding:8px;white-space:nowrap">{{.DueDate}}</td><td style="padding:8px">{{.Title}}</td><td style="padding:8px;white-space:nowrap">{{.InspectionType}}</td>
+          <td style="padding:8px;white-space:nowrap">{{.IntervalText}}</td><td style="padding:8px;white-space:nowrap">{{.StatusLabel}}</td>
+          <td style="padding:8px;min-width:110px"><a href="{{.FormURL}}">ثبت بازدید</a></td>
+        </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="help">در حال حاضر موعد بازدید فعالی برای این دستگاه ثبت نشده است. برنامه پس از همگام‌سازی روزانه یا ثبت بازدید به‌روزرسانی می‌شود.</p>
+  {{end}}
+</div>
+
 {{if ne .ComponentsOnly "1"}}
 <div class="panel">
   <h2>اطلاعات اصلی</h2>

@@ -1,3 +1,7 @@
+### 2026-12-09 — Inspection schedule integration fix (Industrial 1.15.9)
+- Start the tenant-aware inspection schedule worker only after the master tenant database initialization attempt, preventing startup synchronization from racing tenant metadata setup.
+- Rebased the inspection scheduling feature on the merged 1.15.7 main branch; retain the dedicated future schedule table and actual inspection history separation.
+
 ### 2026-12-08 — Recurring-failure type and alias correction (Industrial 1.15.7)
 - Recurring-failure analysis includes requests with either `etefaghi=1` or `tekrary=1`.
 - Canonicalize known Persian description variants into independent fault families: water-soap/coolant, tool-gripper sensor, and tool changer. Generic terms are removed before fuzzy fallback matching.
