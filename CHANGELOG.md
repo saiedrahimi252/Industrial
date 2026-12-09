@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.1 — 2026-12-09
+- Separate automatic inspection planning into electrical, mechanical, and unknown groups. Fault recurrence intervals are calculated only from records in the same discipline; ambiguous or mixed descriptions stay in the unknown group.
+- Classify device checklist components and filter the preventive-visit form by the scheduled discipline. Repairs and completed visits in one group do not complete or reschedule another group's plan.
+- Preserve the existing Jalali due dates, including overdue dates, and include the discipline in the schedule identity so the three plans remain independent.
+- Add regression tests for classification, grouping, and discipline-specific schedule identities.
+
 ## 1.16.0 — 2026-12-09
 - Completed repairs now move the inspection baseline only for the matching device component, using the repair end date when that component name appears in the fault description or completed-work report.
 - Unrelated component repairs, open/in-progress requests, and records without a valid repair end date leave the component's existing inspection baseline unchanged.
