@@ -410,8 +410,15 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			continue
 		}
 
+		// Every inspection stream for this device shares one baseline: its latest
+		// completed repair, regardless of which component or discipline was repaired.
+		deviceRepairDate, hasDeviceRepair, repairErr := latestCompletedRepairForDevice(r, db, d.cod, *nowJ)
+		if repairErr != nil {
+			return nil, repairErr
+		}
+
 		// Read unexpected breakdown requests once per device. Recurring clusters
-		// are independent rows and never alter checklist-component base intervals.
+		// remain separate recommendations, but all are reset by the same device repair.
 		failureRows, err := db.QueryContext(r.Context(), "SELECT ISNULL(tarikhdarkhast,N''), ISNULL(sharhenaghs,N''), ISNULL(barghi,0), ISNULL(mekanik,0), ISNULL(tarikhend,N''), ISNULL(is_completed,0), ISNULL(status,N''), ISNULL(sharhekareanjamshode,N'') FROM dbo.data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)", d.cod)
 		if err != nil {
 			return nil, err
@@ -469,7 +476,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		}
 		if len(components) > 0 {
 			for _, component := range components {
-				recommendation, err := calculateComponentMaintenanceRecommendation(r, db, d.cod, d.name, component, *nowJ, cutoff)
+				recommendation, err := calculateComponentMaintenanceRecommendation(r, db, d.cod, d.name, component, *nowJ, cutoff, deviceRepairDate, hasDeviceRepair)
 				if err != nil {
 					return nil, err
 				}
@@ -508,14 +515,10 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 					baseLabel = "آخرین بازدید دوره‌ای"
 				}
 			}
-			// A completed repair on this device resets the whole-device interval.
-			// The later of the last device visit and last completed repair is the baseline.
-			repairDate, hasRepair, repairErr := latestCompletedRepairForDevice(r, db, d.cod, *nowJ)
-			if repairErr != nil {
-				return nil, repairErr
-			}
-			if hasRepair && repairDate.After(baseDate) {
-				baseDate = repairDate
+			// Any completed repair resets the whole-device inspection interval.
+			previousBaseDate := baseDate
+			baseDate = latestRecommendationBaseline(baseDate, deviceRepairDate)
+			if baseDate.After(previousBaseDate) {
 				baseLabel = "آخرین تعمیر ثبت‌شده دستگاه"
 			}
 			recommended, intervalDays := recommendationNextDate(baseDate, 6, 0)
@@ -551,16 +554,9 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				}
 			}
 			for _, pattern := range repeatedFailurePatternsFor(scopedEvents) {
-				// Look through all completed repairs for this fault family. Older
-				// breakdowns may be outside the recurrence window but a recent repair
-				// must still reset the next inspection date.
-				repairDate, hasRepair, repairErr := latestCompletedRepairForFailurePattern(r, db, d.cod, pattern.Description, *nowJ)
-				if repairErr != nil {
-					return nil, repairErr
-				}
-				if hasRepair && repairDate.After(pattern.LatestRepair) {
-					pattern.LatestRepair = repairDate
-				}
+				// A repair to any part of the device resets every recurring-fault
+				// inspection stream, not only the fault family named in the request.
+				pattern.LatestRepair = latestRecommendationBaseline(pattern.LatestRepair, deviceRepairDate)
 				baselineDate, nextDate := repeatedFailureRecommendationDates(pattern)
 				daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
 				results = append(results, maintenanceRecommendation{
@@ -655,52 +651,14 @@ func repairTextMatchesComponent(componentName, faultText, workText string) bool 
 	return false
 }
 
-// latestCompletedRepairForComponent uses the actual repair end date. Open
-// requests, unrelated repairs, and records without a valid end date are ignored.
-func latestCompletedRepairForComponent(r *http.Request, db *sql.DB, cod, componentName string) (time.Time, bool, error) {
-	rows, err := db.QueryContext(r.Context(), `
-SELECT ISNULL(tarikhend,N''),ISNULL(sharhenaghs,N''),ISNULL(sharhekareanjamshode,N'')
-FROM dbo.data
-WHERE codedastgah=@p1
-  AND (ISNULL(is_completed,0)=1 OR status=N'completed')
-  AND NULLIF(LTRIM(RTRIM(ISNULL(sharhekareanjamshode,N''))),N'') IS NOT NULL
-  AND NULLIF(LTRIM(RTRIM(ISNULL(tarikhend,N''))),N'') IS NOT NULL`, cod)
-	if err != nil {
-		return time.Time{}, false, err
-	}
-	defer rows.Close()
-
-	var latest time.Time
-	found := false
-	for rows.Next() {
-		var rawDate, fault, work sql.NullString
-		if err := rows.Scan(&rawDate, &fault, &work); err != nil {
-			return time.Time{}, false, err
-		}
-		if !repairTextMatchesComponent(componentName, fault.String, work.String) {
-			continue
-		}
-		parsed, ok := jalali.ParseJalaliDate(rawDate.String)
-		if !ok {
-			continue
-		}
-		if !found || parsed.After(latest) {
-			latest, found = *parsed, true
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return time.Time{}, false, err
-	}
-	return latest, found, nil
-}
-
+// latestCompletedRepairForDevice returns the latest completed repair end date
+// for the device, regardless of the repaired component or discipline.
 func latestCompletedRepairForDevice(r *http.Request, db *sql.DB, cod string, today time.Time) (time.Time, bool, error) {
 	rows, err := db.QueryContext(r.Context(), `
 SELECT ISNULL(tarikhend,N'')
 FROM dbo.data
 WHERE codedastgah=@p1
   AND (ISNULL(is_completed,0)=1 OR status=N'completed')
-  AND NULLIF(LTRIM(RTRIM(ISNULL(sharhekareanjamshode,N''))),N'') IS NOT NULL
   AND NULLIF(LTRIM(RTRIM(ISNULL(tarikhend,N''))),N'') IS NOT NULL`, cod)
 	if err != nil {
 		return time.Time{}, false, err
@@ -728,50 +686,17 @@ WHERE codedastgah=@p1
 	return latest, found, nil
 }
 
-// latestCompletedRepairForFailurePattern searches the full repair history,
-// not only the 12-month window used to calculate recurrence intervals.
-func latestCompletedRepairForFailurePattern(r *http.Request, db *sql.DB, cod, description string, today time.Time) (time.Time, bool, error) {
-	rows, err := db.QueryContext(r.Context(), `
-SELECT ISNULL(tarikhend,N''), ISNULL(sharhenaghs,N'')
-FROM dbo.data
-WHERE codedastgah=@p1
-  AND (ISNULL(is_completed,0)=1 OR status=N'completed')
-  AND NULLIF(LTRIM(RTRIM(ISNULL(sharhekareanjamshode,N''))),N'') IS NOT NULL
-  AND NULLIF(LTRIM(RTRIM(ISNULL(tarikhend,N''))),N'') IS NOT NULL`, cod)
-	if err != nil {
-		return time.Time{}, false, err
-	}
-	defer rows.Close()
-
-	var latest time.Time
-	found := false
-	for rows.Next() {
-		var rawDate, fault sql.NullString
-		if err := rows.Scan(&rawDate, &fault); err != nil {
-			return time.Time{}, false, err
-		}
-		if failureDescriptionSimilarity(fault.String, description) < 0.72 {
-			continue
-		}
-		parsed, ok := jalali.ParseJalaliDate(rawDate.String)
-		if !ok || parsed.After(today) {
-			continue
-		}
-		if !found || parsed.After(latest) {
-			latest, found = *parsed, true
+func latestRecommendationBaseline(base time.Time, candidates ...time.Time) time.Time {
+	for _, candidate := range candidates {
+		if !candidate.IsZero() && candidate.After(base) {
+			base = candidate
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return time.Time{}, false, err
-	}
-	return latest, found, nil
+	return base
 }
 
 func repeatedFailureRecommendationDates(pattern repeatedFailurePattern) (time.Time, time.Time) {
-	baseline := pattern.Latest
-	if !pattern.LatestRepair.IsZero() && pattern.LatestRepair.After(baseline) {
-		baseline = pattern.LatestRepair
-	}
+	baseline := latestRecommendationBaseline(pattern.Latest, pattern.LatestRepair)
 	return baseline, baseline.AddDate(0, 0, pattern.AverageDays)
 }
 
@@ -813,7 +738,7 @@ func adaptiveInspectionInterval(baseMonths, failureCount, healthyStreak int, cri
 	}
 }
 
-func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, cod, deviceName string, component DeviceComponent, today, cutoff time.Time) (maintenanceRecommendation, error) {
+func calculateComponentMaintenanceRecommendation(r *http.Request, db *sql.DB, cod, deviceName string, component DeviceComponent, today, cutoff, deviceRepairDate time.Time, hasDeviceRepair bool) (maintenanceRecommendation, error) {
 	rows, err := db.QueryContext(r.Context(), "SELECT p.tarikh, ci.status FROM dbo.device_component_inspections ci INNER JOIN dbo.bazdid_pishgirane p ON p.id=ci.inspection_id WHERE ci.component_id=@p1 AND p.kod_dastgah=@p2 AND ISNULL(p.tarikh,'')<>'' ORDER BY p.id DESC, ci.id DESC", component.ID, cod)
 	if err != nil {
 		return maintenanceRecommendation{}, err
@@ -897,16 +822,12 @@ WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)`, cod)
 			}
 		}
 	}
-	// A completed repair only resets the interval of the component explicitly
-	// named in the fault description or completed-work report. Repairs to other
-	// parts leave this component's last-inspection baseline untouched.
-	repairDate, hasMatchingRepair, err := latestCompletedRepairForComponent(r, db, cod, component.Name)
-	if err != nil {
-		return maintenanceRecommendation{}, err
-	}
-	if hasMatchingRepair && repairDate.After(baseDate) {
-		baseDate = repairDate
-		baseLabel = "آخرین تعمیر ثبت‌شده همین قسمت"
+	// Any completed repair on the device resets this component's interval.
+	// Keep a later component inspection as the baseline if one exists.
+	previousBaseDate := baseDate
+	baseDate = latestRecommendationBaseline(baseDate, deviceRepairDate)
+	if baseDate.After(previousBaseDate) {
+		baseLabel = "آخرین تعمیر ثبت‌شده دستگاه"
 	}
 
 	baseMonths := validComponentInterval(component.IntervalMonths)

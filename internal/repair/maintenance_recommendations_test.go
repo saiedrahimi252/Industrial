@@ -308,3 +308,27 @@ func TestRecurringFailurePatternUsesLatestCompletedRepairAsNextBaseline(t *testi
 		t.Fatalf("completed repair should move the next baseline forward: fault=%v repair=%v", nextFromFault, nextFromRepair)
 	}
 }
+
+func TestLatestRecommendationBaselineUsesLatestDeviceRepairForEveryInspection(t *testing.T) {
+	latestInspection := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	latestDeviceRepair := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	got := latestRecommendationBaseline(latestInspection, latestDeviceRepair)
+	if !got.Equal(latestDeviceRepair) {
+		t.Fatalf("baseline = %v, want latest device repair %v", got, latestDeviceRepair)
+	}
+	laterInspection := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	if got := latestRecommendationBaseline(latestDeviceRepair, laterInspection); !got.Equal(laterInspection) {
+		t.Fatalf("baseline = %v, want later inspection %v", got, laterInspection)
+	}
+}
+
+func TestRecurringFailureScheduleResetsFromRepairToAnotherPart(t *testing.T) {
+	oldFault := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	repairOfDifferentPart := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	pattern := repeatedFailurePattern{Latest: oldFault, AverageDays: 90}
+	pattern.LatestRepair = latestRecommendationBaseline(pattern.Latest, repairOfDifferentPart)
+	baseline, next := repeatedFailureRecommendationDates(pattern)
+	if !baseline.Equal(repairOfDifferentPart) || !next.Equal(repairOfDifferentPart.AddDate(0, 0, 90)) {
+		t.Fatalf("unexpected schedule after unrelated device repair: baseline=%v next=%v", baseline, next)
+	}
+}
