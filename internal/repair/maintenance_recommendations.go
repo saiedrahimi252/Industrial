@@ -373,7 +373,6 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			return nil, err
 		}
 		var failureEvents []recommendationFailureOccurrence
-		var failureDates []time.Time
 		for failureRows.Next() {
 			var rawDate, rawDescription sql.NullString
 			if err := failureRows.Scan(&rawDate, &rawDescription); err != nil {
@@ -384,7 +383,6 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			if !valid || parsed.Before(cutoff) || parsed.After(*nowJ) {
 				continue
 			}
-			failureDates = append(failureDates, *parsed)
 			if strings.TrimSpace(rawDescription.String) != "" {
 				failureEvents = append(failureEvents, recommendationFailureOccurrence{Date: *parsed, Description: rawDescription.String, Discipline: classifyInspectionDiscipline(rawDescription.String)})
 			}
@@ -394,14 +392,6 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			return nil, err
 		}
 		_ = failureRows.Close()
-		sort.Slice(failureDates, func(i, j int) bool { return failureDates[i].Before(failureDates[j]) })
-		uniqueFailureDates := make([]time.Time, 0, len(failureDates))
-		for _, date := range failureDates {
-			if len(uniqueFailureDates) == 0 || !date.Equal(uniqueFailureDates[len(uniqueFailureDates)-1]) {
-				uniqueFailureDates = append(uniqueFailureDates, date)
-			}
-		}
-
 		components, err := listDeviceComponents(r, db, d.cod)
 		if err != nil {
 			return nil, err
