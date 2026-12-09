@@ -252,7 +252,10 @@ ORDER BY due_date,id`, cod)
 			for _, prefix := range []string{"برق | ", "مکانیک | ", "نیازمند تعیین نوع | "} {
 				title = strings.TrimPrefix(title, prefix)
 			}
-			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:")))
+			target := strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:"))
+			q.Set("target", target)
+			q.Set("scope", "failure")
+			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+target)
 		}
 		item.FormURL = "/inspections/preventive/new?" + q.Encode()
 		items = append(items, item)
