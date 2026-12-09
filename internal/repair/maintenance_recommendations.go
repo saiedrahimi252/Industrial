@@ -408,6 +408,9 @@ func inspectionDisciplinesFromDepartmentFlags(electrical, mechanical int) []stri
 }
 
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
+	if err := ensureInspectionScheduleSchema(r.Context(), db); err != nil {
+		return nil, err
+	}
 	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
 		return nil, err
 	}
