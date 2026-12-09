@@ -1,3 +1,8 @@
+### 2026-12-09 — Recurring-failure recommendation links (Industrial 1.16.10)
+- Fixed the maintenance-recommendations table, which was generating generic manual inspection URLs for every row. Each recurring-failure row now passes `scope=failure`, its exact fault target, discipline, and the matching active schedule ID; its form therefore renders only the targeted fault item.
+- The recommendation handler synchronizes the schedule records before resolving the failure row ID. Ordinary component-group links continue to pass component IDs; ordinary whole-device recommendations remain generic.
+- GitHub Actions validation and production SQL Server/browser verification are pending. This change has not been deployed.
+
 ### 2026-12-09 — Maintenance recommendation SQL BIT scan fix (Industrial 1.16.5)
 - Read `dbo.data.is_completed` as Go `bool`, matching SQL Server `BIT`; retain the `status='completed'` fallback for completed repair detection.
 - Add unit coverage for true/false BIT values and status fallback. GitHub Actions validation is pending; production SQL Server/browser verification and deployment have not been performed.
