@@ -8,19 +8,19 @@ import (
 )
 
 func TestInspectionScheduleIdentityIsStableBySource(t *testing.T) {
-	component := maintenanceRecommendation{ComponentID: 42, ComponentName: "یاتاقان موتور", Type: "هر دو"}
+	component := maintenanceRecommendation{ComponentID: 42, ComponentName: "یاتاقان موتور", Type: "هر دو", Discipline: "مکانیک"}
 	typ, key, title, inspectionType := inspectionScheduleIdentity(component)
-	if typ != "component" || key != "component:42" || title != "یاتاقان موتور" || inspectionType != "هر دو" {
+	if typ != "component" || key != "component:42|discipline:مکانیک" || title != "مکانیک | یاتاقان موتور" || inspectionType != "هر دو" {
 		t.Fatalf("unexpected component identity: %q %q %q %q", typ, key, title, inspectionType)
 	}
-	failure := maintenanceRecommendation{ComponentName: "خرابی تکراری: خرابی پمپ آبصابون", Type: "پیشگیرانه"}
+	failure := maintenanceRecommendation{ComponentName: "خرابی تکراری: خرابی پمپ آبصابون", Type: "پیشگیرانه", Discipline: "مکانیک"}
 	typ, key, title, _ = inspectionScheduleIdentity(failure)
-	if typ != "failure" || len(key) != len("failure:")+64 || title != failure.ComponentName {
+	if typ != "failure" || !strings.HasPrefix(key, "failure:") || !strings.Contains(key, "|discipline:مکانیک") || title != "مکانیک | "+failure.ComponentName {
 		t.Fatalf("unexpected failure identity: %q %q %q", typ, key, title)
 	}
-	base := maintenanceRecommendation{ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)"}
+	base := maintenanceRecommendation{ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Discipline: "نامشخص"}
 	typ, key, _, inspectionType = inspectionScheduleIdentity(base)
-	if typ != "device" || key != "device:base" || inspectionType != "هر دو" {
+	if typ != "device" || key != "device:base|discipline:نامشخص" || inspectionType != "هر دو" {
 		t.Fatalf("unexpected base identity: %q %q %q", typ, key, inspectionType)
 	}
 }
