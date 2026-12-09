@@ -91,6 +91,37 @@ func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sour
 	return
 }
 
+
+func inspectionDisciplineBaseline(ctx context.Context, db *sql.DB, cod, discipline string, fallback time.Time) (time.Time, error) {
+	prefix := "device:base|discipline:" + discipline + "|%"
+	var completedAt sql.NullTime
+	err := db.QueryRowContext(ctx, `SELECT TOP 1 completed_at
+FROM dbo.device_inspection_schedule
+WHERE device_cod=@p1 AND source_key LIKE @p2 AND status=N'completed' AND completed_at IS NOT NULL
+ORDER BY completed_at DESC,id DESC`, cod, prefix).Scan(&completedAt)
+	if err != nil && err != sql.ErrNoRows {
+		return time.Time{}, err
+	}
+	if completedAt.Valid {
+		return completedAt.Time, nil
+	}
+	var dueDate sql.NullString
+	var intervalDays sql.NullInt64
+	err = db.QueryRowContext(ctx, `SELECT TOP 1 due_date,interval_days
+FROM dbo.device_inspection_schedule
+WHERE device_cod=@p1 AND source_key LIKE @p2 AND status IN (N'planned',N'due')
+ORDER BY created_at DESC,id DESC`, cod, prefix).Scan(&dueDate, &intervalDays)
+	if err != nil && err != sql.ErrNoRows {
+		return time.Time{}, err
+	}
+	if dueDate.Valid && intervalDays.Valid && intervalDays.Int64 > 0 {
+		if parsed, ok := jalali.ParseJalaliDate(dueDate.String); ok {
+			return parsed.AddDate(0, 0, -int(intervalDays.Int64)), nil
+		}
+	}
+	return fallback, nil
+}
+
 func inspectionScheduleTypes(inspectionType string) []string {
 	if inspectionType == "پیشگیرانه" || inspectionType == "پیش‌بینانه" || inspectionType == "هر دو" {
 		return []string{inspectionType}
