@@ -1,3 +1,8 @@
+### 2026-12-09 — Close completed recurring-failure recommendations (Industrial 1.16.12)
+- The maintenance recommendation calculation now checks the persisted completed schedule for the exact device, normalized recurring fault, and electrical/mechanical discipline. When the latest matching inspection was completed on or after the latest occurrence, that recommendation is suppressed instead of being recreated from old breakdown history.
+- A later breakdown occurrence remains eligible to generate a new recommendation. Completed schedule rows remain as history; no production data is deleted or modified by this code change.
+- Added regression coverage for same-day/after-failure completion and older completion dates. GitHub Actions validation and production SQL Server/browser verification are pending; this change has not been deployed.
+
 ### 2026-12-09 — Compact recurring-failure inspection form (Industrial 1.16.11)
 - In `internal/web/templates/preventive_inspection_new.html`, render the targeted fault title and a single adjacent status dropdown on one horizontal row. Dropdown choices are exactly «سالم»، «نیاز به تعمیر»، and «خرابی بحرانی»; removed the extra per-target notes input. The overall device status and visit description remain available.
 - GitHub Actions validation and production SQL Server/browser verification are pending. This change has not been deployed.

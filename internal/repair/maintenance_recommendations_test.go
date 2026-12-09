@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"database/sql"
 	"testing"
 	"time"
 )
@@ -330,5 +331,26 @@ func TestRecurringFailureScheduleResetsFromRepairToAnotherPart(t *testing.T) {
 	baseline, next := repeatedFailureRecommendationDates(pattern)
 	if !baseline.Equal(repairOfDifferentPart) || !next.Equal(repairOfDifferentPart.AddDate(0, 0, 90)) {
 		t.Fatalf("unexpected schedule after unrelated device repair: baseline=%v next=%v", baseline, next)
+	}
+}
+
+func TestInspectionCompletedAfterLatestFailureClosesRecommendation(t *testing.T) {
+	failure := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name      string
+		completed sql.NullTime
+		want      bool
+	}{
+		{name: "completed after failure", completed: sql.NullTime{Time: failure.Add(2 * time.Hour), Valid: true}, want: true},
+		{name: "completed same day", completed: sql.NullTime{Time: failure.Add(12 * time.Hour), Valid: true}, want: true},
+		{name: "completed before later failure", completed: sql.NullTime{Time: failure.Add(-24 * time.Hour), Valid: true}, want: false},
+		{name: "not completed", completed: sql.NullTime{}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := inspectionCompletedAfterLatestFailure(tt.completed, failure); got != tt.want {
+				t.Fatalf("inspectionCompletedAfterLatestFailure()=%v, want %v", got, tt.want)
+			}
+		})
 	}
 }

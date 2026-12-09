@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"fmt"
@@ -408,6 +409,9 @@ func inspectionDisciplinesFromDepartmentFlags(electrical, mechanical int) []stri
 }
 
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
+	if err := ensureInspectionScheduleSchema(r.Context(), db); err != nil {
+		return nil, err
+	}
 	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
 		return nil, err
 	}
@@ -595,6 +599,15 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				}
 			}
 			for _, pattern := range repeatedFailurePatternsFor(scopedEvents) {
+				// A completed inspection closes this exact recurring-fault stream.
+				// Only a later failure occurrence may reopen it.
+				closed, closeErr := completedRecurringFailureInspection(r.Context(), db, d.cod, discipline, pattern.Description, pattern.Latest)
+				if closeErr != nil {
+					return nil, closeErr
+				}
+				if closed {
+					continue
+				}
 				// A repair to any part of the device resets every recurring-fault
 				// inspection stream, not only the fault family named in the request.
 				pattern.LatestRepair = latestRecommendationBaseline(pattern.LatestRepair, deviceRepairDate)
@@ -739,6 +752,43 @@ func latestRecommendationBaseline(base time.Time, candidates ...time.Time) time.
 func repeatedFailureRecommendationDates(pattern repeatedFailurePattern) (time.Time, time.Time) {
 	baseline := latestRecommendationBaseline(pattern.Latest, pattern.LatestRepair)
 	return baseline, baseline.AddDate(0, 0, pattern.AverageDays)
+}
+
+func inspectionCompletedAfterLatestFailure(completedAt sql.NullTime, latestFailure time.Time) bool {
+	if !completedAt.Valid || latestFailure.IsZero() {
+		return false
+	}
+	completedDate := completedAt.Time.UTC()
+	failureDate := latestFailure.UTC()
+	return !completedDate.Before(time.Date(failureDate.Year(), failureDate.Month(), failureDate.Day(), 0, 0, 0, 0, time.UTC))
+}
+
+// completedRecurringFailureInspection checks the exact device/fault/discipline
+// stream. A completed visit closes the current recommendation, but a later
+// breakdown in that stream is allowed to create a new recommendation.
+func completedRecurringFailureInspection(ctx context.Context, db *sql.DB, cod, discipline, description string, latestFailure time.Time) (bool, error) {
+	rec := maintenanceRecommendation{
+		Cod: cod, Discipline: discipline,
+		ComponentName: "خرابی تکراری: " + description,
+		Type:          "پیشگیرانه",
+	}
+	sourceType, baseKey, _, _ := inspectionScheduleIdentity(rec)
+	if sourceType != "failure" || baseKey == "" {
+		return false, nil
+	}
+	var completedAt sql.NullTime
+	err := db.QueryRowContext(ctx, `SELECT TOP 1 completed_at
+FROM dbo.device_inspection_schedule
+WHERE device_cod=@p1 AND source_key LIKE @p2
+  AND status=N'completed' AND completed_at IS NOT NULL
+ORDER BY completed_at DESC,id DESC`, cod, baseKey+"|%").Scan(&completedAt)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return inspectionCompletedAfterLatestFailure(completedAt, latestFailure), nil
 }
 
 func mathRoundRecommendation(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
