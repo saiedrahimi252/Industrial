@@ -119,7 +119,6 @@ func isRecommendationMachine(cod, name string) bool {
 	return true
 }
 
-
 func classifyInspectionDiscipline(description string) string {
 	value := norm(description)
 	electrical := []string{
@@ -460,7 +459,11 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 
 		for _, discipline := range []string{"برق", "مکانیک", "نیازمند تعیین نوع"} {
 			var scopedEvents []recommendationFailureOccurrence
-			for _, event := range failureEvents { if classifyInspectionDiscipline(event.Description) == discipline { scopedEvents = append(scopedEvents, event) } }
+			for _, event := range failureEvents {
+				if classifyInspectionDiscipline(event.Description) == discipline {
+					scopedEvents = append(scopedEvents, event)
+				}
+			}
 			for _, pattern := range repeatedFailurePatternsFor(scopedEvents) {
 				nextDate := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
 				daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
