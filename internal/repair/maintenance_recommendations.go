@@ -22,7 +22,7 @@ type MaintenanceRecommendationHandler struct {
 }
 
 type maintenanceRecommendation struct {
-	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency        string
+	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency, Discipline string
 	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths, RecommendedIntervalDays int
 	RecommendedIntervalText                                                                             string
 	ComponentID                                                                                         int64
@@ -76,7 +76,7 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Disposition", "attachment; filename=maintenance_recommendations.csv")
 	_, _ = w.Write([]byte("\xEF\xBB\xBF"))
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "مورد بازدید", "نوع بازدید", "فاصله پایه (ماه)", "فاصله پیشنهادی", "بحرانی", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
+	_ = cw.Write([]string{"کد دستگاه", "نام دستگاه", "گروه تخصصی", "مورد بازدید", "نوع بازدید", "فاصله پایه (ماه)", "فاصله پیشنهادی", "بحرانی", "تعداد خرابی در ۱۲ ماه اخیر", "میانگین فاصله خرابی (روز)", "تاریخ پیشنهادی بازدید بعدی", "روز باقی‌مانده", "وضعیت"})
 	for _, x := range results {
 		avg := "-"
 		if x.AverageInterval != nil {
@@ -90,7 +90,7 @@ func (h MaintenanceRecommendationHandler) export(w http.ResponseWriter, r *http.
 		if intervalText == "" {
 			intervalText = fmt.Sprintf("%d ماه", x.RecommendedIntervalMonths)
 		}
-		_ = cw.Write([]string{x.Cod, x.Name, x.ComponentName, x.Type, strconv.Itoa(x.BaseIntervalMonths), intervalText, criticalLabel, strconv.Itoa(x.FailureCount), avg, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
+		_ = cw.Write([]string{x.Cod, x.Name, x.Discipline, x.ComponentName, x.Type, strconv.Itoa(x.BaseIntervalMonths), intervalText, criticalLabel, strconv.Itoa(x.FailureCount), avg, x.RecommendedDate, strconv.Itoa(x.DaysRemaining), x.Urgency})
 	}
 	cw.Flush()
 }
@@ -117,6 +117,16 @@ func isRecommendationMachine(cod, name string) bool {
 		}
 	}
 	return true
+}
+
+
+func classifyInspectionDiscipline(description string) string {
+	value := norm(description)
+	electrical := []string{"برق","الکتریک","الکترونیک","تابلو","سیم کشی","سیمکشی","کابل","فیوز","کنتاکتور","رله","درایو","اینورتر","سنسور","میکروسوئیچ","میکرو سوئیچ","plc","انکودر","encoder","منبع تغذیه","پاور","ترانس","برد","فرمان","کنترل","اتصال کوتاه","ارت"}
+	mechanical := []string{"مکانیک","بلبرینگ","یاتاقان","اسپیندل","گیربکس","کوپلینگ","پمپ","هیدرولیک","پنوماتیک","روغن","نشتی","شیلنگ","شلنگ","تسمه","زنجیر","ریل","بال اسکرو","پیچ","مهره","روانکاری","آب صابون","اب صابون","کولانت","چنگک","ابزارگیر","ابزار گیر","تعویض ابزار","قلم بند","فک","گیره","کلاچ","ترمز"}
+	has := func(words []string) bool { for _, word := range words { if strings.Contains(value, norm(word)) { return true } }; return false }
+	e, mech := has(electrical), has(mechanical)
+	if e && !mech { return "برق" }; if mech && !e { return "مکانیک" }; return "نیازمند تعیین نوع"
 }
 
 func isDeviceInspectionEnabled(preventiveEnabled, predictiveEnabled bool) bool {
@@ -385,6 +395,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		if len(components) > 0 {
 			for _, component := range components {
 				recommendation, err := calculateComponentMaintenanceRecommendation(r, db, d.cod, d.name, component, *nowJ, cutoff)
+				recommendation.Discipline = classifyInspectionDiscipline(component.Name + " " + component.Checklist + " " + component.Location)
 				if err != nil {
 					return nil, err
 				}
@@ -407,7 +418,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			recommended, intervalDays := recommendationNextDate(baseDate, 6, 0)
 			daysRemaining := int(recommended.Sub(*nowJ).Hours() / 24)
 			results = append(results, maintenanceRecommendation{
-				Cod: d.cod, Name: d.name, ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)",
+				Cod: d.cod, Name: d.name, ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Discipline: "نیازمند تعیین نوع",
 				Basis: "فاصله پایه ۶ ماه؛ برنامه عادی کل دستگاه", BaseIntervalMonths: 6,
 				RecommendedIntervalMonths: 6, RecommendedIntervalDays: intervalDays,
 				RecommendedIntervalText: "۶ ماه", BaselineLabel: baseLabel,
@@ -417,20 +428,23 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			})
 		}
 
-		for _, pattern := range repeatedFailurePatternsFor(failureEvents) {
-			nextDate := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
-			daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
-			results = append(results, maintenanceRecommendation{
-				Cod: d.cod, Name: d.name,
-				ComponentName:      "خرابی تکراری: " + pattern.Description,
-				Type:               "پیشگیرانه",
-				Basis:              fmt.Sprintf("این خرابی %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays),
-				BaseIntervalMonths: 0, RecommendedIntervalMonths: maxRecommendationMonths(float64(pattern.AverageDays)),
-				RecommendedIntervalDays: pattern.AverageDays, RecommendedIntervalText: fmt.Sprintf("%d روز", pattern.AverageDays),
-				BaselineLabel: "آخرین وقوع همین خرابی تکراری", BaselineDate: jalaliDateString(pattern.Latest),
-				RecommendedDate: jalaliDateString(nextDate), Urgency: recommendationUrgency(daysRemaining),
-				FailureCount: pattern.Count, AverageInterval: pattern.AverageDays, DaysRemaining: daysRemaining,
-			})
+		for _, discipline := range []string{"برق", "مکانیک", "نیازمند تعیین نوع"} {
+			var scopedEvents []recommendationFailureOccurrence
+			for _, event := range failureEvents { if classifyInspectionDiscipline(event.Description) == discipline { scopedEvents = append(scopedEvents, event) } }
+			for _, pattern := range repeatedFailurePatternsFor(scopedEvents) {
+				nextDate := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
+				daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
+				results = append(results, maintenanceRecommendation{
+					Cod: d.cod, Name: d.name, Discipline: discipline,
+					ComponentName: "خرابی تکراری: " + pattern.Description, Type: "پیشگیرانه",
+					Basis: fmt.Sprintf("خرابی تکراری گروه %s؛ %d بار؛ میانگین فاصله %d روز", discipline, pattern.Count, pattern.AverageDays),
+					BaseIntervalMonths: 0, RecommendedIntervalMonths: maxRecommendationMonths(float64(pattern.AverageDays)),
+					RecommendedIntervalDays: pattern.AverageDays, RecommendedIntervalText: fmt.Sprintf("%d روز", pattern.AverageDays),
+					BaselineLabel: "آخرین وقوع همین خرابی تکراری", BaselineDate: jalaliDateString(pattern.Latest),
+					RecommendedDate: jalaliDateString(nextDate), Urgency: recommendationUrgency(daysRemaining),
+					FailureCount: pattern.Count, AverageInterval: pattern.AverageDays, DaysRemaining: daysRemaining,
+				})
+			}
 		}
 	}
 	urgencyOrder := map[string]int{"عقب‌افتاده": 0, "فوری (کمتر از دو هفته)": 1, "نزدیک (کمتر از یک ماه)": 2, "عادی": 3}
@@ -446,7 +460,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 
 func groupMaintenanceRecommendations(items []maintenanceRecommendation) []maintenanceRecommendation {
 	type groupKey struct {
-		cod, inspectionType, recommendedDate string
+		cod, inspectionType, recommendedDate, discipline string
 		recommendedInterval                  int
 		recommendedIntervalDays              int
 	}
@@ -459,7 +473,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 			continue
 		}
 		key := groupKey{
-			cod: item.Cod, inspectionType: item.Type,
+			cod: item.Cod, inspectionType: item.Type, discipline: item.Discipline,
 			recommendedDate:         item.RecommendedDate,
 			recommendedInterval:     item.RecommendedIntervalMonths,
 			recommendedIntervalDays: item.RecommendedIntervalDays,
