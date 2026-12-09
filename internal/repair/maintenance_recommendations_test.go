@@ -220,3 +220,46 @@ func TestGroupMaintenanceRecommendationsKeepsDisciplinesSeparate(t *testing.T) {
 		t.Fatalf("electrical and mechanical groups were mixed: %+v", got)
 	}
 }
+
+func TestInspectionDisciplinesComeOnlyFromSavedRepairFlags(t *testing.T) {
+	tests := []struct {
+		name string
+		electrical, mechanical int
+		want []string
+	}{
+		{name: "electrical", electrical: 1, want: []string{"برق"}},
+		{name: "mechanical", mechanical: 1, want: []string{"مکانیک"}},
+		{name: "both", electrical: 1, mechanical: 1, want: []string{"برق", "مکانیک"}},
+		{name: "unselected", want: []string{"نیازمند تعیین نوع"}},
+	}
+	for _, tt := range tests {
+		got := inspectionDisciplinesFromDepartmentFlags(tt.electrical, tt.mechanical)
+		if len(got) != len(tt.want) {
+			t.Fatalf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+		for i := range got {
+			if got[i] != tt.want[i] {
+				t.Fatalf("%s: got %v, want %v", tt.name, got, tt.want)
+			}
+		}
+	}
+}
+
+func TestRecurringFailurePatternUsesLatestCompletedRepairAsNextBaseline(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	repair := base.AddDate(0, 2, 0)
+	events := []recommendationFailureOccurrence{
+		{Date: base, Description: "خرابی درایو", Discipline: "برق"},
+		{Date: base.AddDate(0, 0, 30), Description: "خرابی درایو", Discipline: "برق"},
+		{Date: base.AddDate(0, 0, 30), Description: "خرابی درایو", Discipline: "برق", RepairDate: repair},
+	}
+	pattern, ok := repeatedFailurePatternFor(events)
+	if !ok {
+		t.Fatal("expected recurring pattern")
+	}
+	nextFromFault := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
+	nextFromRepair := pattern.LatestRepair.AddDate(0, 0, pattern.AverageDays)
+	if !nextFromRepair.After(nextFromFault) {
+		t.Fatalf("completed repair should move the next baseline forward: fault=%v repair=%v", nextFromFault, nextFromRepair)
+	}
+}
