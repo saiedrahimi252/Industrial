@@ -516,8 +516,9 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				}
 			}
 			// Any completed repair resets the whole-device inspection interval.
-			if hasDeviceRepair && deviceRepairDate.After(baseDate) {
-				baseDate = deviceRepairDate
+			previousBaseDate := baseDate
+			baseDate = latestRecommendationBaseline(baseDate, deviceRepairDate)
+			if baseDate.After(previousBaseDate) {
 				baseLabel = "آخرین تعمیر ثبت‌شده دستگاه"
 			}
 			recommended, intervalDays := recommendationNextDate(baseDate, 6, 0)
@@ -555,9 +556,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			for _, pattern := range repeatedFailurePatternsFor(scopedEvents) {
 				// A repair to any part of the device resets every recurring-fault
 				// inspection stream, not only the fault family named in the request.
-				if hasDeviceRepair && deviceRepairDate.After(pattern.LatestRepair) {
-					pattern.LatestRepair = deviceRepairDate
-				}
+				pattern.LatestRepair = latestRecommendationBaseline(pattern.LatestRepair, deviceRepairDate)
 				baselineDate, nextDate := repeatedFailureRecommendationDates(pattern)
 				daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
 				results = append(results, maintenanceRecommendation{
@@ -825,8 +824,9 @@ WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)`, cod)
 	}
 	// Any completed repair on the device resets this component's interval.
 	// Keep a later component inspection as the baseline if one exists.
-	if hasDeviceRepair && deviceRepairDate.After(baseDate) {
-		baseDate = deviceRepairDate
+	previousBaseDate := baseDate
+	baseDate = latestRecommendationBaseline(baseDate, deviceRepairDate)
+	if baseDate.After(previousBaseDate) {
 		baseLabel = "آخرین تعمیر ثبت‌شده دستگاه"
 	}
 
