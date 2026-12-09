@@ -320,6 +320,9 @@ func recommendationUrgency(daysRemaining int) string {
 }
 
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
+	if err := ensurePreventiveInspectionColumns(r, db); err != nil {
+		return nil, fmt.Errorf("ensure preventive inspection columns: %w", err)
+	}
 	if err := ensureInspectionScheduleSchema(r.Context(), db); err != nil {
 		return nil, fmt.Errorf("ensure inspection schedule schema: %w", err)
 	}
