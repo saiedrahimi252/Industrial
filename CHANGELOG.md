@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0 — 2026-12-09
+- Completed repairs now move the inspection baseline only for the matching device component, using the repair end date when that component name appears in the fault description or completed-work report.
+- Unrelated component repairs, open/in-progress requests, and records without a valid repair end date leave the component's existing inspection baseline unchanged.
+- Added regression tests for matching and non-matching repair descriptions.
+
 ## 1.15.9 — 2026-12-09
 - Start the inspection schedule background worker after master tenant database initialization to avoid a startup race.
 - Rebase automatic device inspection scheduling on the merged 1.15.7 maintenance fixes.

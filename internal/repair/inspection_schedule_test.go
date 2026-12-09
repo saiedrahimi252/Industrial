@@ -63,3 +63,21 @@ func TestInspectionScheduleTypesKeepsCombinedModeAsOneAppointment(t *testing.T) 
 		t.Fatalf("inspectionScheduleTypes(هر دو)=%v", got)
 	}
 }
+
+func TestRepairTextMatchesOnlyTheNamedComponent(t *testing.T) {
+	tests := []struct {
+		name, fault, work string
+		want              bool
+	}{
+		{"اسپیندل", "صدای غیرعادی اسپیندل", "تعویض بلبرینگ", true},
+		{"اسپیندل", "خرابی پمپ", "تعمیر پمپ هیدرولیک", false},
+		{"پمپ آب صابون", "خرابی مدار", "تعمیر پمپ آب صابون و تعویض شیلنگ", true},
+		{"سیستم آب صابون", "خرابی مدار", "تعمیر پمپ آبصابون و تعویض شیلنگ", true},
+		{"", "خرابی اسپیندل", "تعمیر اسپیندل", false},
+	}
+	for _, tc := range tests {
+		if got := repairTextMatchesComponent(tc.name, tc.fault, tc.work); got != tc.want {
+			t.Errorf("repairTextMatchesComponent(%q,%q,%q)=%v, want %v", tc.name, tc.fault, tc.work, got, tc.want)
+		}
+	}
+}
