@@ -145,8 +145,74 @@ type repeatedFailurePattern struct {
 	Latest      time.Time
 }
 
+func failureDescriptionKey(description string) string {
+	value := norm(description)
+	value = strings.NewReplacer(
+		"آبصابون", "آب صابون",
+		"ابصابون", "آب صابون",
+		"اب صابون", "آب صابون",
+	).Replace(value)
+
+	has := func(words ...string) bool {
+		for _, word := range words {
+			if !strings.Contains(value, word) {
+				return false
+			}
+		}
+		return true
+	}
+	if has("سنسور") && (strings.Contains(value, "چنگک") || strings.Contains(value, "ابزار گیر") || strings.Contains(value, "ابزارگیر")) {
+		return "سنسور چنگک ابزارگیر"
+	}
+	if strings.Contains(value, "آب صابون") || strings.Contains(value, "کولانت") || has("مایع", "خنک کاری") {
+		return "سیستم آب صابون"
+	}
+	if strings.Contains(value, "تعویض ابزار") || has("چنگک", "ابزار") {
+		return "سیستم تعویض ابزار"
+	}
+	if strings.Contains(value, "هیدرولیک") {
+		return "سیستم هیدرولیک"
+	}
+	return ""
+}
+
+// failureDescriptionSimilarity canonicalizes known subsystem aliases first, then
+// applies fuzzy matching after removing generic words that add no fault identity.
+func failureDescriptionSimilarity(a, b string) float64 {
+	keyA, keyB := failureDescriptionKey(a), failureDescriptionKey(b)
+	if keyA != "" || keyB != "" {
+		if keyA != "" && keyA == keyB {
+			return 1
+		}
+		return 0
+	}
+	stripGeneric := func(value string) string {
+		value = norm(value)
+		stop := map[string]bool{
+			"خرابی": true, "خراب": true, "دستگاه": true, "سیستم": true,
+			"مشکل": true, "شده": true, "شد": true, "گردید": true,
+			"قطع": true, "نشدن": true, "عدم": true, "عملکرد": true,
+			"کارکرد": true, "بررسی": true, "و": true, "در": true,
+			"از": true, "به": true, "برای": true, "قسمت": true, "بخش": true,
+		}
+		words := strings.Fields(value)
+		kept := words[:0]
+		for _, word := range words {
+			if !stop[word] {
+				kept = append(kept, word)
+			}
+		}
+		return strings.Join(kept, " ")
+	}
+	cleanA, cleanB := stripGeneric(a), stripGeneric(b)
+	if cleanA == "" || cleanB == "" {
+		return 0
+	}
+	return similarity(cleanA, cleanB)
+}
+
 // repeatedFailurePatternsFor keeps every independent recurring-failure cluster.
-// It uses the same description similarity score and threshold as duplicateRecent.
+// Known subsystem aliases are checked before the normalized fuzzy-match fallback.
 func repeatedFailurePatternsFor(events []recommendationFailureOccurrence) []repeatedFailurePattern {
 	sort.Slice(events, func(i, j int) bool { return events[i].Date.Before(events[j].Date) })
 	clusters := make([]recommendationFailureCluster, 0)
@@ -158,7 +224,7 @@ func repeatedFailurePatternsFor(events []recommendationFailureOccurrence) []repe
 		clusterIndex := -1
 		bestSimilarity := 0.0
 		for i := range clusters {
-			score := similarity(description, clusters[i].Description)
+			score := failureDescriptionSimilarity(description, clusters[i].Description)
 			if score >= 0.72 && score > bestSimilarity {
 				clusterIndex, bestSimilarity = i, score
 			}
@@ -278,7 +344,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 
 		// Read unexpected breakdown requests once per device. Recurring clusters
 		// are independent rows and never alter checklist-component base intervals.
-		failureRows, err := db.QueryContext(r.Context(), "SELECT tarikhdarkhast, sharhenaghs FROM dbo.data WHERE codedastgah=@p1 AND ISNULL(etefaghi,0)=1", d.cod)
+		failureRows, err := db.QueryContext(r.Context(), "SELECT tarikhdarkhast, sharhenaghs FROM dbo.data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)", d.cod)
 		if err != nil {
 			return nil, err
 		}
