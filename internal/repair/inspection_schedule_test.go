@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"testing"
 	"time"
+	"strings"
 )
 
 func TestInspectionScheduleIdentityIsStableBySource(t *testing.T) {
@@ -78,6 +79,21 @@ func TestRepairTextMatchesOnlyTheNamedComponent(t *testing.T) {
 	for _, tc := range tests {
 		if got := repairTextMatchesComponent(tc.name, tc.fault, tc.work); got != tc.want {
 			t.Errorf("repairTextMatchesComponent(%q,%q,%q)=%v, want %v", tc.name, tc.fault, tc.work, got, tc.want)
+		}
+	}
+}
+
+
+func TestInspectionScheduleIdentityIncludesDiscipline(t *testing.T) {
+	for _, tc := range []struct{ discipline, wantKey, wantTitle string }{
+		{"برق", "discipline:برق", "برق | تابلو برق"},
+		{"مکانیک", "discipline:مکانیک", "مکانیک | بلبرینگ اسپیندل"},
+		{"نامشخص", "discipline:نامشخص", "نامشخص | مورد مبهم"},
+	} {
+		rec := maintenanceRecommendation{ComponentID: 8, ComponentName: strings.TrimPrefix(tc.wantTitle, tc.discipline+" | "), Discipline: tc.discipline, Type: "هر دو"}
+		sourceType, key, title, inspectionType := inspectionScheduleIdentity(rec)
+		if sourceType != "component" || !strings.Contains(key, tc.wantKey) || title != tc.wantTitle || inspectionType != "هر دو" {
+			t.Errorf("identity(%q)=(%q,%q,%q,%q)", tc.discipline, sourceType, key, title, inspectionType)
 		}
 	}
 }
