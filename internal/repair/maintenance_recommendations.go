@@ -162,6 +162,10 @@ func isDeviceInspectionEnabled(preventiveEnabled, predictiveEnabled bool) bool {
 	return preventiveEnabled || predictiveEnabled
 }
 
+func isCompletedRepair(completed bool, status string) bool {
+	return completed || strings.EqualFold(strings.TrimSpace(status), "completed")
+}
+
 func jalaliDateString(date time.Time) string {
 	y, m, d := jalali.GregorianToJalali(date.Year(), int(date.Month()), date.Day())
 	return fmt.Sprintf("%04d/%02d/%02d", y, m, d)
@@ -416,7 +420,8 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		var failureDates []time.Time
 		for failureRows.Next() {
 			var rawDate, rawDescription, rawRepairDate, rawStatus, rawWork sql.NullString
-			var electrical, mechanical, completed int
+			var electrical, mechanical int
+			var completed bool
 			if err := failureRows.Scan(&rawDate, &rawDescription, &electrical, &mechanical, &rawRepairDate, &completed, &rawStatus, &rawWork); err != nil {
 				_ = failureRows.Close()
 				return nil, err
@@ -431,7 +436,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				continue
 			}
 			var repairDate time.Time
-			if completed == 1 || strings.EqualFold(strings.TrimSpace(rawStatus.String), "completed") {
+			if isCompletedRepair(completed, rawStatus.String) {
 				if end, ok := jalali.ParseJalaliDate(rawRepairDate.String); ok && !end.After(*nowJ) {
 					repairDate = *end
 				}
