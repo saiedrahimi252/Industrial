@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.11 — 2026-12-09
+- Compact recurring-failure inspection forms: show the exact fault title and one adjacent dropdown containing only «سالم»، «نیاز به تعمیر»، and «خرابی بحرانی». Remove the extra per-fault notes field; retain the overall device status and visit description fields.
+
 ## 1.16.10 — 2026-12-09
 - Generate a dedicated inspection URL for every maintenance recommendation. Recurring-failure rows now pass the exact fault target, failure scope, discipline-specific schedule ID, and notes instead of opening the generic whole-device checklist.
 - Synchronize and resolve the active persisted failure schedule before rendering the recommendation link; ordinary component and whole-device links retain their intended scope.

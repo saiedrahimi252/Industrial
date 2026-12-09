@@ -1,3 +1,7 @@
+### 2026-12-09 — Compact recurring-failure inspection form (Industrial 1.16.11)
+- In `internal/web/templates/preventive_inspection_new.html`, render the targeted fault title and a single adjacent status dropdown on one horizontal row. Dropdown choices are exactly «سالم»، «نیاز به تعمیر»، and «خرابی بحرانی»; removed the extra per-target notes input. The overall device status and visit description remain available.
+- GitHub Actions validation and production SQL Server/browser verification are pending. This change has not been deployed.
+
 ### 2026-12-09 — Recurring-failure recommendation links (Industrial 1.16.10)
 - Fixed the maintenance-recommendations table, which was generating generic manual inspection URLs for every row. Each recurring-failure row now passes `scope=failure`, its exact fault target, discipline, and the matching active schedule ID; its form therefore renders only the targeted fault item.
 - The recommendation handler synchronizes the schedule records before resolving the failure row ID. Ordinary component-group links continue to pass component IDs; ordinary whole-device recommendations remain generic.
