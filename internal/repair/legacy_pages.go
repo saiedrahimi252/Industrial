@@ -2851,7 +2851,11 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			var item ProblemReportSummary
 			var metricType string
 			if problemRows.Scan(&item.ID, &item.DeviceCod, &item.DeviceName, &metricType, &item.ReportDate) == nil {
-				if metricType == "mttr" { item.MetricLabel = "MTTR" } else { item.MetricLabel = "MTBF" }
+				if metricType == "mttr" {
+					item.MetricLabel = "MTTR"
+				} else {
+					item.MetricLabel = "MTBF"
+				}
 				problemReports = append(problemReports, item)
 			}
 		}
