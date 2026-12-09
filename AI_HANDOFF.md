@@ -30,6 +30,11 @@
 
 # AI Handoff — Repair -> Go
 
+### 2026-12-09 — Latest completed repair is the inspection baseline (Industrial 1.16.6)
+- Component recommendations continue to use the latest matching completed repair; whole-device recommendations now also reset from the latest completed repair on that device when newer than the last device inspection.
+- Recurring-fault recommendations search completed repair history beyond the 12-month recurrence-count window and calculate the next due date from the later of the latest fault occurrence and latest matching completed repair.
+- Added regression tests for latest-repair precedence. No production deployment or SQL Server/browser runtime verification performed.
+
 ## Purpose
 Persistent handoff for every AI working on the Go rewrite.
 
