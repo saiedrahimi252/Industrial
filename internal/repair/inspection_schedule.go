@@ -102,7 +102,9 @@ ORDER BY tarikh DESC,id DESC`, cod, discipline).Scan(&groupVisit)
 		return time.Time{}, err
 	}
 	if groupVisit.Valid {
-		if parsed, ok := jalali.ParseJalaliDate(groupVisit.String); ok { return *parsed, nil }
+		if parsed, ok := jalali.ParseJalaliDate(groupVisit.String); ok {
+			return *parsed, nil
+		}
 	}
 	prefix := "device:base|discipline:" + discipline + "|%"
 	var completedAt sql.NullTime
@@ -135,16 +137,22 @@ ORDER BY created_at DESC,id DESC`, cod, prefix).Scan(&dueDate, &intervalDays)
 FROM dbo.bazdid_pishgirane
 WHERE kod_dastgah=@p1 AND (inspection_discipline IS NULL OR LTRIM(RTRIM(inspection_discipline))=N'') AND ISNULL(tarikh,'')<>''
 ORDER BY tarikh DESC,id DESC`, cod).Scan(&legacyVisit)
-	if err != nil && err != sql.ErrNoRows { return time.Time{}, err }
+	if err != nil && err != sql.ErrNoRows {
+		return time.Time{}, err
+	}
 	if legacyVisit.Valid {
-		if parsed, ok := jalali.ParseJalaliDate(legacyVisit.String); ok { return *parsed, nil }
+		if parsed, ok := jalali.ParseJalaliDate(legacyVisit.String); ok {
+			return *parsed, nil
+		}
 	}
 	var categorizedVisits int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(1) FROM dbo.bazdid_pishgirane WHERE kod_dastgah=@p1 AND ISNULL(inspection_discipline,N'')<>N''`, cod).Scan(&categorizedVisits); err != nil {
 		return time.Time{}, err
 	}
 	if categorizedVisits > 0 {
-		if today, ok := jalali.ParseJalaliDate(jalali.TodayString()); ok { return *today, nil }
+		if today, ok := jalali.ParseJalaliDate(jalali.TodayString()); ok {
+			return *today, nil
+		}
 	}
 	return fallback, nil
 }
