@@ -1,3 +1,7 @@
+### 2026-12-09 — Maintenance recommendation SQL BIT scan fix (Industrial 1.16.5)
+- Read `dbo.data.is_completed` as Go `bool`, matching SQL Server `BIT`; retain the `status='completed'` fallback for completed repair detection.
+- Add unit coverage for true/false BIT values and status fallback. GitHub Actions validation is pending; production SQL Server/browser verification and deployment have not been performed.
+
 ### 2026-12-09 — Data-driven maintenance recommendations (Industrial 1.16.4)
 - Use the actual repair request department flags (`barghi`, `mekanik`) as the only discipline source. Both flags create separate electrical and mechanical recurrence streams; neither flag means «نیازمند تعیین نوع».
 - Recurrence counts come from unexpected/repeated breakdown requests, while a valid end date is considered only for completed repairs. The next interval is based on the later of the latest occurrence and latest matching completed repair.
