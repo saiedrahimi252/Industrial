@@ -348,6 +348,19 @@ func recommendationUrgency(daysRemaining int) string {
 	}
 }
 
+func inspectionDisciplinesFromDepartmentFlags(electrical, mechanical int) []string {
+	switch {
+	case electrical != 0 && mechanical != 0:
+		return []string{"برق", "مکانیک"}
+	case electrical != 0:
+		return []string{"برق"}
+	case mechanical != 0:
+		return []string{"مکانیک"}
+	default:
+		return []string{"نیازمند تعیین نوع"}
+	}
+}
+
 func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]maintenanceRecommendation, error) {
 	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
 		return nil, err
@@ -427,16 +440,8 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 					Date: *parsed, Description: description, Discipline: discipline, RepairDate: repairDate,
 				})
 			}
-			switch {
-			case electrical != 0 && mechanical != 0:
-				addEvent("برق")
-				addEvent("مکانیک")
-			case electrical != 0:
-				addEvent("برق")
-			case mechanical != 0:
-				addEvent("مکانیک")
-			default:
-				addEvent("نیازمند تعیین نوع")
+			for _, discipline := range inspectionDisciplinesFromDepartmentFlags(electrical, mechanical) {
+				addEvent(discipline)
 			}
 		}
 		if err := failureRows.Err(); err != nil {
