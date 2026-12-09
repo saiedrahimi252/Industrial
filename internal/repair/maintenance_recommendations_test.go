@@ -309,7 +309,6 @@ func TestRecurringFailurePatternUsesLatestCompletedRepairAsNextBaseline(t *testi
 	}
 }
 
-
 func TestLatestRecommendationBaselineUsesLatestDeviceRepairForEveryInspection(t *testing.T) {
 	latestInspection := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 	latestDeviceRepair := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
