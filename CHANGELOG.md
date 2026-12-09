@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.10 — 2026-12-09
+- Generate a dedicated inspection URL for every maintenance recommendation. Recurring-failure rows now pass the exact fault target, failure scope, discipline-specific schedule ID, and notes instead of opening the generic whole-device checklist.
+- Synchronize and resolve the active persisted failure schedule before rendering the recommendation link; ordinary component and whole-device links retain their intended scope.
+
+
 ## 1.16.9 — 2026-12-09
 - Render recurring-failure inspection schedules as a single targeted fault checklist instead of falling back to the full-device legacy checklist when no device component ID exists.
 - Save the targeted item's status and notes with the inspection record; keep ordinary manual whole-device inspections unchanged.
