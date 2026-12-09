@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.2 — 2026-12-09
+- Separate maintenance recommendations into electrical, mechanical, and «نیازمند تعیین نوع» groups. Ambiguous descriptions are not forced into either discipline.
+- Calculate recurring-failure patterns independently per discipline; include discipline in component grouping, CSV exports, and visible recommendations.
+- Prefix automatically scheduled inspection titles with the discipline while preserving the existing preventive/predictive visit workflow.
+- Add regression tests for classification ambiguity and electrical/mechanical group separation.
+
 ## 1.16.1 — 2026-12-09
 - Add editable FM 073 / 8D problem reports for devices whose MTTR exceeds acceptance or whose MTBF falls below acceptance.
 - Store reports per company and device, retain the failed metric snapshot, and provide print-friendly A4 output.
