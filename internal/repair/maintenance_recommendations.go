@@ -504,15 +504,27 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			}
 			recommended, intervalDays := recommendationNextDate(baseDate, 6, 0)
 			daysRemaining := int(recommended.Sub(*nowJ).Hours() / 24)
-			results = append(results, maintenanceRecommendation{
-				Cod: d.cod, Name: d.name, ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Discipline: "نیازمند تعیین نوع",
-				Basis: "فاصله پایه ۶ ماه؛ برنامه عادی کل دستگاه", BaseIntervalMonths: 6,
-				RecommendedIntervalMonths: 6, RecommendedIntervalDays: intervalDays,
-				RecommendedIntervalText: "۶ ماه", BaselineLabel: baseLabel,
-				BaselineDate: jalaliDateString(baseDate), RecommendedDate: jalaliDateString(recommended),
-				Urgency: recommendationUrgency(daysRemaining), DaysRemaining: daysRemaining,
-				FailureCount: len(uniqueFailureDates),
-			})
+			baseDisciplines := map[string]bool{}
+			for _, event := range failureEvents {
+				baseDisciplines[event.Discipline] = true
+			}
+			if len(baseDisciplines) == 0 {
+				baseDisciplines["نیازمند تعیین نوع"] = true
+			}
+			for _, discipline := range []string{"برق", "مکانیک", "نیازمند تعیین نوع"} {
+				if !baseDisciplines[discipline] {
+					continue
+				}
+				results = append(results, maintenanceRecommendation{
+					Cod: d.cod, Name: d.name, ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Discipline: discipline,
+					Basis: "فاصله پایه ۶ ماه؛ برنامه عادی کل دستگاه", BaseIntervalMonths: 6,
+					RecommendedIntervalMonths: 6, RecommendedIntervalDays: intervalDays,
+					RecommendedIntervalText: "۶ ماه", BaselineLabel: baseLabel,
+					BaselineDate: jalaliDateString(baseDate), RecommendedDate: jalaliDateString(recommended),
+					Urgency: recommendationUrgency(daysRemaining), DaysRemaining: daysRemaining,
+					FailureCount: len(uniqueFailureDates),
+				})
+			}
 		}
 
 		for _, discipline := range []string{"برق", "مکانیک", "نیازمند تعیین نوع"} {
