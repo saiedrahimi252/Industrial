@@ -45,6 +45,7 @@ func main() {
 		log.Printf("master database initialization will be retried on demand: %v", err)
 	}
 	cancelMasterInit()
+	go repair.RunInspectionScheduleSync(context.Background(), tenantRepo)
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
 
 	mux := http.NewServeMux()

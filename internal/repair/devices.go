@@ -14,6 +14,7 @@ import (
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/config"
+	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
 	"github.com/saiedrahimi252/industrial/internal/web"
 )
@@ -446,6 +447,13 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		componentsJSON = template.JS(encoded)
 	}
 
+	scheduleItems, err := listDeviceInspectionSchedule(r.Context(), db, cod, d.Name)
+	if err != nil {
+		log.Printf("device inspection schedule read failed for cod %q: %v", cod, err)
+		http.Error(w, "خواندن برنامه بازدیدهای آینده ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+
 	productFlags := ""
 	productUsage := []ProductUsageItem{}
 	var rawFlags sql.NullString
@@ -464,5 +472,5 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		productUsage = append(productUsage, ProductUsageItem{})
 	}
 
-	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags, "ProductUsage": productUsage, "ComponentsOnly": r.URL.Query().Get("components"), "ComponentsJSON": componentsJSON})
+	web.Render(w, "device_profile.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Device": d, "Passport": passport, "ProductFlags": productFlags, "ProductUsage": productUsage, "ComponentsOnly": r.URL.Query().Get("components"), "ComponentsJSON": componentsJSON, "ScheduleItems": scheduleItems, "ScheduleToday": jalali.TodayString()})
 }
