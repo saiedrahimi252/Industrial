@@ -108,7 +108,7 @@ ORDER BY tarikh DESC,id DESC`, cod, discipline).Scan(&groupVisit)
 	}
 	prefix := "device:base|discipline:" + discipline + "|%"
 	var completedAt sql.NullTime
-	err := db.QueryRowContext(ctx, `SELECT TOP 1 completed_at
+	err = db.QueryRowContext(ctx, `SELECT TOP 1 completed_at
 FROM dbo.device_inspection_schedule
 WHERE device_cod=@p1 AND source_key LIKE @p2 AND status=N'completed' AND completed_at IS NOT NULL
 ORDER BY completed_at DESC,id DESC`, cod, prefix).Scan(&completedAt)
