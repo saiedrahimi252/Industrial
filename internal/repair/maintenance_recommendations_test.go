@@ -214,8 +214,12 @@ func TestGroupMaintenanceRecommendationsKeepsDisciplinesSeparate(t *testing.T) {
 		t.Fatalf("got %d groups, want 3 independent disciplines: %+v", len(got), got)
 	}
 	seen := map[string]bool{}
-	for _, row := range got { seen[row.Discipline] = true }
+	for _, row := range got {
+		seen[row.Discipline] = true
+	}
 	for _, want := range []string{"برق", "مکانیک", "نامشخص"} {
-		if !seen[want] { t.Errorf("missing discipline %q in groups: %+v", want, got) }
+		if !seen[want] {
+			t.Errorf("missing discipline %q in groups: %+v", want, got)
+		}
 	}
 }
