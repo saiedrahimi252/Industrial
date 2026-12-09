@@ -168,10 +168,10 @@ func jalaliDateString(date time.Time) string {
 }
 
 type recommendationFailureOccurrence struct {
-	Date        time.Time
-	Description string
-	Discipline     string
-	RepairDate     time.Time
+	Date            time.Time
+	Description     string
+	Discipline      string
+	RepairDate      time.Time
 	WorkDescription string
 }
 
