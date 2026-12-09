@@ -770,7 +770,7 @@ func completedRecurringFailureInspection(ctx context.Context, db *sql.DB, cod, d
 	rec := maintenanceRecommendation{
 		Cod: cod, Discipline: discipline,
 		ComponentName: "خرابی تکراری: " + description,
-		Type: "پیشگیرانه",
+		Type:          "پیشگیرانه",
 	}
 	sourceType, baseKey, _, _ := inspectionScheduleIdentity(rec)
 	if sourceType != "failure" || baseKey == "" {
