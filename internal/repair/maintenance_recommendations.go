@@ -508,6 +508,16 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 					baseLabel = "آخرین بازدید دوره‌ای"
 				}
 			}
+			// A completed repair on this device resets the whole-device interval.
+			// The later of the last device visit and last completed repair is the baseline.
+			repairDate, hasRepair, repairErr := latestCompletedRepairForDevice(r, db, d.cod, *nowJ)
+			if repairErr != nil {
+				return nil, repairErr
+			}
+			if hasRepair && repairDate.After(baseDate) {
+				baseDate = repairDate
+				baseLabel = "آخرین تعمیر ثبت‌شده دستگاه"
+			}
 			recommended, intervalDays := recommendationNextDate(baseDate, 6, 0)
 			daysRemaining := int(recommended.Sub(*nowJ).Hours() / 24)
 			baseDisciplines := map[string]bool{}
@@ -541,13 +551,17 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				}
 			}
 			for _, pattern := range repeatedFailurePatternsFor(scopedEvents) {
-				nextDate := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
-				if !pattern.LatestRepair.IsZero() {
-					afterRepair := pattern.LatestRepair.AddDate(0, 0, pattern.AverageDays)
-					if afterRepair.After(nextDate) {
-						nextDate = afterRepair
-					}
+				// Look through all completed repairs for this fault family. Older
+				// breakdowns may be outside the recurrence window but a recent repair
+				// must still reset the next inspection date.
+				repairDate, hasRepair, repairErr := latestCompletedRepairForFailurePattern(r, db, d.cod, pattern.Description, *nowJ)
+				if repairErr != nil {
+					return nil, repairErr
 				}
+				if hasRepair && repairDate.After(pattern.LatestRepair) {
+					pattern.LatestRepair = repairDate
+				}
+				baselineDate, nextDate := repeatedFailureRecommendationDates(pattern)
 				daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
 				results = append(results, maintenanceRecommendation{
 					Cod: d.cod, Name: d.name, Discipline: discipline,
@@ -555,7 +569,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 					Basis:              fmt.Sprintf("خرابی تکراری گروه %s؛ %d بار؛ میانگین فاصله %d روز", discipline, pattern.Count, pattern.AverageDays),
 					BaseIntervalMonths: 0, RecommendedIntervalMonths: maxRecommendationMonths(float64(pattern.AverageDays)),
 					RecommendedIntervalDays: pattern.AverageDays, RecommendedIntervalText: fmt.Sprintf("%d روز", pattern.AverageDays),
-					BaselineLabel: "آخرین وقوع همین خرابی تکراری", BaselineDate: jalaliDateString(pattern.Latest),
+					BaselineLabel: "آخرین وقوع خرابی یا تعمیر تکمیل‌شده", BaselineDate: jalaliDateString(baselineDate),
 					RecommendedDate: jalaliDateString(nextDate), Urgency: recommendationUrgency(daysRemaining),
 					FailureCount: pattern.Count, AverageInterval: pattern.AverageDays, DaysRemaining: daysRemaining,
 				})
@@ -678,6 +692,88 @@ WHERE codedastgah=@p1
 		return time.Time{}, false, err
 	}
 	return latest, found, nil
+}
+
+
+func latestCompletedRepairForDevice(r *http.Request, db *sql.DB, cod string, today time.Time) (time.Time, bool, error) {
+	rows, err := db.QueryContext(r.Context(), `
+SELECT ISNULL(tarikhend,N'')
+FROM dbo.data
+WHERE codedastgah=@p1
+  AND (ISNULL(is_completed,0)=1 OR status=N'completed')
+  AND NULLIF(LTRIM(RTRIM(ISNULL(sharhekareanjamshode,N''))),N'') IS NOT NULL
+  AND NULLIF(LTRIM(RTRIM(ISNULL(tarikhend,N''))),N'') IS NOT NULL`, cod)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	defer rows.Close()
+
+	var latest time.Time
+	found := false
+	for rows.Next() {
+		var rawDate sql.NullString
+		if err := rows.Scan(&rawDate); err != nil {
+			return time.Time{}, false, err
+		}
+		parsed, ok := jalali.ParseJalaliDate(rawDate.String)
+		if !ok || parsed.After(today) {
+			continue
+		}
+		if !found || parsed.After(latest) {
+			latest, found = *parsed, true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return time.Time{}, false, err
+	}
+	return latest, found, nil
+}
+
+// latestCompletedRepairForFailurePattern searches the full repair history,
+// not only the 12-month window used to calculate recurrence intervals.
+func latestCompletedRepairForFailurePattern(r *http.Request, db *sql.DB, cod, description string, today time.Time) (time.Time, bool, error) {
+	rows, err := db.QueryContext(r.Context(), `
+SELECT ISNULL(tarikhend,N''), ISNULL(sharhenaghs,N'')
+FROM dbo.data
+WHERE codedastgah=@p1
+  AND (ISNULL(is_completed,0)=1 OR status=N'completed')
+  AND NULLIF(LTRIM(RTRIM(ISNULL(sharhekareanjamshode,N''))),N'') IS NOT NULL
+  AND NULLIF(LTRIM(RTRIM(ISNULL(tarikhend,N''))),N'') IS NOT NULL`, cod)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	defer rows.Close()
+
+	var latest time.Time
+	found := false
+	for rows.Next() {
+		var rawDate, fault sql.NullString
+		if err := rows.Scan(&rawDate, &fault); err != nil {
+			return time.Time{}, false, err
+		}
+		if failureDescriptionSimilarity(fault.String, description) < 0.72 {
+			continue
+		}
+		parsed, ok := jalali.ParseJalaliDate(rawDate.String)
+		if !ok || parsed.After(today) {
+			continue
+		}
+		if !found || parsed.After(latest) {
+			latest, found = *parsed, true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return time.Time{}, false, err
+	}
+	return latest, found, nil
+}
+
+func repeatedFailureRecommendationDates(pattern repeatedFailurePattern) (time.Time, time.Time) {
+	baseline := pattern.Latest
+	if !pattern.LatestRepair.IsZero() && pattern.LatestRepair.After(baseline) {
+		baseline = pattern.LatestRepair
+	}
+	return baseline, baseline.AddDate(0, 0, pattern.AverageDays)
 }
 
 func mathRoundRecommendation(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
