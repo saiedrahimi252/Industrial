@@ -540,6 +540,9 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			}
 			activeComponents = selected
 		}
+		if strings.TrimSpace(r.FormValue("inspection_scope")) == "failure" {
+			activeComponents = nil
+		}
 		args := []any{cod, name, date, typ}
 		// A device-specific checklist replaces the legacy fixed checklist.
 		// Keep the legacy columns zero for new records; old records are untouched.
