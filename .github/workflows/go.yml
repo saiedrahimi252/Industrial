@@ -27,8 +27,6 @@ jobs:
             git commit -m "Format Go source files"
             git push
           fi
-      - name: Diagnose Go formatting
-        run: gofmt -d internal/repair/maintenance_recommendations.go
       - name: Check Go formatting
         run: |
           files="$(gofmt -l $(find . -name '*.go' -not -path './vendor/*'))"
