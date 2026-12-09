@@ -137,13 +137,19 @@ func classifyInspectionDiscipline(value string) string {
 	mechanical := []string{"بلبرینگ", "بیرینگ", "یاتاقان", "اسپیندل", "گیربکس", "کوپلینگ", "تسمه", "زنجیر", "هیدرولیک", "پنوماتیک", "پمپ", "روغن", "نشتی", "ریل", "بال اسکرو", "پیچ", "مهره", "شفت", "چرخدنده", "چرخ دنده", "کلاچ", "ترمز مکانیکی", "گریس", "روانکاری", "فک", "گیره", "بدنه", "لقی", "لرزش مکانیکی"}
 	hasAny := func(words []string) bool {
 		for _, word := range words {
-			if strings.Contains(v, norm(word)) { return true }
+			if strings.Contains(v, norm(word)) {
+				return true
+			}
 		}
 		return false
 	}
 	e, m := hasAny(electrical), hasAny(mechanical)
-	if e && !m { return "برق" }
-	if m && !e { return "مکانیک" }
+	if e && !m {
+		return "برق"
+	}
+	if m && !e {
+		return "مکانیک"
+	}
 	return "نامشخص"
 }
 
@@ -455,8 +461,8 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			for _, pattern := range repeatedFailurePatternsFor(groupEvents) {
 				pattern.Discipline = discipline
 				nextDate := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
-			daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
-			results = append(results, maintenanceRecommendation{
+				daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
+				results = append(results, maintenanceRecommendation{
 				Cod: d.cod, Name: d.name,
 				ComponentName:      "خرابی تکراری: " + pattern.Description,
 				Discipline:         discipline,
@@ -466,7 +472,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				RecommendedIntervalDays: pattern.AverageDays, RecommendedIntervalText: fmt.Sprintf("%d روز", pattern.AverageDays),
 				BaselineLabel: "آخرین وقوع همین خرابی تکراری", BaselineDate: jalaliDateString(pattern.Latest),
 				RecommendedDate: jalaliDateString(nextDate), Urgency: recommendationUrgency(daysRemaining),
-				FailureCount: pattern.Count, AverageInterval: pattern.AverageDays, DaysRemaining: daysRemaining,
+					FailureCount: pattern.Count, AverageInterval: pattern.AverageDays, DaysRemaining: daysRemaining,
 				})
 			}
 		}
