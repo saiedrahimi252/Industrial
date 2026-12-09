@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"fmt"
+	"log"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,6 +27,7 @@ type maintenanceRecommendation struct {
 	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency, Discipline string
 	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths, RecommendedIntervalDays      int
 	RecommendedIntervalText                                                                                  string
+	FormURL                                                                                                  string
 	ComponentID                                                                                              int64
 	ComponentIDs                                                                                             []int64
 	ComponentIDsCSV                                                                                          string
@@ -61,8 +64,46 @@ func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *ht
 		http.Error(w, "خطا در محاسبه زمان‌بندی بازدید", http.StatusInternalServerError)
 		return
 	}
+	// Keep the recurring-failure rows connected to their persisted schedule records.
+	// The recommendation table previously linked every row to the generic manual
+	// inspection form, which discarded the fault scope and displayed the full checklist.
+	if err := syncDeviceInspectionSchedule(r.Context(), db); err != nil {
+		log.Printf("maintenance recommendation schedule sync failed: %v", err)
+	}
+	rows := groupMaintenanceRecommendations(results)
+	for i := range rows {
+		q := url.Values{}
+		q.Set("cod", rows[i].Cod)
+		q.Set("name", rows[i].Name)
+		formType := rows[i].Type
+		if formType == "هر دو" {
+			formType = "پیشگیرانه"
+		}
+		q.Set("type", formType)
+		if strings.HasPrefix(strings.TrimSpace(rows[i].ComponentName), "خرابی تکراری:") {
+			target := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rows[i].ComponentName), "خرابی تکراری:"))
+			q.Set("scope", "failure")
+			q.Set("target", target)
+			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+target)
+			scheduleTitle := strings.TrimSpace(rows[i].Discipline) + " | " + strings.TrimSpace(rows[i].ComponentName)
+			var scheduleID int64
+			err := db.QueryRowContext(r.Context(), `SELECT TOP 1 id
+FROM dbo.device_inspection_schedule
+WHERE device_cod=@p1 AND source_type=N'failure' AND title=@p2
+  AND inspection_type=@p3 AND status IN (N'planned',N'due')
+ORDER BY due_date,id`, rows[i].Cod, scheduleTitle, formType).Scan(&scheduleID)
+			if err != nil {
+				log.Printf("maintenance recommendation failure schedule lookup failed: device=%q title=%q type=%q err=%v", rows[i].Cod, scheduleTitle, formType, err)
+			} else {
+				q.Set("schedule_id", strconv.FormatInt(scheduleID, 10))
+			}
+		} else if rows[i].ComponentIDsCSV != "" {
+			q.Set("components", rows[i].ComponentIDsCSV)
+		}
+		rows[i].FormURL = "/inspections/preventive/new?" + q.Encode()
+	}
 	web.Render(w, "maintenance_recommendations.html", map[string]any{
-		"CompanyName": s.CompanyName, "FullName": s.FullName, "Today": jalali.TodayString(), "Rows": groupMaintenanceRecommendations(results),
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "Today": jalali.TodayString(), "Rows": rows,
 	})
 }
 
