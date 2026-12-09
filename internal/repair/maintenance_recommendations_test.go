@@ -26,6 +26,27 @@ func TestIsDeviceInspectionEnabled(t *testing.T) {
 	}
 }
 
+func TestIsCompletedRepairAcceptsBitAndCompletedStatus(t *testing.T) {
+	tests := []struct {
+		name      string
+		completed bool
+		status    string
+		want      bool
+	}{
+		{name: "bit true", completed: true, want: true},
+		{name: "bit false and open status", status: "in_progress", want: false},
+		{name: "completed status fallback", status: "completed", want: true},
+		{name: "status comparison ignores case and spaces", status: " Completed ", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isCompletedRepair(tt.completed, tt.status); got != tt.want {
+				t.Fatalf("isCompletedRepair(%v, %q) = %v, want %v", tt.completed, tt.status, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestAdaptiveInspectionInterval(t *testing.T) {
 	tests := []struct {
 		name                    string

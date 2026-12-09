@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.5 — 2026-12-09
+- Fix SQL Server `BIT` scanning for `dbo.data.is_completed` by reading it as Go `bool`; preserve the completed-status fallback.
+- Add regression tests for completed and incomplete repair records, including status fallback.
+
 ## 1.16.4 — 2026-12-09
 - Build recurring-failure discipline from the repair request's saved `barghi` and `mekanik` fields; a request marked both creates two independent inspection streams, and unselected requests remain unclassified.
 - Base recurrence counts on actual breakdown requests, not component inspection statuses. Completed repair end dates now postpone the next recurrence interval.
