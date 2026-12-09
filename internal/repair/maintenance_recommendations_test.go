@@ -200,7 +200,7 @@ func TestClassifyInspectionDisciplineSeparatesElectricalMechanicalAndUnknown(t *
 		{"خرابی سیستم تعویض ابزار", "مکانیک"},
 		{"خرابی دستگاه", "نیازمند تعیین نوع"},
 		{"خرابی موتور", "نیازمند تعیین نوع"},
-		{"خرابی موتور و درایو", "نیازمند تعیین نوع"},
+		{"خرابی موتور و درایو", "برق"},
 	}
 	for _, tc := range tests {
 		if got := classifyInspectionDiscipline(tc.description); got != tc.want {
