@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.1 — 2026-12-09
+- Add editable FM 073 / 8D problem reports for devices whose MTTR exceeds acceptance or whose MTBF falls below acceptance.
+- Store reports per company and device, retain the failed metric snapshot, and provide print-friendly A4 output.
+
 ## 1.16.0 — 2026-12-09
 - Completed repairs now move the inspection baseline only for the matching device component, using the repair end date when that component name appears in the fault description or completed-work report.
 - Unrelated component repairs, open/in-progress requests, and records without a valid repair end date leave the component's existing inspection baseline unchanged.

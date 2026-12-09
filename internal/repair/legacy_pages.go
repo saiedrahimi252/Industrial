@@ -2614,6 +2614,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		HistoricalMonth                                int
 		MonthName                                      string
 		HasTargetMTTR, HasTargetMTBF                   bool
+		ProblemMTTRURL, ProblemMTBFURL                 string
 	}
 	type Device struct {
 		cod, name                      string
@@ -2800,6 +2801,15 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			mtbfStatus = "ساعت کارکرد تعریف نشده"
 		}
 
+		problemMTTRURL, problemMTBFURL := "", ""
+		if mttrStatus == "بالاتر از پذیرش" {
+			q := url.Values{"device_cod": {dev.cod}, "metric": {"mttr"}, "metric_value": {fmt.Sprint(mttr)}, "target_value": {fmt.Sprint(targetMTTR)}, "acceptance_value": {fmt.Sprint(acceptMTTR)}, "period_from": {from}, "period_to": {to}, "daily_hours": {availableRaw}}
+			problemMTTRURL = "/reports/mtbf/problem/new?" + q.Encode()
+		}
+		if mtbfStatus == "پایین‌تر از پذیرش" {
+			q := url.Values{"device_cod": {dev.cod}, "metric": {"mtbf"}, "metric_value": {fmt.Sprint(mtbf)}, "target_value": {fmt.Sprint(targetMTBF)}, "acceptance_value": {fmt.Sprint(acceptMTBF)}, "period_from": {from}, "period_to": {to}, "daily_hours": {availableRaw}}
+			problemMTBFURL = "/reports/mtbf/problem/new?" + q.Encode()
+		}
 		list = append(list, Row{
 			Cod: dev.cod, Name: dev.name, Count: count, Repeated: repeated,
 			Downtime: roundN(downtime, 2), MTTR: mttr, MTBF: mtbf,
@@ -2808,6 +2818,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			TargetFailures: nullableLegacy(dev.targetFailures), TargetDowntime: nullableLegacy(dev.targetDowntime),
 			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth, MonthName: jalali.MonthNamesFA[historicalMonth-1],
 			HasTargetMTTR: nMTTR > 0, HasTargetMTBF: nMTBF > 0,
+			ProblemMTTRURL: problemMTTRURL, ProblemMTBFURL: problemMTBFURL,
 		})
 	}
 	sort.SliceStable(list, func(i, j int) bool {
@@ -2829,8 +2840,31 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	for i, name := range jalali.MonthNamesFA {
 		monthOptions = append(monthOptions, map[string]any{"Value": i + 1, "Name": name, "Selected": i+1 == historicalMonth})
 	}
+	type ProblemReportSummary struct {
+		ID                                             int64
+		DeviceCod, DeviceName, MetricLabel, ReportDate string
+	}
+	problemReports := []ProblemReportSummary{}
+	problemRows, problemErr := db.QueryContext(r.Context(), "SELECT TOP 100 id,device_cod,ISNULL(device_name,''),metric_type,ISNULL(report_date,'') FROM dbo.mtbf_problem_reports ORDER BY created_at DESC")
+	if problemErr == nil {
+		for problemRows.Next() {
+			var item ProblemReportSummary
+			var metricType string
+			if problemRows.Scan(&item.ID, &item.DeviceCod, &item.DeviceName, &metricType, &item.ReportDate) == nil {
+				if metricType == "mttr" {
+					item.MetricLabel = "MTTR"
+				} else {
+					item.MetricLabel = "MTBF"
+				}
+				problemReports = append(problemReports, item)
+			}
+		}
+		problemRows.Close()
+	} else {
+		log.Printf("MTBF problem report history query failed: %v", problemErr)
+	}
 	web.Render(w, "report_mtbf.html", map[string]any{
-		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list,
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list, "ProblemReports": problemReports,
 		"Available": r.URL.Query().Get("available"), "From": from, "To": to,
 		"HistoricalMonth": historicalMonth, "Months": monthOptions, "SortBy": sortBy,
 		"ExportURL": "/reports/mtbf/export?" + r.URL.Query().Encode(),

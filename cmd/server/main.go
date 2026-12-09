@@ -349,6 +349,7 @@ func main() {
 	mux.HandleFunc("/reports/organizational-kpi/", orgReport.ServeHTTP)
 	mux.HandleFunc("/reports/oil-consumption", (repair.OilReportHandler{Tenants: tenantRepo, Sessions: sessions}).ServeHTTP)
 	mux.HandleFunc("/reports/mtbf/export", legacy.ExportMTBF)
+	mux.HandleFunc("/reports/mtbf/problem/", legacy.MTBFProblem)
 	mux.HandleFunc("/reports/mtbf", legacy.ReportsMTBF)
 	mux.HandleFunc("/contractors", legacy.Contractors)
 	mux.HandleFunc("/goods", legacy.Goods)
