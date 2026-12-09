@@ -457,7 +457,11 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 
 		for _, discipline := range []string{"برق", "مکانیک", "نامشخص"} {
 			groupEvents := make([]recommendationFailureOccurrence, 0)
-			for _, event := range failureEvents { if event.Discipline == discipline { groupEvents = append(groupEvents, event) } }
+			for _, event := range failureEvents {
+				if event.Discipline == discipline {
+					groupEvents = append(groupEvents, event)
+				}
+			}
 			for _, pattern := range repeatedFailurePatternsFor(groupEvents) {
 				pattern.Discipline = discipline
 				nextDate := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
