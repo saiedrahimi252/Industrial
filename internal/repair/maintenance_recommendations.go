@@ -23,14 +23,14 @@ type MaintenanceRecommendationHandler struct {
 
 type maintenanceRecommendation struct {
 	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency, Discipline string
-	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths, RecommendedIntervalDays int
-	RecommendedIntervalText                                                                             string
-	ComponentID                                                                                         int64
-	ComponentIDs                                                                                        []int64
-	ComponentIDsCSV                                                                                     string
-	ComponentCount                                                                                      int
-	Critical                                                                                            bool
-	AverageInterval                                                                                     any
+	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths, RecommendedIntervalDays      int
+	RecommendedIntervalText                                                                                  string
+	ComponentID                                                                                              int64
+	ComponentIDs                                                                                             []int64
+	ComponentIDsCSV                                                                                          string
+	ComponentCount                                                                                           int
+	Critical                                                                                                 bool
+	AverageInterval                                                                                          any
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -127,7 +127,6 @@ func jalaliDateString(date time.Time) string {
 	y, m, d := jalali.GregorianToJalali(date.Year(), int(date.Month()), date.Day())
 	return fmt.Sprintf("%04d/%02d/%02d", y, m, d)
 }
-
 
 // classifyInspectionDiscipline assigns a fault/component to one maintenance group.
 // Mixed or weak evidence is deliberately kept in the separate unknown group.
@@ -467,15 +466,15 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				nextDate := pattern.Latest.AddDate(0, 0, pattern.AverageDays)
 				daysRemaining := int(nextDate.Sub(*nowJ).Hours() / 24)
 				results = append(results, maintenanceRecommendation{
-				Cod: d.cod, Name: d.name,
-				ComponentName:      "خرابی تکراری: " + pattern.Description,
-				Discipline:         discipline,
-				Type:               "پیشگیرانه",
-				Basis:              fmt.Sprintf("این خرابی %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays),
-				BaseIntervalMonths: 0, RecommendedIntervalMonths: maxRecommendationMonths(float64(pattern.AverageDays)),
-				RecommendedIntervalDays: pattern.AverageDays, RecommendedIntervalText: fmt.Sprintf("%d روز", pattern.AverageDays),
-				BaselineLabel: "آخرین وقوع همین خرابی تکراری", BaselineDate: jalaliDateString(pattern.Latest),
-				RecommendedDate: jalaliDateString(nextDate), Urgency: recommendationUrgency(daysRemaining),
+					Cod: d.cod, Name: d.name,
+					ComponentName:      "خرابی تکراری: " + pattern.Description,
+					Discipline:         discipline,
+					Type:               "پیشگیرانه",
+					Basis:              fmt.Sprintf("این خرابی %d بار تکرار شده؛ میانگین فاصله وقوع %d روز", pattern.Count, pattern.AverageDays),
+					BaseIntervalMonths: 0, RecommendedIntervalMonths: maxRecommendationMonths(float64(pattern.AverageDays)),
+					RecommendedIntervalDays: pattern.AverageDays, RecommendedIntervalText: fmt.Sprintf("%d روز", pattern.AverageDays),
+					BaselineLabel: "آخرین وقوع همین خرابی تکراری", BaselineDate: jalaliDateString(pattern.Latest),
+					RecommendedDate: jalaliDateString(nextDate), Urgency: recommendationUrgency(daysRemaining),
 					FailureCount: pattern.Count, AverageInterval: pattern.AverageDays, DaysRemaining: daysRemaining,
 				})
 			}
@@ -512,7 +511,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 			recommendedDate:         item.RecommendedDate,
 			recommendedInterval:     item.RecommendedIntervalMonths,
 			recommendedIntervalDays: item.RecommendedIntervalDays,
-			discipline: item.Discipline,
+			discipline:              item.Discipline,
 		}
 		index, exists := indexByKey[key]
 		if !exists {

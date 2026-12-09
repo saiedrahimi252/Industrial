@@ -83,7 +83,6 @@ func TestRepairTextMatchesOnlyTheNamedComponent(t *testing.T) {
 	}
 }
 
-
 func TestInspectionScheduleIdentityIncludesDiscipline(t *testing.T) {
 	for _, tc := range []struct{ discipline, wantKey, wantTitle string }{
 		{"برق", "discipline:برق", "برق | تابلو برق"},

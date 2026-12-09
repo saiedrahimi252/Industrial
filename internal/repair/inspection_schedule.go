@@ -91,7 +91,6 @@ func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sour
 	return
 }
 
-
 func inspectionDisciplineBaseline(ctx context.Context, db *sql.DB, cod, discipline string, fallback time.Time) (time.Time, error) {
 	var groupVisit sql.NullString
 	err := db.QueryRowContext(ctx, `SELECT TOP 1 tarikh

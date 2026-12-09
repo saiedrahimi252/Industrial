@@ -187,7 +187,6 @@ func TestRepeatedFailureDescriptionsRecognizeOperatorAliases(t *testing.T) {
 	}
 }
 
-
 func TestClassifyInspectionDisciplineSeparatesElectricalMechanicalAndUnknown(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
 		{"خرابی تابلو برق و کنتاکتور", "برق"},
