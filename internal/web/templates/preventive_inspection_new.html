@@ -19,7 +19,7 @@
 const code=document.getElementById('codedastgah'),type=document.querySelector('[name="noe_bazdid"]'),box=document.getElementById('device-components'),legacy=document.getElementById('legacy-checklist'),selectedField=document.getElementById('component_ids'),discipline=document.getElementById('inspection_discipline');
 const selectedIds=(selectedField&&selectedField.value.trim())?selectedField.value.split(',').map(x=>x.trim()).filter(Boolean):[];
 let timer=0,request=0;
-function legacyDiscipline(label){const v=(label||'').toLowerCase();const e=['برق','تابلو','سنسور','لیمیت‌سوئیچ','اتصالات برق'];const m=['یاتاقان','تسمه','کوپلینگ','فیلتر روغن','لرزش موتور','دمای موتور','روغن گیربکس','هیدرولیک','زنجیر','گریس'];const has=a=>a.some(x=>v.indexOf(x)!==-1);const eb=has(e),mb=has(m);return eb&&!mb?'برق':mb&&!eb?'مکانیک':'نامشخص'}
+function legacyDiscipline(label){const v=(label||'').toLowerCase();const e=['برق','تابلو','سنسور','لیمیت‌سوئیچ','اتصالات برق'];const m=['یاتاقان','تسمه','کوپلینگ','فیلتر روغن','روغن گیربکس','هیدرولیک','زنجیر','گریس'];const has=a=>a.some(x=>v.indexOf(x)!==-1);const eb=has(e),mb=has(m);return eb&&!mb?'برق':mb&&!eb?'مکانیک':'نامشخص'}
 function filterLegacy(){Array.from(legacy.querySelectorAll('tr')).forEach(row=>{const label=row.cells&&row.cells[0]?row.cells[0].textContent:'';row.hidden=!!(discipline.value&&legacyDiscipline(label)!==discipline.value);});}
 function showLegacy(){if(selectedIds.length){legacy.hidden=true;box.textContent='موارد انتخاب‌شده در چک‌لیست این دستگاه پیدا نشدند؛ بازدید را ثبت نکنید.';return}legacy.hidden=false;filterLegacy();box.innerHTML='';box.textContent='برای این دستگاه مورد اختصاصی ثبت نشده است؛ چک‌لیست گروه انتخاب‌شده نمایش داده می‌شود.';}
 function load(){
@@ -31,11 +31,12 @@ function load(){
  .then(items=>{
   if(ticket!==request||code.value.trim()!==cod)return;
   items=(items||[]);
+  const hasDeviceComponents=items.length>0;
   if(selectedIds.length){items=items.filter(x=>selectedIds.indexOf(String(x.id))!==-1);}
   items=items.filter(x=>x.inspection_type==='هر دو'||x.inspection_type===type.value);if(discipline.value){items=items.filter(x=>x.discipline===discipline.value);}
   box.innerHTML='';
   if(selectedIds.length&&items.length!==selectedIds.length){legacy.hidden=true;box.textContent='همه موارد این گروه برای دستگاه و نوع بازدید انتخاب‌شده پیدا نشدند؛ بازدید ثبت نشد.';return;}
-  if(!items.length){showLegacy();return;}
+  if(!items.length){if(hasDeviceComponents){legacy.hidden=true;box.textContent='برای این گروه تخصصی جزء قابل بازدیدی در شناسنامه دستگاه ثبت نشده است.';return;}showLegacy();return;}
   legacy.hidden=true;
   const hint=document.createElement('p');hint.className='text-muted small';hint.textContent='چک‌لیست اختصاصی این دستگاه فعال است؛ موارد پیش‌فرض جایگزین شده‌اند.';box.appendChild(hint);
   items.forEach(item=>{
