@@ -30,6 +30,9 @@
 
 # AI Handoff — Repair -> Go
 
+### 2026-12-09 — Maintenance recommendation formatting follow-up (Industrial 1.16.7)
+- Apply Go formatting cleanup to the 1.16.6 latest-repair scheduling implementation. No behavior changes; automated checks must be rerun.
+
 ### 2026-12-09 — Latest completed repair is the inspection baseline (Industrial 1.16.6)
 - Component recommendations continue to use the latest matching completed repair; whole-device recommendations now also reset from the latest completed repair on that device when newer than the last device inspection.
 - Recurring-fault recommendations search completed repair history beyond the 12-month recurrence-count window and calculate the next due date from the later of the latest fault occurrence and latest matching completed repair.
