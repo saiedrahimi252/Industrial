@@ -170,8 +170,9 @@ func jalaliDateString(date time.Time) string {
 type recommendationFailureOccurrence struct {
 	Date        time.Time
 	Description string
-	Discipline  string
-	RepairDate  time.Time
+	Discipline     string
+	RepairDate     time.Time
+	WorkDescription string
 }
 
 type recommendationFailureCluster struct {
@@ -407,16 +408,16 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 
 		// Read unexpected breakdown requests once per device. Recurring clusters
 		// are independent rows and never alter checklist-component base intervals.
-		failureRows, err := db.QueryContext(r.Context(), "SELECT ISNULL(tarikhdarkhast,N''), ISNULL(sharhenaghs,N''), ISNULL(barghi,0), ISNULL(mekanik,0), ISNULL(tarikhend,N''), ISNULL(is_completed,0), ISNULL(status,N'') FROM dbo.data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)", d.cod)
+		failureRows, err := db.QueryContext(r.Context(), "SELECT ISNULL(tarikhdarkhast,N''), ISNULL(sharhenaghs,N''), ISNULL(barghi,0), ISNULL(mekanik,0), ISNULL(tarikhend,N''), ISNULL(is_completed,0), ISNULL(status,N''), ISNULL(sharhekareanjamshode,N'') FROM dbo.data WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)", d.cod)
 		if err != nil {
 			return nil, err
 		}
 		var failureEvents []recommendationFailureOccurrence
 		var failureDates []time.Time
 		for failureRows.Next() {
-			var rawDate, rawDescription, rawRepairDate, rawStatus sql.NullString
+			var rawDate, rawDescription, rawRepairDate, rawStatus, rawWork sql.NullString
 			var electrical, mechanical, completed int
-			if err := failureRows.Scan(&rawDate, &rawDescription, &electrical, &mechanical, &rawRepairDate, &completed, &rawStatus); err != nil {
+			if err := failureRows.Scan(&rawDate, &rawDescription, &electrical, &mechanical, &rawRepairDate, &completed, &rawStatus, &rawWork); err != nil {
 				_ = failureRows.Close()
 				return nil, err
 			}
@@ -437,7 +438,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 			}
 			addEvent := func(discipline string) {
 				failureEvents = append(failureEvents, recommendationFailureOccurrence{
-					Date: *parsed, Description: description, Discipline: discipline, RepairDate: repairDate,
+					Date: *parsed, Description: description, Discipline: discipline, RepairDate: repairDate, WorkDescription: rawWork.String,
 				})
 			}
 			for _, discipline := range inspectionDisciplinesFromDepartmentFlags(electrical, mechanical) {
@@ -471,7 +472,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				// saved electrical/mechanical department flags are authoritative.
 				componentDisciplines := map[string]bool{}
 				for _, event := range failureEvents {
-					if repairTextMatchesComponent(component.Name, event.Description, "") {
+					if repairTextMatchesComponent(component.Name, event.Description, event.WorkDescription) {
 						componentDisciplines[event.Discipline] = true
 					}
 				}
