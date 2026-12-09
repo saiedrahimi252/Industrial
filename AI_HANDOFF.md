@@ -1,6 +1,6 @@
-### 2026-12-09 — Electrical/mechanical inspection separation (Industrial 1.16.1)
+### 2026-12-09 — Electrical/mechanical inspection separation (Industrial 1.16.2)
 - Automatic inspection recommendations now classify checklist components and recurring breakdown descriptions into electrical, mechanical, or unknown. Mixed/ambiguous descriptions are isolated in unknown instead of being assigned to the wrong trade.
-- Recurrence intervals are computed independently per discipline. Schedule source keys include discipline; the scheduled form filters checklist components (and legacy checklist fields) to the selected group.
+- Recurrence intervals are computed independently per discipline. Schedule source keys include discipline; the scheduled form filters checklist components (and legacy checklist fields) to the selected group. Each saved visit stores its discipline in bazdid_pishgirane.inspection_discipline, so manually registered group visits also preserve independent baselines.
 - Past Jalali due dates remain unchanged and continue to display as overdue. GitHub Actions/build and production SQL Server/browser verification are pending; no deployment performed.
 
 ### 2026-12-09 — Component-specific repair rescheduling (Industrial 1.16.0)
