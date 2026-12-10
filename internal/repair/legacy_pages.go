@@ -572,7 +572,9 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		notes := strings.TrimSpace(r.FormValue("tozihat"))
 		if strings.TrimSpace(r.FormValue("inspection_scope")) == "failure" {
 			targets := r.Form["inspection_target"]
-			if len(targets) == 0 && strings.TrimSpace(r.FormValue("inspection_target")) != "" { targets = []string{strings.TrimSpace(r.FormValue("inspection_target"))} }
+			if len(targets) == 0 && strings.TrimSpace(r.FormValue("inspection_target")) != "" {
+				targets = []string{strings.TrimSpace(r.FormValue("inspection_target"))}
+			}
 			if len(targets) == 0 || len(scheduleIDs) != len(targets) {
 				http.Error(w, "فهرست خرابی‌ها یا برنامه‌های بازدید ناقص است", http.StatusBadRequest)
 				return
@@ -580,10 +582,22 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			for i, rawTarget := range targets {
 				target := strings.TrimSpace(rawTarget)
 				status := strings.TrimSpace(r.FormValue(fmt.Sprintf("target_status_%d", i)))
-				if status == "" && i == 0 { status = strings.TrimSpace(r.FormValue("target_status")) }
-				if target == "" || len([]rune(target)) > 200 { http.Error(w, "مورد بازدید خرابی نامعتبر است", http.StatusBadRequest); return }
-				switch status { case "نیاز به بررسی", "سالم", "نیاز به تعمیر", "خرابی بحرانی": default: http.Error(w, "وضعیت یکی از موارد بازدید نامعتبر است", http.StatusBadRequest); return }
-				if notes != "" { notes += "\n" }
+				if status == "" && i == 0 {
+					status = strings.TrimSpace(r.FormValue("target_status"))
+				}
+				if target == "" || len([]rune(target)) > 200 {
+					http.Error(w, "مورد بازدید خرابی نامعتبر است", http.StatusBadRequest)
+					return
+				}
+				switch status {
+				case "نیاز به بررسی", "سالم", "نیاز به تعمیر", "خرابی بحرانی":
+				default:
+					http.Error(w, "وضعیت یکی از موارد بازدید نامعتبر است", http.StatusBadRequest)
+					return
+				}
+				if notes != "" {
+					notes += "\n"
+				}
 				notes += "نتیجه بازدید مورد «" + target + "»: " + status
 			}
 		}
