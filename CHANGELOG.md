@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.14 — 2026-12-10
+- Sort grouped maintenance inspection recommendations by Jalali due date, oldest first; keep undated rows at the end and preserve existing order for equal dates.
+- Add a regression test for chronological sorting.
+
+
 ## 1.16.13 — 2026-12-10
 - Merge recurring-failure inspection recommendations per device, inspection type, and discipline; retain separate electrical and mechanical visits.
 - Use the latest due date across grouped faults and show every fault in one inspection form. Completing the form closes every included schedule in one transaction while preserving each schedule row as history.
