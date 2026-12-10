@@ -100,6 +100,7 @@ ORDER BY due_date DESC,id DESC`, results[i].Cod, scheduleTitle, scheduleType).Sc
 		}
 	}
 	rows := groupMaintenanceRecommendations(results)
+	sortMaintenanceRecommendationsByDate(rows)
 	for i := range rows {
 		q := url.Values{}
 		q.Set("cod", rows[i].Cod)
@@ -751,6 +752,22 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 		groups[i].ComponentIDsCSV = strings.Join(ids, ",")
 	}
 	return groups
+}
+
+// sortMaintenanceRecommendationsByDate orders visit recommendations by Jalali due date,
+// oldest first. Rows without a date remain at the end; equal dates keep their prior order.
+func sortMaintenanceRecommendationsByDate(rows []maintenanceRecommendation) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		left := strings.TrimSpace(rows[i].RecommendedDate)
+		right := strings.TrimSpace(rows[j].RecommendedDate)
+		if left == "" {
+			return false
+		}
+		if right == "" {
+			return true
+		}
+		return left < right
+	})
 }
 
 // repairTextMatchesComponent requires the complete normalized component name
