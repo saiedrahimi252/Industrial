@@ -696,8 +696,8 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 		}
 		key := componentGroupKey{
 			cod: item.Cod, inspectionType: item.Type, discipline: item.Discipline,
-			recommendedDate: item.RecommendedDate,
-			recommendedInterval: item.RecommendedIntervalMonths,
+			recommendedDate:         item.RecommendedDate,
+			recommendedInterval:     item.RecommendedIntervalMonths,
 			recommendedIntervalDays: item.RecommendedIntervalDays,
 		}
 		index, exists := componentIndexes[key]
