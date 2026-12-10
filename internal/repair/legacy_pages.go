@@ -2965,7 +2965,6 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-
 // legacyJalaliPeriodsOverlap uses inclusive Jalali date ranges. An unfiltered
 // report shows all saved forms; filtered reports include only saved forms with
 // valid, complete periods that intersect the selected range.
