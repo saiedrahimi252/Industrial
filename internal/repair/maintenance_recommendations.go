@@ -35,7 +35,7 @@ type maintenanceRecommendation struct {
 	ComponentCount                                                                                           int
 	Critical                                                                                                 bool
 	AverageInterval                                                                                          any
-	FailureTargets                                                                                            []string
+	FailureTargets                                                                                           []string
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -658,9 +658,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 }
 
 func groupMaintenanceRecommendations(items []maintenanceRecommendation) []maintenanceRecommendation {
-	type failureGroupKey struct {
-		cod, inspectionType, discipline string
-	}
+	type failureGroupKey struct{ cod, inspectionType, discipline string }
 	type componentGroupKey struct {
 		cod, inspectionType, recommendedDate, discipline string
 		recommendedInterval, recommendedIntervalDays     int
@@ -671,7 +669,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	for _, item := range items {
 		if strings.HasPrefix(strings.TrimSpace(item.ComponentName), "خرابی تکراری:") {
 			target := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(item.ComponentName), "خرابی تکراری:"))
-			key := failureGroupKey{cod:item.Cod, inspectionType:item.Type, discipline:item.Discipline}
+			key := failureGroupKey{cod: item.Cod, inspectionType: item.Type, discipline: item.Discipline}
 			if index, exists := failureIndexes[key]; exists {
 				group := &groups[index]
 				group.FailureTargets = append(group.FailureTargets, target)
@@ -727,7 +725,6 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	}
 	return groups
 }
-
 // repairTextMatchesComponent requires the complete normalized component name
 // to occur in the fault description or completed-work report.
 func repairTextMatchesComponent(componentName, faultText, workText string) bool {
