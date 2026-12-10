@@ -676,10 +676,9 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 					group.DaysRemaining = item.DaysRemaining
 					group.Urgency = item.Urgency
 				}
-				if item.RecommendedIntervalDays > 0 && (group.RecommendedIntervalDays == 0 || item.RecommendedIntervalDays < group.RecommendedIntervalDays) {
-					group.RecommendedIntervalDays = item.RecommendedIntervalDays
-					group.RecommendedIntervalText = "چند فاصله مستقل"
-				}
+				group.AverageInterval = nil
+				group.RecommendedIntervalDays = 0
+				group.RecommendedIntervalText = "چند فاصله مستقل"
 				continue
 			}
 			item.FailureTargets = []string{target}
