@@ -373,7 +373,7 @@ func TestGroupRecurringFailureRecommendationsByDeviceAndDisciplineUsingLatestDat
 		}
 	}
 	if mechanical == nil || len(mechanical.FailureTargets) != 2 || mechanical.RecommendedDate != "1405/09/20" || mechanical.FailureCount != 5 {
-		t.Fatalf("same-device mechanical failures were not merged at latest date: %+v",mechanical)
+		t.Fatalf("same-device mechanical failures were not merged at latest date: %+v", mechanical)
 	}
 	if mechanical.FailureTargets[0] != "بلبرینگ" || mechanical.FailureTargets[1] != "تسمه" {
 		t.Fatalf("fault descriptions were not preserved: %+v", mechanical.FailureTargets)
