@@ -1,3 +1,7 @@
+### 2026-12-10 — Date-sort formatting follow-up (Industrial 1.16.15)
+- Applied Go formatting cleanup to the maintenance recommendation date-sorting implementation. No behavior changed.
+- GitHub Actions validation is pending; production deployment has not been performed.
+
 ### 2026-12-10 — Sort maintenance recommendations by due date (Industrial 1.16.14)
 - Sort the grouped maintenance recommendation list by its final due date, oldest first; rows with an empty date remain at the end. Stable ordering is retained for equal dates.
 - Added a unit test for ascending Jalali date order and empty-date placement. This change only affects list ordering; it does not change grouping, due-date calculations, or persisted schedules.
