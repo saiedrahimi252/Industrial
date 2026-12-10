@@ -2,6 +2,7 @@ package repair
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"math"
@@ -2671,6 +2672,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		MonthName                                      string
 		HasTargetMTTR, HasTargetMTBF                   bool
 		ProblemMTTRURL, ProblemMTBFURL                 string
+		ProblemMTTRStatus, ProblemMTBFStatus           string
 	}
 	type Device struct {
 		cod, name                      string
@@ -2726,6 +2728,55 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		fallback.Close()
+	}
+
+	type ProblemReportSummary struct {
+		ID int64
+		DeviceCod, DeviceName, MetricLabel, ReportDate string
+		PeriodFrom, PeriodTo, Status string
+	}
+	problemReports := []ProblemReportSummary{}
+	problemByKey := map[string]ProblemReportSummary{}
+	problemRows, problemErr := db.QueryContext(r.Context(), `SELECT id,device_cod,ISNULL(device_name,''),metric_type,ISNULL(report_date,''),ISNULL(period_from,''),ISNULL(period_to,''),ISNULL(form_data,'')
+		FROM dbo.mtbf_problem_reports
+		WHERE (@p1='' AND @p2='') OR (ISNULL(period_from,'')<>'' AND ISNULL(period_to,'')<>'' AND (@p1='' OR period_to>=@p1) AND (@p2='' OR period_from<=@p2))
+		ORDER BY created_at DESC`, from, to)
+	if problemErr == nil {
+		for problemRows.Next() {
+			var item ProblemReportSummary
+			var metricType, payload string
+			if scanErr := problemRows.Scan(&item.ID, &item.DeviceCod, &item.DeviceName, &metricType, &item.ReportDate, &item.PeriodFrom, &item.PeriodTo, &payload); scanErr != nil {
+				log.Printf("MTBF problem report history scan failed: %v", scanErr)
+				continue
+			}
+			if !legacyJalaliPeriodsOverlap(item.PeriodFrom, item.PeriodTo, from, to) {
+				continue
+			}
+			if metricType == "mttr" {
+				item.MetricLabel = "MTTR"
+			} else if metricType == "mtbf" {
+				item.MetricLabel = "MTBF"
+			} else {
+				continue
+			}
+			fields := map[string]string{}
+			_ = json.Unmarshal([]byte(payload), &fields)
+			item.Status = strings.TrimSpace(fields["f_workflow_status"])
+			if item.Status != "تکمیل‌شده" && item.Status != "در حال بررسی" {
+				item.Status = "در حال بررسی"
+			}
+			problemReports = append(problemReports, item)
+			key := legacyMTBFProblemPeriodKey(item.DeviceCod, metricType, item.PeriodFrom, item.PeriodTo)
+			if _, exists := problemByKey[key]; !exists {
+				problemByKey[key] = item
+			}
+		}
+		if iterErr := problemRows.Err(); iterErr != nil {
+			log.Printf("MTBF problem report history iteration failed: %v", iterErr)
+		}
+		problemRows.Close()
+	} else {
+		log.Printf("MTBF problem report history query failed: %v", problemErr)
 	}
 
 	list := make([]Row, 0, len(devices))
@@ -2858,13 +2909,22 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		}
 
 		problemMTTRURL, problemMTBFURL := "", ""
-		if mttrStatus == "بالاتر از پذیرش" {
+		problemMTTRStatus, problemMTBFStatus := "", ""
+		if saved, ok := problemByKey[legacyMTBFProblemPeriodKey(dev.cod, "mttr", from, to)]; ok {
+			problemMTTRURL = fmt.Sprintf("/reports/mtbf/problem/%d", saved.ID)
+			problemMTTRStatus = saved.Status
+		} else if mttrStatus == "بالاتر از پذیرش" {
 			q := url.Values{"device_cod": {dev.cod}, "metric": {"mttr"}, "metric_value": {fmt.Sprint(mttr)}, "target_value": {fmt.Sprint(targetMTTR)}, "acceptance_value": {fmt.Sprint(acceptMTTR)}, "period_from": {from}, "period_to": {to}, "daily_hours": {availableRaw}}
 			problemMTTRURL = "/reports/mtbf/problem/new?" + q.Encode()
+			problemMTTRStatus = "نیازمند تکمیل"
 		}
-		if mtbfStatus == "پایین‌تر از پذیرش" {
+		if saved, ok := problemByKey[legacyMTBFProblemPeriodKey(dev.cod, "mtbf", from, to)]; ok {
+			problemMTBFURL = fmt.Sprintf("/reports/mtbf/problem/%d", saved.ID)
+			problemMTBFStatus = saved.Status
+		} else if mtbfStatus == "پایین‌تر از پذیرش" {
 			q := url.Values{"device_cod": {dev.cod}, "metric": {"mtbf"}, "metric_value": {fmt.Sprint(mtbf)}, "target_value": {fmt.Sprint(targetMTBF)}, "acceptance_value": {fmt.Sprint(acceptMTBF)}, "period_from": {from}, "period_to": {to}, "daily_hours": {availableRaw}}
 			problemMTBFURL = "/reports/mtbf/problem/new?" + q.Encode()
+			problemMTBFStatus = "نیازمند تکمیل"
 		}
 		list = append(list, Row{
 			Cod: dev.cod, Name: dev.name, Count: count, Repeated: repeated,
@@ -2875,6 +2935,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth, MonthName: jalali.MonthNamesFA[historicalMonth-1],
 			HasTargetMTTR: nMTTR > 0, HasTargetMTBF: nMTBF > 0,
 			ProblemMTTRURL: problemMTTRURL, ProblemMTBFURL: problemMTBFURL,
+			ProblemMTTRStatus: problemMTTRStatus, ProblemMTBFStatus: problemMTBFStatus,
 		})
 	}
 	sort.SliceStable(list, func(i, j int) bool {
@@ -2896,35 +2957,55 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	for i, name := range jalali.MonthNamesFA {
 		monthOptions = append(monthOptions, map[string]any{"Value": i + 1, "Name": name, "Selected": i+1 == historicalMonth})
 	}
-	type ProblemReportSummary struct {
-		ID                                             int64
-		DeviceCod, DeviceName, MetricLabel, ReportDate string
-	}
-	problemReports := []ProblemReportSummary{}
-	problemRows, problemErr := db.QueryContext(r.Context(), "SELECT TOP 100 id,device_cod,ISNULL(device_name,''),metric_type,ISNULL(report_date,'') FROM dbo.mtbf_problem_reports ORDER BY created_at DESC")
-	if problemErr == nil {
-		for problemRows.Next() {
-			var item ProblemReportSummary
-			var metricType string
-			if problemRows.Scan(&item.ID, &item.DeviceCod, &item.DeviceName, &metricType, &item.ReportDate) == nil {
-				if metricType == "mttr" {
-					item.MetricLabel = "MTTR"
-				} else {
-					item.MetricLabel = "MTBF"
-				}
-				problemReports = append(problemReports, item)
-			}
-		}
-		problemRows.Close()
-	} else {
-		log.Printf("MTBF problem report history query failed: %v", problemErr)
-	}
 	web.Render(w, "report_mtbf.html", map[string]any{
 		"CompanyName": s.CompanyName, "FullName": s.FullName, "Rows": list, "ProblemReports": problemReports,
 		"Available": r.URL.Query().Get("available"), "From": from, "To": to,
 		"HistoricalMonth": historicalMonth, "Months": monthOptions, "SortBy": sortBy,
 		"ExportURL": "/reports/mtbf/export?" + r.URL.Query().Encode(),
 	})
+}
+
+
+// legacyJalaliPeriodsOverlap uses inclusive Jalali date ranges. An unfiltered
+// report shows all saved forms; filtered reports include only saved forms with
+// valid, complete periods that intersect the selected range.
+func legacyJalaliPeriodsOverlap(reportFrom, reportTo, filterFrom, filterTo string) bool {
+	reportFrom, reportTo = strings.TrimSpace(reportFrom), strings.TrimSpace(reportTo)
+	filterFrom, filterTo = strings.TrimSpace(filterFrom), strings.TrimSpace(filterTo)
+	if filterFrom == "" && filterTo == "" {
+		return true
+	}
+	if reportFrom == "" || reportTo == "" || !validLegacyJalaliDate(reportFrom) || !validLegacyJalaliDate(reportTo) {
+		return false
+	}
+	reportStart, okStart := jalali.ParseJalaliDate(reportFrom)
+	reportEnd, okEnd := jalali.ParseJalaliDate(reportTo)
+	if !okStart || !okEnd || reportEnd.Before(*reportStart) {
+		return false
+	}
+	if filterFrom != "" {
+		if !validLegacyJalaliDate(filterFrom) {
+			return false
+		}
+		filterStart, ok := jalali.ParseJalaliDate(filterFrom)
+		if !ok || reportEnd.Before(*filterStart) {
+			return false
+		}
+	}
+	if filterTo != "" {
+		if !validLegacyJalaliDate(filterTo) {
+			return false
+		}
+		filterEnd, ok := jalali.ParseJalaliDate(filterTo)
+		if !ok || reportStart.After(*filterEnd) {
+			return false
+		}
+	}
+	return true
+}
+
+func legacyMTBFProblemPeriodKey(deviceCode, metric, from, to string) string {
+	return strings.Join([]string{strings.TrimSpace(deviceCode), strings.TrimSpace(metric), strings.TrimSpace(from), strings.TrimSpace(to)}, "\x00")
 }
 
 func validLegacyJalaliDate(value string) bool {
