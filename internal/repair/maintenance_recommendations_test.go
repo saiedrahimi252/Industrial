@@ -379,3 +379,19 @@ func TestGroupRecurringFailureRecommendationsByDeviceAndDisciplineUsingLatestDat
 		t.Fatalf("fault descriptions were not preserved: %+v", mechanical.FailureTargets)
 	}
 }
+
+func TestSortMaintenanceRecommendationsByDateOldestFirst(t *testing.T) {
+	rows := []maintenanceRecommendation{
+		{Cod: "AR003", RecommendedDate: "1405/09/20"},
+		{Cod: "AR001", RecommendedDate: "1405/09/10"},
+		{Cod: "AR002", RecommendedDate: "1405/09/15"},
+		{Cod: "AR004"},
+	}
+	sortMaintenanceRecommendationsByDate(rows)
+	want := []string{"AR001", "AR002", "AR003", "AR004"}
+	for i := range want {
+		if rows[i].Cod != want[i] {
+			t.Fatalf("row %d = %q, want %q; rows=%+v", i, rows[i].Cod, want[i], rows)
+		}
+	}
+}
