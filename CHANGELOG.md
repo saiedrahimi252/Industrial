@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.14 — 2026-12-10
+- Sort the maintenance recommendation/inspection list by due date from oldest to newest; rows without a due date remain at the end.
+- Add a regression test for date ordering.
+
+
 ## 1.16.13 — 2026-12-10
 - Merge recurring-failure inspection recommendations per device, inspection type, and discipline; retain separate electrical and mechanical visits.
 - Use the latest due date across grouped faults and show every fault in one inspection form. Completing the form closes every included schedule in one transaction while preserving each schedule row as history.
