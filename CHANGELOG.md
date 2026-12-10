@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.13 — 2026-12-10
+- Merge recurring-failure inspection recommendations per device, inspection type, and discipline; retain separate electrical and mechanical visits.
+- Use the latest due date across grouped faults and show every fault in one inspection form. Completing the form closes every included schedule in one transaction while preserving each schedule row as history.
+- Add regression coverage for grouping by device/type/discipline and latest-date selection.
+
+
 ## 1.16.12 — 2026-12-09
 - Close a recurring-failure inspection recommendation after its matching device/fault/discipline inspection is completed. Preserve the completed schedule as history; a later breakdown occurrence reopens a fresh recommendation.
 - Add regression tests for completed inspections on/after the latest failure and for later failures remaining eligible.
