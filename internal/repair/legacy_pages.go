@@ -460,16 +460,23 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 	if r.Method == http.MethodPost {
 		scheduleIDs := make([]int64, 0)
 		rawScheduleIDs := append([]string(nil), r.Form["schedule_ids"]...)
-		if single := strings.TrimSpace(r.FormValue("schedule_id")); single != "" && len(rawScheduleIDs) == 0 { rawScheduleIDs = append(rawScheduleIDs, single) }
+		if single := strings.TrimSpace(r.FormValue("schedule_id")); single != "" && len(rawScheduleIDs) == 0 {
+			rawScheduleIDs = append(rawScheduleIDs, single)
+		}
 		seenScheduleIDs := make(map[int64]bool)
 		for _, raw := range rawScheduleIDs {
 			id, parseErr := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-			if parseErr != nil || id <= 0 || seenScheduleIDs[id] { http.Error(w, "شناسه برنامه بازدید نامعتبر است", http.StatusBadRequest); return }
+			if parseErr != nil || id <= 0 || seenScheduleIDs[id] {
+				http.Error(w, "شناسه برنامه بازدید نامعتبر است", http.StatusBadRequest)
+				return
+			}
 			seenScheduleIDs[id] = true
 			scheduleIDs = append(scheduleIDs, id)
 		}
 		scheduleID := int64(0)
-		if len(scheduleIDs) > 0 { scheduleID = scheduleIDs[0] }
+		if len(scheduleIDs) > 0 {
+			scheduleID = scheduleIDs[0]
+		}
 		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
 		typ := strings.TrimSpace(r.FormValue("noe_bazdid"))
 		userID, parseErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("bazresh_user_id")), 10, 64)
@@ -618,10 +625,18 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			for _, id := range scheduleIDs {
 				var res sql.Result
 				res, err = tx.ExecContext(r.Context(), "UPDATE dbo.device_inspection_schedule SET status=N'completed',completed_inspection_id=@p1,completed_at=SYSUTCDATETIME() WHERE id=@p2 AND device_cod=@p3 AND status IN (N'planned',N'due')", inspectionID, id, cod)
-				if err != nil { break }
+				if err != nil {
+					break
+				}
 				affected, rowsErr := res.RowsAffected()
-				if rowsErr != nil { err = rowsErr; break }
-				if affected == 0 { err = fmt.Errorf("schedule %d is not active or does not belong to device", id); break }
+				if rowsErr != nil {
+					err = rowsErr
+					break
+				}
+				if affected == 0 {
+					err = fmt.Errorf("schedule %d is not active or does not belong to device", id)
+					break
+				}
 			}
 		}
 		if err == nil {
