@@ -458,11 +458,18 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		{"zanjir_tasme_naghale", "زنجیر / تسمه نقاله"}, {"tamizkari_gireskari", "تمیزکاری و گریس‌کاری"}, {"panel_bargh_control", "تابلو برق و کنترل"},
 	}
 	if r.Method == http.MethodPost {
-		scheduleID, scheduleIDErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("schedule_id")), 10, 64)
-		if strings.TrimSpace(r.FormValue("schedule_id")) != "" && (scheduleIDErr != nil || scheduleID <= 0) {
-			http.Error(w, "شناسه برنامه بازدید نامعتبر است", http.StatusBadRequest)
-			return
+		scheduleIDs := make([]int64, 0)
+		rawScheduleIDs := append([]string(nil), r.Form["schedule_ids"]...)
+		if single := strings.TrimSpace(r.FormValue("schedule_id")); single != "" && len(rawScheduleIDs) == 0 { rawScheduleIDs = append(rawScheduleIDs, single) }
+		seenScheduleIDs := make(map[int64]bool)
+		for _, raw := range rawScheduleIDs {
+			id, parseErr := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+			if parseErr != nil || id <= 0 || seenScheduleIDs[id] { http.Error(w, "شناسه برنامه بازدید نامعتبر است", http.StatusBadRequest); return }
+			seenScheduleIDs[id] = true
+			scheduleIDs = append(scheduleIDs, id)
 		}
+		scheduleID := int64(0)
+		if len(scheduleIDs) > 0 { scheduleID = scheduleIDs[0] }
 		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
 		typ := strings.TrimSpace(r.FormValue("noe_bazdid"))
 		userID, parseErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("bazresh_user_id")), 10, 64)
@@ -557,30 +564,21 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		}
 		notes := strings.TrimSpace(r.FormValue("tozihat"))
 		if strings.TrimSpace(r.FormValue("inspection_scope")) == "failure" {
-			target := strings.TrimSpace(r.FormValue("inspection_target"))
-			status := strings.TrimSpace(r.FormValue("target_status"))
-			if scheduleID <= 0 || target == "" || len([]rune(target)) > 200 {
-				http.Error(w, "مورد بازدید خرابی نامعتبر است", http.StatusBadRequest)
+			targets := r.Form["inspection_target"]
+			if len(targets) == 0 && strings.TrimSpace(r.FormValue("inspection_target")) != "" { targets = []string{strings.TrimSpace(r.FormValue("inspection_target"))} }
+			if len(targets) == 0 || len(scheduleIDs) != len(targets) {
+				http.Error(w, "فهرست خرابی‌ها یا برنامه‌های بازدید ناقص است", http.StatusBadRequest)
 				return
 			}
-			switch status {
-			case "نیاز به بررسی", "سالم", "نیاز به تعمیر", "خرابی بحرانی":
-			default:
-				http.Error(w, "وضعیت مورد بازدید نامعتبر است", http.StatusBadRequest)
-				return
+			for i, rawTarget := range targets {
+				target := strings.TrimSpace(rawTarget)
+				status := strings.TrimSpace(r.FormValue(fmt.Sprintf("target_status_%d", i)))
+				if status == "" && i == 0 { status = strings.TrimSpace(r.FormValue("target_status")) }
+				if target == "" || len([]rune(target)) > 200 { http.Error(w, "مورد بازدید خرابی نامعتبر است", http.StatusBadRequest); return }
+				switch status { case "نیاز به بررسی", "سالم", "نیاز به تعمیر", "خرابی بحرانی": default: http.Error(w, "وضعیت یکی از موارد بازدید نامعتبر است", http.StatusBadRequest); return }
+				if notes != "" { notes += "\n" }
+				notes += "نتیجه بازدید مورد «" + target + "»: " + status
 			}
-			targetResult := "نتیجه بازدید مورد «" + target + "»: " + status
-			if detail := strings.TrimSpace(r.FormValue("target_notes")); detail != "" {
-				if len([]rune(detail)) > 1000 {
-					http.Error(w, "توضیحات مورد بازدید بیش از حد مجاز است", http.StatusBadRequest)
-					return
-				}
-				targetResult += "؛ توضیحات: " + detail
-			}
-			if notes != "" {
-				notes += "\n"
-			}
-			notes += targetResult
 		}
 		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), visitor, notes, time.Now().UTC().Format(time.RFC3339), startTime, endTime, durationValue, userID)
 		tx, err := db.BeginTx(r.Context(), nil)
@@ -616,15 +614,14 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 				}
 			}
 		}
-		if err == nil && scheduleID > 0 {
-			var res sql.Result
-			res, err = tx.ExecContext(r.Context(), "UPDATE dbo.device_inspection_schedule SET status=N'completed',completed_inspection_id=@p1,completed_at=SYSUTCDATETIME() WHERE id=@p2 AND device_cod=@p3 AND status IN (N'planned',N'due')", inspectionID, scheduleID, cod)
-			if err == nil {
-				var affected int64
-				affected, err = res.RowsAffected()
-				if err == nil && affected == 0 {
-					err = fmt.Errorf("schedule is not active or does not belong to device")
-				}
+		if err == nil && len(scheduleIDs) > 0 {
+			for _, id := range scheduleIDs {
+				var res sql.Result
+				res, err = tx.ExecContext(r.Context(), "UPDATE dbo.device_inspection_schedule SET status=N'completed',completed_inspection_id=@p1,completed_at=SYSUTCDATETIME() WHERE id=@p2 AND device_cod=@p3 AND status IN (N'planned',N'due')", inspectionID, id, cod)
+				if err != nil { break }
+				affected, rowsErr := res.RowsAffected()
+				if rowsErr != nil { err = rowsErr; break }
+				if affected == 0 { err = fmt.Errorf("schedule %d is not active or does not belong to device", id); break }
 			}
 		}
 		if err == nil {
@@ -644,7 +641,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		}
 		return
 	}
-	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillScope": r.URL.Query().Get("scope"), "PrefillTarget": r.URL.Query().Get("target"), "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillScope": r.URL.Query().Get("scope"), "PrefillTarget": r.URL.Query().Get("target"), "PrefillTargets": r.URL.Query()["target"], "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillScheduleIDs": r.URL.Query()["schedule_id"], "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
 func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request) {
