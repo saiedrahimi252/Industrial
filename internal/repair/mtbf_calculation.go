@@ -56,3 +56,40 @@ func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dai
 	result.years = len(years)
 	return result
 }
+
+// legacyMTBFMetricStatuses keeps devices with no failures neutral. A textual
+// "بدون خرابی" metric must never be compared with numeric historical limits.
+func legacyMTBFMetricStatuses(count int64, mttr, mtbf any, baseline legacyMTBFBaseline, hasDailyHours bool) (string, string) {
+	if count <= 0 {
+		return "بدون خرابی", "بدون خرابی"
+	}
+
+	mttrStatus, mtbfStatus := "سابقه تاریخی کافی نیست", "سابقه تاریخی کافی نیست"
+	if baseline.mttrMonths > 0 {
+		if current, ok := mttr.(float64); ok {
+			switch {
+			case current <= roundN(baseline.averageMTTR*0.75, 2):
+				mttrStatus = "در هدف"
+			case current <= roundN(baseline.averageMTTR*1.25, 2):
+				mttrStatus = "در محدوده پذیرش"
+			default:
+				mttrStatus = "بالاتر از پذیرش"
+			}
+		}
+	}
+	if baseline.mtbfMonths > 0 {
+		if current, ok := mtbf.(float64); ok {
+			switch {
+			case current >= roundN(baseline.averageMTBF*1.25, 2):
+				mtbfStatus = "در هدف"
+			case current >= roundN(baseline.averageMTBF*0.75, 2):
+				mtbfStatus = "در محدوده پذیرش"
+			default:
+				mtbfStatus = "پایین‌تر از پذیرش"
+			}
+		}
+	} else if !hasDailyHours {
+		mtbfStatus = "ساعت کارکرد تعریف نشده"
+	}
+	return mttrStatus, mtbfStatus
+}

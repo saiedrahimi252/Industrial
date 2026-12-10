@@ -230,36 +230,15 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
 		if baseline.mttrMonths > 0 {
 			targetMTTR, acceptMTTR = roundN(baseline.averageMTTR*0.75, 2), roundN(baseline.averageMTTR*1.25, 2)
-			if current, ok := mttr.(float64); ok {
-				if current <= roundN(baseline.averageMTTR*0.75, 2) {
-					mttrStatus = "در هدف"
-				} else if current <= roundN(baseline.averageMTTR*1.25, 2) {
-					mttrStatus = "در محدوده پذیرش"
-				} else {
-					mttrStatus = "بالاتر از پذیرش"
-				}
-			} else if fmt.Sprint(mttr) != "-" {
-				mttrStatus = "بالاتر از پذیرش"
-			}
 		} else {
 			targetMTTR, acceptMTTR = "—", "—"
 		}
 		if baseline.mtbfMonths > 0 {
 			targetMTBF, acceptMTBF = roundN(baseline.averageMTBF*1.25, 2), roundN(baseline.averageMTBF*0.75, 2)
-			if current, ok := mtbf.(float64); ok {
-				if current >= roundN(baseline.averageMTBF*1.25, 2) {
-					mtbfStatus = "در هدف"
-				} else if current >= roundN(baseline.averageMTBF*0.75, 2) {
-					mtbfStatus = "در محدوده پذیرش"
-				} else {
-					mtbfStatus = "پایین‌تر از پذیرش"
-				}
-			} else if fmt.Sprint(mtbf) != "-" {
-				mtbfStatus = "پایین‌تر از پذیرش"
-			}
-		} else if !hasDailyHours {
-			mtbfStatus = "ساعت کارکرد تعریف نشده"
+		} else {
+			targetMTBF, acceptMTBF = "—", "—"
 		}
+		mttrStatus, mtbfStatus = legacyMTBFMetricStatuses(count, mttr, mtbf, baseline, hasDailyHours)
 
 		metricValue, numeric := mttr.(float64)
 		if r.URL.Query().Get("sort_by") == "mtbf" {
