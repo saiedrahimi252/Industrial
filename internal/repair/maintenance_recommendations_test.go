@@ -354,3 +354,20 @@ func TestInspectionCompletedAfterLatestFailureClosesRecommendation(t *testing.T)
 		})
 	}
 }
+
+func TestGroupRecurringFailureRecommendationsByDeviceAndDisciplineUsingLatestDate(t *testing.T) {
+	items := []maintenanceRecommendation{
+		{Cod:"AR002", Name:"اره نواری", Type:"پیشگیرانه", Discipline:"مکانیک", ComponentName:"خرابی تکراری: بلبرینگ", RecommendedDate:"1405/09/10", FailureCount:2, RecommendedIntervalDays:13, DaysRemaining:-10, Urgency:"عقب‌افتاده"},
+		{Cod:"AR002", Name:"اره نواری", Type:"پیشگیرانه", Discipline:"مکانیک", ComponentName:"خرابی تکراری: تسمه", RecommendedDate:"1405/09/20", FailureCount:3, RecommendedIntervalDays:20, DaysRemaining:0, Urgency:"فوری (کمتر از دو هفته)"},
+		{Cod:"AR002", Name:"اره نواری", Type:"پیشگیرانه", Discipline:"برق", ComponentName:"خرابی تکراری: کلید استارت", RecommendedDate:"1405/09/15", FailureCount:1},
+		{Cod:"AR003", Name:"دستگاه دیگر", Type:"پیشگیرانه", Discipline:"مکانیک", ComponentName:"خرابی تکراری: بلبرینگ", RecommendedDate:"1405/09/25", FailureCount:1},
+	}
+	got := groupMaintenanceRecommendations(items)
+	if len(got)!=3 { t.Fatalf("got %d groups, want 3: %+v",len(got),got) }
+	var mechanical *maintenanceRecommendation
+	for i:=range got { if got[i].Cod=="AR002" && got[i].Discipline=="مکانیک" { mechanical=&got[i] } }
+	if mechanical==nil || len(mechanical.FailureTargets)!=2 || mechanical.RecommendedDate!="1405/09/20" || mechanical.FailureCount!=5 {
+		t.Fatalf("same-device mechanical failures were not merged at latest date: %+v",mechanical)
+	}
+	if mechanical.FailureTargets[0]!="بلبرینگ" || mechanical.FailureTargets[1]!="تسمه" { t.Fatalf("fault descriptions were not preserved: %+v",mechanical.FailureTargets) }
+}
