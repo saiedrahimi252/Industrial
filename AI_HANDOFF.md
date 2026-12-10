@@ -1,3 +1,11 @@
+### 2026-12-10 — MTTR/MTBF 8D report periods and workflow state (Industrial 1.16.15)
+- In the MTTR/MTBF report, saved FM 073 / 8D forms are filtered by inclusive Jalali date-range overlap. A saved monthly form remains visible when a larger multi-month or annual report is selected; an unfiltered report shows all saved forms.
+- The device row links to an existing form for the exact device + metric + exact period even if the current metric is no longer outside acceptance. If no exact form exists, a new link is offered only when that period breaches acceptance.
+- The form GET redirects to an existing exact-key form. POST checks for duplicate device/metric/period keys under a serializable SQL transaction before insert/update. Existing forms and their payloads are not deleted.
+- Form workflow state is stored in the existing form_data JSON as f_workflow_status («در حال بررسی» or «تکمیل‌شده»); legacy forms without this field are shown as «در حال بررسی».
+- Added unit tests for inclusive overlap, month-to-annual visibility, one-sided filters, invalid/empty/reversed periods, and exact report-key separation.
+- GitHub Actions/build/test and production SQL Server/browser verification have not yet been run. This change is not deployed.
+
 ### 2026-12-10 — Sort grouped maintenance visits chronologically (Industrial 1.16.14)
 - The maintenance recommendation table sorts grouped visits by Jalali recommended date, oldest first. Rows without a date remain last; rows with equal dates retain their previous relative order.
 - Added `TestSortMaintenanceRecommendationsByDateOldestFirst`.
