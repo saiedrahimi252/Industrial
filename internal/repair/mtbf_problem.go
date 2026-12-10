@@ -149,10 +149,6 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		userName := strings.TrimSpace(s.FullName)
-		if userName == "" {
-			userName = s.Username
-		}
 		if reportID > 0 {
 			var existingCode string
 			if err := tx.QueryRowContext(r.Context(), "SELECT device_cod FROM dbo.mtbf_problem_reports WHERE id=@p1", reportID).Scan(&existingCode); err != nil || existingCode != view.DeviceCode {
