@@ -1,3 +1,9 @@
+### 2026-12-10 — MTTR/MTBF no-failure status correction (Industrial 1.16.17)
+- When a device has zero failures in the selected report period, both MTTR and MTBF statuses remain «بدون خرابی» (neutral), regardless of whether historical baselines exist.
+- Centralized status calculation in `legacyMTBFMetricStatuses` and reused it in the on-screen report and Excel export. Numeric thresholds are evaluated only when the selected period contains failures.
+- Added regression tests for no-failure periods with and without daily operating hours, plus a real threshold-breach case.
+- GitHub Actions validation and production SQL Server/browser verification are pending. This change is not deployed.
+
 ### 2026-12-10 — MTTR/MTBF 8D formatting follow-up (Industrial 1.16.16)
 - Applied gofmt to the MTTR/MTBF report-history summary structure and period regression tests after CI identified formatting differences. No runtime behavior changed.
 - Version and changelog updated to 1.16.16. Re-run GitHub Actions for the latest PR head; production SQL Server/browser verification and deployment remain outstanding.
