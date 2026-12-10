@@ -87,7 +87,9 @@ func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *ht
 			allTargets := make([]string, 0, len(rows[i].FailureTargets))
 			for _, target := range rows[i].FailureTargets {
 				target = strings.TrimSpace(target)
-				if target == "" { continue }
+				if target == "" {
+					continue
+				}
 				allTargets = append(allTargets, target)
 				q.Add("target", target)
 				q.Add("notes", "بازدید پیگیری خرابی تکراری: "+target)
@@ -113,7 +115,9 @@ ORDER BY due_date DESC,id DESC`, rows[i].Cod, scheduleTitle, formType).Scan(&sch
 			scheduleTitle := strings.TrimSpace(rows[i].Discipline) + " | " + strings.TrimSpace(rows[i].ComponentName)
 			var scheduleID int64
 			err := db.QueryRowContext(r.Context(), `SELECT TOP 1 id FROM dbo.device_inspection_schedule WHERE device_cod=@p1 AND source_type=N'failure' AND title=@p2 AND inspection_type=@p3 AND status IN (N'planned',N'due') ORDER BY due_date DESC,id DESC`, rows[i].Cod, scheduleTitle, formType).Scan(&scheduleID)
-			if err == nil { q.Set("schedule_id", strconv.FormatInt(scheduleID, 10)) }
+			if err == nil {
+				q.Set("schedule_id", strconv.FormatInt(scheduleID, 10))
+			}
 		} else if rows[i].ComponentIDsCSV != "" {
 			q.Set("components", rows[i].ComponentIDsCSV)
 		}
@@ -654,10 +658,12 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 }
 
 func groupMaintenanceRecommendations(items []maintenanceRecommendation) []maintenanceRecommendation {
-	type failureGroupKey struct { cod, inspectionType, discipline string }
+	type failureGroupKey struct {
+		cod, inspectionType, discipline string
+	}
 	type componentGroupKey struct {
 		cod, inspectionType, recommendedDate, discipline string
-		recommendedInterval, recommendedIntervalDays int
+		recommendedInterval, recommendedIntervalDays     int
 	}
 	groups := make([]maintenanceRecommendation, 0, len(items))
 	failureIndexes := make(map[failureGroupKey]int)
@@ -686,8 +692,16 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 			groups = append(groups, item)
 			continue
 		}
-		if item.ComponentID <= 0 { groups = append(groups, item); continue }
-		key := componentGroupKey{cod:item.Cod, inspectionType:item.Type, discipline:item.Discipline, recommendedDate:item.RecommendedDate, recommendedInterval:item.RecommendedIntervalMonths, recommendedIntervalDays:item.RecommendedIntervalDays}
+		if item.ComponentID <= 0 {
+			groups = append(groups, item)
+			continue
+		}
+		key := componentGroupKey{
+			cod: item.Cod, inspectionType: item.Type, discipline: item.Discipline,
+			recommendedDate: item.RecommendedDate,
+			recommendedInterval: item.RecommendedIntervalMonths,
+			recommendedIntervalDays: item.RecommendedIntervalDays,
+		}
 		index, exists := componentIndexes[key]
 		if !exists {
 			item.ComponentIDs = []int64{item.ComponentID}
@@ -702,9 +716,13 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 		group.ComponentName += "، " + item.ComponentName
 	}
 	for i := range groups {
-		if len(groups[i].ComponentIDs) == 0 { continue }
+		if len(groups[i].ComponentIDs) == 0 {
+			continue
+		}
 		ids := make([]string, 0, len(groups[i].ComponentIDs))
-		for _, id := range groups[i].ComponentIDs { ids = append(ids, strconv.FormatInt(id, 10)) }
+		for _, id := range groups[i].ComponentIDs {
+			ids = append(ids, strconv.FormatInt(id, 10))
+		}
 		groups[i].ComponentIDsCSV = strings.Join(ids, ",")
 	}
 	return groups
