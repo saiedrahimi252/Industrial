@@ -57,7 +57,6 @@ func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dai
 	return result
 }
 
-
 // legacyMTBFMetricStatuses keeps devices with no failures neutral. A textual
 // "بدون خرابی" metric must never be compared with numeric historical limits.
 func legacyMTBFMetricStatuses(count int64, mttr, mtbf any, baseline legacyMTBFBaseline, hasDailyHours bool) (string, string) {
