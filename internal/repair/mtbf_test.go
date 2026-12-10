@@ -43,11 +43,10 @@ func TestLegacyPeriodAvailableHoursRejectsInvalidRange(t *testing.T) {
 	}
 }
 
-
 func TestLegacyJalaliPeriodsOverlap(t *testing.T) {
 	tests := []struct {
 		name, reportFrom, reportTo, filterFrom, filterTo string
-		want bool
+		want                                             bool
 	}{
 		{"monthly form appears in annual report", "1405/07/01", "1405/07/30", "1405/01/01", "1405/12/29", true},
 		{"inclusive boundary", "1405/06/20", "1405/07/01", "1405/07/01", "1405/07/30", true},
