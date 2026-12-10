@@ -752,6 +752,7 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	}
 	return groups
 }
+
 // repairTextMatchesComponent requires the complete normalized component name
 // to occur in the fault description or completed-work report.
 func repairTextMatchesComponent(componentName, faultText, workText string) bool {
