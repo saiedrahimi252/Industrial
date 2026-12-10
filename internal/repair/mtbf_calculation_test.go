@@ -60,3 +60,22 @@ func TestOrganizationalDeviceMetricsNoFailures(t *testing.T) {
 		t.Fatalf("metrics without failures = %.3f, %.3f, want 0, 0", mttr, mtbf)
 	}
 }
+
+
+func TestLegacyMTBFMetricStatusesNoFailuresStayNeutral(t *testing.T) {
+	baseline := legacyMTBFBaseline{averageMTTR: 8, averageMTBF: 120, mttrMonths: 3, mtbfMonths: 3}
+	for _, hasDailyHours := range []bool{false, true} {
+		mttrStatus, mtbfStatus := legacyMTBFMetricStatuses(0, "بدون خرابی", "بدون خرابی", baseline, hasDailyHours)
+		if mttrStatus != "بدون خرابی" || mtbfStatus != "بدون خرابی" {
+			t.Fatalf("no-failure statuses with hasDailyHours=%v = %q, %q; want neutral", hasDailyHours, mttrStatus, mtbfStatus)
+		}
+	}
+}
+
+func TestLegacyMTBFMetricStatusesCompareOnlyWhenFailuresExist(t *testing.T) {
+	baseline := legacyMTBFBaseline{averageMTTR: 8, averageMTBF: 120, mttrMonths: 3, mtbfMonths: 3}
+	mttrStatus, mtbfStatus := legacyMTBFMetricStatuses(2, 20.0, 40.0, baseline, true)
+	if mttrStatus != "بالاتر از پذیرش" || mtbfStatus != "پایین‌تر از پذیرش" {
+		t.Fatalf("unexpected breach statuses: %q, %q", mttrStatus, mtbfStatus)
+	}
+}
