@@ -72,6 +72,33 @@ func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *ht
 	if err := syncDeviceInspectionSchedule(r.Context(), db); err != nil {
 		log.Printf("maintenance recommendation schedule sync failed: %v", err)
 	}
+	// The persisted schedule may move a recurring fault's date forward after a
+	// completed inspection. Group by those actual active due dates, not stale
+	// dates from the raw recommendation calculation.
+	today, todayOK := jalali.ParseJalaliDate(jalali.TodayString())
+	for i := range results {
+		if !strings.HasPrefix(strings.TrimSpace(results[i].ComponentName), "خرابی تکراری:") {
+			continue
+		}
+		_, _, scheduleTitle, scheduleType := inspectionScheduleIdentity(results[i])
+		var scheduledDate string
+		err := db.QueryRowContext(r.Context(), `SELECT TOP 1 due_date
+FROM dbo.device_inspection_schedule
+WHERE device_cod=@p1 AND source_type=N'failure' AND title=@p2
+  AND inspection_type=@p3 AND status IN (N'planned',N'due')
+ORDER BY due_date DESC,id DESC`, results[i].Cod, scheduleTitle, scheduleType).Scan(&scheduledDate)
+		if err != nil {
+			if err != sql.ErrNoRows {
+				log.Printf("maintenance recommendation persisted date lookup failed: device=%q title=%q err=%v", results[i].Cod, scheduleTitle, err)
+			}
+			continue
+		}
+		results[i].RecommendedDate = scheduledDate
+		if due, ok := jalali.ParseJalaliDate(scheduledDate); ok && todayOK {
+			results[i].DaysRemaining = int(due.Sub(*today).Hours() / 24)
+			results[i].Urgency = recommendationUrgency(results[i].DaysRemaining)
+		}
+	}
 	rows := groupMaintenanceRecommendations(results)
 	for i := range rows {
 		q := url.Values{}
