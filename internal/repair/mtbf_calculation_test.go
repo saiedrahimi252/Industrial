@@ -61,7 +61,6 @@ func TestOrganizationalDeviceMetricsNoFailures(t *testing.T) {
 	}
 }
 
-
 func TestLegacyMTBFMetricStatusesNoFailuresStayNeutral(t *testing.T) {
 	baseline := legacyMTBFBaseline{averageMTTR: 8, averageMTBF: 120, mttrMonths: 3, mtbfMonths: 3}
 	for _, hasDailyHours := range []bool{false, true} {
