@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.15 — 2026-12-10
+- Apply the required Go formatting cleanup to the maintenance recommendation date-sorting change; no behavior changed.
+
 ## 1.16.14 — 2026-12-10
 - Sort the maintenance recommendation/inspection list by due date from oldest to newest; rows without a due date remain at the end.
 - Add a regression test for date ordering.
