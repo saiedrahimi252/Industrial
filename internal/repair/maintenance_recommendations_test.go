@@ -355,6 +355,22 @@ func TestInspectionCompletedAfterLatestFailureClosesRecommendation(t *testing.T)
 	}
 }
 
+func TestSortMaintenanceRecommendationsByDateOldestFirst(t *testing.T) {
+	rows := []maintenanceRecommendation{
+		{Cod: "AR003", RecommendedDate: "1405/09/20"},
+		{Cod: "AR001", RecommendedDate: "1405/09/10"},
+		{Cod: "AR002", RecommendedDate: "1405/09/15"},
+		{Cod: "AR004"},
+	}
+	sortMaintenanceRecommendationsByDate(rows)
+	want := []string{"AR001", "AR002", "AR003", "AR004"}
+	for i := range want {
+		if rows[i].Cod != want[i] {
+			t.Fatalf("sorted row %d has device %q, want %q; rows=%+v", i, rows[i].Cod, want[i], rows)
+		}
+	}
+}
+
 func TestGroupRecurringFailureRecommendationsByDeviceAndDisciplineUsingLatestDate(t *testing.T) {
 	items := []maintenanceRecommendation{
 		{Cod: "AR002", Name: "اره نواری", Type: "پیشگیرانه", Discipline: "مکانیک", ComponentName: "خرابی تکراری: بلبرینگ", RecommendedDate: "1405/09/10", FailureCount: 2, RecommendedIntervalDays: 13, DaysRemaining: -10, Urgency: "عقب‌افتاده"},
