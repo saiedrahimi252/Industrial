@@ -1,3 +1,8 @@
+### 2026-12-10 — Merge recurring-failure inspection visits (Industrial 1.16.13)
+- The maintenance recommendation table now groups recurring failures by device, inspection type, and discipline. The grouped due date is the latest due date in the group; electrical and mechanical groups remain independent.
+- The grouped form renders each fault with its own status selector. Saving the visit completes every included schedule row in the same SQL transaction, retaining the individual schedule records as history.
+- GitHub Actions, build/test, and production SQL Server/browser verification are pending. This change has not been deployed.
+
 ### 2026-12-09 — Close completed recurring-failure recommendations (Industrial 1.16.12)
 - The maintenance recommendation calculation now checks the persisted completed schedule for the exact device, normalized recurring fault, and electrical/mechanical discipline. When the latest matching inspection was completed on or after the latest occurrence, that recommendation is suppressed instead of being recreated from old breakdown history.
 - A later breakdown occurrence remains eligible to generate a new recommendation. Completed schedule rows remain as history; no production data is deleted or modified by this code change.

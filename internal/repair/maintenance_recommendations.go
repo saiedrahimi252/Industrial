@@ -35,6 +35,7 @@ type maintenanceRecommendation struct {
 	ComponentCount                                                                                           int
 	Critical                                                                                                 bool
 	AverageInterval                                                                                          any
+	FailureTargets                                                                                           []string
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -71,6 +72,33 @@ func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *ht
 	if err := syncDeviceInspectionSchedule(r.Context(), db); err != nil {
 		log.Printf("maintenance recommendation schedule sync failed: %v", err)
 	}
+	// The persisted schedule may move a recurring fault's date forward after a
+	// completed inspection. Group by those actual active due dates, not stale
+	// dates from the raw recommendation calculation.
+	today, todayOK := jalali.ParseJalaliDate(jalali.TodayString())
+	for i := range results {
+		if !strings.HasPrefix(strings.TrimSpace(results[i].ComponentName), "خرابی تکراری:") {
+			continue
+		}
+		_, _, scheduleTitle, scheduleType := inspectionScheduleIdentity(results[i])
+		var scheduledDate string
+		err := db.QueryRowContext(r.Context(), `SELECT TOP 1 due_date
+FROM dbo.device_inspection_schedule
+WHERE device_cod=@p1 AND source_type=N'failure' AND title=@p2
+  AND inspection_type=@p3 AND status IN (N'planned',N'due')
+ORDER BY due_date DESC,id DESC`, results[i].Cod, scheduleTitle, scheduleType).Scan(&scheduledDate)
+		if err != nil {
+			if err != sql.ErrNoRows {
+				log.Printf("maintenance recommendation persisted date lookup failed: device=%q title=%q err=%v", results[i].Cod, scheduleTitle, err)
+			}
+			continue
+		}
+		results[i].RecommendedDate = scheduledDate
+		if due, ok := jalali.ParseJalaliDate(scheduledDate); ok && todayOK {
+			results[i].DaysRemaining = int(due.Sub(*today).Hours() / 24)
+			results[i].Urgency = recommendationUrgency(results[i].DaysRemaining)
+		}
+	}
 	rows := groupMaintenanceRecommendations(results)
 	for i := range rows {
 		q := url.Values{}
@@ -81,21 +109,40 @@ func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *ht
 			formType = "پیشگیرانه"
 		}
 		q.Set("type", formType)
-		if strings.HasPrefix(strings.TrimSpace(rows[i].ComponentName), "خرابی تکراری:") {
+		if len(rows[i].FailureTargets) > 0 {
+			q.Set("scope", "failure")
+			allTargets := make([]string, 0, len(rows[i].FailureTargets))
+			for _, target := range rows[i].FailureTargets {
+				target = strings.TrimSpace(target)
+				if target == "" {
+					continue
+				}
+				allTargets = append(allTargets, target)
+				q.Add("target", target)
+				q.Add("notes", "بازدید پیگیری خرابی تکراری: "+target)
+				scheduleTitle := strings.TrimSpace(rows[i].Discipline) + " | خرابی تکراری: " + target
+				var scheduleID int64
+				err := db.QueryRowContext(r.Context(), `SELECT TOP 1 id
+FROM dbo.device_inspection_schedule
+WHERE device_cod=@p1 AND source_type=N'failure' AND title=@p2
+  AND inspection_type=@p3 AND status IN (N'planned',N'due')
+ORDER BY due_date DESC,id DESC`, rows[i].Cod, scheduleTitle, formType).Scan(&scheduleID)
+				if err != nil {
+					log.Printf("maintenance recommendation grouped failure schedule lookup failed: device=%q title=%q type=%q err=%v", rows[i].Cod, scheduleTitle, formType, err)
+				} else {
+					q.Add("schedule_id", strconv.FormatInt(scheduleID, 10))
+				}
+			}
+			q.Set("notes", "بازدید پیگیری خرابی‌های تکراری: "+strings.Join(allTargets, "؛ "))
+		} else if strings.HasPrefix(strings.TrimSpace(rows[i].ComponentName), "خرابی تکراری:") {
 			target := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rows[i].ComponentName), "خرابی تکراری:"))
 			q.Set("scope", "failure")
 			q.Set("target", target)
 			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+target)
 			scheduleTitle := strings.TrimSpace(rows[i].Discipline) + " | " + strings.TrimSpace(rows[i].ComponentName)
 			var scheduleID int64
-			err := db.QueryRowContext(r.Context(), `SELECT TOP 1 id
-FROM dbo.device_inspection_schedule
-WHERE device_cod=@p1 AND source_type=N'failure' AND title=@p2
-  AND inspection_type=@p3 AND status IN (N'planned',N'due')
-ORDER BY due_date,id`, rows[i].Cod, scheduleTitle, formType).Scan(&scheduleID)
-			if err != nil {
-				log.Printf("maintenance recommendation failure schedule lookup failed: device=%q title=%q type=%q err=%v", rows[i].Cod, scheduleTitle, formType, err)
-			} else {
+			err := db.QueryRowContext(r.Context(), `SELECT TOP 1 id FROM dbo.device_inspection_schedule WHERE device_cod=@p1 AND source_type=N'failure' AND title=@p2 AND inspection_type=@p3 AND status IN (N'planned',N'due') ORDER BY due_date DESC,id DESC`, rows[i].Cod, scheduleTitle, formType).Scan(&scheduleID)
+			if err == nil {
 				q.Set("schedule_id", strconv.FormatInt(scheduleID, 10))
 			}
 		} else if rows[i].ComponentIDsCSV != "" {
@@ -638,29 +685,53 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 }
 
 func groupMaintenanceRecommendations(items []maintenanceRecommendation) []maintenanceRecommendation {
-	type groupKey struct {
+	type failureGroupKey struct{ cod, inspectionType, discipline string }
+	type componentGroupKey struct {
 		cod, inspectionType, recommendedDate, discipline string
 		recommendedInterval, recommendedIntervalDays     int
 	}
 	groups := make([]maintenanceRecommendation, 0, len(items))
-	indexByKey := make(map[groupKey]int)
+	failureIndexes := make(map[failureGroupKey]int)
+	componentIndexes := make(map[componentGroupKey]int)
 	for _, item := range items {
-		// Whole-device recommendations have no component ID and remain separate.
+		if strings.HasPrefix(strings.TrimSpace(item.ComponentName), "خرابی تکراری:") {
+			target := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(item.ComponentName), "خرابی تکراری:"))
+			key := failureGroupKey{cod: item.Cod, inspectionType: item.Type, discipline: item.Discipline}
+			if index, exists := failureIndexes[key]; exists {
+				group := &groups[index]
+				group.FailureTargets = append(group.FailureTargets, target)
+				group.ComponentName += "؛ خرابی تکراری: " + target
+				group.FailureCount += item.FailureCount
+				if item.RecommendedDate > group.RecommendedDate {
+					group.RecommendedDate = item.RecommendedDate
+					group.DaysRemaining = item.DaysRemaining
+					group.Urgency = item.Urgency
+				}
+				group.AverageInterval = nil
+				group.RecommendedIntervalDays = 0
+				group.RecommendedIntervalText = "چند فاصله مستقل"
+				continue
+			}
+			item.FailureTargets = []string{target}
+			failureIndexes[key] = len(groups)
+			groups = append(groups, item)
+			continue
+		}
 		if item.ComponentID <= 0 {
 			groups = append(groups, item)
 			continue
 		}
-		key := groupKey{
+		key := componentGroupKey{
 			cod: item.Cod, inspectionType: item.Type, discipline: item.Discipline,
 			recommendedDate:         item.RecommendedDate,
 			recommendedInterval:     item.RecommendedIntervalMonths,
 			recommendedIntervalDays: item.RecommendedIntervalDays,
 		}
-		index, exists := indexByKey[key]
+		index, exists := componentIndexes[key]
 		if !exists {
 			item.ComponentIDs = []int64{item.ComponentID}
 			item.ComponentCount = 1
-			indexByKey[key] = len(groups)
+			componentIndexes[key] = len(groups)
 			groups = append(groups, item)
 			continue
 		}
