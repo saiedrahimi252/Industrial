@@ -1,3 +1,8 @@
+### 2026-12-10 — Sort maintenance recommendations by due date (Industrial 1.16.14)
+- Sort the grouped maintenance recommendation list by its final due date, oldest first; rows with an empty date remain at the end. Stable ordering is retained for equal dates.
+- Added a unit test for ascending Jalali date order and empty-date placement. This change only affects list ordering; it does not change grouping, due-date calculations, or persisted schedules.
+- GitHub Actions and production SQL Server/browser verification are pending; this change has not been deployed.
+
 ### 2026-12-10 — Merge recurring-failure inspection visits (Industrial 1.16.13)
 - The maintenance recommendation table now groups recurring failures by device, inspection type, and discipline. The grouped due date is the latest due date in the group; electrical and mechanical groups remain independent.
 - The grouped form renders each fault with its own status selector. Saving the visit completes every included schedule row in the same SQL transaction, retaining the individual schedule records as history.
