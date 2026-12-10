@@ -2731,9 +2731,9 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type ProblemReportSummary struct {
-		ID int64
+		ID                                             int64
 		DeviceCod, DeviceName, MetricLabel, ReportDate string
-		PeriodFrom, PeriodTo, Status string
+		PeriodFrom, PeriodTo, Status                   string
 	}
 	problemReports := []ProblemReportSummary{}
 	problemByKey := map[string]ProblemReportSummary{}
