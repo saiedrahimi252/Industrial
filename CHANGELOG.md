@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.16.16 — 2026-12-10
+- Apply required gofmt formatting to the MTTR/MTBF 8D period-history implementation and regression tests; no behavior change.
+
+
+
+## 1.16.15 — 2026-12-10
+- Scope saved FM 073 / 8D reports to the selected MTTR/MTBF date range using inclusive Jalali-period overlap; multi-month reports now retain all matching monthly forms.
+- Reuse an existing form for the same device, metric, and exact period; block duplicate inserts/updates and show saved forms even when the current period is within acceptance.
+- Add an explicit «در حال بررسی / تکمیل‌شده» workflow state and display each saved form's period and state in the report history.
+- Add tests for inclusive boundaries, monthly-to-annual overlap, invalid/empty periods, and report-key separation.
+
+
 ## 1.16.14 — 2026-12-10
 - Sort grouped maintenance inspection recommendations by Jalali due date, oldest first; keep undated rows at the end and preserve existing order for equal dates.
 - Add a regression test for chronological sorting.

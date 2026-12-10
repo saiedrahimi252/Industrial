@@ -27,6 +27,7 @@
 <div class="field"><label>تا تاریخ</label><input name="period_to" value="{{.Report.PeriodTo}}" readonly></div>
 <div class="field"><label>ساعت کارکرد روزانه</label><input name="daily_hours" value="{{.Report.DailyHours}}" readonly></div>
 <div class="field"><label>تاریخ</label><input name="report_date" value="{{.Report.ReportDate}}" placeholder="1405/01/01"></div>
+<div class="field"><label>وضعیت پیگیری فرم</label><select name="f_workflow_status"><option value="در حال بررسی" {{if eq (index .Report.Fields "f_workflow_status") "در حال بررسی"}}selected{{end}}>در حال بررسی</option><option value="تکمیل‌شده" {{if eq (index .Report.Fields "f_workflow_status") "تکمیل‌شده"}}selected{{end}}>تکمیل‌شده</option></select></div>
 <div class="field"><label>درخواست‌کننده</label><input name="f_requester" value="{{index .Report.Fields "f_requester"}}"></div>
 <div class="field"><label>شیفت</label><input name="f_shift" value="{{index .Report.Fields "f_shift"}}"></div>
 </div>

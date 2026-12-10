@@ -103,6 +103,23 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 				view.Fields[key] = values[0]
 			}
 		}
+		if (view.PeriodFrom != "" && !validLegacyJalaliDate(view.PeriodFrom)) || (view.PeriodTo != "" && !validLegacyJalaliDate(view.PeriodTo)) {
+			http.Error(w, "بازه تاریخ فرم نامعتبر است", http.StatusBadRequest)
+			return
+		}
+		if view.PeriodFrom != "" && view.PeriodTo != "" {
+			start, okStart := jalali.ParseJalaliDate(view.PeriodFrom)
+			end, okEnd := jalali.ParseJalaliDate(view.PeriodTo)
+			if !okStart || !okEnd || end.Before(*start) {
+				http.Error(w, "تاریخ پایان فرم نباید قبل از تاریخ شروع باشد", http.StatusBadRequest)
+				return
+			}
+		}
+		if status := strings.TrimSpace(view.Fields["f_workflow_status"]); status == "تکمیل‌شده" {
+			view.Fields["f_workflow_status"] = status
+		} else {
+			view.Fields["f_workflow_status"] = "در حال بررسی"
+		}
 		payload, marshalErr := json.Marshal(view.Fields)
 		if marshalErr != nil {
 			http.Error(w, "ساخت اطلاعات فرم ناموفق بود", http.StatusInternalServerError)
@@ -112,27 +129,47 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 		if userName == "" {
 			userName = s.Username
 		}
+		tx, txErr := db.BeginTx(r.Context(), &sql.TxOptions{Isolation: sql.LevelSerializable})
+		if txErr != nil {
+			http.Error(w, "شروع ذخیره گزارش ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		var duplicateID int64
+		duplicateErr := tx.QueryRowContext(r.Context(), `SELECT TOP 1 id FROM dbo.mtbf_problem_reports WITH (UPDLOCK,HOLDLOCK)
+			WHERE device_cod=@p1 AND metric_type=@p2 AND ISNULL(period_from,'')=@p3 AND ISNULL(period_to,'')=@p4 AND id<>@p5
+			ORDER BY id DESC`, view.DeviceCode, view.MetricType, view.PeriodFrom, view.PeriodTo, reportID).Scan(&duplicateID)
+		if duplicateErr != nil && duplicateErr != sql.ErrNoRows {
+			http.Error(w, "بررسی فرم تکراری ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		if duplicateErr == nil {
+			http.Error(w, "برای این دستگاه، شاخص و بازه زمانی قبلاً فرم 8D ثبت شده است؛ فرم موجود را باز کنید", http.StatusConflict)
+			return
+		}
+
 		if reportID > 0 {
 			var existingCode string
-			if err := db.QueryRowContext(r.Context(), "SELECT device_cod FROM dbo.mtbf_problem_reports WHERE id=@p1", reportID).Scan(&existingCode); err != nil || existingCode != view.DeviceCode {
+			if err := tx.QueryRowContext(r.Context(), "SELECT device_cod FROM dbo.mtbf_problem_reports WHERE id=@p1", reportID).Scan(&existingCode); err != nil || existingCode != view.DeviceCode {
 				http.Error(w, "گزارش موردنظر یافت نشد", http.StatusNotFound)
 				return
 			}
-			_, err = db.ExecContext(r.Context(), `UPDATE dbo.mtbf_problem_reports SET device_name=@p1,metric_type=@p2,metric_value=@p3,target_value=@p4,acceptance_value=@p5,period_from=@p6,period_to=@p7,daily_hours=@p8,report_date=@p9,form_data=@p10,updated_by_user_id=@p11,updated_by_name=@p12,updated_at=SYSUTCDATETIME() WHERE id=@p13`,
+			_, err = tx.ExecContext(r.Context(), `UPDATE dbo.mtbf_problem_reports SET device_name=@p1,metric_type=@p2,metric_value=@p3,target_value=@p4,acceptance_value=@p5,period_from=@p6,period_to=@p7,daily_hours=@p8,report_date=@p9,form_data=@p10,updated_by_user_id=@p11,updated_by_name=@p12,updated_at=SYSUTCDATETIME() WHERE id=@p13`,
 				view.DeviceName, view.MetricType, view.MetricValue, view.TargetValue, view.AcceptanceValue, view.PeriodFrom, view.PeriodTo, view.DailyHours, view.ReportDate, string(payload), s.UserID, userName, reportID)
-			if err != nil {
-				http.Error(w, "ذخیره تغییرات گزارش ناموفق بود", http.StatusInternalServerError)
-				return
-			}
 		} else {
-			err = db.QueryRowContext(r.Context(), `INSERT INTO dbo.mtbf_problem_reports
+			err = tx.QueryRowContext(r.Context(), `INSERT INTO dbo.mtbf_problem_reports
 				(device_cod,device_name,metric_type,metric_value,target_value,acceptance_value,period_from,period_to,daily_hours,report_date,form_data,created_by_user_id,created_by_name,updated_by_user_id,updated_by_name)
 				OUTPUT INSERTED.id VALUES (@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p12,@p13)`,
 				view.DeviceCode, view.DeviceName, view.MetricType, view.MetricValue, view.TargetValue, view.AcceptanceValue, view.PeriodFrom, view.PeriodTo, view.DailyHours, view.ReportDate, string(payload), s.UserID, userName).Scan(&reportID)
-			if err != nil {
-				http.Error(w, "ثبت گزارش ناموفق بود", http.StatusInternalServerError)
-				return
-			}
+		}
+		if err != nil {
+			http.Error(w, "ذخیره گزارش ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		if err = tx.Commit(); err != nil {
+			http.Error(w, "نهایی‌سازی ذخیره گزارش ناموفق بود", http.StatusInternalServerError)
+			return
 		}
 		http.Redirect(w, r, fmt.Sprintf("/reports/mtbf/problem/%d?saved=1", reportID), http.StatusSeeOther)
 		return
@@ -156,6 +193,9 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 		view.MetricType = metricType
 		if err := json.Unmarshal([]byte(payload), &view.Fields); err != nil {
 			view.Fields = map[string]string{}
+		}
+		if strings.TrimSpace(view.Fields["f_workflow_status"]) != "تکمیل‌شده" {
+			view.Fields["f_workflow_status"] = "در حال بررسی"
 		}
 	} else {
 		view.DeviceCode = strings.TrimSpace(r.URL.Query().Get("device_cod"))
@@ -182,6 +222,30 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 		view.PeriodFrom = r.URL.Query().Get("period_from")
 		view.PeriodTo = r.URL.Query().Get("period_to")
 		view.DailyHours = r.URL.Query().Get("daily_hours")
+		if (view.PeriodFrom != "" && !validLegacyJalaliDate(view.PeriodFrom)) || (view.PeriodTo != "" && !validLegacyJalaliDate(view.PeriodTo)) {
+			http.Error(w, "بازه تاریخ فرم نامعتبر است", http.StatusBadRequest)
+			return
+		}
+		if view.PeriodFrom != "" && view.PeriodTo != "" {
+			start, okStart := jalali.ParseJalaliDate(view.PeriodFrom)
+			end, okEnd := jalali.ParseJalaliDate(view.PeriodTo)
+			if !okStart || !okEnd || end.Before(*start) {
+				http.Error(w, "تاریخ پایان فرم نباید قبل از تاریخ شروع باشد", http.StatusBadRequest)
+				return
+			}
+		}
+		var existingID int64
+		existingErr := db.QueryRowContext(r.Context(), `SELECT TOP 1 id FROM dbo.mtbf_problem_reports
+			WHERE device_cod=@p1 AND metric_type=@p2 AND ISNULL(period_from,'')=@p3 AND ISNULL(period_to,'')=@p4
+			ORDER BY id DESC`, view.DeviceCode, view.MetricType, view.PeriodFrom, view.PeriodTo).Scan(&existingID)
+		if existingErr == nil {
+			http.Redirect(w, r, fmt.Sprintf("/reports/mtbf/problem/%d", existingID), http.StatusSeeOther)
+			return
+		}
+		if existingErr != sql.ErrNoRows {
+			http.Error(w, "بررسی فرم قبلی ناموفق بود", http.StatusInternalServerError)
+			return
+		}
 	}
 	if view.MetricType == "mttr" {
 		view.MetricLabel = "میانگین زمان تعمیر (MTTR)"
