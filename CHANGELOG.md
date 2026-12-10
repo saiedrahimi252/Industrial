@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.17 — 2026-12-10
+- Keep MTTR/MTBF status neutral as «بدون خرابی» when the selected period has zero failures; do not compare the text value against historical numeric thresholds.
+- Apply the same status calculation to the on-screen report and Excel export; add regression tests for no-failure and actual-breach cases.
+
 ## 1.16.16 — 2026-12-10
 - Apply required gofmt formatting to the MTTR/MTBF 8D period-history implementation and regression tests; no behavior change.
 
