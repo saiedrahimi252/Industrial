@@ -1,3 +1,8 @@
+### 2026-12-10 — Sort grouped maintenance visits chronologically (Industrial 1.16.14)
+- The maintenance recommendation table sorts grouped visits by Jalali recommended date, oldest first. Rows without a date remain last; rows with equal dates retain their previous relative order.
+- Added `TestSortMaintenanceRecommendationsByDateOldestFirst`.
+- GitHub Actions validation and production SQL Server/browser verification are pending. This change has not been deployed.
+
 ### 2026-12-10 — Merge recurring-failure inspection visits (Industrial 1.16.13)
 - The maintenance recommendation table now groups recurring failures by device, inspection type, and discipline. The grouped due date is the latest due date in the group; electrical and mechanical groups remain independent.
 - The grouped form renders each fault with its own status selector. Saving the visit completes every included schedule row in the same SQL transaction, retaining the individual schedule records as history.
