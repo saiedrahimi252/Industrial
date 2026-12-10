@@ -754,7 +754,6 @@ func groupMaintenanceRecommendations(items []maintenanceRecommendation) []mainte
 	return groups
 }
 
-
 // sortMaintenanceRecommendationsByDate puts the oldest due date first.
 // Empty dates are kept at the end; equal dates retain their existing order.
 func sortMaintenanceRecommendationsByDate(rows []maintenanceRecommendation) {
