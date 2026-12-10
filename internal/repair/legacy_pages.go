@@ -2876,37 +2876,16 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		if nMTTR > 0 {
 			avg := baseline.averageMTTR
 			targetMTTR, acceptMTTR = roundN(avg*0.75, 2), roundN(avg*1.25, 2)
-			if currentValue, ok := mttr.(float64); ok {
-				if currentValue <= roundN(avg*0.75, 2) {
-					mttrStatus = "در هدف"
-				} else if currentValue <= roundN(avg*1.25, 2) {
-					mttrStatus = "در محدوده پذیرش"
-				} else {
-					mttrStatus = "بالاتر از پذیرش"
-				}
-			} else if fmt.Sprint(mttr) != "-" {
-				mttrStatus = "بالاتر از پذیرش"
-			}
 		} else {
 			targetMTTR, acceptMTTR = "—", "—"
 		}
 		if nMTBF > 0 {
 			avg := baseline.averageMTBF
 			targetMTBF, acceptMTBF = roundN(avg*1.25, 2), roundN(avg*0.75, 2)
-			if currentValue, ok := mtbf.(float64); ok {
-				if currentValue >= roundN(avg*1.25, 2) {
-					mtbfStatus = "در هدف"
-				} else if currentValue >= roundN(avg*0.75, 2) {
-					mtbfStatus = "در محدوده پذیرش"
-				} else {
-					mtbfStatus = "پایین‌تر از پذیرش"
-				}
-			} else if fmt.Sprint(mtbf) != "-" {
-				mtbfStatus = "پایین‌تر از پذیرش"
-			}
-		} else if !hasDailyHours {
-			mtbfStatus = "ساعت کارکرد تعریف نشده"
+		} else {
+			targetMTBF, acceptMTBF = "—", "—"
 		}
+		mttrStatus, mtbfStatus = legacyMTBFMetricStatuses(count, mttr, mtbf, baseline, hasDailyHours)
 
 		problemMTTRURL, problemMTBFURL := "", ""
 		problemMTTRStatus, problemMTBFStatus := "", ""
