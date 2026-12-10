@@ -1,3 +1,7 @@
+### 2026-12-10 — MTTR/MTBF 8D formatting follow-up (Industrial 1.16.16)
+- Applied gofmt to the MTTR/MTBF report-history summary structure and period regression tests after CI identified formatting differences. No runtime behavior changed.
+- Version and changelog updated to 1.16.16. Re-run GitHub Actions for the latest PR head; production SQL Server/browser verification and deployment remain outstanding.
+
 ### 2026-12-10 — MTTR/MTBF 8D report periods and workflow state (Industrial 1.16.15)
 - In the MTTR/MTBF report, saved FM 073 / 8D forms are filtered by inclusive Jalali date-range overlap. A saved monthly form remains visible when a larger multi-month or annual report is selected; an unfiltered report shows all saved forms.
 - The device row links to an existing form for the exact device + metric + exact period even if the current metric is no longer outside acceptance. If no exact form exists, a new link is offered only when that period breaches acceptance.
