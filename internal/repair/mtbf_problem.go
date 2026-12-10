@@ -226,6 +226,14 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "بازه تاریخ فرم نامعتبر است", http.StatusBadRequest)
 			return
 		}
+		if view.PeriodFrom != "" && view.PeriodTo != "" {
+			start, okStart := jalali.ParseJalaliDate(view.PeriodFrom)
+			end, okEnd := jalali.ParseJalaliDate(view.PeriodTo)
+			if !okStart || !okEnd || end.Before(*start) {
+				http.Error(w, "تاریخ پایان فرم نباید قبل از تاریخ شروع باشد", http.StatusBadRequest)
+				return
+			}
+		}
 		var existingID int64
 		existingErr := db.QueryRowContext(r.Context(), `SELECT TOP 1 id FROM dbo.mtbf_problem_reports
 			WHERE device_cod=@p1 AND metric_type=@p2 AND ISNULL(period_from,'')=@p3 AND ISNULL(period_to,'')=@p4
