@@ -30,6 +30,9 @@ func TestKeyEquipmentCodeNormalization(t *testing.T) {
 	if got := keyEquipmentCode("CNC7"); got != "CNC007" {
 		t.Fatalf("normalized code = %q, want CNC007", got)
 	}
+	if got := keyEquipmentCode("AR0001"); got != "AR001" {
+		t.Fatalf("normalized code = %q, want AR001", got)
+	}
 }
 
 func TestKeyEquipmentSubstitutesPreferFunctionalMatches(t *testing.T) {
