@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.22 — 2026-12-11
+- Apply gofmt to the automatic key-equipment calculation after CI identified excess blank lines left by removing the old exact-name counter. No behavior change.
+
 ## 1.16.21 — 2026-12-11
 - Apply required gofmt formatting to the similar-machine regression tests after CI flagged extra blank lines. No behavior change; the underlying matching correction remains versioned in 1.16.20.
 
