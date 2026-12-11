@@ -1,3 +1,8 @@
+### 2026-12-11 — MTTR/MTBF passport acceptance values (Industrial 1.16.23)
+- The MTTR/MTBF report reads all four device-level values directly from dastgahjadid: hadaftedadkharabi (failure target), pazireshtedadkharabi (failure acceptance limit), hadafzamantavaghof (downtime target), and pazireshzamantavaghof (downtime acceptance limit).
+- Added separate target and acceptance columns to the on-screen report and Excel export. No acceptance values are calculated or inferred; existing MTTR/MTBF historical baseline calculations are unchanged.
+- GitHub Actions and production SQL Server/browser verification must be checked before deployment. No production server changes were made.
+
 ### 2026-12-11 — Key-equipment gofmt follow-up (Industrial 1.16.22)
 - Removed excess blank lines in `keyEquipmentAutoFill` after CI identified the remaining formatting issue. No runtime behavior changed.
 - Re-run the Go workflow for the latest PR head; production SQL Server/browser verification and deployment remain outstanding.
