@@ -1,3 +1,8 @@
+### 2026-12-11 — Similar-machine matching correction (Industrial 1.16.20)
+- Machine count now requires both the same alphabetic device-code prefix and meaningful device-name similarity (at least 50% overlap against the smaller token set). For example, MG001 «ولتی گیج 1» and MG002 «مولتی گیج 2» count as one similar-machine family.
+- The calculation remains per-device and does not group records by code prefix alone. Manually overridden machine-count fields remain protected by `manual_fields`; no production data is changed by this code update.
+- Added regression tests for positive and negative matches. CI and production database/browser verification must be checked before deployment.
+
 ### 2026-12-11 — Automatic Key Equipment Criteria (Industrial 1.16.19)
 - Added automatic calculation for only five approved fields: exact normalized-name machine count; MTBF from the average interval between `etefaghi=1` request dates; downtime sum from accidental-failure request durations; repeated stops from `tekrary=1` request count; and machine age using `commissioning_date`, falling back to `manufacture_date`.
 - Existing manually overridden fields remain protected by `manual_fields`. Other criteria, score weights, and classification thresholds were not changed. The existing score/classification are refreshed only when an automatically calculated criterion changes.
