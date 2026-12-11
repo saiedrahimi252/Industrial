@@ -338,6 +338,10 @@ func main() {
 	feedbackHandler := repair.FeedbackHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/feedback", feedbackHandler.ServeHTTP)
 
+	keyEquipment := repair.KeyEquipmentHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/key-equipment", keyEquipment.ServeHTTP)
+	mux.HandleFunc("/key-equipment/", keyEquipment.ServeHTTP)
+
 	maintenanceRecommendations := repair.MaintenanceRecommendationHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/maintenance-recommendations", maintenanceRecommendations.ServeHTTP)
 	mux.HandleFunc("/maintenance-recommendations/", maintenanceRecommendations.ServeHTTP)

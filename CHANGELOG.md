@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.18 — 2026-12-11
+- Restore the legacy Key Equipment and Substitute Equipment section in Industrial, reusing the existing SQL Server tables and permission key. Restore the original 11 weighted criteria, automatic classification, manual replacement/contractor fields, initial Excel-template seeding, and three-sheet Excel export.
+- Add the page to the repair navigation and register its protected routes. Add the original Repair workbook as the embedded Excel template.
+- Automated build/tests and production SQL Server/browser verification are pending; this version has not been deployed.
+
 ## 1.16.17 — 2026-12-10
 - Keep MTTR/MTBF status neutral as «بدون خرابی» when the selected period has zero failures; do not compare the text value against historical numeric thresholds.
 - Apply the same status calculation to the on-screen report and Excel export; add regression tests for no-failure and actual-breach cases.
