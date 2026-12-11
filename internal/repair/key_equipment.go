@@ -698,9 +698,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		if seen[keyEquipmentCode(x.Cod)] {
 			continue
 		}
-		if rr > 122 {
-			_ = f.DuplicateRowTo("01", 9, rr)
-		}
+		_ = f.DuplicateRowTo("01", 9, rr)
 		_ = f.SetCellValue("01", fmt.Sprintf("B%d", rr), rr-8)
 		markMain("01", rr, x)
 		rr++
@@ -719,7 +717,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 			if seen2[keyEquipmentCode(x.Cod)] {
 				continue
 			}
-			if rr > len(rows2)+1 {
+			if rr > 7 {
 				_ = f.DuplicateRowTo("ابراهیمی", 7, rr)
 			}
 			_ = f.SetCellValue("ابراهیمی", fmt.Sprintf("B%d", rr), rr-6)
