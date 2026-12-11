@@ -710,25 +710,11 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		seen2 := map[string]bool{}
 		for rr := 7; rr <= len(rows2); rr++ {
 			code := keyEquipmentCell(f, "ابراهیمی", 4, rr)
-			if code == "" {
-				continue
+			if code != "" {
+				seen2[keyEquipmentCode(code)] = true
 			}
-			seen2[keyEquipmentCode(code)] = true
-			x, ok := by[keyEquipmentCode(code)]
-			if !ok {
-				continue
-			}
-			_ = f.SetCellValue("ابراهیمی", fmt.Sprintf("C%d", rr), x.Name)
-			_ = f.SetCellValue("ابراهیمی", fmt.Sprintf("D%d", rr), x.Cod)
-			keyEquipmentMark(f, "ابراهیمی", rr, []int{5, 6, 7}, []string{"1", "2", ">2"}, x.MachineCount)
-			keyEquipmentMark(f, "ابراهیمی", rr, []int{8, 9}, []string{"بله", "خیر"}, x.Bottleneck)
-			keyEquipmentMark(f, "ابراهیمی", rr, []int{10, 11}, []string{"بله", "خیر"}, x.ProductCount)
-			keyEquipmentMark(f, "ابراهیمی", rr, []int{15, 16, 17}, []string{"خیر", "0.5", "1"}, x.ExternalParts)
-			keyEquipmentMark(f, "ابراهیمی", rr, []int{18, 19, 20}, []string{">200", "100-200", "<100"}, x.DowntimeHours)
-			keyEquipmentMark(f, "ابراهیمی", rr, []int{23, 24}, []string{"بله", "خیر"}, x.SpareParts)
-			keyEquipmentMark(f, "ابراهیمی", rr, []int{25, 26, 27}, []string{">3", "2-3", "<2"}, x.RepeatedStops)
 		}
-		rr = len(rows2) + 1
+		rr := len(rows2) + 1
 		for _, x := range machines {
 			if seen2[keyEquipmentCode(x.Cod)] {
 				continue
@@ -741,34 +727,101 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 			_ = f.SetCellValue("ابراهیمی", fmt.Sprintf("D%d", rr), x.Cod)
 			rr++
 		}
+		rows2, _ = f.GetRows("ابراهیمی")
+		for rr = 7; rr <= len(rows2); rr++ {
+			code := keyEquipmentCell(f, "ابراهیمی", 4, rr)
+			if code == "" {
+				continue
+			}
+			x, ok := by[keyEquipmentCode(code)]
+			if !ok {
+				continue
+			}
+			_ = f.SetCellValue("ابراهیمی", fmt.Sprintf("C%d", rr), x.Name)
+			_ = f.SetCellValue("ابراهیمی", fmt.Sprintf("D%d", rr), x.Cod)
+			for col := 5; col <= 33; col++ {
+				cell, _ := excelize.CoordinatesToCellName(col, rr)
+				_ = f.SetCellValue("ابراهیمی", cell, nil)
+			}
+			keyEquipmentMark(f, "ابراهیمی", rr, []int{5, 6, 7}, []string{"1", "2", ">2"}, x.MachineCount)
+			keyEquipmentMark(f, "ابراهیمی", rr, []int{8, 9}, []string{"بله", "خیر"}, x.Bottleneck)
+			keyEquipmentMark(f, "ابراهیمی", rr, []int{10, 11}, []string{"بله", "خیر"}, x.ProductCount)
+			keyEquipmentMark(f, "ابراهیمی", rr, []int{15, 16, 17}, []string{"خیر", "0.5", "1"}, x.ExternalParts)
+			keyEquipmentMark(f, "ابراهیمی", rr, []int{18, 19, 20}, []string{">200", "100-200", "<100"}, x.DowntimeHours)
+			keyEquipmentMark(f, "ابراهیمی", rr, []int{23, 24}, []string{"بله", "خیر"}, x.SpareParts)
+			keyEquipmentMark(f, "ابراهیمی", rr, []int{25, 26, 27}, []string{">3", "2-3", "<2"}, x.RepeatedStops)
+			formula := fmt.Sprintf("=(E%d*10+F%d*3)*3+H%d*5*2+J%d*10*3+L%d*5+M%d*3+(O%d*10+P%d*3)*2+(R%d*10+S%d*3)*3+U%d*5+V%d*5+(Y%d*10+Z%d*5)*3+(AB%d*10+AC%d*5)*3+AE%d*5+AF%d*3", rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr, rr)
+			_ = f.SetCellFormula("ابراهیمی", fmt.Sprintf("AH%d", rr), formula)
+			_ = f.SetCellFormula("ابراهیمی", fmt.Sprintf("AI%d", rr), fmt.Sprintf("=IF(AH%d>100,\"کلیدی\",IF(AH%d<80,\"عادی\",\"نیمه کلیدی\"))", rr, rr))
+		}
 	}
+	// Rebuild sheet three from the original template rows so the footer follows
+	// the key-equipment list, with the original cell styles and merged cells.
 	sheet3 := "تجهیزات کلیدی بر اساس کارنامه"
-	rows3, _ := f.GetRows(sheet3)
-	for rr := 6; rr <= len(rows3) && rr <= 63; rr++ {
-		for c := 1; c <= 8; c++ {
-			cell, _ := excelize.CoordinatesToCellName(c, rr)
-			_ = f.SetCellValue(sheet3, cell, nil)
+	originalRows, _ := f.GetRows(sheet3)
+	dataStyles := make([]int, 8)
+	footerValues := make([][]string, 3)
+	footerStyles := make([][]int, 3)
+	footerHeights := make([]float64, 3)
+	for col := 1; col <= 8; col++ {
+		cell, _ := excelize.CoordinatesToCellName(col, 6)
+		dataStyles[col-1], _ = f.GetCellStyle(sheet3, cell)
+	}
+	dataHeight, _ := f.GetRowHeight(sheet3, 6)
+	for i := 0; i < 3; i++ {
+		row := 64 + i
+		footerValues[i] = make([]string, 8)
+		footerStyles[i] = make([]int, 8)
+		footerHeights[i], _ = f.GetRowHeight(sheet3, row)
+		for col := 1; col <= 8; col++ {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			footerValues[i][col-1], _ = f.GetCellValue(sheet3, cell)
+			footerStyles[i][col-1], _ = f.GetCellStyle(sheet3, cell)
 		}
 	}
 	keys := []keyEquipmentRow{}
 	for _, x := range machines {
-		if x.Classification == "کلیدی" {
+		if strings.TrimSpace(x.Classification) == "کلیدی" {
 			keys = append(keys, x)
 		}
 	}
-	for i, x := range keys {
-		rr := 6 + i
-		if rr > 63 {
-			_ = f.InsertRows(sheet3, rr, 1)
-			_ = f.DuplicateRowTo(sheet3, 6, rr)
+	for row := len(originalRows); row >= 6; row-- {
+		if err := f.RemoveRow(sheet3, row); err != nil {
+			log.Printf("key equipment export remove row failed: row=%d err=%v", row, err)
 		}
-		_ = f.SetCellValue(sheet3, fmt.Sprintf("B%d", rr), i+1)
-		_ = f.SetCellValue(sheet3, fmt.Sprintf("C%d", rr), x.Name)
-		_ = f.SetCellValue(sheet3, fmt.Sprintf("E%d", rr), x.Cod)
-		_ = f.SetCellValue(sheet3, fmt.Sprintf("F%d", rr), x.SubstituteNames)
-		_ = f.SetCellValue(sheet3, fmt.Sprintf("G%d", rr), x.SubstituteCodes)
-		_ = f.SetCellValue(sheet3, fmt.Sprintf("H%d", rr), x.ContractorAlternative)
 	}
+	if err := f.InsertRows(sheet3, 6, len(keys)+3); err != nil {
+		http.Error(w, "آماده‌سازی برگه تجهیزات کلیدی در Excel ناموفق بود", 500)
+		return
+	}
+	for i, x := range keys {
+		row := 6 + i
+		_ = f.SetRowHeight(sheet3, row, dataHeight)
+		for col := 1; col <= 8; col++ {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			_ = f.SetCellStyle(sheet3, cell, cell, dataStyles[col-1])
+		}
+		_ = f.MergeCell(sheet3, fmt.Sprintf("C%d", row), fmt.Sprintf("D%d", row))
+		_ = f.SetCellValue(sheet3, fmt.Sprintf("B%d", row), i+1)
+		_ = f.SetCellValue(sheet3, fmt.Sprintf("C%d", row), x.Name)
+		_ = f.SetCellValue(sheet3, fmt.Sprintf("E%d", row), x.Cod)
+		_ = f.SetCellValue(sheet3, fmt.Sprintf("F%d", row), x.SubstituteNames)
+		_ = f.SetCellValue(sheet3, fmt.Sprintf("G%d", row), x.SubstituteCodes)
+		_ = f.SetCellValue(sheet3, fmt.Sprintf("H%d", row), x.ContractorAlternative)
+	}
+	footerStart := 6 + len(keys)
+	for i := 0; i < 3; i++ {
+		row := footerStart + i
+		_ = f.SetRowHeight(sheet3, row, footerHeights[i])
+		for col := 1; col <= 8; col++ {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			_ = f.SetCellStyle(sheet3, cell, cell, footerStyles[i][col-1])
+			_ = f.SetCellValue(sheet3, cell, footerValues[i][col-1])
+		}
+		_ = f.MergeCell(sheet3, fmt.Sprintf("C%d", row), fmt.Sprintf("D%d", row))
+	}
+	_ = f.MergeCell(sheet3, fmt.Sprintf("F%d", footerStart+2), fmt.Sprintf("H%d", footerStart+2))
+
 	var buf bytes.Buffer
 	if e := f.Write(&buf); e != nil {
 		log.Printf("key equipment Excel write failed: %v", e)
