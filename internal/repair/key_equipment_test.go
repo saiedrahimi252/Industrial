@@ -108,7 +108,6 @@ func TestKeyEquipmentHoursMatchesLegacyDurationFormats(t *testing.T) {
 	}
 }
 
-
 func TestKeyEquipmentSimilarMachineCountRequiresCodeAndNameMatch(t *testing.T) {
 	devices := []keyEquipmentDevice{
 		{Cod: "MG001", Name: "ولتی گیج 1"},
