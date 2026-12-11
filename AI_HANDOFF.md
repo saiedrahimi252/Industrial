@@ -1,3 +1,8 @@
+### 2026-12-11 — Restore Key Equipment and Substitute Equipment (Industrial 1.16.18)
+- Restored `/key-equipment` and `/key-equipment/export` in Go using the existing `dbo.key_equipment` and `dbo.key_equipment_meta` tables and the existing `repair.key_equipment` permission; no permission/schema migration was added.
+- Ported the legacy 11-factor score weights and classifications (`>100` key, `<80` ordinary, otherwise semi-key), row-level/all-row saves, manual substitute/contractor alternatives, original-template initial data seeding, and three-sheet Excel output using the embedded Repair workbook.
+- Added the protected menu link and Excelize dependency. GitHub Actions/build/tests and production SQL Server/browser validation are pending; no deployment has been performed.
+
 ### 2026-12-10 — MTTR/MTBF no-failure status correction (Industrial 1.16.17)
 - When a device has zero failures in the selected report period, both MTTR and MTBF statuses remain «بدون خرابی» (neutral), regardless of whether historical baselines exist.
 - Centralized status calculation in `legacyMTBFMetricStatuses` and reused it in the on-screen report and Excel export. Numeric thresholds are evaluated only when the selected period contains failures.

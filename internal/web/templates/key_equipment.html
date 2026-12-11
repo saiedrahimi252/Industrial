@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تجهیزات کلیدی و جایگزین</title></head>
+<body>
+{{template "site_header" .}}
+<main class="key-page">
+<section class="key-panel">
+<div class="key-heading">
+<div><h1>چک‌لیست تجهیزات کلیدی، نیمه‌کلیدی و عادی</h1><p>معیارها مطابق فایل Excel مرجع؛ امتیاز و طبقه‌بندی به‌صورت خودکار محاسبه می‌شوند.</p></div>
+<div class="key-actions">
+{{if not .ReadOnly}}<button type="button" class="key-save" onclick="saveAll()">ذخیره همه تغییرات</button>{{end}}
+<a class="key-export" href="/key-equipment/export">خروجی Excel مطابق قالب اصلی</a>
+</div></div>
+{{if .Saved}}<div class="key-success">تغییرات با موفقیت ذخیره شد.</div>{{end}}
+<div class="key-note">باز کردن صفحه و دریافت خروجی Excel اطلاعات را تغییر نمی‌دهد. برای ذخیره یک دستگاه از دکمه همان ردیف استفاده کنید؛ «ذخیره همه» تمام ردیف‌های ویرایش‌شده را ثبت می‌کند.</div>
+<form method="post" id="keyForm"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="cod" id="saveCod">
+<div class="key-table-wrap"><table class="key-table"><thead><tr>
+<th>#</th><th>نام دستگاه</th><th>کد دستگاه</th>
+{{range .Fields}}<th>{{.Label}}<small>گزینه‌ها: {{range $i,$o := .Options}}{{if $i}} | {{end}}{{$o}}{{end}}</small></th>{{end}}
+<th>امتیاز</th><th>نوع دستگاه</th><th>تجهیزات جایگزین</th><th>کد جایگزین</th><th>عملیات پیمانی و تأمین‌کننده جایگزین</th>{{if not $.ReadOnly}}<th>ذخیره</th>{{end}}
+</tr></thead><tbody>
+{{range $i,$r := .Rows}}<tr data-cod="{{$r.Cod}}">
+<td>{{$i}}</td><td class="key-device-name">{{$r.Name}}</td><td class="key-device-code">{{$r.Cod}}</td>
+{{range $f := $.Fields}}<td><select class="key-select" name="{{$f.Key}}__{{$r.Cod}}" {{if $.ReadOnly}}disabled{{end}}><option value="">انتخاب نشده</option>{{range $f.Options}}<option value="{{.}}" {{if eq ($r.Value $f.Key) .}}selected{{end}}>{{.}}</option>{{end}}</select></td>{{end}}
+<td><input class="key-input key-score" value="{{$r.Score}}" readonly></td><td><input class="key-input key-class" value="{{$r.Classification}}" readonly></td>
+<td><textarea name="substitute_names__{{$r.Cod}}" rows="2" {{if $.ReadOnly}}readonly{{end}}>{{$r.SubstituteNames}}</textarea></td>
+<td><textarea name="substitute_codes__{{$r.Cod}}" rows="2" {{if $.ReadOnly}}readonly{{end}}>{{$r.SubstituteCodes}}</textarea></td>
+<td><textarea name="contractor_alternative__{{$r.Cod}}" rows="2" {{if $.ReadOnly}}readonly{{end}}>{{$r.ContractorAlternative}}</textarea></td>
+{{if not $.ReadOnly}}<td><button class="key-row-save" type="button" onclick="saveRow(this)">ذخیره</button></td>{{end}}
+</tr>{{else}}<tr><td colspan="20">دستگاهی ثبت نشده است.</td></tr>{{end}}
+</tbody></table></div></form>
+</section></main>
+<style>
+.key-page{max-width:100%;margin:18px auto;padding:12px 18px;font-family:Tahoma,Arial,sans-serif;color:#243044}.key-panel{background:#fff;border:1px solid #dce3ec;border-radius:12px;padding:18px}.key-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.key-heading h1{font-size:22px;margin:4px 0 8px}.key-heading p,.key-note{font-size:13px;line-height:2;color:#64748b;margin:4px 0 12px}.key-actions{display:flex;gap:8px;flex-wrap:wrap}.key-actions button,.key-actions a,.key-row-save{border-radius:8px;padding:9px 14px;font:700 13px Tahoma;text-decoration:none;cursor:pointer}.key-save,.key-row-save{background:#167044;color:#fff;border:1px solid #167044}.key-export{background:#fff;color:#167044;border:1px solid #167044}.key-success{padding:10px;background:#e8f6ed;color:#17633a;border-radius:8px;margin:8px 0}.key-table-wrap{overflow:auto;max-height:78vh;border:1px solid #d0d7df}.key-table{border-collapse:separate;border-spacing:0;min-width:3300px;font-size:12px}.key-table th,.key-table td{border-left:1px solid #d0d7df;border-bottom:1px solid #d0d7df;padding:5px;background:#fff;vertical-align:middle}.key-table th{background:#e2f0d9;color:#111;text-align:center;position:sticky;top:0;z-index:3;min-width:120px;white-space:normal}.key-table th small{display:block;color:#667;font-size:10px;margin-top:4px}.key-table th:first-child,.key-table td:first-child{position:sticky;right:0;z-index:4;background:#f2f2f2;min-width:42px}.key-table th:nth-child(2),.key-table td:nth-child(2){position:sticky;right:42px;z-index:4;background:#fff;min-width:220px}.key-table th:nth-child(3),.key-table td:nth-child(3){position:sticky;right:262px;z-index:4;background:#fff;min-width:90px}.key-select,.key-input,.key-table textarea{width:100%;min-width:112px;box-sizing:border-box;border:1px solid #cfd5dc;border-radius:4px;padding:5px;font:12px Tahoma;background:#fff}.key-select{height:32px}.key-table textarea{resize:vertical;min-width:240px}.key-table tr:hover td{background:#f7fbf4}.key-table tr:hover td:first-child,.key-table tr:hover td:nth-child(2),.key-table tr:hover td:nth-child(3){background:#f0f7ea}@media(max-width:700px){.key-page{padding:6px}.key-panel{padding:9px}}
+</style>
+<script>
+const KEY_WEIGHTS={machine_count:{"1":30,"2":9,">2":0},bottleneck:{"بله":10,"خیر":0},product_count:{"بله":30,"خیر":0},mtbf:{"<430":5,">=430":3},external_parts:{"خیر":20,"0.5":6,"1":0},downtime_hours:{">100":30,"50-100":15,"<50":0},machine_age:{">10سال":0,"<=10سال":5},spare_parts:{"بله":0,"خیر":5},repeated_stops:{">3":30,"2-3":15,"<2":0},customer_impact:{"زیاد":30,"متوسط":15,"کم":0},quality_impact:{"زیاد":5,"متوسط":3,"کم":0}};
+function updateKeyRow(row){let score=0;for(const k in KEY_WEIGHTS){const el=row.querySelector('[name="'+k+'__'+CSS.escape(row.dataset.cod)+'"]');if(el)score+=KEY_WEIGHTS[k][el.value]||0;}row.querySelector('.key-score').value=score;row.querySelector('.key-class').value=score>100?'کلیدی':(score<80?'عادی':'نیمه کلیدی');}
+document.querySelectorAll('.key-table tbody tr[data-cod]').forEach(row=>{row.querySelectorAll('.key-select').forEach(el=>el.addEventListener('change',()=>updateKeyRow(row)));updateKeyRow(row);});
+function saveRow(btn){const row=btn.closest('tr');document.getElementById('saveCod').value=row.dataset.cod;document.getElementById('keyForm').submit();}
+function saveAll(){document.getElementById('saveCod').value='';document.getElementById('keyForm').submit();}
+</script>
+</body></html>

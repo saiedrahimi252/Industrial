@@ -127,7 +127,7 @@
   '/contractor-work':'repair.request_search','/consumables':'repair.request_search',
   '/reports/management':'repair.reports','/reports/hours':'repair.reports','/reports/mtbf':'repair.reports',
    '/reports/employee-hours':'repair.work_hours_report',
-  '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance'
+  '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance','/key-equipment':'repair.key_equipment'
  };
  function pathOf(a){try{return new URL(a.href,location.origin).pathname.replace(/\/$/,'')||'/';}catch(e){return '';}}
  fetch('/api/my-permissions',{credentials:'same-origin',cache:'no-store'})
@@ -189,6 +189,7 @@
 <a href="/requests">▤ جستجوی درخواست‌ها</a>
 <a href="/contractor-work">♙ کارهای انجام‌شده مجری‌ها</a>
 <a href="/consumables">▣ مواد و قطعات مصرفی</a>
+<a href="/key-equipment">⭐ تجهیزات کلیدی و جایگزین</a>
 </div>
 </div>
 
