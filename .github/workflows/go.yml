@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main", "restore-key-equipment-1.16.18"]
+    branches: ["main"]
   pull_request:
 
 permissions:
@@ -17,6 +17,7 @@ jobs:
         with:
           go-version: "1.23.x"
       - name: Format Go files
+        if: github.event_name == 'push'
         run: |
           gofmt -w $(find . -name '*.go' -not -path './vendor/*')
           if ! git diff --quiet -- '*.go'; then
