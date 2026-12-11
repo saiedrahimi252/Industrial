@@ -1,3 +1,8 @@
+### 2026-12-11 — Strengthen fixed MTTR/MTBF header (Industrial 1.16.25)
+- The main MTTR/MTBF report has 17 header cells. Keep every header cell sticky while only the result rows scroll vertically inside the report's bounded scroll container.
+- Isolate the scroll container and explicitly override shared table overflow/collapse styles; preserve horizontal scrolling. The 8D history table and report data/calculations remain unchanged.
+- Automated CI and browser verification are pending. Do not claim the header behavior is confirmed in a live browser until tested; no production deployment has been performed.
+
 ### 2026-12-11 — Sticky MTTR/MTBF table header (Industrial 1.16.24)
 - Give the main MTTR/MTBF results table its own vertically scrollable region (70vh maximum) and make its header cells sticky at the top. Horizontal scrolling remains available for the wide set of columns.
 - Scope the sticky behavior to the main results table, leaving the 8D history table unchanged. No production deployment or browser verification has been performed.
