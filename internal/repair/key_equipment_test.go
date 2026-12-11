@@ -107,3 +107,38 @@ func TestKeyEquipmentHoursMatchesLegacyDurationFormats(t *testing.T) {
 		}
 	}
 }
+
+
+func TestKeyEquipmentSimilarMachineCountRequiresCodeAndNameMatch(t *testing.T) {
+	devices := []keyEquipmentDevice{
+		{Cod: "MG001", Name: "ولتی گیج 1"},
+		{Cod: "MG002", Name: "مولتی گیج 2"},
+		{Cod: "MG003", Name: "ولتی گیج 3"},
+		{Cod: "AR001", Name: "ولتی گیج 4"},
+		{Cod: "MG004", Name: "دستگاه تراش 4"},
+	}
+	for _, device := range devices[:3] {
+		if got := keyEquipmentSimilarMachineCount(devices, device); got != 3 {
+			t.Errorf("%s similar machine count = %d, want 3", device.Cod, got)
+		}
+	}
+	if got := keyEquipmentSimilarMachineCount(devices, devices[3]); got != 1 {
+		t.Errorf("different code family count = %d, want 1", got)
+	}
+	if got := keyEquipmentSimilarMachineCount(devices, devices[4]); got != 1 {
+		t.Errorf("different name family count = %d, want 1", got)
+	}
+}
+
+func TestKeyEquipmentSimilarMachineRequiresSharedCodePrefixAndNameTokens(t *testing.T) {
+	base := keyEquipmentDevice{Cod: "MG001", Name: "ولتی گیج 1"}
+	if !keyEquipmentSimilarMachine(base, keyEquipmentDevice{Cod: "MG002", Name: "مولتی گیج 2"}) {
+		t.Fatal("expected MG devices with shared meaningful name token to match")
+	}
+	if keyEquipmentSimilarMachine(base, keyEquipmentDevice{Cod: "AR002", Name: "ولتی گیج 2"}) {
+		t.Fatal("devices with different code prefixes must not match")
+	}
+	if keyEquipmentSimilarMachine(base, keyEquipmentDevice{Cod: "MG003", Name: "دستگاه تراش 3"}) {
+		t.Fatal("devices with unrelated names must not match")
+	}
+}
