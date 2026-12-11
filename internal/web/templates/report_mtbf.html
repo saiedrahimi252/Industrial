@@ -12,23 +12,23 @@
 <label>مرتب‌سازی بر اساس <select name="sort_by"><option value="mttr" {{if eq $.SortBy "mttr"}}selected{{end}}>MTTR (بزرگ به کوچک)</option><option value="mtbf" {{if eq $.SortBy "mtbf"}}selected{{end}}>MTBF (بزرگ به کوچک)</option></select></label>
 <div class="actions"><button type="submit">محاسبه</button><a class="export" href="{{.ExportURL}}">اکسل</a></div>
 </form>
-<p class="hint">هدف و پذیرش بر اساس میانگین ماه‌های دارای خرابی در سال‌های قبل محاسبه می‌شود؛ ماه‌های بدون خرابی در میانگین وارد نمی‌شوند. MTBF فقط با ساعت کارکرد روزانه‌ای که وارد می‌کنید محاسبه می‌شود.</p>
+<p class="hint">هدف و حد پذیرش تعداد خرابی و زمان توقف مستقیماً از شناسنامه هر دستگاه خوانده می‌شود. هدف و پذیرش MTTR و MTBF بر اساس میانگین ماه‌های دارای خرابی در سوابق سال‌های قبل محاسبه می‌شود. MTBF با ساعت کارکرد واردشده محاسبه می‌شود.</p>
 <p class="legend"><span class="status-badge status-good">به هدف رسیده</span><span class="status-badge status-warn">در محدوده پذیرش</span><span class="status-badge status-bad">رد کرده</span><span class="status-badge status-neutral">سابقه کافی نیست / بدون خرابی</span></p>
 <div class="table-wrap"><table><thead><tr>
 <th>کد دستگاه</th><th>نام دستگاه</th><th>تعداد خرابی</th><th>تعداد خرابی تکراری</th><th>مجموع توقف (ساعت)</th><th>ماه مبنا</th>
 <th class="{{if eq $.SortBy "mttr"}}metric-sorted{{end}}">MTTR</th><th>هدف MTTR</th><th>پذیرش MTTR</th>
-<th class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">MTBF</th><th>هدف MTBF</th><th>پذیرش MTBF</th><th>هدف تعداد خرابی</th><th>هدف زمان توقف</th><th>فرم حل مسئله</th>
+<th class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">MTBF</th><th>هدف MTBF</th><th>پذیرش MTBF</th><th>هدف تعداد خرابی</th><th>حد پذیرش تعداد خرابی</th><th>هدف زمان توقف</th><th>حد پذیرش زمان توقف</th><th>فرم حل مسئله</th>
 </tr></thead><tbody>
 {{range .Rows}}
 <tr><td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.Count}}</td><td>{{if gt .Repeated 0}}<span class="status-badge status-warn">{{.Repeated}}</span>{{else}}0{{end}}</td><td>{{printf "%.2f" .Downtime}}</td><td>{{.MonthName}}</td>
 <td class="{{if eq $.SortBy "mttr"}}metric-sorted{{end}}">{{if eq .MTTRStatus "در هدف"}}<span class="status-badge status-good">{{.MTTR}}</span>{{else if eq .MTTRStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTTR}}</span>{{else if eq .MTTRStatus "بالاتر از پذیرش"}}<span class="status-badge status-bad">{{.MTTR}}</span>{{else}}<span class="status-badge status-neutral">{{.MTTR}}</span>{{end}}</td>
 <td>{{.TargetMTTR}}{{if .HasTargetMTTR}} ساعت{{end}}</td><td>{{.AcceptMTTR}}{{if .HasTargetMTTR}} ساعت{{end}}</td>
 <td class="{{if eq $.SortBy "mtbf"}}metric-sorted{{end}}">{{if eq .MTBFStatus "در هدف"}}<span class="status-badge status-good">{{.MTBF}}</span>{{else if eq .MTBFStatus "در محدوده پذیرش"}}<span class="status-badge status-warn">{{.MTBF}}</span>{{else if eq .MTBFStatus "پایین‌تر از پذیرش"}}<span class="status-badge status-bad">{{.MTBF}}</span>{{else}}<span class="status-badge status-neutral">{{.MTBF}}</span>{{end}}</td>
-<td>{{.TargetMTBF}}{{if .HasTargetMTBF}} ساعت{{end}}</td><td>{{.AcceptMTBF}}{{if .HasTargetMTBF}} ساعت{{end}}</td><td>{{.TargetFailures}}</td><td>{{.TargetDowntime}}</td><td>
+<td>{{.TargetMTBF}}{{if .HasTargetMTBF}} ساعت{{end}}</td><td>{{.AcceptMTBF}}{{if .HasTargetMTBF}} ساعت{{end}}</td><td>{{.TargetFailures}}</td><td>{{.AcceptedFailures}}</td><td>{{.TargetDowntime}}</td><td>{{.AcceptedDowntime}}</td><td>
 {{if .ProblemMTTRURL}}<a class="problem-link" href="{{.ProblemMTTRURL}}">فرم 8D برای MTTR</a> <span class="problem-state">{{.ProblemMTTRStatus}}</span>{{end}}
 {{if .ProblemMTBFURL}}<br><a class="problem-link" href="{{.ProblemMTBFURL}}">فرم 8D برای MTBF</a> <span class="problem-state">{{.ProblemMTBFStatus}}</span>{{end}}
 {{if and (not .ProblemMTTRURL) (not .ProblemMTBFURL)}}—{{end}}</td></tr>
-{{else}}<tr><td colspan="15" class="muted">دستگاهی ثبت نشده است.</td></tr>{{end}}
+{{else}}<tr><td colspan="17" class="muted">دستگاهی ثبت نشده است.</td></tr>{{end}}
 </tbody></table></div>
 <section class="problem-history"><h2>سوابق فرم‌های حل مسئله 8D در بازه انتخابی</h2><div class="table-wrap"><table><thead><tr><th>شماره گزارش</th><th>کد دستگاه</th><th>نام دستگاه</th><th>شاخص</th><th>از تاریخ</th><th>تا تاریخ</th><th>تاریخ ثبت</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>{{range .ProblemReports}}<tr><td>{{.ID}}</td><td>{{.DeviceCod}}</td><td>{{.DeviceName}}</td><td>{{.MetricLabel}}</td><td>{{if .PeriodFrom}}{{.PeriodFrom}}{{else}}—{{end}}</td><td>{{if .PeriodTo}}{{.PeriodTo}}{{else}}—{{end}}</td><td>{{.ReportDate}}</td><td><span class="problem-state">{{.Status}}</span></td><td><a class="problem-link" href="/reports/mtbf/problem/{{.ID}}">باز کردن / ویرایش</a></td></tr>{{else}}<tr><td colspan="9" class="muted">در بازه انتخابی فرم 8D ذخیره‌شده‌ای وجود ندارد.</td></tr>{{end}}</tbody></table></div></section></div></main>
 <style>

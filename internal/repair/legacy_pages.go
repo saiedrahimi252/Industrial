@@ -2660,27 +2660,27 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type Row struct {
-		Cod, Name                                      string
-		Count, Repeated                                int64
-		Downtime                                       float64
-		MTTR, MTBF                                     any
-		TargetMTTR, AcceptMTTR, TargetMTBF, AcceptMTBF any
-		MTTRStatus, MTBFStatus                         string
-		TargetFailures, TargetDowntime                 any
-		HistoricalYears                                int
-		HistoricalMonth                                int
-		MonthName                                      string
-		HasTargetMTTR, HasTargetMTBF                   bool
-		ProblemMTTRURL, ProblemMTBFURL                 string
-		ProblemMTTRStatus, ProblemMTBFStatus           string
+		Cod, Name                                                          string
+		Count, Repeated                                                    int64
+		Downtime                                                           float64
+		MTTR, MTBF                                                         any
+		TargetMTTR, AcceptMTTR, TargetMTBF, AcceptMTBF                     any
+		MTTRStatus, MTBFStatus                                             string
+		TargetFailures, AcceptedFailures, TargetDowntime, AcceptedDowntime any
+		HistoricalYears                                                    int
+		HistoricalMonth                                                    int
+		MonthName                                                          string
+		HasTargetMTTR, HasTargetMTBF                                       bool
+		ProblemMTTRURL, ProblemMTBFURL                                     string
+		ProblemMTTRStatus, ProblemMTBFStatus                               string
 	}
 	type Device struct {
-		cod, name                      string
-		targetFailures, targetDowntime sql.NullFloat64
+		cod, name                                                          string
+		targetFailures, acceptedFailures, targetDowntime, acceptedDowntime sql.NullFloat64
 	}
 
 	devices := []Device{}
-	catalog, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
+	catalog, err := db.QueryContext(r.Context(), "SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid ORDER BY cod")
 	if err != nil {
 		log.Printf("MTBF device catalog query failed: %v", err)
 		http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500)
@@ -2688,7 +2688,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	}
 	for catalog.Next() {
 		var d Device
-		if err = catalog.Scan(&d.cod, &d.name, &d.targetFailures, &d.targetDowntime); err != nil {
+		if err = catalog.Scan(&d.cod, &d.name, &d.targetFailures, &d.acceptedFailures, &d.targetDowntime, &d.acceptedDowntime); err != nil {
 			catalog.Close()
 			log.Printf("MTBF device catalog scan failed: %v", err)
 			http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", 500)
@@ -2910,7 +2910,8 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			Downtime: roundN(downtime, 2), MTTR: mttr, MTBF: mtbf,
 			TargetMTTR: targetMTTR, AcceptMTTR: acceptMTTR, TargetMTBF: targetMTBF, AcceptMTBF: acceptMTBF,
 			MTTRStatus: mttrStatus, MTBFStatus: mtbfStatus,
-			TargetFailures: nullableLegacy(dev.targetFailures), TargetDowntime: nullableLegacy(dev.targetDowntime),
+			TargetFailures: nullableLegacy(dev.targetFailures), AcceptedFailures: nullableLegacy(dev.acceptedFailures),
+			TargetDowntime: nullableLegacy(dev.targetDowntime), AcceptedDowntime: nullableLegacy(dev.acceptedDowntime),
 			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth, MonthName: jalali.MonthNamesFA[historicalMonth-1],
 			HasTargetMTTR: nMTTR > 0, HasTargetMTBF: nMTBF > 0,
 			ProblemMTTRURL: problemMTTRURL, ProblemMTBFURL: problemMTBFURL,

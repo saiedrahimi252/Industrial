@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.23 — 2026-12-11
+- Read failure-count and downtime targets and acceptance limits directly from each device passport fields `hadaftedadkharabi`, `pazireshtedadkharabi`, `hadafzamantavaghof`, and `pazireshzamantavaghof`. Display all four values in the MTTR/MTBF report and Excel export without deriving or recalculating them. Keep historical MTTR/MTBF target logic unchanged.
+
+
 ## 1.16.22 — 2026-12-11
 - Apply gofmt to the automatic key-equipment calculation after CI identified excess blank lines left by removing the old exact-name counter. No behavior change.
 
