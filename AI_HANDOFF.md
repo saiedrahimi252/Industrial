@@ -1,3 +1,7 @@
+### 2026-12-11 — Similar-machine test formatting follow-up (Industrial 1.16.21)
+- Applied gofmt formatting to the new similar-machine regression tests after CI flagged extra blank lines. No runtime behavior changed.
+- Re-run the Go workflow for the latest PR head. Production SQL Server/browser verification and deployment remain outstanding.
+
 ### 2026-12-11 — Similar-machine matching correction (Industrial 1.16.20)
 - Machine count now requires both the same alphabetic device-code prefix and meaningful device-name similarity (at least 50% overlap against the smaller token set). For example, MG001 «ولتی گیج 1» and MG002 «مولتی گیج 2» count as one similar-machine family.
 - The calculation remains per-device and does not group records by code prefix alone. Manually overridden machine-count fields remain protected by `manual_fields`; no production data is changed by this code update.
