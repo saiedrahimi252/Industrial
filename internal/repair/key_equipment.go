@@ -380,6 +380,54 @@ func keyEquipmentMachineCount(count int) string {
 	}
 }
 
+// A device is considered similar only when its alphabetic code family matches
+// and at least half of the smaller set of meaningful name tokens is shared.
+func keyEquipmentCodePrefix(code string) string {
+	normalized := keyEquipmentCode(code)
+	for i := 0; i < len(normalized); {
+		r, size := utf8.DecodeRuneInString(normalized[i:])
+		if !unicode.IsLetter(r) {
+			return normalized[:i]
+		}
+		i += size
+	}
+	return normalized
+}
+
+func keyEquipmentSimilarMachine(a, b keyEquipmentDevice) bool {
+	prefix := keyEquipmentCodePrefix(a.Cod)
+	if prefix == "" || prefix != keyEquipmentCodePrefix(b.Cod) {
+		return false
+	}
+	aTokens := keyEquipmentTokens(a.Name)
+	bTokens := keyEquipmentTokens(b.Name)
+	if len(aTokens) == 0 || len(bTokens) == 0 {
+		return keyEquipmentNormalize(a.Name) != "" &&
+			keyEquipmentNormalize(a.Name) == keyEquipmentNormalize(b.Name)
+	}
+	common := 0
+	for token := range aTokens {
+		if bTokens[token] {
+			common++
+		}
+	}
+	smaller := len(aTokens)
+	if len(bTokens) < smaller {
+		smaller = len(bTokens)
+	}
+	return common > 0 && common*2 >= smaller
+}
+
+func keyEquipmentSimilarMachineCount(devices []keyEquipmentDevice, target keyEquipmentDevice) int {
+	count := 0
+	for _, candidate := range devices {
+		if keyEquipmentSimilarMachine(target, candidate) {
+			count++
+		}
+	}
+	return count
+}
+
 func keyEquipmentDowntimeCategory(hours float64) string {
 	if hours > 100 {
 		return ">100"
@@ -436,10 +484,7 @@ func keyEquipmentMachineAgeCategory(manufactureDate, commissioningDate, today st
 }
 
 func keyEquipmentAutoFill(ctx context.Context, db *sql.DB, devices []keyEquipmentDevice) error {
-	countsByName := make(map[string]int, len(devices))
-	for _, device := range devices {
-		countsByName[keyEquipmentNormalize(device.Name)]++
-	}
+
 
 	failureRows, err := db.QueryContext(ctx, `SELECT ISNULL(codedastgah,''), ISNULL(CONVERT(varchar(100),timetavaghofdastgah),''), ISNULL(tarikhdarkhast,''), ISNULL(etefaghi,0), ISNULL(tekrary,0)
 FROM dbo.data
@@ -538,7 +583,7 @@ WHERE ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1`)
 			}
 		}
 
-		setAutomatic("machine_count", keyEquipmentMachineCount(countsByName[keyEquipmentNormalize(device.Name)]))
+		setAutomatic("machine_count", keyEquipmentMachineCount(keyEquipmentSimilarMachineCount(devices, device)))
 		item := stats[keyEquipmentCode(device.Cod)]
 		if item == nil {
 			item = &keyEquipmentFailureStats{}
