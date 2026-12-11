@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main", "restore-key-equipment-1.16.18"]
+    branches: ["main"]
   pull_request:
 
 permissions:
