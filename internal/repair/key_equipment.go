@@ -485,7 +485,6 @@ func keyEquipmentMachineAgeCategory(manufactureDate, commissioningDate, today st
 
 func keyEquipmentAutoFill(ctx context.Context, db *sql.DB, devices []keyEquipmentDevice) error {
 
-
 	failureRows, err := db.QueryContext(ctx, `SELECT ISNULL(codedastgah,''), ISNULL(CONVERT(varchar(100),timetavaghofdastgah),''), ISNULL(tarikhdarkhast,''), ISNULL(etefaghi,0), ISNULL(tekrary,0)
 FROM dbo.data
 WHERE ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1`)
