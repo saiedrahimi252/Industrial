@@ -802,7 +802,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 			log.Printf("key equipment export remove row failed: row=%d err=%v", row, err)
 		}
 	}
-	if err := f.InsertRows(sheet3, 6, len(keys)+3); err != nil {
+	if err := f.InsertRows(sheet3, 6, len(keys)+4); err != nil {
 		http.Error(w, "آماده‌سازی برگه تجهیزات کلیدی در Excel ناموفق بود", 500)
 		return
 	}
@@ -821,7 +821,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		_ = f.SetCellValue(sheet3, fmt.Sprintf("G%d", row), x.SubstituteCodes)
 		_ = f.SetCellValue(sheet3, fmt.Sprintf("H%d", row), x.ContractorAlternative)
 	}
-	footerStart := 6 + len(keys)
+	footerStart := 6 + len(keys) + 1
 	for i := 0; i < 3; i++ {
 		row := footerStart + i
 		_ = f.SetRowHeight(sheet3, row, footerHeights[i])
