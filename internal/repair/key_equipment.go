@@ -365,8 +365,22 @@ func keyEquipmentEnsure(db *sql.DB) error {
 				"quality_impact": keyEquipmentOption(book, row, []int{30, 31, 32}, []string{"زیاد", "متوسط", "کم"}),
 			}
 			score := keyEquipmentScore(v)
-			_, e = db.Exec(`IF NOT EXISTS(SELECT 1 FROM dbo.key_equipment WHERE cod=@p1)
-INSERT INTO dbo.key_equipment(cod,name,linked_device_cod,machine_count,bottleneck,product_count,mtbf,external_parts,downtime_hours,machine_age,spare_parts,repeated_stops,customer_impact,quality_impact,score,classification,manual_fields,updated_at)
+			_, e = db.Exec(`IF EXISTS(SELECT 1 FROM dbo.key_equipment WHERE cod=@p1)
+UPDATE dbo.key_equipment SET name=@p2,linked_device_cod=@p1,
+machine_count=CASE WHEN @p3<>N'' THEN @p3 ELSE machine_count END,
+bottleneck=CASE WHEN @p4<>N'' THEN @p4 ELSE bottleneck END,
+product_count=CASE WHEN @p5<>N'' THEN @p5 ELSE product_count END,
+mtbf=CASE WHEN @p6<>N'' THEN @p6 ELSE mtbf END,
+external_parts=CASE WHEN @p7<>N'' THEN @p7 ELSE external_parts END,
+downtime_hours=CASE WHEN @p8<>N'' THEN @p8 ELSE downtime_hours END,
+machine_age=CASE WHEN @p9<>N'' THEN @p9 ELSE machine_age END,
+spare_parts=CASE WHEN @p10<>N'' THEN @p10 ELSE spare_parts END,
+repeated_stops=CASE WHEN @p11<>N'' THEN @p11 ELSE repeated_stops END,
+customer_impact=CASE WHEN @p12<>N'' THEN @p12 ELSE customer_impact END,
+quality_impact=CASE WHEN @p13<>N'' THEN @p13 ELSE quality_impact END,
+score=@p14,classification=@p15
+WHERE cod=@p1
+ELSE INSERT INTO dbo.key_equipment(cod,name,linked_device_cod,machine_count,bottleneck,product_count,mtbf,external_parts,downtime_hours,machine_age,spare_parts,repeated_stops,customer_impact,quality_impact,score,classification,manual_fields,updated_at)
 VALUES(@p1,@p2,@p1,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,N'[]',SYSUTCDATETIME())`, d.Cod, d.Name, v["machine_count"], v["bottleneck"], v["product_count"], v["mtbf"], v["external_parts"], v["downtime_hours"], v["machine_age"], v["spare_parts"], v["repeated_stops"], v["customer_impact"], v["quality_impact"], strconv.Itoa(score), keyEquipmentClass(score))
 			if e != nil {
 				return e
