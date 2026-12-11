@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.21 — 2026-12-11
+- Apply required gofmt formatting to the similar-machine regression tests after CI flagged extra blank lines. No behavior change; the underlying matching correction remains versioned in 1.16.20.
+
 ## 1.16.20 — 2026-12-11
 - Correct similar-machine counting: devices must share the alphabetic device-code prefix and at least half of the smaller set of meaningful device-name tokens. This correctly groups examples such as MG001 «ولتی گیج 1» and MG002 «مولتی گیج 2», without grouping devices based only on a shared code prefix.
 - Preserve manually overridden machine-count fields, all other criteria, score weights, and classification thresholds. Add regression tests for matching and non-matching device families.
