@@ -1,3 +1,22 @@
+### 2026-12-11 — Key-equipment gofmt follow-up (Industrial 1.16.22)
+- Removed excess blank lines in `keyEquipmentAutoFill` after CI identified the remaining formatting issue. No runtime behavior changed.
+- Re-run the Go workflow for the latest PR head; production SQL Server/browser verification and deployment remain outstanding.
+
+### 2026-12-11 — Similar-machine test formatting follow-up (Industrial 1.16.21)
+- Applied gofmt formatting to the new similar-machine regression tests after CI flagged extra blank lines. No runtime behavior changed.
+- Re-run the Go workflow for the latest PR head. Production SQL Server/browser verification and deployment remain outstanding.
+
+### 2026-12-11 — Similar-machine matching correction (Industrial 1.16.20)
+- Machine count now requires both the same alphabetic device-code prefix and meaningful device-name similarity (at least 50% overlap against the smaller token set). For example, MG001 «ولتی گیج 1» and MG002 «مولتی گیج 2» count as one similar-machine family.
+- The calculation remains per-device and does not group records by code prefix alone. Manually overridden machine-count fields remain protected by `manual_fields`; no production data is changed by this code update.
+- Added regression tests for positive and negative matches. CI and production database/browser verification must be checked before deployment.
+
+### 2026-12-11 — Automatic Key Equipment Criteria (Industrial 1.16.19)
+- Added automatic calculation for only five approved fields: exact normalized-name machine count; MTBF from the average interval between `etefaghi=1` request dates; downtime sum from accidental-failure request durations; repeated stops from `tekrary=1` request count; and machine age using `commissioning_date`, falling back to `manufacture_date`.
+- Existing manually overridden fields remain protected by `manual_fields`. Other criteria, score weights, and classification thresholds were not changed. The existing score/classification are refreshed only when an automatically calculated criterion changes.
+- Calculations run on GET of the key-equipment page and Excel export. Added tests for threshold boundaries, MTBF interval categories, passport-date precedence, and supported downtime formats.
+- GitHub Actions/build/test and production SQL Server/browser verification are pending. No production deployment has been performed.
+
 ### 2026-12-11 — Restore Key Equipment and Substitute Equipment (Industrial 1.16.18)
 - Restored `/key-equipment` and `/key-equipment/export` in Go using the existing `dbo.key_equipment` and `dbo.key_equipment_meta` tables and the existing `repair.key_equipment` permission; no permission/schema migration was added.
 - Ported the legacy 11-factor score weights and classifications (`>100` key, `<80` ordinary, otherwise semi-key), row-level/all-row saves, manual substitute/contractor alternatives, original-template initial data seeding, and three-sheet Excel output using the embedded Repair workbook.
