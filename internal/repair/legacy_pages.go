@@ -2675,7 +2675,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		ProblemMTTRStatus, ProblemMTBFStatus                               string
 	}
 	type Device struct {
-		cod, name                      string
+		cod, name                                                          string
 		targetFailures, acceptedFailures, targetDowntime, acceptedDowntime sql.NullFloat64
 	}
 
