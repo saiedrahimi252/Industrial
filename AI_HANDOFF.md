@@ -1,3 +1,7 @@
+### 2026-12-11 — Sticky MTTR/MTBF table header (Industrial 1.16.24)
+- Give the main MTTR/MTBF results table its own vertically scrollable region (70vh maximum) and make its header cells sticky at the top. Horizontal scrolling remains available for the wide set of columns.
+- Scope the sticky behavior to the main results table, leaving the 8D history table unchanged. No production deployment or browser verification has been performed.
+
 ### 2026-12-11 — MTTR/MTBF passport acceptance values (Industrial 1.16.23)
 - The MTTR/MTBF report reads all four device-level values directly from dastgahjadid: hadaftedadkharabi (failure target), pazireshtedadkharabi (failure acceptance limit), hadafzamantavaghof (downtime target), and pazireshzamantavaghof (downtime acceptance limit).
 - Added separate target and acceptance columns to the on-screen report and Excel export. No acceptance values are calculated or inferred; existing MTTR/MTBF historical baseline calculations are unchanged.
