@@ -86,15 +86,23 @@ func keyEquipmentNormalize(v string) string {
 }
 func keyEquipmentCode(v string) string {
 	v = strings.ToUpper(strings.ReplaceAll(keyEquipmentNormalize(v), " ", ""))
-	i := len(v)
-	for i > 0 && v[i-1] >= '0' && v[i-1] <= '9' {
-		i--
+	i := 0
+	for i < len(v) {
+		r, size := utf8.DecodeRuneInString(v[i:])
+		if !unicode.IsLetter(r) {
+			break
+		}
+		i += size
 	}
 	if i == 0 || i == len(v) {
 		return v
 	}
-	n, e := strconv.Atoi(v[i:])
-	if e != nil {
+	digits := strings.TrimLeft(v[i:], "0")
+	if digits == "" {
+		digits = "0"
+	}
+	n, err := strconv.Atoi(digits)
+	if err != nil {
 		return v
 	}
 	return v[:i] + fmt.Sprintf("%03d", n)
@@ -109,7 +117,16 @@ func keyEquipmentMachine(name string) bool {
 	return n != "" && n != "ساخت"
 }
 func keyEquipmentTokens(name string) map[string]bool {
-	stop := map[string]bool{"دستگاه": true, "ماشین": true, "cnc": true, "پژو": true, "نيسان": true, "نیسان": true, "پرايد": true, "پراید": true, "بازاری": true, "بازاري": true, "ef7": true, "tu5": true, "ohv": true}
+	stop := map[string]bool{
+		"دستگاه": true, "ماشین": true, "ماشين": true, "cnc": true, "پژو": true,
+		"نيسان": true, "نیسان": true, "پرايد": true, "پراید": true, "بازاری": true,
+		"بازاري": true, "ef7": true, "tu5": true, "ohv": true,
+		"1": true, "2": true, "3": true, "4": true, "5": true, "6": true, "7": true,
+		"8": true, "9": true, "10": true, "11": true, "12": true, "13": true,
+		"14": true, "15": true, "16": true, "17": true, "18": true, "19": true,
+		"20": true, "21": true, "22": true, "23": true, "24": true, "25": true,
+		"26": true, "27": true,
+	}
 	out := map[string]bool{}
 	n := strings.NewReplacer("-", " ", "/", " ").Replace(keyEquipmentNormalize(name))
 	for _, t := range strings.FieldsFunc(n, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
@@ -128,20 +145,32 @@ type keyEquipmentSubstitute struct {
 
 func keyEquipmentSubstitutes(ds []keyEquipmentDevice, cod, name string) []keyEquipmentSubstitute {
 	base := keyEquipmentTokens(name)
+	if len(base) == 0 {
+		return nil
+	}
 	out := []keyEquipmentSubstitute{}
 	for _, d := range ds {
 		if d.Cod == cod {
 			continue
 		}
 		t := keyEquipmentTokens(d.Name)
+		if base["فرز"] && base["نشیمنگاه"] && base["پیچ"] {
+			if t["فرز"] && t["نشیمنگاه"] && t["پیچ"] {
+				out = append(out, keyEquipmentSubstitute{100, d.Cod, d.Name})
+			}
+			continue
+		}
+		if base["سوراخ"] && base["روغن"] {
+			if t["سوراخ"] && t["روغن"] {
+				out = append(out, keyEquipmentSubstitute{100, d.Cod, d.Name})
+			}
+			continue
+		}
 		common := 0
 		for k := range base {
 			if t[k] {
 				common++
 			}
-		}
-		if common == 0 {
-			continue
 		}
 		score := common * 3
 		for _, k := range []string{"فرز", "نشیمنگاه", "پیچ", "مهره", "جای", "خار", "جوینت", "فیس", "بغل"} {
@@ -156,13 +185,7 @@ func keyEquipmentSubstitutes(ds []keyEquipmentDevice, cod, name string) []keyEqu
 				}
 			}
 		}
-		if base["فرز"] && t["فرز"] && base["نشیمنگاه"] && t["نشیمنگاه"] && base["پیچ"] && t["پیچ"] {
-			score = 100
-		}
-		if base["سوراخ"] && base["روغن"] && t["سوراخ"] && t["روغن"] {
-			score = 100
-		}
-		if score >= 9 {
+		if score >= 9 && common > 0 {
 			out = append(out, keyEquipmentSubstitute{score, d.Cod, d.Name})
 		}
 	}
@@ -174,6 +197,7 @@ func keyEquipmentSubstitutes(ds []keyEquipmentDevice, cod, name string) []keyEqu
 	})
 	return out
 }
+
 func keyEquipmentManual(raw string) map[string]bool {
 	m := map[string]bool{}
 	var a []string
@@ -360,10 +384,8 @@ VALUES(@p1,@p2,@p1,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,N'[
 			codes := keyEquipmentCell(book, "تجهیزات کلیدی بر اساس کارنامه", 7, row)
 			contractor := keyEquipmentCell(book, "تجهیزات کلیدی بر اساس کارنامه", 8, row)
 			manual := map[string]bool{}
-			if names != "" {
+			if names != "" || codes != "" {
 				manual["substitute_names"] = true
-			}
-			if codes != "" {
 				manual["substitute_codes"] = true
 			}
 			if contractor != "" {
@@ -391,8 +413,8 @@ ELSE INSERT INTO dbo.key_equipment(cod,name,linked_device_cod,manual_fields,upda
 }
 func keyEquipmentSuggest(db *sql.DB, ctx context.Context, rows []keyEquipmentRow, ds []keyEquipmentDevice) error {
 	var done int
-	if e := db.QueryRowContext(ctx, "SELECT COUNT(1) FROM dbo.key_equipment_meta WHERE [key]=N'substitute_fix_v2'").Scan(&done); e != nil {
-		return e
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(1) FROM dbo.key_equipment_meta WHERE [key]=N'substitute_fix_v2'").Scan(&done); err != nil {
+		return err
 	}
 	if done > 0 {
 		return nil
@@ -406,42 +428,28 @@ func keyEquipmentSuggest(db *sql.DB, ctx context.Context, rows []keyEquipmentRow
 		if !ok {
 			continue
 		}
-		m := keyEquipmentManual(r.ManualFields)
+		manual := keyEquipmentManual(r.ManualFields)
 		if r.Classification != "کلیدی" {
-			if !m["substitute_names"] || !m["substitute_codes"] {
-				if !m["substitute_names"] {
-					r.SubstituteNames = ""
-				}
-				if !m["substitute_codes"] {
-					r.SubstituteCodes = ""
-				}
-				if _, e := db.ExecContext(ctx, "UPDATE dbo.key_equipment SET substitute_names=@p1,substitute_codes=@p2 WHERE cod=@p3", r.SubstituteNames, r.SubstituteCodes, d.Cod); e != nil {
-					return e
-				}
+			if _, err := db.ExecContext(ctx, "UPDATE dbo.key_equipment SET substitute_names=N'', substitute_codes=N'' WHERE cod=@p1", d.Cod); err != nil {
+				return err
 			}
 			continue
 		}
-		if m["substitute_names"] && m["substitute_codes"] {
+		if manual["substitute_names"] || manual["substitute_codes"] {
 			continue
 		}
 		subs := keyEquipmentSubstitutes(ds, d.Cod, d.Name)
 		names, codes := []string{}, []string{}
-		for _, s := range subs {
-			names = append(names, s.Name)
-			codes = append(codes, s.Cod)
+		for _, sub := range subs {
+			names = append(names, sub.Name)
+			codes = append(codes, sub.Cod)
 		}
-		if !m["substitute_names"] {
-			r.SubstituteNames = strings.Join(names, "، ")
-		}
-		if !m["substitute_codes"] {
-			r.SubstituteCodes = strings.Join(codes, ", ")
-		}
-		if _, e := db.ExecContext(ctx, "UPDATE dbo.key_equipment SET substitute_names=@p1,substitute_codes=@p2 WHERE cod=@p3", r.SubstituteNames, r.SubstituteCodes, d.Cod); e != nil {
-			return e
+		if _, err := db.ExecContext(ctx, "UPDATE dbo.key_equipment SET substitute_names=@p1,substitute_codes=@p2 WHERE cod=@p3", strings.Join(names, "، "), strings.Join(codes, ", "), d.Cod); err != nil {
+			return err
 		}
 	}
-	_, e := db.ExecContext(ctx, "IF NOT EXISTS(SELECT 1 FROM dbo.key_equipment_meta WHERE [key]=N'substitute_fix_v2') INSERT INTO dbo.key_equipment_meta([key],[value]) VALUES(N'substitute_fix_v2',N'1')")
-	return e
+	_, err := db.ExecContext(ctx, "IF NOT EXISTS(SELECT 1 FROM dbo.key_equipment_meta WHERE [key]=N'substitute_fix_v2') INSERT INTO dbo.key_equipment_meta([key],[value]) VALUES(N'substitute_fix_v2',N'1')")
+	return err
 }
 func (h KeyEquipmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s, e := h.Sessions.Get(r)
