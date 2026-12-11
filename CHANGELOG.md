@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.20 — 2026-12-11
+- Correct similar-machine counting: devices must share the alphabetic device-code prefix and at least half of the smaller set of meaningful device-name tokens. This correctly groups examples such as MG001 «ولتی گیج 1» and MG002 «مولتی گیج 2», without grouping devices based only on a shared code prefix.
+- Preserve manually overridden machine-count fields, all other criteria, score weights, and classification thresholds. Add regression tests for matching and non-matching device families.
+
 ## 1.16.19 — 2026-12-11
 - Automatically populate the five approved key-equipment criteria from existing company data: exact-name machine count, average gap between accidental failures (MTBF), accumulated accidental-failure downtime, repeated-failure request count, and machine age from commissioning date (falling back to manufacture date).
 - Preserve manually overridden criteria and all other criteria; keep the existing score weights and classification thresholds unchanged. Recalculate the existing score/classification only when an automatically derived criterion changes.
