@@ -73,17 +73,17 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 
 	type device struct {
 		cod, name                      string
-		targetFailures, targetDowntime sql.NullFloat64
+		targetFailures, acceptedFailures, targetDowntime, acceptedDowntime sql.NullFloat64
 	}
 	devices := []device{}
-	catalog, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(hadaftedadkharabi,0),ISNULL(hadafzamantavaghof,0) FROM dastgahjadid ORDER BY cod")
+	catalog, err := db.QueryContext(r.Context(), "SELECT cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid ORDER BY cod")
 	if err != nil {
 		http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", http.StatusInternalServerError)
 		return
 	}
 	for catalog.Next() {
 		var d device
-		if err := catalog.Scan(&d.cod, &d.name, &d.targetFailures, &d.targetDowntime); err != nil {
+		if err := catalog.Scan(&d.cod, &d.name, &d.targetFailures, &d.acceptedFailures, &d.targetDowntime, &d.acceptedDowntime); err != nil {
 			catalog.Close()
 			http.Error(w, "خطا در خواندن فهرست دستگاه‌ها", http.StatusInternalServerError)
 			return
@@ -123,7 +123,7 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 		"کد دستگاه", "نام دستگاه", "تعداد خرابی", "تعداد خرابی تکراری", "مجموع توقف (ساعت)",
 		"ماه مبنای تاریخی", "ساعت کارکرد روزانه", "MTTR فعلی", "وضعیت MTTR", "هدف MTTR", "پذیرش MTTR",
 		"MTBF فعلی", "وضعیت MTBF", "هدف MTBF", "پذیرش MTBF", "سال‌های معتبر مبنا",
-		"هدف تعداد خرابی", "هدف زمان توقف",
+		"هدف تعداد خرابی", "حد پذیرش تعداد خرابی", "هدف زمان توقف", "حد پذیرش زمان توقف",
 	}
 	type exportRow struct {
 		cells   []string
@@ -248,7 +248,8 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 			dev.cod, dev.name, fmt.Sprint(count), fmt.Sprint(repeated), fmt.Sprintf("%.2f", roundN(downtime, 2)),
 			fmt.Sprint(historicalMonth), availableRaw, fmt.Sprint(mttr), mttrStatus, fmt.Sprint(targetMTTR), fmt.Sprint(acceptMTTR),
 			fmt.Sprint(mtbf), mtbfStatus, fmt.Sprint(targetMTBF), fmt.Sprint(acceptMTBF), fmt.Sprint(baseline.years),
-			fmt.Sprint(nullableLegacy(dev.targetFailures)), fmt.Sprint(nullableLegacy(dev.targetDowntime)),
+			fmt.Sprint(nullableLegacy(dev.targetFailures)), fmt.Sprint(nullableLegacy(dev.acceptedFailures)),
+			fmt.Sprint(nullableLegacy(dev.targetDowntime)), fmt.Sprint(nullableLegacy(dev.acceptedDowntime)),
 		}, metric: metricValue, numeric: numeric, code: dev.cod})
 	}
 
