@@ -1,3 +1,9 @@
+### 2026-12-11 — Automatic Key Equipment Criteria (Industrial 1.16.19)
+- Added automatic calculation for only five approved fields: exact normalized-name machine count; MTBF from the average interval between `etefaghi=1` request dates; downtime sum from accidental-failure request durations; repeated stops from `tekrary=1` request count; and machine age using `commissioning_date`, falling back to `manufacture_date`.
+- Existing manually overridden fields remain protected by `manual_fields`. Other criteria, score weights, and classification thresholds were not changed. The existing score/classification are refreshed only when an automatically calculated criterion changes.
+- Calculations run on GET of the key-equipment page and Excel export. Added tests for threshold boundaries, MTBF interval categories, passport-date precedence, and supported downtime formats.
+- GitHub Actions/build/test and production SQL Server/browser verification are pending. No production deployment has been performed.
+
 ### 2026-12-11 — Restore Key Equipment and Substitute Equipment (Industrial 1.16.18)
 - Restored `/key-equipment` and `/key-equipment/export` in Go using the existing `dbo.key_equipment` and `dbo.key_equipment_meta` tables and the existing `repair.key_equipment` permission; no permission/schema migration was added.
 - Ported the legacy 11-factor score weights and classifications (`>100` key, `<80` ordinary, otherwise semi-key), row-level/all-row saves, manual substitute/contractor alternatives, original-template initial data seeding, and three-sheet Excel output using the embedded Repair workbook.

@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
 	"github.com/saiedrahimi252/industrial/internal/web"
 	"github.com/xuri/excelize/v2"
@@ -324,6 +325,253 @@ func keyEquipmentLoadDevices(db *sql.DB) ([]keyEquipmentDevice, error) {
 	return out, rows.Err()
 }
 
+type keyEquipmentFailureRecord struct {
+	Code, Downtime, RequestDate string
+	Accidental, Repeated        bool
+}
+
+type keyEquipmentFailureStats struct {
+	DowntimeHours float64
+	HasDowntime   bool
+	FailureDates  []time.Time
+	RepeatedStops int64
+}
+
+func keyEquipmentDate(raw string) (time.Time, bool) {
+	parsed, ok := jalali.ParseJalaliDate(strings.TrimSpace(raw))
+	if !ok {
+		return time.Time{}, false
+	}
+	return time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, time.UTC), true
+}
+
+func keyEquipmentHours(raw string) (float64, bool) {
+	raw = strings.TrimSpace(normalizeDigits(raw))
+	if raw == "" {
+		return 0, false
+	}
+	if strings.Contains(raw, ":") {
+		parts := strings.Split(raw, ":")
+		if len(parts) != 2 {
+			return 0, false
+		}
+		hours, errHours := strconv.ParseFloat(parts[0], 64)
+		minutes, errMinutes := strconv.ParseFloat(parts[1], 64)
+		if errHours != nil || errMinutes != nil || hours < 0 || minutes < 0 || minutes >= 60 {
+			return 0, false
+		}
+		return hours + minutes/60, true
+	}
+	value, err := strconv.ParseFloat(strings.ReplaceAll(raw, ",", "."), 64)
+	if err != nil || value < 0 {
+		return 0, false
+	}
+	return value, true
+}
+
+func keyEquipmentMachineCount(count int) string {
+	switch {
+	case count <= 1:
+		return "1"
+	case count == 2:
+		return "2"
+	default:
+		return ">2"
+	}
+}
+
+func keyEquipmentDowntimeCategory(hours float64) string {
+	if hours > 100 {
+		return ">100"
+	}
+	if hours >= 50 {
+		return "50-100"
+	}
+	return "<50"
+}
+
+func keyEquipmentRepeatedCategory(count int64) string {
+	if count > 3 {
+		return ">3"
+	}
+	if count >= 2 {
+		return "2-3"
+	}
+	return "<2"
+}
+
+func keyEquipmentMTBFCategory(dates []time.Time) string {
+	if len(dates) < 2 {
+		return ""
+	}
+	sorted := append([]time.Time(nil), dates...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Before(sorted[j]) })
+	var totalHours float64
+	for i := 1; i < len(sorted); i++ {
+		totalHours += sorted[i].Sub(sorted[i-1]).Hours()
+	}
+	averageHours := totalHours / float64(len(sorted)-1)
+	if averageHours < 430 {
+		return "<430"
+	}
+	return ">=430"
+}
+
+func keyEquipmentMachineAgeCategory(manufactureDate, commissioningDate, today string) string {
+	start, ok := keyEquipmentDate(commissioningDate)
+	if !ok {
+		start, ok = keyEquipmentDate(manufactureDate)
+	}
+	if !ok {
+		return ""
+	}
+	current, ok := keyEquipmentDate(today)
+	if !ok {
+		return ""
+	}
+	if current.After(start.AddDate(10, 0, 0)) {
+		return ">10سال"
+	}
+	return "<=10سال"
+}
+
+func keyEquipmentAutoFill(ctx context.Context, db *sql.DB, devices []keyEquipmentDevice) error {
+	countsByName := make(map[string]int, len(devices))
+	for _, device := range devices {
+		countsByName[keyEquipmentNormalize(device.Name)]++
+	}
+
+	failureRows, err := db.QueryContext(ctx, `SELECT ISNULL(codedastgah,''), ISNULL(CONVERT(varchar(100),timetavaghofdastgah),''), ISNULL(tarikhdarkhast,''), ISNULL(etefaghi,0), ISNULL(tekrary,0)
+FROM dbo.data
+WHERE ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1`)
+	if err != nil {
+		return fmt.Errorf("read key-equipment failure history: %w", err)
+	}
+	stats := make(map[string]*keyEquipmentFailureStats)
+	for failureRows.Next() {
+		var record keyEquipmentFailureRecord
+		var accidental, repeated int64
+		if err := failureRows.Scan(&record.Code, &record.Downtime, &record.RequestDate, &accidental, &repeated); err != nil {
+			failureRows.Close()
+			return fmt.Errorf("scan key-equipment failure history: %w", err)
+		}
+		record.Code = keyEquipmentCode(record.Code)
+		record.Accidental, record.Repeated = accidental == 1, repeated == 1
+		if record.Code == "" {
+			continue
+		}
+		item := stats[record.Code]
+		if item == nil {
+			item = &keyEquipmentFailureStats{}
+			stats[record.Code] = item
+		}
+		if record.Accidental {
+			if date, ok := keyEquipmentDate(record.RequestDate); ok {
+				item.FailureDates = append(item.FailureDates, date)
+			}
+			if hours, ok := keyEquipmentHours(record.Downtime); ok {
+				item.DowntimeHours += hours
+				item.HasDowntime = true
+			}
+		}
+		if record.Repeated {
+			item.RepeatedStops++
+		}
+	}
+	if err := failureRows.Err(); err != nil {
+		failureRows.Close()
+		return fmt.Errorf("iterate key-equipment failure history: %w", err)
+	}
+	failureRows.Close()
+
+	manufactureDates := make(map[string]string)
+	commissioningDates := make(map[string]string)
+	passportRows, err := db.QueryContext(ctx, `SELECT device_cod, ISNULL(manufacture_date,''), ISNULL(commissioning_date,'') FROM dbo.machine_passport`)
+	if err != nil {
+		return fmt.Errorf("read key-equipment passport dates: %w", err)
+	}
+	for passportRows.Next() {
+		var code, manufacture, commissioning string
+		if err := passportRows.Scan(&code, &manufacture, &commissioning); err != nil {
+			passportRows.Close()
+			return fmt.Errorf("scan key-equipment passport dates: %w", err)
+		}
+		code = keyEquipmentCode(code)
+		manufactureDates[code] = manufacture
+		commissioningDates[code] = commissioning
+	}
+	if err := passportRows.Err(); err != nil {
+		passportRows.Close()
+		return fmt.Errorf("iterate key-equipment passport dates: %w", err)
+	}
+	passportRows.Close()
+
+	rows, err := keyEquipmentReadRows(ctx, db)
+	if err != nil {
+		return err
+	}
+	byCode := make(map[string]keyEquipmentRow, len(rows))
+	for _, row := range rows {
+		byCode[row.Cod] = row
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	today := jalali.TodayString()
+	for _, device := range devices {
+		row, ok := byCode[device.Cod]
+		if !ok {
+			continue
+		}
+		manual := keyEquipmentManual(row.ManualFields)
+		changed := false
+		setAutomatic := func(key, value string) {
+			if manual[key] {
+				return
+			}
+			if keyEquipmentFieldValue(row, key) != value {
+				keyEquipmentSetField(&row, key, value)
+				changed = true
+			}
+		}
+
+		setAutomatic("machine_count", keyEquipmentMachineCount(countsByName[keyEquipmentNormalize(device.Name)]))
+		item := stats[keyEquipmentCode(device.Cod)]
+		if item == nil {
+			item = &keyEquipmentFailureStats{}
+		}
+		mtbf := keyEquipmentMTBFCategory(item.FailureDates)
+		downtime := ""
+		if item.HasDowntime {
+			downtime = keyEquipmentDowntimeCategory(item.DowntimeHours)
+		}
+		setAutomatic("mtbf", mtbf)
+		setAutomatic("downtime_hours", downtime)
+		setAutomatic("repeated_stops", keyEquipmentRepeatedCategory(item.RepeatedStops))
+		age := keyEquipmentMachineAgeCategory(manufactureDates[keyEquipmentCode(device.Cod)], commissioningDates[keyEquipmentCode(device.Cod)], today)
+		setAutomatic("machine_age", age)
+
+		if !changed {
+			continue
+		}
+		values := map[string]string{
+			"machine_count": row.MachineCount, "bottleneck": row.Bottleneck, "product_count": row.ProductCount,
+			"mtbf": row.MTBF, "external_parts": row.ExternalParts, "downtime_hours": row.DowntimeHours,
+			"machine_age": row.MachineAge, "spare_parts": row.SpareParts, "repeated_stops": row.RepeatedStops,
+			"customer_impact": row.CustomerImpact, "quality_impact": row.QualityImpact,
+		}
+		score := keyEquipmentScore(values)
+		if _, err := tx.ExecContext(ctx, `UPDATE dbo.key_equipment SET machine_count=@p1,mtbf=@p2,downtime_hours=@p3,repeated_stops=@p4,machine_age=@p5,score=@p6,classification=@p7,updated_at=SYSUTCDATETIME() WHERE cod=@p8`,
+			row.MachineCount, row.MTBF, row.DowntimeHours, row.RepeatedStops, row.MachineAge, strconv.Itoa(score), keyEquipmentClass(score), device.Cod); err != nil {
+			return fmt.Errorf("update automatic key-equipment metrics for %s: %w", device.Cod, err)
+		}
+	}
+	return tx.Commit()
+}
+
 func keyEquipmentEnsure(db *sql.DB) error {
 	if _, e := db.Exec(`IF OBJECT_ID(N'dbo.key_equipment_meta',N'U') IS NULL CREATE TABLE dbo.key_equipment_meta ([key] NVARCHAR(255) NOT NULL PRIMARY KEY,[value] NVARCHAR(MAX) NULL)`); e != nil {
 		return e
@@ -485,6 +733,18 @@ func (h KeyEquipmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		log.Printf("key equipment initialization failed: %v", e)
 		http.Error(w, "آماده‌سازی بخش تجهیزات کلیدی ناموفق بود", 500)
 		return
+	}
+	if r.Method == http.MethodGet {
+		autoDevices, err := keyEquipmentLoadDevices(db)
+		if err != nil {
+			http.Error(w, "خطا در دریافت فهرست دستگاه‌ها", http.StatusInternalServerError)
+			return
+		}
+		if err := keyEquipmentAutoFill(r.Context(), db, autoDevices); err != nil {
+			log.Printf("key equipment automatic metrics failed: %v", err)
+			http.Error(w, "محاسبه خودکار معیارهای تجهیزات کلیدی ناموفق بود", http.StatusInternalServerError)
+			return
+		}
 	}
 	if strings.HasSuffix(strings.TrimSuffix(r.URL.Path, "/"), "/export") {
 		if r.Method != http.MethodGet {

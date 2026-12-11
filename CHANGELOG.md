@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.19 — 2026-12-11
+- Automatically populate the five approved key-equipment criteria from existing company data: exact-name machine count, average gap between accidental failures (MTBF), accumulated accidental-failure downtime, repeated-failure request count, and machine age from commissioning date (falling back to manufacture date).
+- Preserve manually overridden criteria and all other criteria; keep the existing score weights and classification thresholds unchanged. Recalculate the existing score/classification only when an automatically derived criterion changes.
+- Run the calculation when the key-equipment page or Excel export is opened; add focused tests for thresholds, MTBF gaps, passport-date precedence, and legacy downtime parsing. Production database/browser verification and deployment remain pending.
+
 ## 1.16.18 — 2026-12-11
 - Restore the legacy Key Equipment and Substitute Equipment section in Industrial, reusing the existing SQL Server tables and permission key. Restore the original 11 weighted criteria, automatic classification, manual replacement/contractor fields, initial Excel-template seeding, and three-sheet Excel export.
 - Add the page to the repair navigation and register its protected routes. Add the original Repair workbook as the embedded Excel template.

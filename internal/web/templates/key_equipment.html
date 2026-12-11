@@ -12,7 +12,7 @@
 <a class="key-export" href="/key-equipment/export">خروجی Excel مطابق قالب اصلی</a>
 </div></div>
 {{if .Saved}}<div class="key-success">تغییرات با موفقیت ذخیره شد.</div>{{end}}
-<div class="key-note">باز کردن صفحه و دریافت خروجی Excel اطلاعات را تغییر نمی‌دهد. برای ذخیره یک دستگاه از دکمه همان ردیف استفاده کنید؛ «ذخیره همه» تمام ردیف‌های ویرایش‌شده را ثبت می‌کند.</div>
+<div class="key-note">تعداد ماشین مشابه، MTBF، ساعات توقف، توقفات تکراری و سن دستگاه از سوابق خرابی و شناسنامه به‌صورت خودکار محاسبه می‌شوند. مقادیری که قبلاً به‌صورت دستی ثبت شده‌اند حفظ می‌شوند.</div>
 <form method="post" id="keyForm"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="cod" id="saveCod">
 <div class="key-table-wrap"><table class="key-table"><thead><tr>
 <th>#</th><th>نام دستگاه</th><th>کد دستگاه</th>
