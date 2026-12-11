@@ -2660,19 +2660,19 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type Row struct {
-		Cod, Name                                      string
-		Count, Repeated                                int64
-		Downtime                                       float64
-		MTTR, MTBF                                     any
-		TargetMTTR, AcceptMTTR, TargetMTBF, AcceptMTBF any
-		MTTRStatus, MTBFStatus                         string
+		Cod, Name                                                          string
+		Count, Repeated                                                    int64
+		Downtime                                                           float64
+		MTTR, MTBF                                                         any
+		TargetMTTR, AcceptMTTR, TargetMTBF, AcceptMTBF                     any
+		MTTRStatus, MTBFStatus                                             string
 		TargetFailures, AcceptedFailures, TargetDowntime, AcceptedDowntime any
-		HistoricalYears                                int
-		HistoricalMonth                                int
-		MonthName                                      string
-		HasTargetMTTR, HasTargetMTBF                   bool
-		ProblemMTTRURL, ProblemMTBFURL                 string
-		ProblemMTTRStatus, ProblemMTBFStatus           string
+		HistoricalYears                                                    int
+		HistoricalMonth                                                    int
+		MonthName                                                          string
+		HasTargetMTTR, HasTargetMTBF                                       bool
+		ProblemMTTRURL, ProblemMTBFURL                                     string
+		ProblemMTTRStatus, ProblemMTBFStatus                               string
 	}
 	type Device struct {
 		cod, name                      string
