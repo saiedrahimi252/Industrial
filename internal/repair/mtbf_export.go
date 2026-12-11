@@ -72,7 +72,7 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 	hasAvailable := hasDailyHours && availableDays > 0
 
 	type device struct {
-		cod, name                      string
+		cod, name                                                          string
 		targetFailures, acceptedFailures, targetDowntime, acceptedDowntime sql.NullFloat64
 	}
 	devices := []device{}
