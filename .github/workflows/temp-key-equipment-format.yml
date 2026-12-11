@@ -25,3 +25,5 @@ jobs:
             git commit -m "Format restored key equipment Go files"
             git push
           fi
+
+# Trigger the repository formatter on this temporary feature branch.
