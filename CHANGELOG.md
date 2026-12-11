@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.25 — 2026-12-11
+- Strengthen the MTTR/MTBF report header locking: keep all 17 header cells sticky inside the results scroll area, isolate the scroll container, and override shared table overflow/collapse rules that can interfere with sticky positioning. Preserve horizontal scrolling and leave the 8D history table unchanged.
+
 ## 1.16.24 — 2026-12-11
 - Keep the MTTR/MTBF report table header visible while its rows scroll vertically; preserve horizontal scrolling for the wide table.
 
