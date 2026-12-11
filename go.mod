@@ -3,6 +3,7 @@ module github.com/saiedrahimi252/industrial
 go 1.23.0
 
 require (
+	github.com/xuri/excelize/v2 v2.9.1
 	github.com/ebitengine/purego v0.8.4
 	github.com/microsoft/go-mssqldb v1.9.5
 	golang.org/x/crypto v0.38.0
