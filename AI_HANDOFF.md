@@ -1,3 +1,7 @@
+### 2026-12-11 — Key-equipment gofmt follow-up (Industrial 1.16.22)
+- Removed excess blank lines in `keyEquipmentAutoFill` after CI identified the remaining formatting issue. No runtime behavior changed.
+- Re-run the Go workflow for the latest PR head; production SQL Server/browser verification and deployment remain outstanding.
+
 ### 2026-12-11 — Similar-machine test formatting follow-up (Industrial 1.16.21)
 - Applied gofmt formatting to the new similar-machine regression tests after CI flagged extra blank lines. No runtime behavior changed.
 - Re-run the Go workflow for the latest PR head. Production SQL Server/browser verification and deployment remain outstanding.
