@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.24 — 2026-12-11
+- Keep the MTTR/MTBF report table header visible while its rows scroll vertically; preserve horizontal scrolling for the wide table.
+
 ## 1.16.23 — 2026-12-11
 - Read failure-count and downtime targets and acceptance limits directly from each device passport fields `hadaftedadkharabi`, `pazireshtedadkharabi`, `hadafzamantavaghof`, and `pazireshzamantavaghof`. Display all four values in the MTTR/MTBF report and Excel export without deriving or recalculating them. Keep historical MTTR/MTBF target logic unchanged.
 
