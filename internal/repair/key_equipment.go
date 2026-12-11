@@ -100,7 +100,7 @@ func keyEquipmentLoadDevices(db *sql.DB)([]keyEquipmentDevice,error){
 }
 
 func keyEquipmentEnsure(db *sql.DB)error{
- if _,e:=db.Exec(\`IF OBJECT_ID(N'dbo.key_equipment_meta',N'U') IS NULL CREATE TABLE dbo.key_equipment_meta ([key] NVARCHAR(255) NOT NULL PRIMARY KEY,[value] NVARCHAR(MAX) NULL)\`);e!=nil{return e}
+ if _,e:=db.Exec(`IF OBJECT_ID(N'dbo.key_equipment_meta',N'U') IS NULL CREATE TABLE dbo.key_equipment_meta ([key] NVARCHAR(255) NOT NULL PRIMARY KEY,[value] NVARCHAR(MAX) NULL)`);e!=nil{return e}
  var seeded int;if e:=db.QueryRow("SELECT COUNT(1) FROM dbo.key_equipment_meta WHERE [key]=N'seed_version'").Scan(&seeded);e!=nil{return e}
  if seeded==0{
   raw,e:=keyEquipmentTemplateFS.ReadFile("key_equipment_template.xlsx");if e!=nil{return e};book,e:=excelize.OpenReader(bytes.NewReader(raw));if e!=nil{return e};defer book.Close()
@@ -114,9 +114,9 @@ func keyEquipmentEnsure(db *sql.DB)error{
     "repeated_stops":keyEquipmentOption(book,row,[]int{24,25,26},[]string{">3","2-3","<2"}),"customer_impact":keyEquipmentOption(book,row,[]int{27,28,29},[]string{"زیاد","متوسط","کم"}),
     "quality_impact":keyEquipmentOption(book,row,[]int{30,31,32},[]string{"زیاد","متوسط","کم"}),
    };score:=keyEquipmentScore(v)
-   _,e=db.Exec(\`IF NOT EXISTS(SELECT 1 FROM dbo.key_equipment WHERE cod=@p1)
+   _,e=db.Exec(`IF NOT EXISTS(SELECT 1 FROM dbo.key_equipment WHERE cod=@p1)
 INSERT INTO dbo.key_equipment(cod,name,linked_device_cod,machine_count,bottleneck,product_count,mtbf,external_parts,downtime_hours,machine_age,spare_parts,repeated_stops,customer_impact,quality_impact,score,classification,manual_fields,updated_at)
-VALUES(@p1,@p2,@p1,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,N'[]',SYSUTCDATETIME())\`,d.Cod,d.Name,v["machine_count"],v["bottleneck"],v["product_count"],v["mtbf"],v["external_parts"],v["downtime_hours"],v["machine_age"],v["spare_parts"],v["repeated_stops"],v["customer_impact"],v["quality_impact"],strconv.Itoa(score),keyEquipmentClass(score));if e!=nil{return e}
+VALUES(@p1,@p2,@p1,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,N'[]',SYSUTCDATETIME())`,d.Cod,d.Name,v["machine_count"],v["bottleneck"],v["product_count"],v["mtbf"],v["external_parts"],v["downtime_hours"],v["machine_age"],v["spare_parts"],v["repeated_stops"],v["customer_impact"],v["quality_impact"],strconv.Itoa(score),keyEquipmentClass(score));if e!=nil{return e}
   }
   for row:=6;row<=66;row++{code:=keyEquipmentCell(book,"تجهیزات کلیدی بر اساس کارنامه",5,row);if code==""{continue};d,ok:=by[keyEquipmentCode(code)];if !ok{continue}
    names:=keyEquipmentCell(book,"تجهیزات کلیدی بر اساس کارنامه",6,row);codes:=keyEquipmentCell(book,"تجهیزات کلیدی بر اساس کارنامه",7,row);contractor:=keyEquipmentCell(book,"تجهیزات کلیدی بر اساس کارنامه",8,row);manual:=map[string]bool{}
@@ -126,8 +126,8 @@ VALUES(@p1,@p2,@p1,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,N'[
   if _,e:=db.Exec("INSERT INTO dbo.key_equipment_meta([key],[value]) VALUES(N'seed_version',N'2026-09-12-v4')");e!=nil{return e}
  }
  ds,e:=keyEquipmentLoadDevices(db);if e!=nil{return e}
- for _,d:=range ds{if _,e:=db.Exec(\`IF EXISTS(SELECT 1 FROM dbo.key_equipment WHERE cod=@p1) UPDATE dbo.key_equipment SET name=@p2,linked_device_cod=@p1 WHERE cod=@p1
-ELSE INSERT INTO dbo.key_equipment(cod,name,linked_device_cod,manual_fields,updated_at) VALUES(@p1,@p2,@p1,N'[]',SYSUTCDATETIME())\`,d.Cod,d.Name);e!=nil{return e}}
+ for _,d:=range ds{if _,e:=db.Exec(`IF EXISTS(SELECT 1 FROM dbo.key_equipment WHERE cod=@p1) UPDATE dbo.key_equipment SET name=@p2,linked_device_cod=@p1 WHERE cod=@p1
+ELSE INSERT INTO dbo.key_equipment(cod,name,linked_device_cod,manual_fields,updated_at) VALUES(@p1,@p2,@p1,N'[]',SYSUTCDATETIME())`,d.Cod,d.Name);e!=nil{return e}}
  return nil
 }
 func keyEquipmentSuggest(db *sql.DB,ctx context.Context,rows []keyEquipmentRow,ds []keyEquipmentDevice)error{
