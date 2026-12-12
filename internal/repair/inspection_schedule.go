@@ -207,7 +207,7 @@ WHERE status IN (N'planned',N'due') AND last_synced_at < @p1`, runAt); err != ni
 // restriction on the checklist: operators can inspect and record every
 // configured component in the same machine visit. Recurring-failure schedules
 // remain narrowly targeted to their exact fault.
-func buildInspectionScheduleFormURL(cod, deviceName string, item DeviceInspectionScheduleItem, sourceType, sourceKey string) string {
+func buildInspectionScheduleFormURL(cod, deviceName string, item DeviceInspectionScheduleItem, sourceType string) string {
 	q := url.Values{}
 	q.Set("cod", cod)
 	q.Set("name", deviceName)
@@ -260,7 +260,7 @@ ORDER BY due_date,id`, cod)
 		default:
 			item.StatusLabel = "برنامه‌ریزی‌شده"
 		}
-		item.FormURL = buildInspectionScheduleFormURL(cod, deviceName, item, sourceType, sourceKey)
+		item.FormURL = buildInspectionScheduleFormURL(cod, deviceName, item, sourceType)
 		items = append(items, item)
 	}
 	return items, rows.Err()
