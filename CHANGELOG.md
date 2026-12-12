@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.36 — 2026-12-12
+- Added a configurable inspection discipline (برق، مکانیک، هر دو) to each device-passport checklist item and saved templates.
+- Recommendations use the passport selection; electrical and mechanical schedules have independent identities and forms filter to the selected discipline plus items marked هر دو. Existing visit history is preserved; legacy component rows default to هر دو. Production database/browser verification and deployment remain pending.
+
 ## 1.16.35 — 2026-12-12
 - Fixed the maintenance-recommendations page generating component links with `components=<id>`, which restricted a periodic visit to one component. Component-triggered recommendations now open the full device checklist; the form still filters components by the selected preventive/predictive type. Recurring-failure visits remain explicitly targeted.
 - Added a regression test proving a component recommendation containing component ID 97 does not add a `components` query parameter. Production SQL Server/browser verification and deployment have not been performed.
