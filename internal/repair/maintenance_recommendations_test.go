@@ -422,8 +422,8 @@ func TestComponentInspectionDisciplinesUseFlagsAndFaultRepairText(t *testing.T) 
 		t.Fatalf("mixed electrical/mechanical evidence classified as %v, want [برق مکانیک]", got)
 	}
 	flagged := []recommendationFailureOccurrence{
-		{Description: "خرابی", Discipline: "برق"},
-		{Description: "خرابی", Discipline: "مکانیک"},
+		{Description: "خرابی موتور", Discipline: "برق"},
+		{Description: "خرابی موتور", Discipline: "مکانیک"},
 	}
 	got = componentInspectionDisciplines("موتور", flagged)
 	if len(got) != 2 || got[0] != "برق" || got[1] != "مکانیک" {
