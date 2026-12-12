@@ -71,6 +71,20 @@ func TestAdaptiveInspectionInterval(t *testing.T) {
 	}
 }
 
+func TestMaintenanceRecommendationFormValuesDoNotRestrictDeviceChecklist(t *testing.T) {
+	row := maintenanceRecommendation{
+		Cod: "AR003", Name: "اره نواری بازاری", Type: "پیشگیرانه",
+		ComponentIDsCSV: "97",
+	}
+	query := maintenanceRecommendationFormValues(row)
+	if got := query.Get("components"); got != "" {
+		t.Fatalf("component recommendation must open the full device checklist, got components=%q", got)
+	}
+	if query.Get("cod") != row.Cod || query.Get("name") != row.Name || query.Get("type") != row.Type {
+		t.Fatalf("device identity or inspection type was lost: %v", query)
+	}
+}
+
 func TestGroupMaintenanceRecommendations(t *testing.T) {
 	items := []maintenanceRecommendation{
 		{Cod: "AR001", Name: "اره نواری", Type: "هر دو", ComponentID: 1, ComponentName: "بدنه", RecommendedDate: "1406/02/09", RecommendedIntervalMonths: 6, DaysRemaining: 142},
