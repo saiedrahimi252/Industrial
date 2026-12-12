@@ -706,6 +706,21 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillScope": r.URL.Query().Get("scope"), "PrefillTarget": r.URL.Query().Get("target"), "PrefillTargets": r.URL.Query()["target"], "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillScheduleIDs": r.URL.Query()["schedule_id"], "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
+// appendPreventiveInspectionProblem adds only inspection outcomes that require follow-up.
+func appendPreventiveInspectionProblem(problems []string, name, status string) []string {
+	name = strings.TrimSpace(name)
+	status = strings.TrimSpace(status)
+	if name == "" {
+		return problems
+	}
+	switch status {
+	case "نیاز به بررسی", "نیاز به تعمیر", "خرابی بحرانی":
+		return append(problems, name)
+	default:
+		return problems
+	}
+}
+
 func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {
@@ -718,6 +733,11 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	}
 	if err := ensurePreventiveInspectionColumns(r, db); err != nil {
 		http.Error(w, "آماده‌سازی ساختار بازدیدها ناموفق بود", 500)
+		return
+	}
+	if err := ensureDeviceComponents(r, db); err != nil {
+		log.Printf("preventive inspection list component schema failed: %v", err)
+		http.Error(w, "آماده‌سازی نتایج قطعات بازدید ناموفق بود", 500)
 		return
 	}
 	where := []string{"1=1"}
@@ -738,27 +758,27 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
 		addFilter("tarikh", "<=", v)
 	}
-	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe FROM bazdid_pishgirane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe FROM dbo.bazdid_pishgirane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		log.Printf("preventive inspection list query failed: %v", err)
 		http.Error(w, "خطا در خواندن بازدیدها", 500)
 		return
 	}
-	defer rows.Close()
 	type Entry struct {
 		ID                                                                                int64
 		Cod, Name, Date, Type, Status, Next, Visitor, Notes, StartTime, EndTime, Duration string
 		Problems                                                                          []string
 	}
-	labels := []string{"یاتاقان موتور", "تسمه / کوپلینگ", "فیلتر روغن", "فیلتر هوا", "لرزش موتور", "دمای موتور", "اتصالات برق", "روغن گیربکس", "سیستم هیدرولیک", "کالیبراسیون سنسور", "لیمیت‌سوئیچ و ایمنی", "زنجیر / تسمه نقاله", "تمیزکاری و گریس‌کاری", "تابلو برق و کنترل"}
 	var entries []Entry
+	ids := make([]int64, 0, 500)
+	byID := make(map[int64]int, 500)
 	for rows.Next() {
 		var e Entry
 		var cod, name, date, typ, status, next, visitor, notes, startTime, endTime sql.NullString
 		var duration sql.NullInt64
-		var f [14]sql.NullInt64
-		if err := rows.Scan(&e.ID, &cod, &name, &date, &typ, &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6], &f[7], &f[8], &f[9], &f[10], &f[11], &f[12], &f[13], &status, &next, &visitor, &notes, &startTime, &endTime, &duration); err != nil {
+		if err := rows.Scan(&e.ID, &cod, &name, &date, &typ, &status, &next, &visitor, &notes, &startTime, &endTime, &duration); err != nil {
+			rows.Close()
 			log.Printf("preventive inspection list scan failed: %v", err)
 			http.Error(w, "خطا در خواندن بازدیدها", 500)
 			return
@@ -769,21 +789,62 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 		if duration.Valid {
 			e.Duration = fmt.Sprintf("%02d:%02d", duration.Int64/60, duration.Int64%60)
 		}
-		for i, v := range f {
-			if !v.Valid || v.Int64 == 0 {
-				e.Problems = append(e.Problems, labels[i])
-			}
+		_, targetResults := splitInspectionTargetResults(e.Notes)
+		for _, result := range targetResults {
+			e.Problems = appendPreventiveInspectionProblem(e.Problems, result.Target, result.Status)
 		}
+		byID[e.ID] = len(entries)
+		ids = append(ids, e.ID)
 		entries = append(entries, e)
 	}
-	if err := rows.Err(); err != nil {
-		log.Printf("preventive inspection list iteration failed: %v", err)
+	rowsErr := rows.Err()
+	rows.Close()
+	if rowsErr != nil {
+		log.Printf("preventive inspection list iteration failed: %v", rowsErr)
 		http.Error(w, "خطا در خواندن بازدیدها", 500)
 		return
 	}
+
+	// Load all component outcomes for the visible page in one query (TOP 500
+	// visits, safely below SQL Server's 2,100-parameter limit). Empty lists skip
+	// the query, so a tenant with no visits is handled without special SQL.
+	if len(ids) > 0 {
+		placeholders := make([]string, len(ids))
+		componentArgs := make([]any, len(ids))
+		for i, id := range ids {
+			placeholders[i] = fmt.Sprintf("@p%d", i+1)
+			componentArgs[i] = id
+		}
+		componentQuery := "SELECT inspection_id,component_name,status FROM dbo.device_component_inspections WHERE inspection_id IN (" + strings.Join(placeholders, ",") + ") ORDER BY inspection_id,id"
+		componentRows, queryErr := db.QueryContext(r.Context(), componentQuery, componentArgs...)
+		if queryErr != nil {
+			log.Printf("preventive inspection list component results query failed: %v", queryErr)
+			http.Error(w, "خطا در خواندن نتایج قطعات بازدید", 500)
+			return
+		}
+		for componentRows.Next() {
+			var inspectionID int64
+			var componentName, status sql.NullString
+			if scanErr := componentRows.Scan(&inspectionID, &componentName, &status); scanErr != nil {
+				componentRows.Close()
+				log.Printf("preventive inspection list component scan failed: %v", scanErr)
+				http.Error(w, "خطا در خواندن نتایج قطعات بازدید", 500)
+				return
+			}
+			if index, ok := byID[inspectionID]; ok {
+				entries[index].Problems = appendPreventiveInspectionProblem(entries[index].Problems, componentName.String, status.String)
+			}
+		}
+		componentErr := componentRows.Err()
+		componentRows.Close()
+		if componentErr != nil {
+			log.Printf("preventive inspection list component iteration failed: %v", componentErr)
+			http.Error(w, "خطا در خواندن نتایج قطعات بازدید", 500)
+			return
+		}
+	}
 	web.Render(w, "preventive_inspection_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Entries": entries, "Device": r.URL.Query().Get("device"), "DeviceName": r.URL.Query().Get("device_name"), "From": r.URL.Query().Get("from"), "To": r.URL.Query().Get("to")})
 }
-
 func (h LegacyPageHandler) PreventiveDelete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
