@@ -72,6 +72,12 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 	}
 	from := fmt.Sprintf("%04d/%02d/01", year, month)
 	to := fmt.Sprintf("%04d/%02d/01", nextYear, nextMonth)
+	// Refresh the persisted schedule before rendering FM111 so the form never
+	// depends on the daily background sync or a prior visit to recommendations.
+	if err := syncDeviceInspectionSchedule(r.Context(), db); err != nil {
+		http.Error(w, "به‌روزرسانی خودکار برنامه بازدید ناموفق بود", http.StatusInternalServerError)
+		return
+	}
 	rows, err := db.QueryContext(r.Context(), `SELECT s.device_cod, ISNULL(d.name,N''), s.title, s.inspection_type,
 s.due_date, s.interval_text, s.status
 FROM dbo.device_inspection_schedule s
