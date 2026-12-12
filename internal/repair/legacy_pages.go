@@ -562,8 +562,15 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		activeComponents := make([]DeviceComponent, 0, len(components))
+		requestedDiscipline := strings.TrimSpace(r.FormValue("inspection_discipline"))
+		if requestedDiscipline != "" && requestedDiscipline != "برق" && requestedDiscipline != "مکانیک" && requestedDiscipline != "هر دو" {
+			http.Error(w, "واحد تخصصی بازدید نامعتبر است", http.StatusBadRequest)
+			return
+		}
 		for _, component := range components {
-			if component.InspectionType == "هر دو" || component.InspectionType == typ {
+			typeMatches := component.InspectionType == "هر دو" || component.InspectionType == typ
+			disciplineMatches := requestedDiscipline == "" || requestedDiscipline == "هر دو" || component.Discipline == "هر دو" || component.Discipline == requestedDiscipline
+			if typeMatches && disciplineMatches {
 				activeComponents = append(activeComponents, component)
 			}
 		}
@@ -703,7 +710,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		}
 		return
 	}
-	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillScope": r.URL.Query().Get("scope"), "PrefillTarget": r.URL.Query().Get("target"), "PrefillTargets": r.URL.Query()["target"], "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillScheduleIDs": r.URL.Query()["schedule_id"], "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
+	web.Render(w, "preventive_inspection_new.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Checklist": checklist, "Users": users, "PrefillCod": r.URL.Query().Get("cod"), "PrefillName": r.URL.Query().Get("name"), "PrefillType": r.URL.Query().Get("type"), "PrefillComponentIDs": r.URL.Query().Get("components"), "PrefillScope": r.URL.Query().Get("scope"), "PrefillDiscipline": r.URL.Query().Get("discipline"), "PrefillTarget": r.URL.Query().Get("target"), "PrefillTargets": r.URL.Query()["target"], "PrefillVisitor": r.URL.Query().Get("visitor"), "PrefillScheduleID": r.URL.Query().Get("schedule_id"), "PrefillScheduleIDs": r.URL.Query()["schedule_id"], "PrefillNotes": r.URL.Query().Get("notes"), "StatusOptions": []string{"سالم", "نیاز به تعمیر", "متوقف", "مشروط"}})
 }
 
 // appendPreventiveInspectionProblem adds only inspection outcomes that require follow-up.
