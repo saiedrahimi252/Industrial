@@ -124,6 +124,7 @@ func buildOfflineInspectionItems(_ string, failures, existing []string) []string
 	for _, item := range rules {
 		if offlineHasAny(historyText, item.keywords...) {
 			add(offlineInspectionCandidate{key: item.key, name: item.name})
+		}
 	}
 	return out
 }
