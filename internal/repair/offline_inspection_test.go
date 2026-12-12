@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+func TestBuildOfflineInspectionItemsWithoutRelatedHistoryReturnsNoGenericItems(t *testing.T) {
+	got := buildOfflineInspectionItems("دستگاه فرز CNC با موتور، هیدرولیک و تابلو برق", nil, nil)
+	if len(got) != 0 {
+		t.Fatalf("expected no generic items without failure/repair history, got %v", got)
+	}
+}
+
 func TestBuildOfflineInspectionItemsConvertsFailuresToPreventiveControls(t *testing.T) {
 	got := buildOfflineInspectionItems(
 		"دستگاه فرز CNC با موتور و سیستم هیدرولیک",
