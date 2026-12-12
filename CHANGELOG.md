@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.28 — 2026-12-12
+- Refresh the tenant's preventive-inspection schedule from current recommendations whenever the FM111 monthly plan is opened, so the printed plan does not depend on the daily background sync or first visiting the recommendations page. Return an explicit error instead of silently showing stale or empty data when synchronization fails. Production SQL Server/browser verification and deployment remain pending.
+
 ## 1.16.27 — 2026-12-12
 - Add an automatic monthly FM111 preventive-inspection plan page. It reads active device inspection schedules for the selected Jalali month, includes device/component/discipline/type/interval/status details, and provides a print-friendly table with fields for responsible person, signature, and notes. Production database and server deployment were not performed.
 
