@@ -1,4 +1,6 @@
-### 2026-12-12 — Preventive inspection test formatting (Industrial 1.16.30)
+### 2026-12-12 — Correct component-linked flag test fixture (Industrial 1.16.31)
+- The CI failure was isolated to the regression fixture: its saved electrical/mechanical flags had no component reference in either fault or repair text, so the component-link guard correctly rejected them. Updated the fixture to use a matching component description; runtime logic is unchanged.
+- Re-run Go tests and version validation. No production deployment or SQL Server/browser verification has been performed.
 - Applied gofmt cleanup to the new failure-scoped preventive-inspection regression tests after GitHub Actions flagged trailing whitespace. No runtime behavior changed.
 - Re-run the version and Go workflows for this PR head. SQL Server/browser verification and production deployment remain pending.
 - Automatic component recommendations are now emitted only when a real failure/repair event matches that component. Unrelated or absent history no longer produces a scheduled visit for that component.
