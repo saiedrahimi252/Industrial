@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.31 — 2026-12-12
+- Correct the department-flag regression fixture to include the component reference in the failure description, matching the production rule that a component must have linked failure/repair history before receiving an inspection recommendation.
+
 ## 1.16.30 — 2026-12-12
 - Apply gofmt to the preventive-inspection regression tests after CI flagged trailing whitespace. No behavior change; the underlying failure-scoped scheduling correction is in 1.16.29.
 
