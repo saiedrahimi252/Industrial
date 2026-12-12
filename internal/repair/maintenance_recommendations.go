@@ -239,9 +239,11 @@ func classifyInspectionDiscipline(description string) string {
 	}
 	isElectrical, isMechanical := has(electrical), has(mechanical)
 	switch {
-	case isElectrical && !isMechanical:
+	case isElectrical && isMechanical:
+		return "هر دو"
+	case isElectrical:
 		return "برق"
-	case isMechanical && !isElectrical:
+	case isMechanical:
 		return "مکانیک"
 	default:
 		return "نیازمند تعیین نوع"
@@ -569,76 +571,28 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 		}
 		if len(components) > 0 {
 			for _, component := range components {
+				// Only schedule a component when real fault/repair history can be
+				// connected to it. Merely defining a component must not create a
+				// generic inspection row for every machine part.
+				componentDisciplines := componentInspectionDisciplines(component.Name, failureEvents)
+				if len(componentDisciplines) == 0 {
+					continue
+				}
 				recommendation, err := calculateComponentMaintenanceRecommendation(r, db, d.cod, d.name, component, *nowJ, cutoff, deviceRepairDate, hasDeviceRepair)
 				if err != nil {
 					return nil, err
 				}
-				// Component identity never determines discipline. Only the repair request's
-				// saved electrical/mechanical department flags are authoritative.
-				componentDisciplines := map[string]bool{}
-				for _, event := range failureEvents {
-					if repairTextMatchesComponent(component.Name, event.Description, event.WorkDescription) {
-						componentDisciplines[event.Discipline] = true
-					}
+				for _, discipline := range componentDisciplines {
+					copy := recommendation
+					copy.Discipline = discipline
+					results = append(results, copy)
 				}
-				if len(componentDisciplines) == 0 {
-					recommendation.Discipline = "نیازمند تعیین نوع"
-					results = append(results, recommendation)
-				} else {
-					for _, discipline := range []string{"برق", "مکانیک", "نیازمند تعیین نوع"} {
-						if componentDisciplines[discipline] {
-							copy := recommendation
-							copy.Discipline = discipline
-							results = append(results, copy)
-						}
-					}
-				}
-			}
-		} else {
-			var lastInspection sql.NullString
-			err = db.QueryRowContext(r.Context(), "SELECT TOP 1 tarikh FROM bazdid_pishgirane WHERE kod_dastgah=@p1 AND noe_bazdid IN (N'پیشگیرانه',N'پیش‌بینانه') AND ISNULL(tarikh,'')<>'' ORDER BY tarikh DESC,id DESC", d.cod).Scan(&lastInspection)
-			if err != nil && err != sql.ErrNoRows {
-				return nil, err
-			}
-			baseDate := *nowJ
-			baseLabel := "تاریخ امروز؛ هنوز بازدید ثبت نشده"
-			if lastInspection.Valid {
-				if parsed, ok := jalali.ParseJalaliDate(lastInspection.String); ok {
-					baseDate = *parsed
-					baseLabel = "آخرین بازدید دوره‌ای"
-				}
-			}
-			// Any completed repair resets the whole-device inspection interval.
-			previousBaseDate := baseDate
-			baseDate = latestRecommendationBaseline(baseDate, deviceRepairDate)
-			if baseDate.After(previousBaseDate) {
-				baseLabel = "آخرین تعمیر ثبت‌شده دستگاه"
-			}
-			recommended, intervalDays := recommendationNextDate(baseDate, 6, 0)
-			daysRemaining := int(recommended.Sub(*nowJ).Hours() / 24)
-			baseDisciplines := map[string]bool{}
-			for _, event := range failureEvents {
-				baseDisciplines[event.Discipline] = true
-			}
-			if len(baseDisciplines) == 0 {
-				baseDisciplines["نیازمند تعیین نوع"] = true
-			}
-			for _, discipline := range []string{"برق", "مکانیک", "نیازمند تعیین نوع"} {
-				if !baseDisciplines[discipline] {
-					continue
-				}
-				results = append(results, maintenanceRecommendation{
-					Cod: d.cod, Name: d.name, ComponentName: "کل دستگاه", Type: "دوره‌ای (پیشگیرانه و پیش‌بینانه)", Discipline: discipline,
-					Basis: "فاصله پایه ۶ ماه؛ برنامه عادی کل دستگاه", BaseIntervalMonths: 6,
-					RecommendedIntervalMonths: 6, RecommendedIntervalDays: intervalDays,
-					RecommendedIntervalText: "۶ ماه", BaselineLabel: baseLabel,
-					BaselineDate: jalaliDateString(baseDate), RecommendedDate: jalaliDateString(recommended),
-					Urgency: recommendationUrgency(daysRemaining), DaysRemaining: daysRemaining,
-					FailureCount: len(uniqueFailureDates),
-				})
 			}
 		}
-
+		// Do not create a six-month whole-device fallback when no component
+		// catalog exists. That fallback opened the manual form with its fixed
+		// 14-item checklist, unrelated to the machine's actual failure history.
+		// Recurring failures below remain eligible and open their targeted form.
 		for _, discipline := range []string{"برق", "مکانیک", "نیازمند تعیین نوع"} {
 			var scopedEvents []recommendationFailureOccurrence
 			for _, event := range failureEvents {
@@ -795,6 +749,34 @@ func repairTextMatchesComponent(componentName, faultText, workText string) bool 
 
 // latestCompletedRepairForDevice returns the latest completed repair end date
 // for the device, regardless of the repaired component or discipline.
+func componentInspectionDisciplines(componentName string, events []recommendationFailureOccurrence) []string {
+	found := map[string]bool{}
+	for _, event := range events {
+		if !repairTextMatchesComponent(componentName, event.Description, event.WorkDescription) {
+			continue
+		}
+		discipline := event.Discipline
+		if discipline != "برق" && discipline != "مکانیک" {
+			discipline = classifyInspectionDiscipline(strings.Join([]string{componentName, event.Description, event.WorkDescription}, " "))
+		}
+		switch discipline {
+		case "برق":
+			found["برق"] = true
+		case "مکانیک":
+			found["مکانیک"] = true
+		case "هر دو":
+			found["برق"], found["مکانیک"] = true, true
+		}
+	}
+	result := make([]string, 0, len(found))
+	for _, discipline := range []string{"برق", "مکانیک"} {
+		if found[discipline] {
+			result = append(result, discipline)
+		}
+	}
+	return result
+}
+
 func latestCompletedRepairForDevice(r *http.Request, db *sql.DB, cod string, today time.Time) (time.Time, bool, error) {
 	rows, err := db.QueryContext(r.Context(), `
 SELECT ISNULL(tarikhend,N'')
