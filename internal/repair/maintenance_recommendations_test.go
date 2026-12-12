@@ -430,4 +430,3 @@ func TestComponentInspectionDisciplinesUseFlagsAndFaultRepairText(t *testing.T) 
 		t.Fatalf("saved department flags classified as %v, want [برق مکانیک]", got)
 	}
 }
-
