@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>برنامه ماهانه بازدید FM111</title></head><body>{{template "site_header" .}}
 <main class="page"><section class="panel">
 <div class="topline"><div><h1>برنامه زمان‌بندی ماهانه بازدیدهای دوره‌ای</h1><p>فرم FM111 | اطلاعات به‌صورت خودکار از برنامه بازدیدهای پیشگیرانه سامانه استخراج می‌شود.</p></div><button type="button" onclick="window.print()">چاپ فرم</button></div>
-<form method="get" class="filters"><label>ماه برنامه <input type="month" name="month" value="{{.MonthValue}}" required></label><button type="submit">نمایش برنامه</button></form>
+<form method="get" class="filters"><label>ماه برنامه <input type="text" inputmode="numeric" placeholder="1405-09" name="month" value="{{.MonthValue}}" required></label><button type="submit">نمایش برنامه</button></form>
 <div class="meta"><span>سال: {{.Year}}</span><span>ماه: {{.Month}}</span><span>تعداد بازدید: {{.Count}}</span><span>کد سند: FM111</span></div>
 <div class="table-wrap"><table><thead><tr><th>ردیف</th><th>کد دستگاه</th><th>نام دستگاه</th><th>گروه تخصصی</th><th>شرح بازدید</th><th>نوع بازدید</th><th>تاریخ برنامه</th><th>تناوب</th><th>وضعیت</th><th>مسئول / امضا</th><th>توضیحات</th></tr></thead><tbody>
 {{range .Rows}}<tr><td>{{.Number}}</td><td>{{.Code}}</td><td>{{.Device}}</td><td>{{.Discipline}}</td><td>{{.Title}}</td><td>{{.Type}}</td><td>{{.DueDate}}</td><td>{{.Interval}}</td><td>{{.Status}}</td><td></td><td></td></tr>{{else}}<tr><td colspan="11">برای این ماه بازدیدی در برنامه ثبت نشده است.</td></tr>{{end}}
