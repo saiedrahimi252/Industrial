@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.33 — 2026-12-12
+- Fix the preventive inspection list to stop interpreting zero-valued legacy checklist columns as faults. Build the “needs follow-up” summary from saved component inspection results and targeted fault results in notes; show only “نیاز به بررسی”, “نیاز به تعمیر”, and “خرابی بحرانی”. Load component outcomes for the 500 visible visits in one parameterized query, and show a neutral message when no follow-up result was recorded. Historical columns and records remain untouched.
+
+
 ## 1.16.32 — 2026-12-12
 - Remove the fixed 14-item legacy checklist from preventive visit creation and editing. New visit records no longer accept legacy checklist flags; editing an existing visit leaves its historical flags unchanged.
 - Remove generic baseline items and profile-only guesses from offline preventive checklist generation. Only controls supported by actual completed failure/repair history are generated; no matching history means no generated items.
