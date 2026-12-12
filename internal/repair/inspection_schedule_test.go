@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"net/url"
 	"time"
 )
 
@@ -22,6 +23,41 @@ func TestInspectionScheduleIdentityIsStableBySource(t *testing.T) {
 	typ, key, _, inspectionType = inspectionScheduleIdentity(base)
 	if typ != "device" || key != "device:base" || inspectionType != "هر دو" {
 		t.Fatalf("unexpected base identity: %q %q %q", typ, key, inspectionType)
+	}
+}
+
+func TestComponentScheduleFormIncludesFullDeviceChecklist(t *testing.T) {
+	item := DeviceInspectionScheduleItem{ID: 73, Title: "یاتاقان موتور", InspectionType: "پیشگیرانه"}
+	formURL := buildInspectionScheduleFormURL("AR001", "اره نواری", item, "component", "component:42|1405/10/01|پیشگیرانه")
+	parsed, err := url.Parse(formURL)
+	if err != nil {
+		t.Fatalf("parse component schedule form URL: %v", err)
+	}
+	query := parsed.Query()
+	if got := query.Get("schedule_id"); got != "73" {
+		t.Fatalf("schedule_id=%q, want 73", got)
+	}
+	if got := query.Get("cod"); got != "AR001" {
+		t.Fatalf("cod=%q, want AR001", got)
+	}
+	if got := query.Get("components"); got != "" {
+		t.Fatalf("component schedule must open the full device checklist, got components=%q", got)
+	}
+}
+
+func TestFailureScheduleFormRemainsTargeted(t *testing.T) {
+	item := DeviceInspectionScheduleItem{ID: 91, Title: "برق | خرابی تکراری: خرابی درایو محور X", InspectionType: "پیشگیرانه"}
+	formURL := buildInspectionScheduleFormURL("CNC001", "فرز CNC", item, "failure", "failure:abc")
+	parsed, err := url.Parse(formURL)
+	if err != nil {
+		t.Fatalf("parse failure schedule form URL: %v", err)
+	}
+	query := parsed.Query()
+	if query.Get("scope") != "failure" || query.Get("target") != "خرابی درایو محور X" {
+		t.Fatalf("failure schedule lost its targeted scope: %v", query)
+	}
+	if query.Get("components") != "" {
+		t.Fatalf("failure schedule must not become a component checklist: %v", query)
 	}
 }
 
