@@ -771,11 +771,16 @@ func componentInspectionDisciplines(component DeviceComponent, events []recommen
 			break
 		}
 	}
-	if !matchedHistory { return nil }
+	if !matchedHistory {
+		return nil
+	}
 	switch validComponentDiscipline(component.Discipline) {
-	case "برق": return []string{"برق"}
-	case "مکانیک": return []string{"مکانیک"}
-	default: return []string{"برق", "مکانیک"}
+	case "برق":
+		return []string{"برق"}
+	case "مکانیک":
+		return []string{"مکانیک"}
+	default:
+		return []string{"برق", "مکانیک"}
 	}
 }
 
