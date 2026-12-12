@@ -21,19 +21,19 @@ type MonthlyInspectionPlanHandler struct {
 }
 
 type monthlyInspectionPlanRow struct {
-	RowNumber int
-	ID int64
-	DeviceCode string
-	DeviceName string
-	Operation string
+	RowNumber      int
+	ID             int64
+	DeviceCode     string
+	DeviceName     string
+	Operation      string
 	InspectionType string
-	Date string
+	Date           string
 	EstimatedHours string
-	MachineState string
+	MachineState   string
 	ProductionDate string
 	ProductionTime string
-	Notes string
-	Status string
+	Notes          string
+	Status         string
 }
 
 func monthlyInspectionPlanPrefix(year, month int) (string, error) {
