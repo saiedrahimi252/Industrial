@@ -597,16 +597,10 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			activeComponents = nil
 		}
 		args := []any{cod, name, date, typ}
-		// A device-specific checklist replaces the legacy fixed checklist.
-		// Keep the legacy columns zero for new records; old records are untouched.
-		if len(activeComponents) == 0 {
-			for _, item := range checklist {
-				args = append(args, legacyBool(r, "chk_"+item.Key))
-			}
-		} else {
-			for range checklist {
-				args = append(args, 0)
-			}
+		// The fixed legacy checklist is no longer accepted for new visits.
+		// Keep its columns zero; historical records remain unchanged.
+		for range checklist {
+			args = append(args, 0)
 		}
 		notes := strings.TrimSpace(r.FormValue("tozihat"))
 		if strings.TrimSpace(r.FormValue("inspection_scope")) == "failure" {
@@ -908,7 +902,6 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		{"sistem_hydrolic", "سیستم هیدرولیک"}, {"calibration_sensor", "کالیبراسیون سنسورها"}, {"limit_switch_imeni", "لیمیت‌سوئیچ و ایمنی"},
 		{"zanjir_tasme_naghale", "زنجیر / تسمه نقاله"}, {"tamizkari_gireskari", "تمیزکاری و گریس‌کاری"}, {"panel_bargh_control", "تابلو برق و کنترل"},
 	}
-	columns := []string{"bearing_motor", "tasme_coupling", "filter_roghan", "filter_hava", "larzesh_motor", "damaye_motor", "ettesalat_bargh", "roghan_gearbox", "sistem_hydrolic", "calibration_sensor", "limit_switch_imeni", "zanjir_tasme_naghale", "tamizkari_gireskari", "panel_bargh_control"}
 	if r.Method == http.MethodPost && edit {
 		cod, name, date := strings.TrimSpace(r.FormValue("codedastgah")), strings.TrimSpace(r.FormValue("namdastgah")), strings.TrimSpace(r.FormValue("tarikh"))
 		if cod == "" || name == "" || date == "" {
@@ -933,10 +926,6 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 		}
 		args := []any{cod, name, date, strings.TrimSpace(r.FormValue("noe_bazdid"))}
 		assignments := []string{"kod_dastgah=@p1", "nam_dastgah=@p2", "tarikh=@p3", "noe_bazdid=@p4"}
-		for i, item := range checklist {
-			args = append(args, legacyBool(r, "chk_"+item.Key))
-			assignments = append(assignments, fmt.Sprintf("%s=@p%d", columns[i], len(args)))
-		}
 		args = append(args, strings.TrimSpace(r.FormValue("vaziat_kolli")), strings.TrimSpace(r.FormValue("tarikh_bazdid_badi")), visitor, strings.TrimSpace(r.FormValue("tozihat")), startTime, endTime, durationValue, userID, id)
 		assignments = append(assignments,
 			fmt.Sprintf("vaziat_kolli=@p%d", len(args)-8),
