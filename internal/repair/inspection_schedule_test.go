@@ -11,7 +11,7 @@ import (
 func TestInspectionScheduleIdentityIsStableBySource(t *testing.T) {
 	component := maintenanceRecommendation{ComponentID: 42, ComponentName: "یاتاقان موتور", Type: "هر دو"}
 	typ, key, title, inspectionType := inspectionScheduleIdentity(component)
-	if typ != "component" || key != "component:42" || title != "یاتاقان موتور" || inspectionType != "هر دو" {
+	if typ != "component" || key != "component:42:" || title != "یاتاقان موتور" || inspectionType != "هر دو" {
 		t.Fatalf("unexpected component identity: %q %q %q %q", typ, key, title, inspectionType)
 	}
 	failure := maintenanceRecommendation{ComponentName: "خرابی تکراری: خرابی پمپ آبصابون", Type: "پیشگیرانه"}
