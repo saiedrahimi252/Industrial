@@ -763,3 +763,11 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Corrected the base-interval cap to compare repeated-failure days against the actual calendar-month date difference, not a rough 30-days-per-month approximation.
 - Base intervals continue to advance by calendar months; recurrence-driven intervals advance by exact days.
 - Source, tests, version, and changelog are grouped in the versioned pull request so the mandatory version gate validates the complete change set.
+
+
+### 2026-12-12 — Preventive inspection list uses recorded outcomes (Industrial 1.16.33)
+- Corrected `LegacyPageHandler.PreventiveList`: the list no longer reads the 14 legacy checklist flags or treats zero/null values as faults.
+- The list now aggregates the saved results from `dbo.device_component_inspections` for the latest 500 visible visits in one parameterized SQL Server query (no per-row N+1 queries). It also parses the targeted recurring-fault outcomes already stored in visit notes using `splitInspectionTargetResults`.
+- Only `نیاز به بررسی`, `نیاز به تعمیر`, and `خرابی بحرانی` are listed as follow-up items. Healthy outcomes are omitted; when no follow-up result exists, the page displays the neutral text `مورد نیاز به بررسی ثبت نشده` rather than claiming every item is healthy.
+- The component-results table is ensured before querying. An empty visit list skips the batch query. Legacy checklist columns, historical visit records, detail/edit/export handlers, and database values are not modified.
+- Added unit tests for the follow-up status filter. GitHub Actions must pass before merge. Production browser/SQL Server verification and deployment have not been performed.
