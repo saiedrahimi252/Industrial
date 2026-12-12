@@ -1,3 +1,8 @@
+### 2026-12-12 — Display targeted recurring-fault inspection results (Industrial 1.16.26)
+- The preventive-inspection detail handler parses saved lines in `tozihat` with the exact `نتیجه بازدید مورد «...»: ...` format into a targeted result list. It removes only those structured lines from the free-form notes shown separately.
+- `preventive_inspection_detail.html` shows the targeted fault/status table and hides the generic 14-item legacy checklist when targeted results exist. Ordinary preventive visits and component inspections keep their existing display behavior. Existing database records are not modified.
+- Automated tests, CI, Windows SQL Server/browser verification, and deployment must still be checked separately. Do not claim production behavior is verified until tested.
+
 ### 2026-12-11 — Strengthen fixed MTTR/MTBF header (Industrial 1.16.25)
 - The main MTTR/MTBF report has 17 header cells. Keep every header cell sticky while only the result rows scroll vertically inside the report's bounded scroll container.
 - Isolate the scroll container and explicitly override shared table overflow/collapse styles; preserve horizontal scrolling. The 8D history table and report data/calculations remain unchanged.

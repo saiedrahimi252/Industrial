@@ -56,6 +56,44 @@ type inspectionUser struct {
 	Name string
 }
 
+type inspectionTargetResult struct {
+	Target string
+	Status string
+}
+
+// splitInspectionTargetResults extracts targeted recurring-fault results from
+// the visit notes while preserving the user's free-form description.
+func splitInspectionTargetResults(notes string) (string, []inspectionTargetResult) {
+	const prefix = "نتیجه بازدید مورد «"
+	lines := strings.Split(notes, "\n")
+	description := make([]string, 0, len(lines))
+	results := make([]inspectionTargetResult, 0)
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, prefix) {
+			if line != "" {
+				description = append(description, line)
+			}
+			continue
+		}
+		rest := strings.TrimPrefix(line, prefix)
+		separator := strings.Index(rest, "»: ")
+		if separator < 1 {
+			description = append(description, line)
+			continue
+		}
+		target := strings.TrimSpace(rest[:separator])
+		status := strings.TrimSpace(rest[separator+len("»: "):])
+		switch status {
+		case "نیاز به بررسی", "سالم", "نیاز به تعمیر", "خرابی بحرانی":
+			results = append(results, inspectionTargetResult{Target: target, Status: status})
+		default:
+			description = append(description, line)
+		}
+	}
+	return strings.Join(description, "\n"), results
+}
+
 func ensurePreventiveInspectionColumns(r *http.Request, db *sql.DB) error {
 	stmts := []string{
 		`IF COL_LENGTH('dbo.bazdid_pishgirane','saat_shoro') IS NULL ALTER TABLE dbo.bazdid_pishgirane ADD saat_shoro NVARCHAR(5) NULL`,
@@ -933,7 +971,9 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 	}
 	entry["ID"] = entryID
 	entry["Cod"], entry["Name"], entry["Date"], entry["Type"] = cod.String, name.String, date.String, typ.String
-	entry["Status"], entry["Next"], entry["Visitor"], entry["Notes"] = status.String, next.String, visitor.String, notes.String
+	entry["Status"], entry["Next"], entry["Visitor"] = status.String, next.String, visitor.String
+	description, targetResults := splitInspectionTargetResults(notes.String)
+	entry["Notes"] = description
 	entry["StartTime"], entry["EndTime"] = startTime.String, endTime.String
 	if duration.Valid {
 		entry["Duration"] = fmt.Sprintf("%02d:%02d", duration.Int64/60, duration.Int64%60)
@@ -968,7 +1008,7 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 			rows.Close()
 		}
 	}
-	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Entry": entry, "ComponentResults": componentResults, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer", "CanDelete": s.Role == "admin"})
+	web.Render(w, "preventive_inspection_detail.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Entry": entry, "ComponentResults": componentResults, "TargetResults": targetResults, "Checklist": checklist, "CanEdit": s.Role == "admin" || s.Role == "reviewer", "CanDelete": s.Role == "admin"})
 }
 
 func (h LegacyPageHandler) PreventiveExport(w http.ResponseWriter, r *http.Request) {
