@@ -217,7 +217,10 @@ func buildInspectionScheduleFormURL(cod, deviceName string, item DeviceInspectio
 	}
 	q.Set("type", formType)
 	for _, discipline := range []string{"برق", "مکانیک", "هر دو"} {
-		if strings.HasPrefix(item.Title, discipline+" | ") { q.Set("discipline", discipline); break }
+		if strings.HasPrefix(item.Title, discipline+" | ") {
+			q.Set("discipline", discipline)
+			break
+		}
 	}
 	q.Set("schedule_id", strconv.FormatInt(item.ID, 10))
 	if sourceType == "failure" {
