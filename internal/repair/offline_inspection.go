@@ -75,19 +75,11 @@ type offlineInspectionCandidate struct {
 	name string
 }
 
-func buildOfflineInspectionItems(profile string, failures, existing []string) []string {
-	profileText := normalizeOfflineInspectionText(profile)
+func buildOfflineInspectionItems(_ string, failures, existing []string) []string {
 	historyText := normalizeOfflineInspectionText(strings.Join(failures, " "))
 
-	// Start with a compact baseline. History adds or prioritizes relevant
-	// inspection controls, never a copy of the original failure description.
-	candidates := []offlineInspectionCandidate{
-		{"general_visual", "بازدید ظاهری بدنه و اجزای قابل مشاهده از نظر ترک، شکستگی، خوردگی یا شل‌شدگی"},
-		{"general_noise", "کنترل صدا و لرزش غیرعادی دستگاه در شرایط کار عادی و ایمن"},
-		{"general_leak", "بررسی نشتی روغن، آب یا هوای فشرده در بخش‌های مربوط"},
-		{"safety", "بررسی سلامت حفاظ‌ها و تجهیزات ایمنی و اطمینان از دسترس‌پذیری توقف اضطراری"},
-		{"general_clean", "بررسی تمیزی دستگاه و تجمع براده یا گردوغبار در نقاط قابل دسترس"},
-	}
+	// Never invent a baseline checklist: every item must be supported by
+	// completed failure/repair history for this device.
 
 	type rule struct {
 		key      string
@@ -107,8 +99,8 @@ func buildOfflineInspectionItems(profile string, failures, existing []string) []
 		{"electrical", "بررسی آلارم‌ها و نشانه‌های داغی در تجهیزات برق و کنترل", []string{"برق", "تابلو", "کابل", "اتصال", "لامپ", "روشنایی", "مانیتور"}},
 	}
 
-	seenKeys := make(map[string]bool, len(candidates)+len(rules))
-	seenNames := make(map[string]bool, len(candidates)+len(existing))
+	seenKeys := make(map[string]bool, len(rules))
+	seenNames := make(map[string]bool, len(rules)+len(existing))
 	for _, name := range existing {
 		key := normalizeAIInspectionName(name)
 		if key != "" {
@@ -129,27 +121,9 @@ func buildOfflineInspectionItems(profile string, failures, existing []string) []
 		out = append(out, candidate.name)
 	}
 
-	for _, candidate := range candidates {
-		add(candidate)
-	}
 	for _, item := range rules {
-		matchedHistory := offlineHasAny(historyText, item.keywords...)
-		matchedProfile := false
-		switch item.key {
-		case "spindle", "drive_axis", "table_pallet", "tool_clamp", "coolant", "deburring":
-			matchedProfile = offlineHasAny(profileText, "cnc", "فرز", "تراش", "ماشینکاری", "اسپیندل", "spindle")
-		case "pneumatic":
-			matchedProfile = offlineHasAny(profileText, "پنوماتیک", "هوای فشرده", "pneumatic")
-		case "hydraulic":
-			matchedProfile = offlineHasAny(profileText, "هیدرولیک", "hydraulic")
-		case "lubrication":
-			matchedProfile = offlineHasAny(profileText, "روانکاری", "روغن", "گریس", "lubric")
-		case "electrical":
-			matchedProfile = offlineHasAny(profileText, "برق", "تابلو", "plc", "اینورتر", "سروو", "servo")
-		}
-		if matchedHistory || matchedProfile {
+		if offlineHasAny(historyText, item.keywords...) {
 			add(offlineInspectionCandidate{key: item.key, name: item.name})
-		}
 	}
 	return out
 }
