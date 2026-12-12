@@ -1,3 +1,8 @@
+### 2026-12-12 — Show the full device checklist from a component schedule (Industrial 1.16.34)
+- A component's due schedule now opens the normal full-device preventive visit. The due component remains the schedule trigger, while the form loads all configured components matching the selected inspection type; submitted component results are saved together in that visit. The schedule ID still completes only the selected schedule row, and recurring-failure visits remain fault-targeted.
+- Added regression tests verifying that component schedule URLs no longer restrict the form with a single `components` ID and that failure schedule URLs remain targeted.
+- GitHub Actions validation is required before merge. No production SQL Server/browser verification or deployment has been performed.
+
 ### 2026-12-12 — Remove legacy preventive checklist (Industrial 1.16.32)
 - Removed the fixed 14-item checklist from the preventive visit create and edit forms. New visit submissions write zero to legacy checklist columns; edit submissions no longer overwrite those columns, preserving historical records.
 - Removed the five generic offline baseline controls and profile-only inference. Offline preventive controls are generated only when completed failure/repair history matches a known control; no matching history returns an empty list.
