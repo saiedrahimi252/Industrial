@@ -202,6 +202,34 @@ WHERE status IN (N'planned',N'due') AND last_synced_at < @p1`, runAt); err != ni
 	return tx.Commit()
 }
 
+// buildInspectionScheduleFormURL opens component schedules as a full-device
+// preventive round. The due component is the trigger for the visit, not a
+// restriction on the checklist: operators can inspect and record every
+// configured component in the same machine visit. Recurring-failure schedules
+// remain narrowly targeted to their exact fault.
+func buildInspectionScheduleFormURL(cod, deviceName string, item DeviceInspectionScheduleItem, sourceType string) string {
+	q := url.Values{}
+	q.Set("cod", cod)
+	q.Set("name", deviceName)
+	formType := item.InspectionType
+	if formType == "هر دو" {
+		formType = "پیشگیرانه"
+	}
+	q.Set("type", formType)
+	q.Set("schedule_id", strconv.FormatInt(item.ID, 10))
+	if sourceType == "failure" {
+		title := item.Title
+		for _, prefix := range []string{"برق | ", "مکانیک | ", "نیازمند تعیین نوع | "} {
+			title = strings.TrimPrefix(title, prefix)
+		}
+		target := strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:"))
+		q.Set("target", target)
+		q.Set("scope", "failure")
+		q.Set("notes", "بازدید پیگیری خرابی تکراری: "+target)
+	}
+	return "/inspections/preventive/new?" + q.Encode()
+}
+
 func listDeviceInspectionSchedule(ctx context.Context, db *sql.DB, cod, deviceName string) ([]DeviceInspectionScheduleItem, error) {
 	if err := ensureInspectionScheduleSchema(ctx, db); err != nil {
 		return nil, err
@@ -232,32 +260,7 @@ ORDER BY due_date,id`, cod)
 		default:
 			item.StatusLabel = "برنامه‌ریزی‌شده"
 		}
-		q := url.Values{}
-		q.Set("cod", cod)
-		q.Set("name", deviceName)
-		formType := item.InspectionType
-		if formType == "هر دو" {
-			formType = "پیشگیرانه"
-		}
-		q.Set("type", formType)
-		q.Set("schedule_id", strconv.FormatInt(item.ID, 10))
-		if sourceType == "component" {
-			componentPart := strings.TrimPrefix(strings.SplitN(sourceKey, "|", 2)[0], "component:")
-			if _, err := strconv.ParseInt(componentPart, 10, 64); err == nil {
-				q.Set("components", componentPart)
-			}
-		}
-		if sourceType == "failure" {
-			title := item.Title
-			for _, prefix := range []string{"برق | ", "مکانیک | ", "نیازمند تعیین نوع | "} {
-				title = strings.TrimPrefix(title, prefix)
-			}
-			target := strings.TrimSpace(strings.TrimPrefix(title, "خرابی تکراری:"))
-			q.Set("target", target)
-			q.Set("scope", "failure")
-			q.Set("notes", "بازدید پیگیری خرابی تکراری: "+target)
-		}
-		item.FormURL = "/inspections/preventive/new?" + q.Encode()
+		item.FormURL = buildInspectionScheduleFormURL(cod, deviceName, item, sourceType)
 		items = append(items, item)
 	}
 	return items, rows.Err()
