@@ -1,4 +1,6 @@
-### 2026-12-12 — Prevent generic preventive inspection rows (Industrial 1.16.29)
+### 2026-12-12 — Preventive inspection test formatting (Industrial 1.16.30)
+- Applied gofmt cleanup to the new failure-scoped preventive-inspection regression tests after GitHub Actions flagged trailing whitespace. No runtime behavior changed.
+- Re-run the version and Go workflows for this PR head. SQL Server/browser verification and production deployment remain pending.
 - Automatic component recommendations are now emitted only when a real failure/repair event matches that component. Unrelated or absent history no longer produces a scheduled visit for that component.
 - Matching events use the saved electrical/mechanical department flags when present; when flags are unclassified, infer discipline from the component name, fault description, and completed-work description. Evidence for both disciplines creates separate electrical and mechanical rows.
 - Removed the automatic six-month whole-device fallback that linked to the manual form's fixed 14-item legacy checklist. Recurring-failure schedules still use their targeted form. No existing inspection rows or completed schedule history are deleted; obsolete active schedules are handled by the existing sync as cancelled.
