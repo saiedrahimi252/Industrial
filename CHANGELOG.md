@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.27 — 2026-12-12
+- Add a separate FM111 monthly preventive-inspection plan page. The page synchronizes active planned/due inspection schedule rows automatically, groups them by selected Jalali month, shows device and inspection details, and allows authorized users to maintain estimated work hours, machine state, proposed production date/time, and notes without altering the underlying maintenance recommendation. Add print layout and lazy SQL columns for the production-coordination fields. Production database/browser verification and deployment remain pending.
+
 ## 1.16.26 — 2026-12-12
 - Show targeted recurring-fault inspection results as their own item/status table on the visit detail page. Extract the saved result lines from visit notes, preserve free-form notes, and suppress the unrelated 14-item legacy checklist for these targeted visits. Existing inspection records remain unchanged.
 

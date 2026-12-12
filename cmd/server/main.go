@@ -343,6 +343,8 @@ func main() {
 	mux.HandleFunc("/key-equipment/", keyEquipment.ServeHTTP)
 
 	maintenanceRecommendations := repair.MaintenanceRecommendationHandler{Tenants: tenantRepo, Sessions: sessions}
+	monthlyInspectionPlan := repair.MonthlyInspectionPlanHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/monthly-inspection-plan", monthlyInspectionPlan.ServeHTTP)
 	mux.HandleFunc("/maintenance-recommendations", maintenanceRecommendations.ServeHTTP)
 	mux.HandleFunc("/maintenance-recommendations/", maintenanceRecommendations.ServeHTTP)
 	managementReport := repair.ManagementReportHandler{Tenants: tenantRepo, Sessions: sessions}

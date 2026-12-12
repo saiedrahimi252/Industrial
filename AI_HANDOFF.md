@@ -1,3 +1,9 @@
+### 2026-12-12 — FM111 monthly inspection plan (Industrial 1.16.27)
+- Added `/monthly-inspection-plan`, a separate FM111 page populated from the existing `device_inspection_schedule` records after synchronizing current maintenance recommendations. The selected Jalali month shows active planned/due rows with device code/name, inspection operation/type, and due date.
+- Added per-row editable coordination fields (estimated work hours, machine state, proposed production date/time, notes) as additive SQL Server columns; synchronization does not overwrite these fields. Added print styling and navigation entry. Completed/cancelled schedule history is excluded from the active monthly list.
+- Access is limited to admin or users with preventive-maintenance/maintenance/report permissions. POST updates validate CSRF and input formats. Added a focused Jalali month-prefix test.
+- GitHub Actions, SQL Server migration/runtime, browser/print verification, and production deployment must be checked separately. No production server changes were made.
+
 ### 2026-12-12 — Display targeted recurring-fault inspection results (Industrial 1.16.26)
 - The preventive-inspection detail handler parses saved lines in `tozihat` with the exact `نتیجه بازدید مورد «...»: ...` format into a targeted result list. It removes only those structured lines from the free-form notes shown separately.
 - `preventive_inspection_detail.html` shows the targeted fault/status table and hides the generic 14-item legacy checklist when targeted results exist. Ordinary preventive visits and component inspections keep their existing display behavior. Existing database records are not modified.

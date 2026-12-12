@@ -127,7 +127,7 @@
   '/contractor-work':'repair.request_search','/consumables':'repair.request_search',
   '/reports/management':'repair.reports','/reports/hours':'repair.reports','/reports/mtbf':'repair.reports',
    '/reports/employee-hours':'repair.work_hours_report',
-  '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance','/key-equipment':'repair.key_equipment'
+  '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance','/monthly-inspection-plan':'repair.preventive','/key-equipment':'repair.key_equipment'
  };
  function pathOf(a){try{return new URL(a.href,location.origin).pathname.replace(/\/$/,'')||'/';}catch(e){return '';}}
  fetch('/api/my-permissions',{credentials:'same-origin',cache:'no-store'})
@@ -199,6 +199,7 @@
 <a href="/inspections/daily">☑ فهرست بازدیدهای روزانه</a>
 <a href="/inspections/preventive">⚙ فهرست بازدیدهای پیشگیرانه / پیش‌بینانه</a>
 <a href="/maintenance-recommendations">🗓 پیشنهاد زمان‌بندی بازدید</a>
+<a href="/monthly-inspection-plan">📅 برنامه زمان‌بندی ماهیانه FM111</a>
 </div>
 </div>
 
