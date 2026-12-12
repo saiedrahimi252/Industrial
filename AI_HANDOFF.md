@@ -1,3 +1,8 @@
+### 2026-12-12 — FM111 live schedule refresh (Industrial 1.16.28)
+- The `/maintenance/monthly-plan` handler now runs `syncDeviceInspectionSchedule` for the authenticated tenant before querying the selected Jalali month. This prevents the FM111 page from showing stale/empty schedule data merely because the daily background sync has not run or the user has not opened the recommendations page.
+- If schedule synchronization fails, the page returns an explicit HTTP 500 instead of presenting stale data as current. This reuses the existing schedule calculation and SQL schema; no new paid AI service or database migration was introduced.
+- GitHub Actions must pass for this exact commit. SQL Server schema/data and browser/print behavior remain unverified in production; do not deploy or claim live verification until separately tested.
+
 ### 2026-12-12 — Display targeted recurring-fault inspection results (Industrial 1.16.26)
 - The preventive-inspection detail handler parses saved lines in `tozihat` with the exact `نتیجه بازدید مورد «...»: ...` format into a targeted result list. It removes only those structured lines from the free-form notes shown separately.
 - `preventive_inspection_detail.html` shows the targeted fault/status table and hides the generic 14-item legacy checklist when targeted results exist. Ordinary preventive visits and component inspections keep their existing display behavior. Existing database records are not modified.
