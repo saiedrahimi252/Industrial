@@ -24,6 +24,22 @@ type MaintenanceRecommendationHandler struct {
 	Sessions *auth.SessionManager
 }
 
+// maintenanceRecommendationFormValues opens component recommendations as a
+// full-device visit. Component IDs identify the due recommendation group, not
+// a restriction on the visit checklist; the selected inspection type remains
+// the filter applied by the form handler.
+func maintenanceRecommendationFormValues(row maintenanceRecommendation) url.Values {
+	q := url.Values{}
+	q.Set("cod", row.Cod)
+	q.Set("name", row.Name)
+	formType := row.Type
+	if formType == "هر دو" {
+		formType = "پیشگیرانه"
+	}
+	q.Set("type", formType)
+	return q
+}
+
 type maintenanceRecommendation struct {
 	Cod, Name, Type, ComponentName, Basis, BaselineLabel, BaselineDate, RecommendedDate, Urgency, Discipline string
 	FailureCount, DaysRemaining, BaseIntervalMonths, RecommendedIntervalMonths, RecommendedIntervalDays      int
@@ -102,14 +118,11 @@ ORDER BY due_date DESC,id DESC`, results[i].Cod, scheduleTitle, scheduleType).Sc
 	rows := groupMaintenanceRecommendations(results)
 	sortMaintenanceRecommendationsByDate(rows)
 	for i := range rows {
-		q := url.Values{}
-		q.Set("cod", rows[i].Cod)
-		q.Set("name", rows[i].Name)
+		q := maintenanceRecommendationFormValues(rows[i])
 		formType := rows[i].Type
 		if formType == "هر دو" {
 			formType = "پیشگیرانه"
 		}
-		q.Set("type", formType)
 		if len(rows[i].FailureTargets) > 0 {
 			q.Set("scope", "failure")
 			allTargets := make([]string, 0, len(rows[i].FailureTargets))
@@ -146,8 +159,6 @@ ORDER BY due_date DESC,id DESC`, rows[i].Cod, scheduleTitle, formType).Scan(&sch
 			if err == nil {
 				q.Set("schedule_id", strconv.FormatInt(scheduleID, 10))
 			}
-		} else if rows[i].ComponentIDsCSV != "" {
-			q.Set("components", rows[i].ComponentIDsCSV)
 		}
 		rows[i].FormURL = "/inspections/preventive/new?" + q.Encode()
 	}
