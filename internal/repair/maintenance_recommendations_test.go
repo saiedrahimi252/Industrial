@@ -423,9 +423,9 @@ func TestComponentInspectionDisciplinesRequireMatchingHistory(t *testing.T) {
 
 func TestComponentInspectionDisciplinesUsePassportSetting(t *testing.T) {
 	events := []recommendationFailureOccurrence{{
-		Description: "خرابی یاتاقان موتور",
+		Description:     "خرابی یاتاقان موتور",
 		WorkDescription: "تعویض بلبرینگ موتور",
-		Discipline: "برق",
+		Discipline:      "برق",
 	}}
 	mechanical := DeviceComponent{Name: "یاتاقان موتور", Discipline: "مکانیک"}
 	got := componentInspectionDisciplines(mechanical, events)
