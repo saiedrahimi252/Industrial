@@ -20,6 +20,7 @@ type DeviceComponent struct {
 	Location       string `json:"location"`
 	Checklist      string `json:"checklist"`
 	InspectionType string `json:"inspection_type"`
+	Discipline     string `json:"discipline"`
 	IntervalMonths int    `json:"interval_months"`
 	Critical       bool   `json:"critical"`
 }
@@ -94,6 +95,7 @@ func ensureDeviceComponents(r *http.Request, db *sql.DB) error {
  location NVARCHAR(200) NOT NULL DEFAULT '',
  checklist NVARCHAR(MAX) NOT NULL DEFAULT '',
  inspection_type NVARCHAR(30) NOT NULL DEFAULT N'هر دو',
+ discipline NVARCHAR(20) NOT NULL CONSTRAINT DF_device_components_discipline DEFAULT N'هر دو',
  interval_months INT NOT NULL CONSTRAINT DF_device_components_interval_months DEFAULT (6),
  is_critical BIT NOT NULL CONSTRAINT DF_device_components_is_critical DEFAULT (0),
  created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
@@ -101,7 +103,9 @@ func ensureDeviceComponents(r *http.Request, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(r.Context(), `IF COL_LENGTH(N'dbo.device_components', N'interval_months') IS NULL
+	_, err = db.ExecContext(r.Context(), `IF COL_LENGTH(N'dbo.device_components', N'discipline') IS NULL
+ ALTER TABLE dbo.device_components ADD discipline NVARCHAR(20) NOT NULL CONSTRAINT DF_device_components_discipline DEFAULT N'هر دو' WITH VALUES;
+ IF COL_LENGTH(N'dbo.device_components', N'interval_months') IS NULL
  ALTER TABLE dbo.device_components ADD interval_months INT NOT NULL CONSTRAINT DF_device_components_interval_months DEFAULT (6) WITH VALUES;
  IF COL_LENGTH(N'dbo.device_components', N'is_critical') IS NULL
  ALTER TABLE dbo.device_components ADD is_critical BIT NOT NULL CONSTRAINT DF_device_components_is_critical DEFAULT (0) WITH VALUES;
@@ -134,7 +138,7 @@ func ensureDeviceComponents(r *http.Request, db *sql.DB) error {
 }
 
 func listDeviceComponents(r *http.Request, db *sql.DB, cod string) ([]DeviceComponent, error) {
-	rows, err := db.QueryContext(r.Context(), `SELECT id,name,code,location,checklist,inspection_type,ISNULL(interval_months,6),ISNULL(is_critical,0) FROM dbo.device_components WHERE device_cod=@p1 ORDER BY id`, cod)
+	rows, err := db.QueryContext(r.Context(), `SELECT id,name,code,location,checklist,inspection_type,ISNULL(discipline,N'هر دو'),ISNULL(interval_months,6),ISNULL(is_critical,0) FROM dbo.device_components WHERE device_cod=@p1 ORDER BY id`, cod)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +146,7 @@ func listDeviceComponents(r *http.Request, db *sql.DB, cod string) ([]DeviceComp
 	result := []DeviceComponent{}
 	for rows.Next() {
 		var c DeviceComponent
-		if err := rows.Scan(&c.ID, &c.Name, &c.Code, &c.Location, &c.Checklist, &c.InspectionType, &c.IntervalMonths, &c.Critical); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Code, &c.Location, &c.Checklist, &c.InspectionType, &c.Discipline, &c.IntervalMonths, &c.Critical); err != nil {
 			return nil, err
 		}
 		result = append(result, c)
@@ -328,7 +332,7 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			var id int64
-			if err := tx.QueryRowContext(r.Context(), "INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type,interval_months,is_critical) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',N'',N'',N'هر دو',6,@p3)", cod, name, isCriticalInspectionItem(name)).Scan(&id); err != nil {
+			if err := tx.QueryRowContext(r.Context(), "INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type,discipline,interval_months,is_critical) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',N'',N'',N'هر دو',N'هر دو',6,@p3)", cod, name, isCriticalInspectionItem(name)).Scan(&id); err != nil {
 				http.Error(w, "ذخیره یکی از موارد هوشمند ناموفق بود؛ هیچ تغییری ثبت نشد.", http.StatusInternalServerError)
 				return
 			}
@@ -372,6 +376,7 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				if items[i].InspectionType != "پیشگیرانه" && items[i].InspectionType != "پیش‌بینانه" && items[i].InspectionType != "هر دو" {
 					items[i].InspectionType = "هر دو"
 				}
+				items[i].Discipline = validComponentDiscipline(items[i].Discipline)
 				if items[i].IntervalMonths < 1 || items[i].IntervalMonths > 12 {
 					items[i].IntervalMonths = 6
 				}
@@ -429,7 +434,7 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		critical := r.FormValue("is_critical") == "1" || isCriticalInspectionItem(name)
-		_, err = db.ExecContext(r.Context(), "UPDATE dbo.device_components SET name=@p1,location=@p2,checklist=@p3,inspection_type=@p4,interval_months=@p5,is_critical=@p6 WHERE id=@p7 AND device_cod=@p8", name, strings.TrimSpace(r.FormValue("location")), strings.TrimSpace(r.FormValue("checklist")), typ, intervalMonths, critical, r.FormValue("id"), cod)
+		_, err = db.ExecContext(r.Context(), "UPDATE dbo.device_components SET name=@p1,location=@p2,checklist=@p3,inspection_type=@p4,discipline=@p5,interval_months=@p6,is_critical=@p7 WHERE id=@p8 AND device_cod=@p9", name, strings.TrimSpace(r.FormValue("location")), strings.TrimSpace(r.FormValue("checklist")), typ, validComponentDiscipline(r.FormValue("discipline")), intervalMonths, critical, r.FormValue("id"), cod)
 		if err != nil {
 			http.Error(w, "ویرایش مورد ناموفق بود", 500)
 			return
@@ -461,8 +466,9 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if typ != "پیشگیرانه" && typ != "پیش‌بینانه" && typ != "هر دو" {
 				typ = "هر دو"
 			}
+			discipline := validComponentDiscipline(item.Discipline)
 			var id int64
-			err = tx.QueryRowContext(r.Context(), "INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type,interval_months,is_critical) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',@p3,@p4,@p5,@p6,@p7)", cod, name, strings.TrimSpace(item.Location), strings.TrimSpace(item.Checklist), typ, validComponentInterval(item.IntervalMonths), item.Critical || isCriticalInspectionItem(name)).Scan(&id)
+			err = tx.QueryRowContext(r.Context(), "INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type,discipline,interval_months,is_critical) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',@p3,@p4,@p5,@p6,@p7,@p8)", cod, name, strings.TrimSpace(item.Location), strings.TrimSpace(item.Checklist), typ, discipline, validComponentInterval(item.IntervalMonths), item.Critical || isCriticalInspectionItem(name)).Scan(&id)
 			if err == nil {
 				_, err = tx.ExecContext(r.Context(), "UPDATE dbo.device_components SET code=CONCAT('CHK-', RIGHT(CONCAT('000000',CONVERT(VARCHAR(20),id)),6)) WHERE id=@p1", id)
 			}
@@ -511,13 +517,18 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "نوع بازدید نامعتبر", 400)
 			return
 		}
+		discipline := strings.TrimSpace(r.FormValue("discipline"))
+		if discipline != "برق" && discipline != "مکانیک" && discipline != "هر دو" {
+			http.Error(w, "واحد تخصصی بازدید نامعتبر است", 400)
+			return
+		}
 		var newID int64
 		intervalMonths, parseErr := strconv.Atoi(strings.TrimSpace(r.FormValue("interval_months")))
 		if parseErr != nil || intervalMonths < 1 || intervalMonths > 12 {
 			intervalMonths = 6
 		}
 		critical := r.FormValue("is_critical") == "1" || isCriticalInspectionItem(name)
-		err = db.QueryRowContext(r.Context(), `INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type,interval_months,is_critical) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',@p3,@p4,@p5,@p6,@p7)`, cod, name, strings.TrimSpace(r.FormValue("location")), strings.TrimSpace(r.FormValue("checklist")), typ, intervalMonths, critical).Scan(&newID)
+		err = db.QueryRowContext(r.Context(), `INSERT INTO dbo.device_components(device_cod,name,code,location,checklist,inspection_type,discipline,interval_months,is_critical) OUTPUT INSERTED.id VALUES(@p1,@p2,N'',@p3,@p4,@p5,@p6,@p7,@p8)`, cod, name, strings.TrimSpace(r.FormValue("location")), strings.TrimSpace(r.FormValue("checklist")), typ, discipline, intervalMonths, critical).Scan(&newID)
 		if err == nil {
 			_, err = db.ExecContext(r.Context(), `UPDATE dbo.device_components SET code=CONCAT('CHK-', RIGHT(CONCAT('000000',CONVERT(VARCHAR(20),id)),6)) WHERE id=@p1 AND device_cod=@p2`, newID, cod)
 		}
@@ -555,6 +566,15 @@ func normalizeAIApplyItems(items []string) ([]string, int) {
 		out = append(out, name)
 	}
 	return out, skipped
+}
+
+func validComponentDiscipline(value string) string {
+	switch strings.TrimSpace(value) {
+	case "برق", "مکانیک", "هر دو":
+		return strings.TrimSpace(value)
+	default:
+		return "هر دو"
+	}
 }
 
 func validComponentInterval(months int) int {
