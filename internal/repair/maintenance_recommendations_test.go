@@ -395,3 +395,39 @@ func TestGroupRecurringFailureRecommendationsByDeviceAndDisciplineUsingLatestDat
 		t.Fatalf("fault descriptions were not preserved: %+v", mechanical.FailureTargets)
 	}
 }
+
+func TestComponentInspectionDisciplinesRequireMatchingHistory(t *testing.T) {
+	if got := componentInspectionDisciplines("یاتاقان موتور", nil); len(got) != 0 {
+		t.Fatalf("component without failure history got disciplines %v", got)
+	}
+	unrelated := []recommendationFailureOccurrence{{Description: "خرابی سنسور ابزارگیر", Discipline: "برق"}}
+	if got := componentInspectionDisciplines("یاتاقان موتور", unrelated); len(got) != 0 {
+		t.Fatalf("unrelated failure created a component recommendation: %v", got)
+	}
+}
+
+func TestComponentInspectionDisciplinesUseFlagsAndFaultRepairText(t *testing.T) {
+	events := []recommendationFailureOccurrence{
+		{Description: "خرابی یاتاقان موتور", WorkDescription: "تعویض بلبرینگ", Discipline: "نیازمند تعیین نوع"},
+	}
+	got := componentInspectionDisciplines("یاتاقان موتور", events)
+	if len(got) != 1 || got[0] != "مکانیک" {
+		t.Fatalf("mechanical fault/repair text classified as %v, want [مکانیک]", got)
+	}
+	both := []recommendationFailureOccurrence{
+		{Description: "خرابی سنسور موتور", WorkDescription: "تعویض بلبرینگ موتور", Discipline: "نیازمند تعیین نوع"},
+	}
+	got = componentInspectionDisciplines("موتور", both)
+	if len(got) != 2 || got[0] != "برق" || got[1] != "مکانیک" {
+		t.Fatalf("mixed electrical/mechanical evidence classified as %v, want [برق مکانیک]", got)
+	}
+	flagged := []recommendationFailureOccurrence{
+		{Description: "خرابی", Discipline: "برق"},
+		{Description: "خرابی", Discipline: "مکانیک"},
+	}
+	got = componentInspectionDisciplines("موتور", flagged)
+	if len(got) != 2 || got[0] != "برق" || got[1] != "مکانیک" {
+		t.Fatalf("saved department flags classified as %v, want [برق مکانیک]", got)
+	}
+}
+
