@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.27 — 2026-12-12
+- Add an automatic monthly FM111 preventive-inspection plan page. It reads active device inspection schedules for the selected Jalali month, includes device/component/discipline/type/interval/status details, and provides a print-friendly table with fields for responsible person, signature, and notes. Production database and server deployment were not performed.
+
 ## 1.16.26 — 2026-12-12
 - Show targeted recurring-fault inspection results as their own item/status table on the visit detail page. Extract the saved result lines from visit notes, preserve free-form notes, and suppress the unrelated 14-item legacy checklist for these targeted visits. Existing inspection records remain unchanged.
 
