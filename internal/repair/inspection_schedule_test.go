@@ -2,9 +2,9 @@ package repair
 
 import (
 	"database/sql"
+	"net/url"
 	"strings"
 	"testing"
-	"net/url"
 	"time"
 )
 
