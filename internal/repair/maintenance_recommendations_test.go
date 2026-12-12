@@ -448,7 +448,11 @@ func TestComponentInspectionDisciplinesUseFlagsAndFaultRepairText(t *testing.T) 
 func TestComponentInspectionDisciplinesUsesPassportSetting(t *testing.T) {
 	events := []recommendationFailureOccurrence{{Description: "خرابی اسپیندل", WorkDescription: "تعویض بلبرینگ اسپیندل", Discipline: "مکانیک"}}
 	got := componentInspectionDisciplines(DeviceComponent{Name: "اسپیندل", Discipline: "برق"}, events)
-	if len(got) != 1 || got[0] != "برق" { t.Fatalf("configured electrical discipline ignored: %v", got) }
+	if len(got) != 1 || got[0] != "برق" {
+		t.Fatalf("configured electrical discipline ignored: %v", got)
+	}
 	got = componentInspectionDisciplines(DeviceComponent{Name: "اسپیندل", Discipline: "هر دو"}, events)
-	if len(got) != 2 || got[0] != "برق" || got[1] != "مکانیک" { t.Fatalf("shared discipline should create two streams: %v", got) }
+	if len(got) != 2 || got[0] != "برق" || got[1] != "مکانیک" {
+		t.Fatalf("shared discipline should create two streams: %v", got)
+	}
 }
