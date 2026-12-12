@@ -1,3 +1,7 @@
+### 2026-12-12 — Remove single-component filter from maintenance recommendation links (Industrial 1.16.35)
+- Fixed the separate `/maintenance-recommendations` link builder, which still appended `components=<id>` for component rows even after the schedule-page URL was corrected in 1.16.34. Component-triggered periodic visits now open the full device checklist, with the selected inspection type still filtering eligible components. Recurring-failure links retain their targeted scope.
+- Added a regression test for the AR003-style component recommendation URL. GitHub Actions validation is required before merge. No production SQL Server/browser verification or deployment has been performed.
+
 ### 2026-12-12 — Show the full device checklist from a component schedule (Industrial 1.16.34)
 - A component's due schedule now opens the normal full-device preventive visit. The due component remains the schedule trigger, while the form loads all configured components matching the selected inspection type; submitted component results are saved together in that visit. The schedule ID still completes only the selected schedule row, and recurring-failure visits remain fault-targeted.
 - Added regression tests verifying that component schedule URLs no longer restrict the form with a single `components` ID and that failure schedule URLs remain targeted.
