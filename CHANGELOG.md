@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.32 — 2026-12-12
+- Remove the fixed 14-item legacy checklist from preventive visit creation and editing. New visit records no longer accept legacy checklist flags; editing an existing visit leaves its historical flags unchanged.
+- Remove generic baseline items and profile-only guesses from offline preventive checklist generation. Only controls supported by actual completed failure/repair history are generated; no matching history means no generated items.
+
 ## 1.16.31 — 2026-12-12
 - Correct the department-flag regression fixture to include the component reference in the failure description, matching the production rule that a component must have linked failure/repair history before receiving an inspection recommendation.
 

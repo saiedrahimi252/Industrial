@@ -1,3 +1,9 @@
+### 2026-12-12 — Remove legacy preventive checklist (Industrial 1.16.32)
+- Removed the fixed 14-item checklist from the preventive visit create and edit forms. New visit submissions write zero to legacy checklist columns; edit submissions no longer overwrite those columns, preserving historical records.
+- Removed the five generic offline baseline controls and profile-only inference. Offline preventive controls are generated only when completed failure/repair history matches a known control; no matching history returns an empty list.
+- Added a regression test that confirms device profile alone cannot create a generic checklist.
+- GitHub Actions validation is pending. No production SQL Server/browser verification or deployment has been performed.
+
 ### 2026-12-12 — Correct component-linked flag test fixture (Industrial 1.16.31)
 - The CI failure was isolated to the regression fixture: its saved electrical/mechanical flags had no component reference in either fault or repair text, so the component-link guard correctly rejected them. Updated the fixture to use a matching component description; runtime logic is unchanged.
 - Re-run Go tests and version validation. No production deployment or SQL Server/browser verification has been performed.
