@@ -72,6 +72,7 @@ ORDER BY s.due_date,s.device_cod,s.title`, from, to)
 	if err != nil { http.Error(w, "خواندن برنامه ماهانه ناموفق بود", http.StatusInternalServerError); return }
 	defer rows.Close()
 	items := make([]monthlyInspectionPlanRow, 0)
+	today := jalali.TodayString()
 	for rows.Next() {
 		var item monthlyInspectionPlanRow
 		if err := rows.Scan(&item.Code, &item.Device, &item.Title, &item.Type, &item.DueDate, &item.Interval, &item.Status); err != nil {
@@ -83,7 +84,7 @@ ORDER BY s.due_date,s.device_cod,s.title`, from, to)
 		case strings.HasPrefix(item.Title, "مکانیک | "): item.Discipline, item.Title = "مکانیک", strings.TrimPrefix(item.Title, "مکانیک | ")
 		default: item.Discipline = "نیازمند تعیین نوع"
 		}
-		if item.Status == "due" { item.Status = "موعد رسیده / عقب‌افتاده" } else { item.Status = "برنامه‌ریزی‌شده" }
+		if item.Status == "due" { if item.DueDate < today { item.Status = "عقب‌افتاده" } else { item.Status = "موعد رسیده" } } else { item.Status = "برنامه‌ریزی‌شده" }
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil { http.Error(w, "خطا در خواندن برنامه ماهانه", http.StatusInternalServerError); return }
