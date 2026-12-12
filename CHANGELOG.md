@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.26 — 2026-12-12
+- Show targeted recurring-fault inspection results as their own item/status table on the visit detail page. Extract the saved result lines from visit notes, preserve free-form notes, and suppress the unrelated 14-item legacy checklist for these targeted visits. Existing inspection records remain unchanged.
+
 ## 1.16.25 — 2026-12-11
 - Strengthen the MTTR/MTBF report header locking: keep all 17 header cells sticky inside the results scroll area, isolate the scroll container, and override shared table overflow/collapse rules that can interfere with sticky positioning. Preserve horizontal scrolling and leave the 8D history table unchanged.
 
