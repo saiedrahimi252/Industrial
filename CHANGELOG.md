@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.35 — 2026-12-12
+- Fixed the maintenance-recommendations page generating component links with `components=<id>`, which restricted a periodic visit to one component. Component-triggered recommendations now open the full device checklist; the form still filters components by the selected preventive/predictive type. Recurring-failure visits remain explicitly targeted.
+- Added a regression test proving a component recommendation containing component ID 97 does not add a `components` query parameter. Production SQL Server/browser verification and deployment have not been performed.
+
 ## 1.16.34 — 2026-12-12
 - Open a component-triggered periodic inspection as a full-device visit so the form displays and records every configured component eligible for the selected inspection type, rather than only the one component that triggered the schedule. Keep the schedule ID tied to its original due item; recurring-failure visits remain targeted to the exact fault. Add regression tests for both URL behaviors.
 
