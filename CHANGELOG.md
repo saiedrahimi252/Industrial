@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.30 — 2026-12-12
+- Apply gofmt to the preventive-inspection regression tests after CI flagged trailing whitespace. No behavior change; the underlying failure-scoped scheduling correction is in 1.16.29.
+
 ## 1.16.29 — 2026-12-12
 - Stop generating automatic component inspection recommendations when no matching failure/repair history exists; classify matching component visits from saved department flags or the component, failure, and completed-work descriptions, keeping electrical and mechanical visits separate (or both when both are evidenced).
 - Remove the generic six-month whole-device fallback that opened the fixed 14-item manual checklist. Recurring-failure recommendations remain targeted; existing inspection records and completed schedule history are not deleted.
