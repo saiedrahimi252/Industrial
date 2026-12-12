@@ -82,7 +82,7 @@ func inspectionScheduleIdentity(rec maintenanceRecommendation) (sourceType, sour
 	}
 	if rec.ComponentID > 0 {
 		sourceType = "component"
-		sourceKey = fmt.Sprintf("component:%d", rec.ComponentID)
+		sourceKey = fmt.Sprintf("component:%d:%s", rec.ComponentID, norm(rec.Discipline))
 		return
 	}
 	sourceType = "device"
@@ -216,6 +216,12 @@ func buildInspectionScheduleFormURL(cod, deviceName string, item DeviceInspectio
 		formType = "پیشگیرانه"
 	}
 	q.Set("type", formType)
+	for _, discipline := range []string{"برق", "مکانیک", "هر دو"} {
+		if strings.HasPrefix(item.Title, discipline+" | ") {
+			q.Set("discipline", discipline)
+			break
+		}
+	}
 	q.Set("schedule_id", strconv.FormatInt(item.ID, 10))
 	if sourceType == "failure" {
 		title := item.Title

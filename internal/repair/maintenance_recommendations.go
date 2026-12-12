@@ -37,6 +37,9 @@ func maintenanceRecommendationFormValues(row maintenanceRecommendation) url.Valu
 		formType = "پیشگیرانه"
 	}
 	q.Set("type", formType)
+	if row.Discipline == "برق" || row.Discipline == "مکانیک" || row.Discipline == "هر دو" {
+		q.Set("discipline", row.Discipline)
+	}
 	return q
 }
 
@@ -585,7 +588,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 				// Only schedule a component when real fault/repair history can be
 				// connected to it. Merely defining a component must not create a
 				// generic inspection row for every machine part.
-				componentDisciplines := componentInspectionDisciplines(component.Name, failureEvents)
+				componentDisciplines := componentInspectionDisciplines(component, failureEvents)
 				if len(componentDisciplines) == 0 {
 					continue
 				}
@@ -760,32 +763,25 @@ func repairTextMatchesComponent(componentName, faultText, workText string) bool 
 
 // latestCompletedRepairForDevice returns the latest completed repair end date
 // for the device, regardless of the repaired component or discipline.
-func componentInspectionDisciplines(componentName string, events []recommendationFailureOccurrence) []string {
-	found := map[string]bool{}
+func componentInspectionDisciplines(component DeviceComponent, events []recommendationFailureOccurrence) []string {
+	matchedHistory := false
 	for _, event := range events {
-		if !repairTextMatchesComponent(componentName, event.Description, event.WorkDescription) {
-			continue
-		}
-		discipline := event.Discipline
-		if discipline != "برق" && discipline != "مکانیک" {
-			discipline = classifyInspectionDiscipline(strings.Join([]string{componentName, event.Description, event.WorkDescription}, " "))
-		}
-		switch discipline {
-		case "برق":
-			found["برق"] = true
-		case "مکانیک":
-			found["مکانیک"] = true
-		case "هر دو":
-			found["برق"], found["مکانیک"] = true, true
+		if repairTextMatchesComponent(component.Name, event.Description, event.WorkDescription) {
+			matchedHistory = true
+			break
 		}
 	}
-	result := make([]string, 0, len(found))
-	for _, discipline := range []string{"برق", "مکانیک"} {
-		if found[discipline] {
-			result = append(result, discipline)
-		}
+	if !matchedHistory {
+		return nil
 	}
-	return result
+	switch validComponentDiscipline(component.Discipline) {
+	case "برق":
+		return []string{"برق"}
+	case "مکانیک":
+		return []string{"مکانیک"}
+	default:
+		return []string{"برق", "مکانیک"}
+	}
 }
 
 func latestCompletedRepairForDevice(r *http.Request, db *sql.DB, cod string, today time.Time) (time.Time, bool, error) {
