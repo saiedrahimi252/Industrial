@@ -28,7 +28,7 @@ func TestInspectionScheduleIdentityIsStableBySource(t *testing.T) {
 
 func TestComponentScheduleFormIncludesFullDeviceChecklist(t *testing.T) {
 	item := DeviceInspectionScheduleItem{ID: 73, Title: "یاتاقان موتور", InspectionType: "پیشگیرانه"}
-	formURL := buildInspectionScheduleFormURL("AR001", "اره نواری", item, "component", "component:42|1405/10/01|پیشگیرانه")
+	formURL := buildInspectionScheduleFormURL("AR001", "اره نواری", item, "component")
 	parsed, err := url.Parse(formURL)
 	if err != nil {
 		t.Fatalf("parse component schedule form URL: %v", err)
@@ -47,7 +47,7 @@ func TestComponentScheduleFormIncludesFullDeviceChecklist(t *testing.T) {
 
 func TestFailureScheduleFormRemainsTargeted(t *testing.T) {
 	item := DeviceInspectionScheduleItem{ID: 91, Title: "برق | خرابی تکراری: خرابی درایو محور X", InspectionType: "پیشگیرانه"}
-	formURL := buildInspectionScheduleFormURL("CNC001", "فرز CNC", item, "failure", "failure:abc")
+	formURL := buildInspectionScheduleFormURL("CNC001", "فرز CNC", item, "failure")
 	parsed, err := url.Parse(formURL)
 	if err != nil {
 		t.Fatalf("parse failure schedule form URL: %v", err)
