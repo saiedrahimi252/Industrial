@@ -345,6 +345,8 @@ func main() {
 	maintenanceRecommendations := repair.MaintenanceRecommendationHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/maintenance-recommendations", maintenanceRecommendations.ServeHTTP)
 	mux.HandleFunc("/maintenance-recommendations/", maintenanceRecommendations.ServeHTTP)
+	monthlyInspectionPlan := repair.MonthlyInspectionPlanHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/maintenance/monthly-plan", monthlyInspectionPlan.ServeHTTP)
 	managementReport := repair.ManagementReportHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/reports/management", managementReport.ServeHTTP)
 	mux.HandleFunc("/reports/management/", managementReport.ServeHTTP)
