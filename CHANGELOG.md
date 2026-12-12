@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.31 — 2026-12-12
+- Correct the department-flag regression fixture to include the component reference in the failure description, matching the production rule that a component must have linked failure/repair history before receiving an inspection recommendation.
+
+## 1.16.30 — 2026-12-12
+- Apply gofmt to the preventive-inspection regression tests after CI flagged trailing whitespace. No behavior change; the underlying failure-scoped scheduling correction is in 1.16.29.
+
+## 1.16.29 — 2026-12-12
+- Stop generating automatic component inspection recommendations when no matching failure/repair history exists; classify matching component visits from saved department flags or the component, failure, and completed-work descriptions, keeping electrical and mechanical visits separate (or both when both are evidenced).
+- Remove the generic six-month whole-device fallback that opened the fixed 14-item manual checklist. Recurring-failure recommendations remain targeted; existing inspection records and completed schedule history are not deleted.
+- Add regression tests for unrelated/no-history components and electrical/mechanical/both classification. Production SQL Server/browser verification and deployment remain pending.
+
 ## 1.16.28 — 2026-12-12
 - Refresh the tenant's preventive-inspection schedule from current recommendations whenever the FM111 monthly plan is opened, so the printed plan does not depend on the daily background sync or first visiting the recommendations page. Return an explicit error instead of silently showing stale or empty data when synchronization fails. Production SQL Server/browser verification and deployment remain pending.
 

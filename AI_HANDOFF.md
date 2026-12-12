@@ -1,4 +1,12 @@
-### 2026-12-12 — FM111 live schedule refresh (Industrial 1.16.28)
+### 2026-12-12 — Correct component-linked flag test fixture (Industrial 1.16.31)
+- The CI failure was isolated to the regression fixture: its saved electrical/mechanical flags had no component reference in either fault or repair text, so the component-link guard correctly rejected them. Updated the fixture to use a matching component description; runtime logic is unchanged.
+- Re-run Go tests and version validation. No production deployment or SQL Server/browser verification has been performed.
+- Applied gofmt cleanup to the new failure-scoped preventive-inspection regression tests after GitHub Actions flagged trailing whitespace. No runtime behavior changed.
+- Re-run the version and Go workflows for this PR head. SQL Server/browser verification and production deployment remain pending.
+- Automatic component recommendations are now emitted only when a real failure/repair event matches that component. Unrelated or absent history no longer produces a scheduled visit for that component.
+- Matching events use the saved electrical/mechanical department flags when present; when flags are unclassified, infer discipline from the component name, fault description, and completed-work description. Evidence for both disciplines creates separate electrical and mechanical rows.
+- Removed the automatic six-month whole-device fallback that linked to the manual form's fixed 14-item legacy checklist. Recurring-failure schedules still use their targeted form. No existing inspection rows or completed schedule history are deleted; obsolete active schedules are handled by the existing sync as cancelled.
+- Added regression tests for no-history/unrelated components and electrical/mechanical/both classification. GitHub CI must pass before deployment. SQL Server/browser verification and production deployment have not been performed.
 - The `/maintenance/monthly-plan` handler now runs `syncDeviceInspectionSchedule` for the authenticated tenant before querying the selected Jalali month. This prevents the FM111 page from showing stale/empty schedule data merely because the daily background sync has not run or the user has not opened the recommendations page.
 - If schedule synchronization fails, the page returns an explicit HTTP 500 instead of presenting stale data as current. This reuses the existing schedule calculation and SQL schema; no new paid AI service or database migration was introduced.
 - GitHub Actions must pass for this exact commit. SQL Server schema/data and browser/print behavior remain unverified in production; do not deploy or claim live verification until separately tested.
