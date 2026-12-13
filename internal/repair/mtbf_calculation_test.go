@@ -94,7 +94,7 @@ func TestLegacyMTTRPassportTargets(t *testing.T) {
 
 func TestLegacyMTTRPassportTargetsRejectMissingOrZeroDivisors(t *testing.T) {
 	tests := []struct {
-		name string
+		name                                                               string
 		targetFailures, acceptedFailures, targetDowntime, acceptedDowntime sql.NullFloat64
 	}{
 		{name: "zero target failures", targetFailures: sql.NullFloat64{Float64: 0, Valid: true}, targetDowntime: sql.NullFloat64{Float64: 2, Valid: true}, acceptedFailures: sql.NullFloat64{Float64: 2, Valid: true}, acceptedDowntime: sql.NullFloat64{Float64: 5, Valid: true}},
