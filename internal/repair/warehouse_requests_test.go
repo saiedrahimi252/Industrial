@@ -4,10 +4,10 @@ import "testing"
 
 func TestWarehouseRequestStatus(t *testing.T) {
 	tests := []struct {
-		name string
+		name                            string
 		pending, available, unavailable int
-		issued, requested float64
-		want string
+		issued, requested               float64
+		want                            string
 	}{
 		{name: "new request", pending: 2, want: "pending"},
 		{name: "some lines reviewed", pending: 1, available: 1, issued: 1, requested: 2, want: "partially_reviewed"},

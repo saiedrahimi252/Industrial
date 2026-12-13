@@ -22,17 +22,17 @@ type WarehouseRequestHandler struct {
 }
 
 type warehouseRequestItem struct {
-	ID             int64
-	Code           string
-	Name           string
-	Unit           string
-	RequestedQty   float64
-	DeviceCode     string
-	DeviceName     string
-	Availability   string
-	IssuedQty      float64
-	ReviewerNote   string
-	ReviewDate     string
+	ID           int64
+	Code         string
+	Name         string
+	Unit         string
+	RequestedQty float64
+	DeviceCode   string
+	DeviceName   string
+	Availability string
+	IssuedQty    float64
+	ReviewerNote string
+	ReviewDate   string
 }
 
 type warehouseRequestView struct {
@@ -152,13 +152,13 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	web.Render(w, "warehouse_requests.html", map[string]any{
-		"PageTitle": "درخواست کالا از انبار",
-		"CSRFToken": s.CSRFToken,
-		"Today": jalali.TodayString(),
+		"PageTitle":  "درخواست کالا از انبار",
+		"CSRFToken":  s.CSRFToken,
+		"Today":      jalali.TodayString(),
 		"CanRequest": canRequest,
-		"CanReview": canReview,
-		"Requests": requests,
-		"Created": r.URL.Query().Get("created") == "1",
+		"CanReview":  canReview,
+		"Requests":   requests,
+		"Created":    r.URL.Query().Get("created") == "1",
 	})
 }
 
@@ -179,8 +179,8 @@ func (h WarehouseRequestHandler) create(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	type line struct {
-		code, name, unit string
-		qty float64
+		code, name, unit       string
+		qty                    float64
 		deviceCode, deviceName string
 	}
 	lines := make([]line, 0, len(codes))
@@ -267,7 +267,7 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 		var requestID, itemID int64
 		var requester, date, status string
 		var item warehouseRequestItem
-		if err := rows.Scan(&requestID,&requester,&date,&status,&itemID,&item.Code,&item.Name,&item.Unit,&item.RequestedQty,&item.DeviceCode,&item.DeviceName,&item.Availability,&item.IssuedQty,&item.ReviewerNote,&item.ReviewDate); err != nil {
+		if err := rows.Scan(&requestID, &requester, &date, &status, &itemID, &item.Code, &item.Name, &item.Unit, &item.RequestedQty, &item.DeviceCode, &item.DeviceName, &item.Availability, &item.IssuedQty, &item.ReviewerNote, &item.ReviewDate); err != nil {
 			return nil, err
 		}
 		item.ID = itemID
@@ -275,9 +275,9 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 		if !ok {
 			idx = len(requests)
 			indexes[requestID] = idx
-			requests = append(requests, warehouseRequestView{ID:requestID,Requester:requester,Date:date,Status:status,Items:make([]warehouseRequestItem,0,2)})
+			requests = append(requests, warehouseRequestView{ID: requestID, Requester: requester, Date: date, Status: status, Items: make([]warehouseRequestItem, 0, 2)})
 		}
-		requests[idx].Items = append(requests[idx].Items,item)
+		requests[idx].Items = append(requests[idx].Items, item)
 	}
 	return requests, rows.Err()
 }
@@ -332,11 +332,11 @@ func (h WarehouseRequestHandler) searchCatalog(w http.ResponseWriter, r *http.Re
 	results := make([]result, 0, 25)
 	for rows.Next() {
 		var x result
-		if err := rows.Scan(&x.Code,&x.Name,&x.Unit); err != nil {
+		if err := rows.Scan(&x.Code, &x.Name, &x.Unit); err != nil {
 			http.Error(w, "catalog search failed", http.StatusInternalServerError)
 			return
 		}
-		results = append(results,x)
+		results = append(results, x)
 	}
 	if err := rows.Err(); err != nil {
 		http.Error(w, "catalog search failed", http.StatusInternalServerError)
@@ -363,7 +363,7 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "اطلاعات بررسی معتبر نیست.", http.StatusBadRequest)
 		return
 	}
-	itemID, err := strconv.ParseInt(r.FormValue("item_id"),10,64)
+	itemID, err := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
 	if err != nil || itemID <= 0 {
 		http.Error(w, "شناسه ردیف درخواست معتبر نیست.", http.StatusBadRequest)
 		return
@@ -375,8 +375,8 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 	}
 	issuedQty := 0.0
 	if availability == "available" {
-		issuedQty, err = strconv.ParseFloat(normalizeDigits(r.FormValue("issued_qty")),64)
-		if err != nil || issuedQty < 0 || math.IsNaN(issuedQty) || math.IsInf(issuedQty,0) {
+		issuedQty, err = strconv.ParseFloat(normalizeDigits(r.FormValue("issued_qty")), 64)
+		if err != nil || issuedQty < 0 || math.IsNaN(issuedQty) || math.IsInf(issuedQty, 0) {
 			http.Error(w, "تعداد تحویلی معتبر نیست.", http.StatusBadRequest)
 			return
 		}
@@ -389,7 +389,7 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 	var requestID int64
 	var requestedQty float64
 	var currentStatus string
-	if err := db.QueryRowContext(r.Context(), `SELECT request_id,requested_qty,availability_status FROM dbo.warehouse_request_items WHERE id=@p1`,itemID).Scan(&requestID,&requestedQty,&currentStatus); err != nil {
+	if err := db.QueryRowContext(r.Context(), `SELECT request_id,requested_qty,availability_status FROM dbo.warehouse_request_items WHERE id=@p1`, itemID).Scan(&requestID, &requestedQty, &currentStatus); err != nil {
 		http.Error(w, "ردیف درخواست پیدا نشد.", http.StatusNotFound)
 		return
 	}
@@ -405,14 +405,14 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 	if reviewer == "" {
 		reviewer = s.Username
 	}
-	tx, err := db.BeginTx(r.Context(),nil)
+	tx, err := db.BeginTx(r.Context(), nil)
 	if err != nil {
 		http.Error(w, "ثبت بررسی آغاز نشد.", http.StatusInternalServerError)
 		return
 	}
 	defer tx.Rollback()
 	result, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_request_items SET availability_status=@p1,issued_qty=@p2,reviewer_note=@p3,reviewed_by_user_id=@p4,reviewed_by_name=@p5,review_date=@p6 WHERE id=@p7 AND availability_status='pending'`,
-		availability,issuedQty,note,s.UserID,reviewer,jalali.TodayString(),itemID)
+		availability, issuedQty, note, s.UserID, reviewer, jalali.TodayString(), itemID)
 	if err != nil {
 		http.Error(w, "ثبت پاسخ انباردار انجام نشد.", http.StatusInternalServerError)
 		return
@@ -424,12 +424,12 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 	}
 	var pending, available, unavailable int
 	var totalIssued, totalRequested float64
-	if err := tx.QueryRowContext(r.Context(), `SELECT SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),SUM(COALESCE(issued_qty,0)),SUM(requested_qty) FROM dbo.warehouse_request_items WHERE request_id=@p1`,requestID).Scan(&pending,&available,&unavailable,&totalIssued,&totalRequested); err != nil {
+	if err := tx.QueryRowContext(r.Context(), `SELECT SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),SUM(COALESCE(issued_qty,0)),SUM(requested_qty) FROM dbo.warehouse_request_items WHERE request_id=@p1`, requestID).Scan(&pending, &available, &unavailable, &totalIssued, &totalRequested); err != nil {
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 		return
 	}
-	status := warehouseRequestStatus(pending,available,unavailable,totalIssued,totalRequested)
-	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1,reviewed_by_user_id=@p2,reviewed_by_name=@p3,reviewed_date=@p4 WHERE id=@p5`,status,s.UserID,reviewer,jalali.TodayString(),requestID); err != nil {
+	status := warehouseRequestStatus(pending, available, unavailable, totalIssued, totalRequested)
+	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1,reviewed_by_user_id=@p2,reviewed_by_name=@p3,reviewed_date=@p4 WHERE id=@p5`, status, s.UserID, reviewer, jalali.TodayString(), requestID); err != nil {
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 		return
 	}
@@ -437,5 +437,5 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "ثبت نهایی پاسخ انجام نشد.", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w,r,"/warehouse/requests",http.StatusSeeOther)
+	http.Redirect(w, r, "/warehouse/requests", http.StatusSeeOther)
 }
