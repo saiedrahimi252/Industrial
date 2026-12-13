@@ -21,12 +21,15 @@ type legacyMTBFBaseline struct {
 	years       int
 }
 
-// legacyMTBFHistoricalBaseline mirrors Repair: average the individual monthly
-// MTTR/MTBF values, ignoring months with no failures.
+// legacyMTBFHistoricalBaseline calculates historical MTTR as total downtime
+// divided by total failures (a failure-count-weighted monthly average). MTBF
+// retains its existing average of monthly values. Months without failures are ignored.
 func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dailyHours float64, hasDailyHours bool) legacyMTBFBaseline {
 	var result legacyMTBFBaseline
 	years := map[int]bool{}
-	var sumMTTR, sumMTBF float64
+	var totalMTTRDowntime float64
+	var totalMTTRFailures int
+	var sumMTBF float64
 
 	for key, value := range monthly {
 		if value.count <= 0 || len(key) < 7 {
@@ -38,7 +41,8 @@ func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dai
 			continue
 		}
 		years[year] = true
-		sumMTTR += value.downtime / float64(value.count)
+		totalMTTRDowntime += value.downtime
+		totalMTTRFailures += value.count
 		result.mttrMonths++
 
 		if hasDailyHours && dailyHours > 0 {
@@ -48,8 +52,8 @@ func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dai
 		}
 	}
 
-	if result.mttrMonths > 0 {
-		result.averageMTTR = sumMTTR / float64(result.mttrMonths)
+	if totalMTTRFailures > 0 {
+		result.averageMTTR = totalMTTRDowntime / float64(totalMTTRFailures)
 	}
 	if result.mtbfMonths > 0 {
 		result.averageMTBF = sumMTBF / float64(result.mtbfMonths)
