@@ -1,3 +1,9 @@
+### 2026-12-13 — Warehouse material request workflow (Industrial 1.17.0)
+- Added an independent Warehouse section, with `warehouse.request_create` and `warehouse.review` permissions. The section selector displays Warehouse only to users with one of these permissions; the warehouse request page and its APIs enforce their own permissions.
+- Maintenance users can add multiple request lines, search the existing `kalajadid` parts catalog and `dastgahjadid` device list by code/name, set requested quantities, and select a usage device for each line. The request date is generated server-side with the Jalali date helper and is not editable.
+- Warehouse reviewers can mark each line available/unavailable and record the actual issued quantity and an optional note. Request headers/items are created additively in each tenant database. No inventory balance is decremented or inferred.
+- The page reuses the shared site header and the existing teal/neutral application visual language. CI, SQL Server schema execution, browser behavior, and Windows Server deployment remain to be verified; no production deployment has been performed.
+
 ### 2026-12-13 — Per-user FM111 access control (Industrial 1.16.43)
 - Added a dedicated `repair.fm111` permission under the repair permissions group so an administrator can independently grant or revoke visibility and access to the FM111 monthly inspection plan for each user.
 - The FM111 navigation link is shown only to administrators and users with the explicit permission. The server handler also enforces the same permission, so direct URL access is denied when it is not granted. Existing preventive-maintenance permissions do not implicitly grant FM111 access.
