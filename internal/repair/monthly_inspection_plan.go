@@ -1,6 +1,8 @@
 package repair
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -42,9 +44,7 @@ func monthlyInspectionOperationLabel(inspectionType, discipline string) string {
 	}
 }
 
-func ensureMonthlyInspectionPlanSchema(ctx context.Context, db interface {
-	ExecContext(context.Context, string, ...any) (interface{ RowsAffected() (int64, error) }, error)
-}) error {
+func ensureMonthlyInspectionPlanSchema(ctx context.Context, db *sql.DB) error {
 	_, err := db.ExecContext(ctx, `IF OBJECT_ID(N'dbo.fm111_monthly_plans', N'U') IS NULL
 BEGIN
  CREATE TABLE dbo.fm111_monthly_plans (
@@ -134,7 +134,7 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 	var planID int64
 	var planStatus string
 	planErr := db.QueryRowContext(r.Context(), "SELECT id,status FROM dbo.fm111_monthly_plans WHERE plan_year=@p1 AND plan_month=@p2", year, month).Scan(&planID, &planStatus)
-	if planErr != nil && planErr.Error() != "sql: no rows in result set" {
+	if planErr != nil && !errors.Is(planErr, sql.ErrNoRows) {
 		http.Error(w, "خواندن وضعیت فرم FM111 ناموفق بود", http.StatusInternalServerError)
 		return
 	}
