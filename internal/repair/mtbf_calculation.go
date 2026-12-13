@@ -95,7 +95,6 @@ func legacyMTBFMetricStatuses(count int64, mttr, mtbf any, baseline legacyMTBFBa
 	return mttrStatus, mtbfStatus
 }
 
-
 // legacyMTTRPassportTargets supplies MTTR thresholds only when no historical
 // MTTR baseline exists. Each threshold is independently unavailable when its
 // passport inputs are missing, invalid, or have a zero failure-count divisor.
