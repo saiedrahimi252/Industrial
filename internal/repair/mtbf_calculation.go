@@ -41,7 +41,14 @@ func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dai
 			continue
 		}
 		years[year] = true
-		totalMTTRDowntime += value.downtime
+		// Legacy records can contain failures with zero recorded downtime.
+		// Use a one-minute-per-failure floor for the historical MTTR baseline
+		// only; keep the original downtime untouched for MTBF.
+		mttrDowntime := value.downtime
+		if mttrDowntime == 0 {
+			mttrDowntime = float64(value.count) / 60.0
+		}
+		totalMTTRDowntime += mttrDowntime
 		totalMTTRFailures += value.count
 		result.mttrMonths++
 

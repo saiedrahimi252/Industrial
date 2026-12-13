@@ -144,3 +144,25 @@ func TestLegacyMTTRStatusFromPassportTargets(t *testing.T) {
 		})
 	}
 }
+
+func TestLegacyMTBFHistoricalBaselineUsesOneMinuteForZeroDowntimeFailures(t *testing.T) {
+	monthly := map[string]legacyMTBFMonthlyValue{
+		"1404/01": {count: 2, downtime: 0},
+		"1404/02": {count: 0, downtime: 100},
+	}
+
+	got := legacyMTBFHistoricalBaseline(monthly, 8, true)
+	if got.mttrMonths != 1 {
+		t.Fatalf("MTTR months = %d, want 1", got.mttrMonths)
+	}
+	if math.Abs(got.averageMTTR-(1.0/60.0)) > 0.000001 {
+		t.Fatalf("average MTTR = %.6f hours, want one minute (%.6f hours)", got.averageMTTR, 1.0/60.0)
+	}
+	if got.mtbfMonths != 1 {
+		t.Fatalf("MTBF months = %d, want 1", got.mtbfMonths)
+	}
+	wantMTBF := float64(31*8) / 2.0
+	if math.Abs(got.averageMTBF-wantMTBF) > 0.001 {
+		t.Fatalf("average MTBF = %.3f, want %.3f; MTBF must use the original zero downtime", got.averageMTBF, wantMTBF)
+	}
+}

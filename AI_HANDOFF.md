@@ -1,3 +1,9 @@
+## 2026-12-13 — One-minute floor for zero-downtime historical MTTR (Industrial 1.16.39)
+- For historical months that contain failures but have exactly zero recorded downtime, use one minute per failure when calculating the historical MTTR baseline. This prevents zero historical averages and zero-derived MTTR thresholds.
+- Keep the failure-weighted historical MTTR calculation. Months without failures remain excluded.
+- Use the original recorded downtime for MTBF and leave current-period downtime, source records, passport fallback, and all other calculations unchanged.
+- Added a regression test for two failures with zero recorded downtime. Automated tests and GitHub Actions must be checked; no production deployment or server verification has been performed.
+
 ## 2026-12-13 — Failure-weighted historical MTTR (Industrial 1.16.38)
 - Corrected the historical MTTR baseline to divide total historical downtime by total historical failures across months with failures. This weights each month by its failure count instead of giving every month equal weight.
 - Preserved the existing MTBF monthly-average calculation, historical month/year eligibility, passport fallback, report thresholds, and all unrelated behavior.
