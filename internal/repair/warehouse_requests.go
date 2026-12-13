@@ -418,7 +418,7 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 	}
 	var pending, available, unavailable int
 	var totalIssued, totalRequested float64
-	if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*),SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),SUM(COALESCE(issued_qty,0)),SUM(requested_qty) FROM dbo.warehouse_request_items WHERE request_id=@p1`,requestID).Scan(&pending,&pending,&available,&unavailable,&totalIssued,&totalRequested); err != nil {
+	if err := tx.QueryRowContext(r.Context(), `SELECT SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),SUM(COALESCE(issued_qty,0)),SUM(requested_qty) FROM dbo.warehouse_request_items WHERE request_id=@p1`,requestID).Scan(&pending,&available,&unavailable,&totalIssued,&totalRequested); err != nil {
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 		return
 	}
