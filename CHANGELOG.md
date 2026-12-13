@@ -1,3 +1,9 @@
+## 1.17.0 — 2026-12-13
+- Add a separate Warehouse section with per-user permissions to create material requests and review/answer them.
+- Let maintenance users search the existing parts catalog and device list by code or name, submit multiple requested items with quantities and a selected usage device, and see a server-generated, read-only Jalali request date.
+- Let warehouse reviewers mark each line available/unavailable and record the actual issued quantity and notes. Requests are stored per company database; inventory balances are not changed.
+- Match the existing application navigation and page styling. Automated CI and SQL Server/browser runtime checks are required; no production deployment has been performed.
+
 ## 1.16.43 — 2026-12-13
 - Add a separate per-user permission for the FM111 monthly inspection plan in the user access editor.
 - Hide the FM111 navigation link and reject direct URL requests unless the user has the explicit `repair.fm111` permission; administrators retain access. Existing preventive/maintenance permissions remain unchanged.
