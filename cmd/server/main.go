@@ -197,8 +197,13 @@ func main() {
 		}
 		canRepair := s.Role == "admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials") || has("repair.tasks") || has("repair.work_hours_report") || has("attendance.register") || has("oil.manage") || has("oil.consume")
 		canProduction := s.Role == "admin" || has("production.dashboard") || has("production.plans") || has("production.entries") || has("production.stops") || has("production.waste") || has("production.attendance") || has("production.control") || has("production.performance_quality") || has("production.oee") || has("production.planned_time") || has("production.work_calendar") || has("production.master_data") || has("production.import") || has("production.records")
+		canWarehouse := s.Role == "admin" || has("warehouse.request_create") || has("warehouse.review")
 		if section == "production" && !canProduction {
 			http.Error(w, "شما مجوز ورود به بخش تولید را ندارید.", http.StatusForbidden)
+			return
+		}
+		if section == "warehouse" && !canWarehouse {
+			http.Error(w, "شما مجوز ورود به بخش انبار را ندارید.", http.StatusForbidden)
 			return
 		}
 		if section == "repair" && !canRepair {
@@ -216,10 +221,14 @@ func main() {
 				next = "/attendance"
 			}
 		}
-		if section == "production" || section == "repair" {
+		if section == "production" || section == "repair" || section == "warehouse" {
 			s.AppSection = section
 			if err := sessions.Set(w, s); err != nil {
 				http.Error(w, "خطا در نشست کاربری رخ داد؛ دوباره وارد سامانه شوید.", 500)
+				return
+			}
+			if section == "warehouse" {
+				http.Redirect(w, r, "/warehouse/requests", http.StatusFound)
 				return
 			}
 			if section == "production" && strings.HasPrefix(next, "/production") {
@@ -233,7 +242,7 @@ func main() {
 			http.Redirect(w, r, next, 302)
 			return
 		}
-		web.Render(w, "section_select.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Username": s.Username, "CanRepair": canRepair, "CanProduction": canProduction, "Next": next})
+		web.Render(w, "section_select.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "Username": s.Username, "CanRepair": canRepair, "CanProduction": canProduction, "CanWarehouse": canWarehouse, "Next": next})
 	})
 
 	mux.Handle("/api/device-components", repair.ComponentHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions})
@@ -360,6 +369,12 @@ func main() {
 	mux.HandleFunc("/contractors", legacy.Contractors)
 	mux.HandleFunc("/goods", legacy.Goods)
 	mux.HandleFunc("/goods/", legacy.Goods)
+	warehouseRequests := repair.WarehouseRequestHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/warehouse/requests", warehouseRequests.ServeHTTP)
+	mux.HandleFunc("/warehouse/review", warehouseRequests.Review)
+	mux.HandleFunc("/api/warehouse/items", warehouseRequests.SearchItems)
+	mux.HandleFunc("/api/warehouse/devices", warehouseRequests.SearchDevices)
+
 	oilInventory := repair.OilInventoryHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/oil-inventory", oilInventory.ServeHTTP)
 	mux.HandleFunc("/oil-inventory/", oilInventory.ServeHTTP)
