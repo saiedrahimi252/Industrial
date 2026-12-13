@@ -1,3 +1,9 @@
+### 2026-12-13 — Per-user FM111 access control (Industrial 1.16.43)
+- Added a dedicated `repair.fm111` permission under the repair permissions group so an administrator can independently grant or revoke visibility and access to the FM111 monthly inspection plan for each user.
+- The FM111 navigation link is shown only to administrators and users with the explicit permission. The server handler also enforces the same permission, so direct URL access is denied when it is not granted. Existing preventive-maintenance permissions do not implicitly grant FM111 access.
+- Administrators retain access. No FM111 data, planning fields, or other user permissions are changed. Added authorization regression tests.
+- Automated tests and GitHub Actions must pass. No production deployment or Windows Server/browser/SQL Server runtime verification has been performed.
+
 ### 2026-12-13 — Editable FM111 production planning fields (Industrial 1.16.41)
 - Scope: /maintenance/monthly-plan only. The only editable fields are proposed production date, proposed production time, and notes. Device name, device code, preventive operation/discipline, due date, estimated work hours, and machine-state columns are not editable.
 - FM111 draft values are stored per tenant database and month. Draft display overlays saved values onto the current automatically generated schedule; the system-generated schedule remains the source of machine/code/operation/date values.
