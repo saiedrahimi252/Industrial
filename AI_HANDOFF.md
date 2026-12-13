@@ -836,3 +836,10 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Both new values are persisted with monthly drafts and included in the immutable finalized snapshot.
 - Existing tenant databases receive idempotent defaulted column additions through the FM111 schema initializer.
 - Validate CI before merge; do not claim production deployment or runtime verification unless performed.
+
+
+## 2026-12-13 — Independent Warehouse header (Industrial 1.17.1)
+- Added `internal/web/templates/warehouse_header.html` as a dedicated Warehouse header. It displays the company identity, Warehouse navigation, signed-in user, section switcher, and logout only.
+- Updated `warehouse_requests.html` to include the dedicated header rather than `site_header.html`; the shared maintenance header and other sections are unchanged.
+- Bumped `internal/version/version.go` to 1.17.1 and added the matching changelog entry.
+- CI/build and production browser/SQL Server verification are pending; this change has not been deployed.
