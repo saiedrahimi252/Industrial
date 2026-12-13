@@ -126,10 +126,10 @@ func TestLegacyMTTRPassportTargetsRejectMissingOrZeroDivisors(t *testing.T) {
 
 func TestLegacyMTTRStatusFromPassportTargets(t *testing.T) {
 	tests := []struct {
-		name string
-		count int64
+		name                     string
+		count                    int64
 		mttr, target, acceptance any
-		want string
+		want                     string
 	}{
 		{"target", 2, 2.0, 2.0, 2.5, "در هدف"},
 		{"acceptance", 2, 2.3, 2.0, 2.5, "در محدوده پذیرش"},
