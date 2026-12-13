@@ -21,17 +21,27 @@ func TestMonthlyInspectionOperationLabel(t *testing.T) {
 }
 
 func TestValidFM111Hours(t *testing.T) {
-	tests := []struct { value string; want bool }{
+	tests := []struct {
+		value string
+		want  bool
+	}{
 		{"", true}, {"2.5", true}, {"۲.۵", true}, {"0", true}, {"1000", false}, {"-1", false}, {"abc", false},
 	}
 	for _, tt := range tests {
-		if got := validFM111Hours(tt.value); got != tt.want { t.Errorf("validFM111Hours(%q) = %t, want %t", tt.value, got, tt.want) }
+		if got := validFM111Hours(tt.value); got != tt.want {
+			t.Errorf("validFM111Hours(%q) = %t, want %t", tt.value, got, tt.want)
+		}
 	}
 }
 
 func TestValidFM111MachineState(t *testing.T) {
-	for _, tt := range []struct { value string; want bool }{{"", true}, {"متوقف", true}, {"در حال کار", true}, {"خراب", false}} {
-		if got := validFM111MachineState(tt.value); got != tt.want { t.Errorf("validFM111MachineState(%q) = %t, want %t", tt.value, got, tt.want) }
+	for _, tt := range []struct {
+		value string
+		want  bool
+	}{{"", true}, {"متوقف", true}, {"در حال کار", true}, {"خراب", false}} {
+		if got := validFM111MachineState(tt.value); got != tt.want {
+			t.Errorf("validFM111MachineState(%q) = %t, want %t", tt.value, got, tt.want)
+		}
 	}
 }
 

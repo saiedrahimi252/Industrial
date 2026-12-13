@@ -21,11 +21,11 @@ type MonthlyInspectionPlanHandler struct {
 }
 
 type monthlyInspectionPlanRow struct {
-	Number int
-	ScheduleID int64
-	Code, Device, Operation, DueDate string
+	Number                            int
+	ScheduleID                        int64
+	Code, Device, Operation, DueDate  string
 	ProposedDate, ProposedTime, Notes string
-	EstimatedHours, MachineState string
+	EstimatedHours, MachineState      string
 }
 
 func monthlyInspectionOperationLabel(inspectionType, discipline string) string {
@@ -106,8 +106,12 @@ func validFM111MachineState(value string) bool {
 func validFM111Time(value string) bool {
 	value = strings.TrimSpace(value)
 	value = normalizeFM111Digits(value)
-	if value == "" { return true }
-	if len(value) != 5 || value[2] != ':' { return false }
+	if value == "" {
+		return true
+	}
+	if len(value) != 5 || value[2] != ':' {
+		return false
+	}
 	h, e1 := strconv.Atoi(value[:2])
 	m, e2 := strconv.Atoi(value[3:])
 	return e1 == nil && e2 == nil && h >= 0 && h <= 23 && m >= 0 && m <= 59
@@ -186,54 +190,93 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 			return
 		}
 		tx, err := db.BeginTx(r.Context(), nil)
-		if err != nil { http.Error(w, "شروع ذخیره‌سازی ناموفق بود", 500); return }
+		if err != nil {
+			http.Error(w, "شروع ذخیره‌سازی ناموفق بود", 500)
+			return
+		}
 		defer tx.Rollback()
 		if planID == 0 {
 			if err := tx.QueryRowContext(r.Context(), "INSERT INTO dbo.fm111_monthly_plans(plan_year,plan_month,status) OUTPUT INSERTED.id VALUES(@p1,@p2,N'draft')", year, month).Scan(&planID); err != nil {
-				http.Error(w, "ایجاد برنامه ماهانه ناموفق بود", 500); return
+				http.Error(w, "ایجاد برنامه ماهانه ناموفق بود", 500)
+				return
 			}
 		}
 		if _, err := tx.ExecContext(r.Context(), "DELETE FROM dbo.fm111_monthly_plan_items WHERE plan_id=@p1", planID); err != nil {
-			http.Error(w, "آماده‌سازی ردیف‌های برنامه ناموفق بود", 500); return
+			http.Error(w, "آماده‌سازی ردیف‌های برنامه ناموفق بود", 500)
+			return
 		}
 		for i, rawID := range ids {
 			id, parseErr := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
-			if parseErr != nil || id < 1 { http.Error(w, "شناسه یکی از ردیف‌ها نامعتبر است", 400); return }
+			if parseErr != nil || id < 1 {
+				http.Error(w, "شناسه یکی از ردیف‌ها نامعتبر است", 400)
+				return
+			}
 			date := strings.TrimSpace(dates[i])
-			if date != "" { if _, ok := jalali.ParseJalaliDate(date); !ok { http.Error(w, "تاریخ پیشنهادی تولید نامعتبر است", 400); return } }
+			if date != "" {
+				if _, ok := jalali.ParseJalaliDate(date); !ok {
+					http.Error(w, "تاریخ پیشنهادی تولید نامعتبر است", 400)
+					return
+				}
+			}
 			clock := strings.TrimSpace(times[i])
-			if !validFM111Time(clock) { http.Error(w, "زمان پیشنهادی تولید باید به صورت ساعت:دقیقه باشد", 400); return }
+			if !validFM111Time(clock) {
+				http.Error(w, "زمان پیشنهادی تولید باید به صورت ساعت:دقیقه باشد", 400)
+				return
+			}
 			note := strings.TrimSpace(notes[i])
-			if len([]rune(note)) > 1000 { http.Error(w, "توضیحات هر ردیف حداکثر ۱۰۰۰ نویسه است", 400); return }
+			if len([]rune(note)) > 1000 {
+				http.Error(w, "توضیحات هر ردیف حداکثر ۱۰۰۰ نویسه است", 400)
+				return
+			}
 			estimatedHours := normalizeFM111Digits(hoursValues[i])
-			if !validFM111Hours(estimatedHours) { http.Error(w, "ساعات کار پیش‌بینی‌شده نامعتبر است", 400); return }
+			if !validFM111Hours(estimatedHours) {
+				http.Error(w, "ساعات کار پیش‌بینی‌شده نامعتبر است", 400)
+				return
+			}
 			machineState := strings.TrimSpace(machineStates[i])
-			if !validFM111MachineState(machineState) { http.Error(w, "وضعیت دستگاه نامعتبر است", 400); return }
+			if !validFM111MachineState(machineState) {
+				http.Error(w, "وضعیت دستگاه نامعتبر است", 400)
+				return
+			}
 			var code, device, title, inspectionType, dueDate string
 			err := tx.QueryRowContext(r.Context(), `SELECT s.device_cod,ISNULL(d.name,N''),s.title,s.inspection_type,s.due_date
 FROM dbo.device_inspection_schedule s LEFT JOIN dbo.dastgahjadid d ON d.cod=s.device_cod
 WHERE s.id=@p1 AND s.due_date>=@p2 AND s.due_date<@p3 AND s.status IN (N'planned',N'due')`,
 				id, fmt.Sprintf("%04d/%02d/01", year, month), nextFM111Month(year, month)).Scan(&code, &device, &title, &inspectionType, &dueDate)
-			if err != nil { http.Error(w, "یکی از ردیف‌های برنامه دیگر معتبر نیست؛ صفحه را تازه‌سازی کنید", 409); return }
+			if err != nil {
+				http.Error(w, "یکی از ردیف‌های برنامه دیگر معتبر نیست؛ صفحه را تازه‌سازی کنید", 409)
+				return
+			}
 			discipline := ""
-			for _, d := range []string{"برق","مکانیک","هر دو","نیازمند تعیین نوع"} { if strings.HasPrefix(title,d+" | ") { discipline=d; break } }
+			for _, d := range []string{"برق", "مکانیک", "هر دو", "نیازمند تعیین نوع"} {
+				if strings.HasPrefix(title, d+" | ") {
+					discipline = d
+					break
+				}
+			}
 			operation := monthlyInspectionOperationLabel(inspectionType, discipline)
 			if _, err := tx.ExecContext(r.Context(), `INSERT INTO dbo.fm111_monthly_plan_items(plan_id,schedule_id,device_cod,device_name,operation,due_date,proposed_date,proposed_time,notes,estimated_hours,machine_state)
-VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11)`, planID,id,code,device,operation,dueDate,date,clock,note,estimatedHours,machineState); err != nil {
-				http.Error(w, "ذخیره ردیف برنامه ناموفق بود", 500); return
+VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11)`, planID, id, code, device, operation, dueDate, date, clock, note, estimatedHours, machineState); err != nil {
+				http.Error(w, "ذخیره ردیف برنامه ناموفق بود", 500)
+				return
 			}
 		}
 		action := r.FormValue("action")
 		if action == "finalize" {
 			if _, err := tx.ExecContext(r.Context(), "UPDATE dbo.fm111_monthly_plans SET status=N'finalized',updated_at=SYSUTCDATETIME(),finalized_at=SYSUTCDATETIME() WHERE id=@p1 AND status=N'draft'", planID); err != nil {
-				http.Error(w, "ثبت نهایی برنامه ناموفق بود", 500); return
+				http.Error(w, "ثبت نهایی برنامه ناموفق بود", 500)
+				return
 			}
 		} else {
 			if _, err := tx.ExecContext(r.Context(), "UPDATE dbo.fm111_monthly_plans SET updated_at=SYSUTCDATETIME() WHERE id=@p1 AND status=N'draft'", planID); err != nil {
-				http.Error(w, "ذخیره پیش‌نویس ناموفق بود", 500); return
+				http.Error(w, "ذخیره پیش‌نویس ناموفق بود", 500)
+				return
 			}
 		}
-		if err := tx.Commit(); err != nil { http.Error(w, "ثبت اطلاعات ناموفق بود", 500); return }
+		if err := tx.Commit(); err != nil {
+			http.Error(w, "ثبت اطلاعات ناموفق بود", 500)
+			return
+		}
 		http.Redirect(w, r, "/maintenance/monthly-plan?month="+monthValue, http.StatusSeeOther)
 		return
 	}
@@ -262,38 +305,59 @@ LEFT JOIN dbo.dastgahjadid d ON d.cod=s.device_cod
 LEFT JOIN dbo.fm111_monthly_plan_items i ON i.plan_id=@p1 AND i.schedule_id=s.id
 WHERE s.due_date>=@p2 AND s.due_date<@p3 AND s.status IN (N'planned',N'due')
 ORDER BY s.due_date,s.device_cod,s.title`
-		args = []any{planID,fmt.Sprintf("%04d/%02d/01",year,month),nextFM111Month(year,month)}
+		args = []any{planID, fmt.Sprintf("%04d/%02d/01", year, month), nextFM111Month(year, month)}
 	}
 	rows, err := db.QueryContext(r.Context(), rowsQuery, args...)
-	if err != nil { http.Error(w, "خواندن برنامه ماهانه ناموفق بود", 500); return }
+	if err != nil {
+		http.Error(w, "خواندن برنامه ماهانه ناموفق بود", 500)
+		return
+	}
 	defer rows.Close()
-	items := make([]monthlyInspectionPlanRow,0)
+	items := make([]monthlyInspectionPlanRow, 0)
 	for rows.Next() {
 		var item monthlyInspectionPlanRow
 		var title, inspectionType string
 		if planStatus == "finalized" {
-			if err := rows.Scan(&item.ScheduleID,&item.Code,&item.Device,&item.Operation,&item.DueDate,&item.ProposedDate,&item.ProposedTime,&item.Notes,&item.EstimatedHours,&item.MachineState); err != nil { http.Error(w,"خطا در خواندن سوابق فرم",500); return }
+			if err := rows.Scan(&item.ScheduleID, &item.Code, &item.Device, &item.Operation, &item.DueDate, &item.ProposedDate, &item.ProposedTime, &item.Notes, &item.EstimatedHours, &item.MachineState); err != nil {
+				http.Error(w, "خطا در خواندن سوابق فرم", 500)
+				return
+			}
 		} else {
-			if err := rows.Scan(&item.ScheduleID,&item.Code,&item.Device,&title,&inspectionType,&item.DueDate,&item.ProposedDate,&item.ProposedTime,&item.Notes,&item.EstimatedHours,&item.MachineState); err != nil { http.Error(w,"خطا در خواندن ردیف‌های برنامه",500); return }
+			if err := rows.Scan(&item.ScheduleID, &item.Code, &item.Device, &title, &inspectionType, &item.DueDate, &item.ProposedDate, &item.ProposedTime, &item.Notes, &item.EstimatedHours, &item.MachineState); err != nil {
+				http.Error(w, "خطا در خواندن ردیف‌های برنامه", 500)
+				return
+			}
 			discipline := ""
-			for _, d := range []string{"برق","مکانیک","هر دو","نیازمند تعیین نوع"} { if strings.HasPrefix(title,d+" | ") { discipline=d; break } }
-			item.Operation = monthlyInspectionOperationLabel(inspectionType,discipline)
+			for _, d := range []string{"برق", "مکانیک", "هر دو", "نیازمند تعیین نوع"} {
+				if strings.HasPrefix(title, d+" | ") {
+					discipline = d
+					break
+				}
+			}
+			item.Operation = monthlyInspectionOperationLabel(inspectionType, discipline)
 		}
-		item.Number=len(items)+1
-		items=append(items,item)
+		item.Number = len(items) + 1
+		items = append(items, item)
 	}
-	if err:=rows.Err(); err!=nil { http.Error(w,"خطا در خواندن برنامه ماهانه",500); return }
+	if err := rows.Err(); err != nil {
+		http.Error(w, "خطا در خواندن برنامه ماهانه", 500)
+		return
+	}
 	statusLabel := "پیش‌نویس"
-	if planStatus=="finalized" { statusLabel="ثبت نهایی شده" }
-	web.Render(w,"monthly_inspection_plan.html",map[string]any{
-		"CompanyName":s.CompanyName,"FullName":s.FullName,"CSRFToken":s.CSRFToken,
-		"Year":year,"Month":fmt.Sprintf("%02d",month),"MonthValue":monthValue,
-		"Rows":items,"Count":len(items),"PlanStatus":planStatus,"PlanStatusLabel":statusLabel,
-		"Finalized":planStatus=="finalized",
+	if planStatus == "finalized" {
+		statusLabel = "ثبت نهایی شده"
+	}
+	web.Render(w, "monthly_inspection_plan.html", map[string]any{
+		"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken,
+		"Year": year, "Month": fmt.Sprintf("%02d", month), "MonthValue": monthValue,
+		"Rows": items, "Count": len(items), "PlanStatus": planStatus, "PlanStatusLabel": statusLabel,
+		"Finalized": planStatus == "finalized",
 	})
 }
 
 func nextFM111Month(year, month int) string {
-	if month == 12 { return fmt.Sprintf("%04d/01/01",year+1) }
-	return fmt.Sprintf("%04d/%02d/01",year,month+1)
+	if month == 12 {
+		return fmt.Sprintf("%04d/01/01", year+1)
+	}
+	return fmt.Sprintf("%04d/%02d/01", year, month+1)
 }
