@@ -1,3 +1,10 @@
+### 2026-12-13 — MTTR historical trailing windows (Industrial 1.16.38)
+- The MTTR historical baseline now uses three nested Jalali month windows ending at the selected historical base month: 3, 6, and 12 months (for base month 1405/09: 1405/07–09, 1405/04–09, and 1404/10–1405/09).
+- For each window, average monthly MTTR values from matching month numbers in prior years, ignoring months without failures; then take the unweighted mean of the available 3-, 6-, and 12-month window averages.
+- Preserve target = baseline × 0.75 and acceptance = baseline × 1.25. Preserve the device-passport fallback when no historical MTTR window is available. MTBF calculation remains unchanged.
+- Apply the same calculation to the report and Excel export. Add tests for window boundaries and available-window behavior.
+- GitHub Actions and production SQL Server/browser verification are pending. This change is not deployed.
+
 ### 2026-12-12 — Add passport-level electrical/mechanical discipline for inspection items (Industrial 1.16.36)
 - Added a persisted discipline field to device checklist items and saved templates. The device passport lets an editor choose برق، مکانیک, or هر دو.
 - Component recommendations use the passport selection after confirming linked failure/repair history. Electrical and mechanical schedules have independent keys, and visit forms display only the selected discipline plus items marked هر دو.

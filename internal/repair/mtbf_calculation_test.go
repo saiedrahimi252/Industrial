@@ -144,3 +144,42 @@ func TestLegacyMTTRStatusFromPassportTargets(t *testing.T) {
 		})
 	}
 }
+
+func TestLegacyMTTRHistoricalWindowAverageUsesTrailingWindowsFromBaseMonth(t *testing.T) {
+	monthly := map[string]legacyMTBFMonthlyValue{
+		"1404/07": {count: 1, downtime: 7},
+		"1404/08": {count: 1, downtime: 8},
+		"1404/09": {count: 1, downtime: 9},
+		"1404/06": {count: 1, downtime: 60},
+		"1404/04": {count: 1, downtime: 40},
+		"1404/10": {count: 1, downtime: 100},
+	}
+	got, windows, _ := legacyMTTRHistoricalWindowAverage(monthly, 9)
+	threeMonthAverage := 8.0
+	sixMonthAverage := 24.8
+	twelveMonthAverage := 224.0 / 6.0
+	want := (threeMonthAverage + sixMonthAverage + twelveMonthAverage) / 3.0
+	if windows != 3 {
+		t.Fatalf("valid windows = %d, want 3", windows)
+	}
+	if math.Abs(got-want) > 0.001 {
+		t.Fatalf("historical MTTR window average = %.3f, want %.3f", got, want)
+	}
+}
+
+func TestLegacyMTTRHistoricalWindowAverageUsesAvailableWindowsOnly(t *testing.T) {
+	monthly := map[string]legacyMTBFMonthlyValue{
+		"1404/08": {count: 1, downtime: 8},
+		"1404/09": {count: 1, downtime: 10},
+	}
+	got, windows, _ := legacyMTTRHistoricalWindowAverage(monthly, 9)
+	if windows != 3 {
+		t.Fatalf("all three nested windows should be available, got %d", windows)
+	}
+	if math.Abs(got-9) > 0.001 {
+		t.Fatalf("average = %.3f, want 9", got)
+	}
+	if value, count, _ := legacyMTTRHistoricalWindowAverage(monthly, 13); value != 0 || count != 0 {
+		t.Fatalf("invalid base month should produce no baseline, got %.3f/%d", value, count)
+	}
+}

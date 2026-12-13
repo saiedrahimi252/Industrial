@@ -1,3 +1,9 @@
+## 2026-12-13 — MTTR historical trailing windows (Industrial 1.16.38)
+- Replaced the single historical-month MTTR baseline with three nested trailing Jalali windows ending at the selected base month: 3, 6, and 12 months.
+- For each window, average the monthly MTTR values from matching months in prior years; then average the available window averages equally. Preserve the existing 0.75 target and 1.25 acceptance multipliers, passport fallback for devices without a historical baseline, and all MTBF calculations.
+- Apply the same MTTR baseline to the on-screen report and Excel export; clarify the report explanation and add regression tests for the nested windows.
+- GitHub Actions and production runtime verification are pending. This change is not deployed.
+
 ## 2026-12-13 — MTTR passport fallback for devices without historical baseline (Industrial 1.16.37)
 - Preserved the existing historical MTTR target/acceptance calculation for devices with a historical MTTR baseline.
 - For devices without historical MTTR data, derive target MTTR from passport target downtime / target failure count, and acceptance MTTR from passport accepted downtime / accepted failure count.

@@ -58,6 +58,48 @@ func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dai
 	return result
 }
 
+// legacyMTTRHistoricalWindowAverage compares nested trailing Jalali month windows
+// in prior years. Each window ends at baseMonth; monthly MTTR values with no
+// failures are ignored. The available 3-, 6-, and 12-month window averages
+// are then averaged equally.
+func legacyMTTRHistoricalWindowAverage(monthly map[string]legacyMTBFMonthlyValue, baseMonth int) (float64, int, int) {
+	if baseMonth < 1 || baseMonth > 12 {
+		return 0, 0, 0
+	}
+	var windowSum float64
+	validWindows, validMonths := 0, 0
+	for _, windowMonths := range []int{3, 6, 12} {
+		var sum float64
+		months := 0
+		for key, value := range monthly {
+			if value.count <= 0 || len(key) < 7 {
+				continue
+			}
+			year, yearErr := strconv.Atoi(key[:4])
+			month, monthErr := strconv.Atoi(key[5:7])
+			if yearErr != nil || monthErr != nil || year <= 0 || month < 1 || month > 12 {
+				continue
+			}
+			distance := (baseMonth - month + 12) % 12
+			if distance >= windowMonths {
+				continue
+			}
+			sum += value.downtime / float64(value.count)
+			months++
+		}
+		if months == 0 {
+			continue
+		}
+		windowSum += sum / float64(months)
+		validWindows++
+		validMonths += months
+	}
+	if validWindows == 0 {
+		return 0, 0, 0
+	}
+	return windowSum / float64(validWindows), validWindows, validMonths
+}
+
 // legacyMTBFMetricStatuses keeps devices with no failures neutral. A textual
 // "بدون خرابی" metric must never be compared with numeric historical limits.
 func legacyMTBFMetricStatuses(count int64, mttr, mtbf any, baseline legacyMTBFBaseline, hasDailyHours bool) (string, string) {
