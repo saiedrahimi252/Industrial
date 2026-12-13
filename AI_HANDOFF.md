@@ -1,3 +1,8 @@
+### 2026-12-13 — Match monthly inspection plan to printed FM111 form (Industrial 1.16.40)
+- Reworked `/maintenance/monthly-plan` to visually follow the supplied FM111 form, including its title, document code, revision, exact column order, machine-state split columns, and production coordination note.
+- Device name, code, preventive operation/discipline, and due date are populated from the existing active schedule. Estimated work hours, machine state, proposed production date/time, and notes remain blank for manual completion on the printed form because no authoritative values are stored for these fields.
+- Added A4 landscape print styling and a unit test for operation-label formatting. The change does not modify schedule calculations, persisted schedule rows, or production data. CI and runtime checks are pending; no deployment has been performed.
+
 ## 2026-12-13 — One-minute floor for zero-downtime historical MTTR (Industrial 1.16.39)
 - For historical months that contain failures but have exactly zero recorded downtime, use one minute per failure when calculating the historical MTTR baseline. This prevents zero historical averages and zero-derived MTTR thresholds.
 - Keep the failure-weighted historical MTTR calculation. Months without failures remain excluded.
