@@ -1,3 +1,11 @@
+## 2026-12-13 — MTTR passport fallback for devices without historical baseline (Industrial 1.16.37)
+- Preserved the existing historical MTTR target/acceptance calculation for devices with a historical MTTR baseline.
+- For devices without historical MTTR data, derive target MTTR from passport target downtime / target failure count, and acceptance MTTR from passport accepted downtime / accepted failure count.
+- Missing, invalid, or zero-divisor passport inputs display as "—"; MTTR status is evaluated against passport thresholds only when both are valid. MTBF calculation remains unchanged.
+- Applied the same fallback to the MTBF/MTTR Excel export and clarified the report hint.
+- Added unit tests for the CO001 example (2 hours target, 2.5 hours acceptance), missing values, zero divisors, and status boundaries.
+- GitHub Actions and production runtime verification are pending.
+
 # Changelog
 
 ## 1.16.36 — 2026-12-12
