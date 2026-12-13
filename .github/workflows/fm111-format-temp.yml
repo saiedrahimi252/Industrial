@@ -1,0 +1,27 @@
+name: Temporary FM111 Go formatter
+
+on:
+  push:
+    branches: ["feature/fm111-planning-fields-editable"]
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+      - name: Format Go files and commit
+        run: |
+          gofmt -w $(find . -name '*.go' -not -path './vendor/*')
+          if ! git diff --quiet -- '*.go'; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add '*.go'
+            git commit -m "Format Go source files"
+            git push
+          fi
