@@ -19,3 +19,25 @@ func TestMonthlyInspectionOperationLabel(t *testing.T) {
 		})
 	}
 }
+
+func TestValidFM111Time(t *testing.T) {
+	tests := []struct {
+		value string
+		want  bool
+	}{
+		{"", true},
+		{"08:30", true},
+		{"23:59", true},
+		{"۰۸:۳۰", true},
+		{"٢٣:٥٩", true},
+		{"24:00", false},
+		{"12:60", false},
+		{"8:30", false},
+		{"abcde", false},
+	}
+	for _, tt := range tests {
+		if got := validFM111Time(tt.value); got != tt.want {
+			t.Errorf("validFM111Time(%q) = %t, want %t", tt.value, got, tt.want)
+		}
+	}
+}
