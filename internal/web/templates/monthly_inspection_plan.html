@@ -108,7 +108,6 @@ td.device,td.operation,td.notes{text-align:right}
 <tr><th>متوقف</th><th>در حال کار</th></tr>
 </thead>
 <tbody>
-{{if not .Finalized}}
 {{range .Rows}}
 <tr>
 <td>{{.Number}}{{if not $.Finalized}}<input form="fm111-plan-form" type="hidden" name="schedule_id" value="{{.ScheduleID}}">{{end}}</td>
