@@ -60,11 +60,11 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <div class="topline"><div><h2>{{if .CanReview}}درخواست‌های ارسال‌شده به انبار{{else}}درخواست‌های من{{end}}</h2><div class="muted">{{if .CanReview}}درخواست‌های همه کاربران برای بررسی و ثبت مقدار تحویل‌شده نمایش داده می‌شود.{{else}}وضعیت بررسی و تعداد تحویل‌شده هر قطعه را مشاهده کنید.{{end}}</div></div></div>
 {{if .Requests}}
 <div class="table-wrap"><table>
-<thead><tr><th>شماره درخواست</th><th>درخواست‌کننده</th><th>تاریخ</th><th>کد کالا</th><th>نام کالا</th><th>تعداد درخواستی</th><th>دستگاه مصرف</th><th>وضعیت / تحویل</th></tr></thead>
+<thead><tr><th>شماره درخواست</th><th>درخواست‌کننده</th><th>تاریخ</th><th>کد کالا</th><th>نام کالا</th><th>تعداد درخواستی</th><th>دستگاه مصرف</th><th>وضعیت / تحویل</th>{{if $.IsAdmin}}<th>عملیات</th>{{end}}</tr></thead>
 <tbody>
 {{range .Requests}}
 {{$request := .}}
-<tr class="request-head"><td>#{{.ID}}</td><td>{{.Requester}}</td><td>{{.Date}}</td><td colspan="4">وضعیت درخواست: {{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "partially_reviewed"}}بخشی بررسی شده{{else if eq .Status "fulfilled"}}تحویل کامل{{else if eq .Status "partially_fulfilled"}}تحویل ناقص{{else if eq .Status "unavailable"}}کالا موجود نیست{{else}}{{.Status}}{{end}}</td><td></td></tr>
+<tr class="request-head"><td>#{{.ID}}</td><td>{{.Requester}}</td><td>{{.Date}}</td><td colspan="4">وضعیت درخواست: {{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "partially_reviewed"}}بخشی بررسی شده{{else if eq .Status "fulfilled"}}تحویل کامل{{else if eq .Status "partially_fulfilled"}}تحویل ناقص{{else if eq .Status "unavailable"}}کالا موجود نیست{{else}}{{.Status}}{{end}}</td><td></td>{{if $.IsAdmin}}<td></td>{{end}}</tr>
 {{range .Items}}
 <tr>
 <td>#{{$request.ID}}</td><td>{{$request.Requester}}</td><td>{{$request.Date}}</td><td>{{.Code}}</td><td>{{.Name}} <span class="muted">({{.Unit}})</span></td><td>{{printf "%.3f" .RequestedQty}}</td><td>{{.DeviceCode}} - {{.DeviceName}}</td>
@@ -85,6 +85,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <span class="status pending">در انتظار بررسی انبار</span>
 {{end}}
 </td>
+{{if $.IsAdmin}}<td><form method="post" action="/warehouse/items/delete" onsubmit="return confirm(&quot;حذف این قطعه انجام شود؟&quot;);"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}"><button type="submit" class="remove-line">حذف قطعه</button></form></td>{{end}}
 </tr>
 {{end}}
 {{end}}
