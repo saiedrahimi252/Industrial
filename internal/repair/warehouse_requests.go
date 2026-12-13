@@ -155,6 +155,7 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		"PageTitle":  "درخواست کالا از انبار",
 		"CSRFToken":  s.CSRFToken,
 		"Today":      jalali.TodayString(),
+		"IsAdmin":    s.Role == "admin",
 		"CanRequest": canRequest,
 		"CanReview":  canReview,
 		"Requests":   requests,
@@ -435,6 +436,91 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := tx.Commit(); err != nil {
 		http.Error(w, "ثبت نهایی پاسخ انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/warehouse/requests", http.StatusSeeOther)
+}
+
+func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.database(r)
+	if err != nil || s.Role != "admin" {
+		http.Error(w, "فقط مدیر مجاز به حذف ردیف قطعه است.", http.StatusForbidden)
+		return
+	}
+	if err := ensureWarehouseRequestSchema(db); err != nil {
+		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "اطلاعات حذف معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+	itemID, err := strconv.ParseInt(r.FormValue("item_id"), 10, 64)
+	if err != nil || itemID <= 0 {
+		http.Error(w, "شناسه ردیف درخواست معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+	tx, err := db.BeginTx(r.Context(), nil)
+	if err != nil {
+		http.Error(w, "عملیات حذف آغاز نشد.", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+
+	var requestID int64
+	if err := tx.QueryRowContext(r.Context(), `SELECT request_id FROM dbo.warehouse_request_items WITH (UPDLOCK, ROWLOCK) WHERE id=@p1`, itemID).Scan(&requestID); err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "ردیف قطعه پیدا نشد.", http.StatusNotFound)
+		} else {
+			http.Error(w, "خواندن ردیف قطعه انجام نشد.", http.StatusInternalServerError)
+		}
+		return
+	}
+	result, err := tx.ExecContext(r.Context(), `DELETE FROM dbo.warehouse_request_items WHERE id=@p1 AND request_id=@p2`, itemID, requestID)
+	if err != nil {
+		http.Error(w, "حذف ردیف قطعه انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	affected, err := result.RowsAffected()
+	if err != nil || affected != 1 {
+		http.Error(w, "ردیف قطعه هم‌زمان تغییر کرده است.", http.StatusConflict)
+		return
+	}
+
+	var remaining int
+	if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM dbo.warehouse_request_items WHERE request_id=@p1`, requestID).Scan(&remaining); err != nil {
+		http.Error(w, "بررسی ردیف‌های باقی‌مانده انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	if remaining == 0 {
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM dbo.warehouse_requests WHERE id=@p1`, requestID); err != nil {
+			http.Error(w, "حذف درخواست خالی انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+	} else {
+		var pending, available, unavailable int
+		var totalIssued, totalRequested float64
+		if err := tx.QueryRowContext(r.Context(), `SELECT
+			SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),
+			SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),
+			SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),
+			COALESCE(SUM(COALESCE(issued_qty,0)),0),COALESCE(SUM(requested_qty),0)
+			FROM dbo.warehouse_request_items WHERE request_id=@p1`, requestID).Scan(&pending, &available, &unavailable, &totalIssued, &totalRequested); err != nil {
+			http.Error(w, "محاسبه وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+		status := warehouseRequestStatus(pending, available, unavailable, totalIssued, totalRequested)
+		if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1 WHERE id=@p2`, status, requestID); err != nil {
+			http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		http.Error(w, "ثبت نهایی حذف انجام نشد.", http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, r, "/warehouse/requests", http.StatusSeeOther)
