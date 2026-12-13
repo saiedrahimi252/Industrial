@@ -18,7 +18,7 @@ type MonthlyInspectionPlanHandler struct {
 }
 
 type monthlyInspectionPlanRow struct {
-	Number int
+	Number                           int
 	Code, Device, Operation, DueDate string
 }
 
@@ -133,11 +133,11 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 	}
 	web.Render(w, "monthly_inspection_plan.html", map[string]any{
 		"CompanyName": s.CompanyName,
-		"FullName": s.FullName,
-		"Year": year,
-		"Month": fmt.Sprintf("%02d", month),
-		"MonthValue": fmt.Sprintf("%04d-%02d", year, month),
-		"Rows": items,
-		"Count": len(items),
+		"FullName":    s.FullName,
+		"Year":        year,
+		"Month":       fmt.Sprintf("%02d", month),
+		"MonthValue":  fmt.Sprintf("%04d-%02d", year, month),
+		"Rows":        items,
+		"Count":       len(items),
 	})
 }
