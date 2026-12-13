@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"database/sql"
 	"math"
 	"testing"
 )
@@ -76,5 +77,71 @@ func TestLegacyMTBFMetricStatusesCompareOnlyWhenFailuresExist(t *testing.T) {
 	mttrStatus, mtbfStatus := legacyMTBFMetricStatuses(2, 20.0, 40.0, baseline, true)
 	if mttrStatus != "بالاتر از پذیرش" || mtbfStatus != "پایین‌تر از پذیرش" {
 		t.Fatalf("unexpected breach statuses: %q, %q", mttrStatus, mtbfStatus)
+	}
+}
+
+
+func TestLegacyMTTRPassportTargets(t *testing.T) {
+	target, acceptance, ok := legacyMTTRPassportTargets(
+		sql.NullFloat64{Float64: 1, Valid: true},
+		sql.NullFloat64{Float64: 2, Valid: true},
+		sql.NullFloat64{Float64: 2, Valid: true},
+		sql.NullFloat64{Float64: 5, Valid: true},
+	)
+	if !ok || target != float64(2) || acceptance != float64(2.5) {
+		t.Fatalf("passport MTTR targets = %v, %v, %v; want 2, 2.5, true", target, acceptance, ok)
+	}
+}
+
+func TestLegacyMTTRPassportTargetsRejectMissingOrZeroDivisors(t *testing.T) {
+	tests := []struct {
+		name string
+		targetFailures, acceptedFailures, targetDowntime, acceptedDowntime sql.NullFloat64
+	}{
+		{name: "zero target failures", targetFailures: sql.NullFloat64{Float64: 0, Valid: true}, targetDowntime: sql.NullFloat64{Float64: 2, Valid: true}, acceptedFailures: sql.NullFloat64{Float64: 2, Valid: true}, acceptedDowntime: sql.NullFloat64{Float64: 5, Valid: true}},
+		{name: "missing acceptance downtime", targetFailures: sql.NullFloat64{Float64: 1, Valid: true}, targetDowntime: sql.NullFloat64{Float64: 2, Valid: true}, acceptedFailures: sql.NullFloat64{Float64: 2, Valid: true}},
+		{name: "all missing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			target, acceptance, ok := legacyMTTRPassportTargets(tt.targetFailures, tt.acceptedFailures, tt.targetDowntime, tt.acceptedDowntime)
+			if tt.name == "zero target failures" {
+				if target != "—" || acceptance != float64(2.5) || !ok {
+					t.Fatalf("got %v, %v, %v", target, acceptance, ok)
+				}
+				return
+			}
+			if tt.name == "missing acceptance downtime" {
+				if target != float64(2) || acceptance != "—" || !ok {
+					t.Fatalf("got %v, %v, %v", target, acceptance, ok)
+				}
+				return
+			}
+			if target != "—" || acceptance != "—" || ok {
+				t.Fatalf("got %v, %v, %v", target, acceptance, ok)
+			}
+		})
+	}
+}
+
+func TestLegacyMTTRStatusFromPassportTargets(t *testing.T) {
+	tests := []struct {
+		name string
+		count int64
+		mttr, target, acceptance any
+		want string
+	}{
+		{"target", 2, 2.0, 2.0, 2.5, "در هدف"},
+		{"acceptance", 2, 2.3, 2.0, 2.5, "در محدوده پذیرش"},
+		{"over acceptance", 2, 2.6, 2.0, 2.5, "بالاتر از پذیرش"},
+		{"no failures", 0, "بدون خرابی", 2.0, 2.5, "بدون خرابی"},
+		{"missing threshold", 2, 2.0, "—", 2.5, "سابقه تاریخی کافی نیست"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := legacyMTTRStatusFromTargets(tt.count, tt.mttr, tt.target, tt.acceptance); got != tt.want {
+				t.Fatalf("status = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
