@@ -145,7 +145,6 @@ func TestLegacyMTTRStatusFromPassportTargets(t *testing.T) {
 	}
 }
 
-
 func TestLegacyMTBFHistoricalBaselineUsesOneMinuteForZeroDowntimeFailures(t *testing.T) {
 	monthly := map[string]legacyMTBFMonthlyValue{
 		"1404/01": {count: 2, downtime: 0},
