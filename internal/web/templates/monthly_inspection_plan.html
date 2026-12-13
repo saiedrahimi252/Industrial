@@ -89,7 +89,7 @@ td.device,td.operation,td.notes{text-align:right}
 <table>
 <colgroup>
 <col style="width:4%"><col style="width:13%"><col style="width:8%"><col style="width:17%">
-<col style="width:8%"><col style="width:9%"><col style="width:6%"><col style="width:7%">
+<col style="width:8%"><col style="width:9%"><col style="width:13%">
 <col style="width:9%"><col style="width:7%"><col style="width:12%">
 </colgroup>
 <thead>
@@ -115,9 +115,8 @@ td.device,td.operation,td.notes{text-align:right}
 <td>{{.Code}}</td>
 <td class="operation">{{.Operation}}</td>
 <td>{{.DueDate}}</td>
-<td><span class="write-line">&nbsp;</span></td>
-<td class="machine-check"><span class="square">□</span></td>
-<td class="machine-check"><span class="square">□</span></td>
+<td>{{if $.Finalized}}<span class="readonly-value">{{.EstimatedHours}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="number" name="estimated_hours" min="0" max="999.99" step="0.01" value="{{.EstimatedHours}}" placeholder="مثلاً ۲.۵">{{end}}</td>
+<td colspan="2" class="machine-check">{{if $.Finalized}}<span class="readonly-value">{{.MachineState}}</span>{{else}}<select form="fm111-plan-form" class="plan-input" name="machine_state"><option value="">انتخاب وضعیت</option><option value="متوقف" {{if eq .MachineState "متوقف"}}selected{{end}}>متوقف</option><option value="در حال کار" {{if eq .MachineState "در حال کار"}}selected{{end}}>در حال کار</option></select>{{end}}</td>
 <td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedDate}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="proposed_date" value="{{.ProposedDate}}" placeholder="۱۴۰۵/۰۹/۱۵" maxlength="10">{{end}}</td>
 <td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedTime}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="proposed_time" value="{{.ProposedTime}}" placeholder="۱۴:۳۰" maxlength="5">{{end}}</td>
 <td class="notes">{{if $.Finalized}}<span class="readonly-value">{{.Notes}}</span>{{else}}<textarea form="fm111-plan-form" class="plan-input plan-notes" name="notes" maxlength="1000">{{.Notes}}</textarea>{{end}}</td>
