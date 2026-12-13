@@ -79,6 +79,12 @@ td.device,td.operation,td.notes{text-align:right}
 </div>
 </div>
 
+{{if not .Finalized}}
+<form id="fm111-plan-form" method="post" action="/maintenance/monthly-plan">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+<input type="hidden" name="month" value="{{.MonthValue}}">
+</form>
+{{end}}
 <div class="table-wrap">
 <table>
 <colgroup>
@@ -103,13 +109,9 @@ td.device,td.operation,td.notes{text-align:right}
 </thead>
 <tbody>
 {{if not .Finalized}}
-<form id="fm111-plan-form" method="post" action="/maintenance/monthly-plan">
-<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-<input type="hidden" name="month" value="{{.MonthValue}}">
-{{end}}
 {{range .Rows}}
 <tr>
-<td>{{.Number}}{{if not $.Finalized}}<input type="hidden" name="schedule_id" value="{{.ScheduleID}}">{{end}}</td>
+<td>{{.Number}}{{if not $.Finalized}}<input form="fm111-plan-form" type="hidden" name="schedule_id" value="{{.ScheduleID}}">{{end}}</td>
 <td class="device">{{.Device}}</td>
 <td>{{.Code}}</td>
 <td class="operation">{{.Operation}}</td>
@@ -123,9 +125,6 @@ td.device,td.operation,td.notes{text-align:right}
 </tr>
 {{else}}
 <tr><td colspan="11">برای این ماه بازدیدی در برنامه ثبت نشده است.</td></tr>
-{{end}}
-{{if not .Finalized}}
-</form>
 {{end}}
 </tbody>
 </table>
