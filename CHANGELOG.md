@@ -1,3 +1,8 @@
+## 1.17.1 — 2026-12-13
+- Give the Warehouse section its own dedicated header template instead of reusing the maintenance navigation header.
+- Keep only the company identity, Warehouse navigation, signed-in user, section switcher, and logout in Warehouse pages; leave the shared maintenance header unchanged.
+- Replace the Warehouse requests page header include with the dedicated Warehouse header. Production deployment and browser/runtime verification have not been performed.
+
 ## 1.17.0 — 2026-12-13
 - Add a separate Warehouse section with per-user permissions to create material requests and review/answer them.
 - Let maintenance users search the existing parts catalog and device list by code or name, submit multiple requested items with quantities and a selected usage device, and see a server-generated, read-only Jalali request date.
