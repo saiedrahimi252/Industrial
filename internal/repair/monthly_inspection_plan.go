@@ -25,6 +25,7 @@ type monthlyInspectionPlanRow struct {
 	ScheduleID int64
 	Code, Device, Operation, DueDate string
 	ProposedDate, ProposedTime, Notes string
+	EstimatedHours, MachineState string
 }
 
 func monthlyInspectionOperationLabel(inspectionType, discipline string) string {
@@ -71,16 +72,40 @@ BEGIN
   proposed_date NVARCHAR(10) NOT NULL CONSTRAINT DF_fm111_items_date DEFAULT(N''),
   proposed_time NVARCHAR(5) NOT NULL CONSTRAINT DF_fm111_items_time DEFAULT(N''),
   notes NVARCHAR(1000) NOT NULL CONSTRAINT DF_fm111_items_notes DEFAULT(N''),
+  estimated_hours NVARCHAR(20) NOT NULL CONSTRAINT DF_fm111_items_hours DEFAULT(N''),
+  machine_state NVARCHAR(20) NOT NULL CONSTRAINT DF_fm111_items_machine_state DEFAULT(N''),
   CONSTRAINT PK_fm111_monthly_plan_items PRIMARY KEY(plan_id,schedule_id),
   CONSTRAINT FK_fm111_items_plan FOREIGN KEY(plan_id) REFERENCES dbo.fm111_monthly_plans(id)
  )
-END`)
+END
+IF COL_LENGTH(N'dbo.fm111_monthly_plan_items', N'estimated_hours') IS NULL
+ ALTER TABLE dbo.fm111_monthly_plan_items ADD estimated_hours NVARCHAR(20) NOT NULL CONSTRAINT DF_fm111_items_hours_mig DEFAULT(N'')
+IF COL_LENGTH(N'dbo.fm111_monthly_plan_items', N'machine_state') IS NULL
+ ALTER TABLE dbo.fm111_monthly_plan_items ADD machine_state NVARCHAR(20) NOT NULL CONSTRAINT DF_fm111_items_machine_state_mig DEFAULT(N'')
+`)
 	return err
+}
+
+func normalizeFM111Digits(value string) string {
+	return strings.NewReplacer("۰", "0", "۱", "1", "۲", "2", "۳", "3", "۴", "4", "۵", "5", "۶", "6", "۷", "7", "۸", "8", "۹", "9", "٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4", "٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9").Replace(strings.TrimSpace(value))
+}
+
+func validFM111Hours(value string) bool {
+	value = normalizeFM111Digits(value)
+	if value == "" {
+		return true
+	}
+	hours, err := strconv.ParseFloat(value, 64)
+	return err == nil && hours >= 0 && hours <= 999.99
+}
+
+func validFM111MachineState(value string) bool {
+	return value == "" || value == "متوقف" || value == "در حال کار"
 }
 
 func validFM111Time(value string) bool {
 	value = strings.TrimSpace(value)
-	value = strings.NewReplacer("۰","0","۱","1","۲","2","۳","3","۴","4","۵","5","۶","6","۷","7","۸","8","۹","9","٠","0","١","1","٢","2","٣","3","٤","4","٥","5","٦","6","٧","7","٨","8","٩","9").Replace(value)
+	value = normalizeFM111Digits(value)
 	if value == "" { return true }
 	if len(value) != 5 || value[2] != ':' { return false }
 	h, e1 := strconv.Atoi(value[:2])
@@ -154,7 +179,9 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 		dates := r.Form["proposed_date"]
 		times := r.Form["proposed_time"]
 		notes := r.Form["notes"]
-		if len(ids) != len(dates) || len(ids) != len(times) || len(ids) != len(notes) {
+		hoursValues := r.Form["estimated_hours"]
+		machineStates := r.Form["machine_state"]
+		if len(ids) != len(dates) || len(ids) != len(times) || len(ids) != len(notes) || len(ids) != len(hoursValues) || len(ids) != len(machineStates) {
 			http.Error(w, "تعداد اطلاعات ردیف‌ها یکسان نیست", http.StatusBadRequest)
 			return
 		}
@@ -178,6 +205,10 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 			if !validFM111Time(clock) { http.Error(w, "زمان پیشنهادی تولید باید به صورت ساعت:دقیقه باشد", 400); return }
 			note := strings.TrimSpace(notes[i])
 			if len([]rune(note)) > 1000 { http.Error(w, "توضیحات هر ردیف حداکثر ۱۰۰۰ نویسه است", 400); return }
+			estimatedHours := normalizeFM111Digits(hoursValues[i])
+			if !validFM111Hours(estimatedHours) { http.Error(w, "ساعات کار پیش‌بینی‌شده نامعتبر است", 400); return }
+			machineState := strings.TrimSpace(machineStates[i])
+			if !validFM111MachineState(machineState) { http.Error(w, "وضعیت دستگاه نامعتبر است", 400); return }
 			var code, device, title, inspectionType, dueDate string
 			err := tx.QueryRowContext(r.Context(), `SELECT s.device_cod,ISNULL(d.name,N''),s.title,s.inspection_type,s.due_date
 FROM dbo.device_inspection_schedule s LEFT JOIN dbo.dastgahjadid d ON d.cod=s.device_cod
@@ -187,8 +218,8 @@ WHERE s.id=@p1 AND s.due_date>=@p2 AND s.due_date<@p3 AND s.status IN (N'planned
 			discipline := ""
 			for _, d := range []string{"برق","مکانیک","هر دو","نیازمند تعیین نوع"} { if strings.HasPrefix(title,d+" | ") { discipline=d; break } }
 			operation := monthlyInspectionOperationLabel(inspectionType, discipline)
-			if _, err := tx.ExecContext(r.Context(), `INSERT INTO dbo.fm111_monthly_plan_items(plan_id,schedule_id,device_cod,device_name,operation,due_date,proposed_date,proposed_time,notes)
-VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)`, planID,id,code,device,operation,dueDate,date,clock,note); err != nil {
+			if _, err := tx.ExecContext(r.Context(), `INSERT INTO dbo.fm111_monthly_plan_items(plan_id,schedule_id,device_cod,device_name,operation,due_date,proposed_date,proposed_time,notes,estimated_hours,machine_state)
+VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11)`, planID,id,code,device,operation,dueDate,date,clock,note,estimatedHours,machineState); err != nil {
 				http.Error(w, "ذخیره ردیف برنامه ناموفق بود", 500); return
 			}
 		}
@@ -220,12 +251,12 @@ VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)`, planID,id,code,device,operation,du
 	var rowsQuery string
 	var args []any
 	if planStatus == "finalized" {
-		rowsQuery = `SELECT schedule_id,device_cod,device_name,operation,due_date,proposed_date,proposed_time,notes
+		rowsQuery = `SELECT schedule_id,device_cod,device_name,operation,due_date,proposed_date,proposed_time,notes,estimated_hours,machine_state
 FROM dbo.fm111_monthly_plan_items WHERE plan_id=@p1 ORDER BY due_date,device_cod,operation`
 		args = []any{planID}
 	} else {
 		rowsQuery = `SELECT s.id,s.device_cod,ISNULL(d.name,N''),s.title,s.inspection_type,s.due_date,
-ISNULL(i.proposed_date,N''),ISNULL(i.proposed_time,N''),ISNULL(i.notes,N'')
+ISNULL(i.proposed_date,N''),ISNULL(i.proposed_time,N''),ISNULL(i.notes,N''),ISNULL(i.estimated_hours,N''),ISNULL(i.machine_state,N'')
 FROM dbo.device_inspection_schedule s
 LEFT JOIN dbo.dastgahjadid d ON d.cod=s.device_cod
 LEFT JOIN dbo.fm111_monthly_plan_items i ON i.plan_id=@p1 AND i.schedule_id=s.id
@@ -241,9 +272,9 @@ ORDER BY s.due_date,s.device_cod,s.title`
 		var item monthlyInspectionPlanRow
 		var title, inspectionType string
 		if planStatus == "finalized" {
-			if err := rows.Scan(&item.ScheduleID,&item.Code,&item.Device,&item.Operation,&item.DueDate,&item.ProposedDate,&item.ProposedTime,&item.Notes); err != nil { http.Error(w,"خطا در خواندن سوابق فرم",500); return }
+			if err := rows.Scan(&item.ScheduleID,&item.Code,&item.Device,&item.Operation,&item.DueDate,&item.ProposedDate,&item.ProposedTime,&item.Notes,&item.EstimatedHours,&item.MachineState); err != nil { http.Error(w,"خطا در خواندن سوابق فرم",500); return }
 		} else {
-			if err := rows.Scan(&item.ScheduleID,&item.Code,&item.Device,&title,&inspectionType,&item.DueDate,&item.ProposedDate,&item.ProposedTime,&item.Notes); err != nil { http.Error(w,"خطا در خواندن ردیف‌های برنامه",500); return }
+			if err := rows.Scan(&item.ScheduleID,&item.Code,&item.Device,&title,&inspectionType,&item.DueDate,&item.ProposedDate,&item.ProposedTime,&item.Notes,&item.EstimatedHours,&item.MachineState); err != nil { http.Error(w,"خطا در خواندن ردیف‌های برنامه",500); return }
 			discipline := ""
 			for _, d := range []string{"برق","مکانیک","هر دو","نیازمند تعیین نوع"} { if strings.HasPrefix(title,d+" | ") { discipline=d; break } }
 			item.Operation = monthlyInspectionOperationLabel(inspectionType,discipline)
