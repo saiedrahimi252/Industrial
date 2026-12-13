@@ -228,11 +228,10 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 
 		baseline := legacyMTBFHistoricalBaseline(monthly, dailyHours, hasDailyHours)
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
-		hasPassportMTTR := false
 		if baseline.mttrMonths > 0 {
 			targetMTTR, acceptMTTR = roundN(baseline.averageMTTR*0.75, 2), roundN(baseline.averageMTTR*1.25, 2)
 		} else {
-			targetMTTR, acceptMTTR, hasPassportMTTR = legacyMTTRPassportTargets(
+			targetMTTR, acceptMTTR, _ = legacyMTTRPassportTargets(
 				dev.targetFailures, dev.acceptedFailures, dev.targetDowntime, dev.acceptedDowntime,
 			)
 		}
