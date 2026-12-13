@@ -12,7 +12,7 @@
 <label>مرتب‌سازی بر اساس <select name="sort_by"><option value="mttr" {{if eq $.SortBy "mttr"}}selected{{end}}>MTTR (بزرگ به کوچک)</option><option value="mtbf" {{if eq $.SortBy "mtbf"}}selected{{end}}>MTBF (بزرگ به کوچک)</option></select></label>
 <div class="actions"><button type="submit">محاسبه</button><a class="export" href="{{.ExportURL}}">اکسل</a></div>
 </form>
-<p class="hint">هدف و حد پذیرش تعداد خرابی و زمان توقف مستقیماً از شناسنامه هر دستگاه خوانده می‌شود. هدف و پذیرش MTTR و MTBF بر اساس میانگین ماه‌های دارای خرابی در سوابق سال‌های قبل محاسبه می‌شود. MTBF با ساعت کارکرد واردشده محاسبه می‌شود.</p>
+<p class="hint">هدف و حد پذیرش تعداد خرابی و زمان توقف مستقیماً از شناسنامه هر دستگاه خوانده می‌شود. هدف و پذیرش MTTR برای دستگاه‌های دارای سابقه از میانگین ماه‌های دارای خرابی در سال‌های قبل و برای دستگاه‌های بدون سابقه از مقادیر شناسنامه محاسبه می‌شود. MTBF همچنان بر اساس سابقه تاریخی و ساعت کارکرد واردشده محاسبه می‌شود.</p>
 <p class="legend"><span class="status-badge status-good">به هدف رسیده</span><span class="status-badge status-warn">در محدوده پذیرش</span><span class="status-badge status-bad">رد کرده</span><span class="status-badge status-neutral">سابقه کافی نیست / بدون خرابی</span></p>
 <div class="table-wrap mtbf-table-wrap"><table><thead><tr>
 <th>کد دستگاه</th><th>نام دستگاه</th><th>تعداد خرابی</th><th>تعداد خرابی تکراری</th><th>مجموع توقف (ساعت)</th><th>ماه مبنا</th>

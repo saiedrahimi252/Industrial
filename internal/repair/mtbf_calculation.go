@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"database/sql"
 	"math"
 	"strconv"
 
@@ -92,4 +93,49 @@ func legacyMTBFMetricStatuses(count int64, mttr, mtbf any, baseline legacyMTBFBa
 		mtbfStatus = "ساعت کارکرد تعریف نشده"
 	}
 	return mttrStatus, mtbfStatus
+}
+
+// legacyMTTRPassportTargets supplies MTTR thresholds only when no historical
+// MTTR baseline exists. Each threshold is independently unavailable when its
+// passport inputs are missing, invalid, or have a zero failure-count divisor.
+func legacyMTTRPassportTargets(targetFailures, acceptedFailures, targetDowntime, acceptedDowntime sql.NullFloat64) (any, any, bool) {
+	target, acceptance := any("—"), any("—")
+	hasTarget := false
+	if targetFailures.Valid && targetDowntime.Valid &&
+		targetFailures.Float64 > 0 && targetDowntime.Float64 >= 0 &&
+		!math.IsNaN(targetFailures.Float64) && !math.IsInf(targetFailures.Float64, 0) &&
+		!math.IsNaN(targetDowntime.Float64) && !math.IsInf(targetDowntime.Float64, 0) {
+		target = roundN(targetDowntime.Float64/targetFailures.Float64, 2)
+		hasTarget = true
+	}
+	if acceptedFailures.Valid && acceptedDowntime.Valid &&
+		acceptedFailures.Float64 > 0 && acceptedDowntime.Float64 >= 0 &&
+		!math.IsNaN(acceptedFailures.Float64) && !math.IsInf(acceptedFailures.Float64, 0) &&
+		!math.IsNaN(acceptedDowntime.Float64) && !math.IsInf(acceptedDowntime.Float64, 0) {
+		acceptance = roundN(acceptedDowntime.Float64/acceptedFailures.Float64, 2)
+		hasTarget = true
+	}
+	return target, acceptance, hasTarget
+}
+
+// legacyMTTRStatusFromTargets compares a current MTTR against the selected
+// historical or passport thresholds. Lower MTTR is better.
+func legacyMTTRStatusFromTargets(count int64, mttr, target, acceptance any) string {
+	if count <= 0 {
+		return "بدون خرابی"
+	}
+	current, currentOK := mttr.(float64)
+	targetValue, targetOK := target.(float64)
+	acceptValue, acceptOK := acceptance.(float64)
+	if !currentOK || !targetOK || !acceptOK || targetValue < 0 || acceptValue < targetValue {
+		return "سابقه تاریخی کافی نیست"
+	}
+	switch {
+	case current <= targetValue:
+		return "در هدف"
+	case current <= acceptValue:
+		return "در محدوده پذیرش"
+	default:
+		return "بالاتر از پذیرش"
+	}
 }

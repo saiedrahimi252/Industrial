@@ -2970,11 +2970,14 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		nMTTR, nMTBF := baseline.mttrMonths, baseline.mtbfMonths
 
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any
+		hasPassportMTTR := false
 		if nMTTR > 0 {
 			avg := baseline.averageMTTR
 			targetMTTR, acceptMTTR = roundN(avg*0.75, 2), roundN(avg*1.25, 2)
 		} else {
-			targetMTTR, acceptMTTR = "—", "—"
+			targetMTTR, acceptMTTR, hasPassportMTTR = legacyMTTRPassportTargets(
+				dev.targetFailures, dev.acceptedFailures, dev.targetDowntime, dev.acceptedDowntime,
+			)
 		}
 		if nMTBF > 0 {
 			avg := baseline.averageMTBF
@@ -2983,6 +2986,9 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			targetMTBF, acceptMTBF = "—", "—"
 		}
 		mttrStatus, mtbfStatus = legacyMTBFMetricStatuses(count, mttr, mtbf, baseline, hasDailyHours)
+		if nMTTR == 0 {
+			mttrStatus = legacyMTTRStatusFromTargets(count, mttr, targetMTTR, acceptMTTR)
+		}
 
 		problemMTTRURL, problemMTBFURL := "", ""
 		problemMTTRStatus, problemMTBFStatus := "", ""
@@ -3010,7 +3016,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 			TargetFailures: nullableLegacy(dev.targetFailures), AcceptedFailures: nullableLegacy(dev.acceptedFailures),
 			TargetDowntime: nullableLegacy(dev.targetDowntime), AcceptedDowntime: nullableLegacy(dev.acceptedDowntime),
 			HistoricalYears: baseline.years, HistoricalMonth: historicalMonth, MonthName: jalali.MonthNamesFA[historicalMonth-1],
-			HasTargetMTTR: nMTTR > 0, HasTargetMTBF: nMTBF > 0,
+			HasTargetMTTR: nMTTR > 0 || hasPassportMTTR, HasTargetMTBF: nMTBF > 0,
 			ProblemMTTRURL: problemMTTRURL, ProblemMTBFURL: problemMTBFURL,
 			ProblemMTTRStatus: problemMTTRStatus, ProblemMTBFStatus: problemMTBFStatus,
 		})

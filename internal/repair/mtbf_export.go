@@ -231,7 +231,9 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 		if baseline.mttrMonths > 0 {
 			targetMTTR, acceptMTTR = roundN(baseline.averageMTTR*0.75, 2), roundN(baseline.averageMTTR*1.25, 2)
 		} else {
-			targetMTTR, acceptMTTR = "—", "—"
+			targetMTTR, acceptMTTR, _ = legacyMTTRPassportTargets(
+				dev.targetFailures, dev.acceptedFailures, dev.targetDowntime, dev.acceptedDowntime,
+			)
 		}
 		if baseline.mtbfMonths > 0 {
 			targetMTBF, acceptMTBF = roundN(baseline.averageMTBF*1.25, 2), roundN(baseline.averageMTBF*0.75, 2)
@@ -239,6 +241,9 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 			targetMTBF, acceptMTBF = "—", "—"
 		}
 		mttrStatus, mtbfStatus = legacyMTBFMetricStatuses(count, mttr, mtbf, baseline, hasDailyHours)
+		if baseline.mttrMonths == 0 {
+			mttrStatus = legacyMTTRStatusFromTargets(count, mttr, targetMTTR, acceptMTTR)
+		}
 
 		metricValue, numeric := mttr.(float64)
 		if r.URL.Query().Get("sort_by") == "mtbf" {

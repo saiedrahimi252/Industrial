@@ -785,3 +785,11 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Only `نیاز به بررسی`, `نیاز به تعمیر`, and `خرابی بحرانی` are listed as follow-up items. Healthy outcomes are omitted; when no follow-up result exists, the page displays the neutral text `مورد نیاز به بررسی ثبت نشده` rather than claiming every item is healthy.
 - The component-results table is ensured before querying. An empty visit list skips the batch query. Legacy checklist columns, historical visit records, detail/edit/export handlers, and database values are not modified.
 - Added unit tests for the follow-up status filter. GitHub Actions must pass before merge. Production browser/SQL Server verification and deployment have not been performed.
+
+
+## 2026-12-13 — MTTR passport fallback (Industrial 1.16.37)
+- Scope: MTTR target/acceptance values in the MTBF/MTTR report and Excel export only.
+- Devices with historical MTTR months keep the existing historical formula unchanged (average monthly MTTR × 0.75 for target and × 1.25 for acceptance).
+- When no historical MTTR baseline exists, target and acceptance are derived from the device passport: target downtime / target failure count; accepted downtime / accepted failure count.
+- Missing/invalid values or zero divisors display as "—". The MTTR status uses passport thresholds only when both thresholds are valid. No-failure rows remain neutral.
+- MTBF calculations are unchanged. Production deployment and Windows Server/SQL Server/browser verification have not been performed.
