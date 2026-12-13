@@ -152,9 +152,10 @@ func TestLegacyMTTRHistoricalWindowAverageUsesTrailingWindowsFromBaseMonth(t *te
 		"1404/09": {count: 1, downtime: 9},
 		"1404/06": {count: 1, downtime: 60},
 		"1404/04": {count: 1, downtime: 40},
-		"1404/10": {count: 1, downtime: 100},
+		"1403/10": {count: 1, downtime: 100},
+		"1404/10": {count: 1, downtime: 1000},
 	}
-	got, windows, _ := legacyMTTRHistoricalWindowAverage(monthly, 9)
+	got, windows, _ := legacyMTTRHistoricalWindowAverage(monthly, 1405, 9)
 	threeMonthAverage := 8.0
 	sixMonthAverage := 24.8
 	twelveMonthAverage := 224.0 / 6.0
@@ -172,14 +173,14 @@ func TestLegacyMTTRHistoricalWindowAverageUsesAvailableWindowsOnly(t *testing.T)
 		"1404/08": {count: 1, downtime: 8},
 		"1404/09": {count: 1, downtime: 10},
 	}
-	got, windows, _ := legacyMTTRHistoricalWindowAverage(monthly, 9)
+	got, windows, _ := legacyMTTRHistoricalWindowAverage(monthly, 1405, 9)
 	if windows != 3 {
 		t.Fatalf("all three nested windows should be available, got %d", windows)
 	}
 	if math.Abs(got-9) > 0.001 {
 		t.Fatalf("average = %.3f, want 9", got)
 	}
-	if value, count, _ := legacyMTTRHistoricalWindowAverage(monthly, 13); value != 0 || count != 0 {
+	if value, count, _ := legacyMTTRHistoricalWindowAverage(monthly, 1405, 13); value != 0 || count != 0 {
 		t.Fatalf("invalid base month should produce no baseline, got %.3f/%d", value, count)
 	}
 }

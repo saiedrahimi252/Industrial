@@ -59,40 +59,64 @@ func legacyMTBFHistoricalBaseline(monthly map[string]legacyMTBFMonthlyValue, dai
 }
 
 // legacyMTTRHistoricalWindowAverage compares nested trailing Jalali month windows
-// in prior years. Each window ends at baseMonth; monthly MTTR values with no
-// failures are ignored. The available 3-, 6-, and 12-month window averages
-// are then averaged equally.
-func legacyMTTRHistoricalWindowAverage(monthly map[string]legacyMTBFMonthlyValue, baseMonth int) (float64, int, int) {
-	if baseMonth < 1 || baseMonth > 12 {
+// ending at baseYear/baseMonth in each prior year. A 12-month window may cross
+// the Jalali year boundary; for example, base 1405/09 maps to 1404/10–1405/09,
+// and its prior-year equivalent is 1403/10–1404/09. Monthly MTTR values with
+// no failures are ignored, and available window averages receive equal weight.
+func legacyMTTRHistoricalWindowAverage(monthly map[string]legacyMTBFMonthlyValue, baseYear, baseMonth int) (float64, int, int) {
+	if baseYear <= 0 || baseMonth < 1 || baseMonth > 12 {
 		return 0, 0, 0
+	}
+	years := map[int]bool{}
+	for key, value := range monthly {
+		if value.count <= 0 || len(key) < 7 {
+			continue
+		}
+		year, yearErr := strconv.Atoi(key[:4])
+		month, monthErr := strconv.Atoi(key[5:7])
+		if yearErr == nil && monthErr == nil && year > 0 && month >= 1 && month <= 12 && year < baseYear {
+			years[year] = true
+		}
 	}
 	var windowSum float64
 	validWindows, validMonths := 0, 0
 	for _, windowMonths := range []int{3, 6, 12} {
-		var sum float64
-		months := 0
-		for key, value := range monthly {
-			if value.count <= 0 || len(key) < 7 {
+		var yearWindowSum float64
+		validYearWindows, monthsInWindow := 0, 0
+		for endYear := range years {
+			var monthSum float64
+			months := 0
+			for month := 1; month <= 12; month++ {
+				distance := baseMonth - month
+				recordYear := endYear
+				if distance < 0 {
+					distance += 12
+					recordYear--
+				}
+				if distance >= windowMonths {
+					continue
+				}
+				key := fmt.Sprintf("%04d/%02d", recordYear, month)
+				value, ok := monthly[key]
+				if !ok || value.count <= 0 {
+					continue
+				}
+				monthSum += value.downtime / float64(value.count)
+				months++
+			}
+			if months == 0 {
 				continue
 			}
-			year, yearErr := strconv.Atoi(key[:4])
-			month, monthErr := strconv.Atoi(key[5:7])
-			if yearErr != nil || monthErr != nil || year <= 0 || month < 1 || month > 12 {
-				continue
-			}
-			distance := (baseMonth - month + 12) % 12
-			if distance >= windowMonths {
-				continue
-			}
-			sum += value.downtime / float64(value.count)
-			months++
+			yearWindowSum += monthSum / float64(months)
+			validYearWindows++
+			monthsInWindow += months
 		}
-		if months == 0 {
+		if validYearWindows == 0 {
 			continue
 		}
-		windowSum += sum / float64(months)
+		windowSum += yearWindowSum / float64(validYearWindows)
 		validWindows++
-		validMonths += months
+		validMonths += monthsInWindow
 	}
 	if validWindows == 0 {
 		return 0, 0, 0

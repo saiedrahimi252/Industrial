@@ -227,7 +227,7 @@ func (h LegacyPageHandler) ExportMTBF(w http.ResponseWriter, r *http.Request) {
 		historyRows.Close()
 
 		baseline := legacyMTBFHistoricalBaseline(monthly, dailyHours, hasDailyHours)
-		windowMTTR, windowCount, _ := legacyMTTRHistoricalWindowAverage(monthly, historicalMonth)
+		windowMTTR, windowCount, _ := legacyMTTRHistoricalWindowAverage(monthly, currentYear, historicalMonth)
 		baseline.averageMTTR = windowMTTR
 		baseline.mttrMonths = windowCount
 		var targetMTTR, acceptMTTR, targetMTBF, acceptMTBF any

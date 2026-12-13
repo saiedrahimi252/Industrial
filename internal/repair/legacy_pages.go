@@ -2967,7 +2967,7 @@ func (h LegacyPageHandler) ReportsMTBF(w http.ResponseWriter, r *http.Request) {
 		}
 
 		baseline := legacyMTBFHistoricalBaseline(monthly, dailyHours, hasDailyHours)
-		windowMTTR, windowCount, _ := legacyMTTRHistoricalWindowAverage(monthly, historicalMonth)
+		windowMTTR, windowCount, _ := legacyMTTRHistoricalWindowAverage(monthly, currentYear, historicalMonth)
 		baseline.averageMTTR = windowMTTR
 		baseline.mttrMonths = windowCount
 		nMTTR, nMTBF := baseline.mttrMonths, baseline.mtbfMonths
