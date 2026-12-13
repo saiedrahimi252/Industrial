@@ -817,3 +817,10 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - When no historical MTTR baseline exists, target and acceptance are derived from the device passport: target downtime / target failure count; accepted downtime / accepted failure count.
 - Missing/invalid values or zero divisors display as "—". The MTTR status uses passport thresholds only when both thresholds are valid. No-failure rows remain neutral.
 - MTBF calculations are unchanged. Production deployment and Windows Server/SQL Server/browser verification have not been performed.
+
+
+## FM111 follow-up — Industrial 1.16.42
+- The editable FM111 planning fields now include estimated work hours and machine state (متوقف / در حال کار), in addition to proposed production date, proposed production time, and notes.
+- Both new values are persisted with monthly drafts and included in the immutable finalized snapshot.
+- Existing tenant databases receive idempotent defaulted column additions through the FM111 schema initializer.
+- Validate CI before merge; do not claim production deployment or runtime verification unless performed.
