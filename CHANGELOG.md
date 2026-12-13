@@ -1,3 +1,9 @@
+## 2026-12-13 — Failure-weighted historical MTTR (Industrial 1.16.38)
+- Corrected the historical MTTR baseline to divide total historical downtime by total historical failures across months with failures. This weights each month by its failure count instead of giving every month equal weight.
+- Preserved the existing MTBF monthly-average calculation, historical month/year eligibility, passport fallback, report thresholds, and all unrelated behavior.
+- Updated the regression test: 10 downtime hours across 2 failures plus 9 hours across 1 failure now yields 19/3 = 6.33 hours, not the unweighted 7 hours.
+- Automated tests and GitHub Actions status must be checked; no production deployment or server verification has been performed.
+
 ## 2026-12-13 — MTTR passport fallback for devices without historical baseline (Industrial 1.16.37)
 - Preserved the existing historical MTTR target/acceptance calculation for devices with a historical MTTR baseline.
 - For devices without historical MTTR data, derive target MTTR from passport target downtime / target failure count, and acceptance MTTR from passport accepted downtime / accepted failure count.
