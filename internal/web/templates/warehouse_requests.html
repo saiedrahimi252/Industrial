@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.PageTitle}}</title>
+<style>
+body{margin:0;background:#f4f7fa;color:#263238;font-family:Vazirmatn,Tahoma,sans-serif}
+.page{max-width:1400px;margin:22px auto;padding:0 14px}
+.panel{background:#fff;border:1px solid #e1e7ed;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a08}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:17px;margin:0 0 14px;color:#155e75}
+.muted{color:#64748b;font-size:13px}.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.btn{display:inline-block;border:1px solid #0f766e;border-radius:8px;padding:9px 14px;background:#0f766e;color:#fff;font:inherit;text-decoration:none;cursor:pointer}
+.btn.secondary{background:#fff;color:#155e75}.btn.small{padding:6px 10px;font-size:12px}
+.field label{display:block;font-weight:700;margin-bottom:6px;font-size:13px}
+.field input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd5de;border-radius:8px;font:inherit;background:#fff}
+.request-date{display:inline-block;padding:9px 12px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-weight:700;direction:ltr}
+.lines{display:grid;gap:10px}.line{display:grid;grid-template-columns:minmax(180px,2fr) minmax(90px,.6fr) minmax(180px,2fr) auto;gap:10px;align-items:end;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px}
+.lookup{position:relative}.suggestions{display:none;position:absolute;z-index:20;top:100%;right:0;left:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 20px #0f172a20}
+.suggestion{display:block;width:100%;padding:9px 10px;border:0;border-bottom:1px solid #eef2f6;background:#fff;color:#263238;text-align:right;font:inherit;cursor:pointer}.suggestion:hover{background:#ecfeff}
+.suggestion strong{color:#155e75}.remove-line{background:#fff1f2;color:#be123c;border:1px solid #fecdd3;border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;border-bottom:1px solid #e8edf2;text-align:right;vertical-align:middle}th{background:#f1f5f9;color:#334155;font-size:13px}
+.request-head td{background:#ecfeff;font-weight:700;color:#155e75}.status{display:inline-block;padding:4px 8px;border-radius:20px;background:#f1f5f9;font-size:12px;white-space:nowrap}
+.status.pending{background:#fff7ed;color:#9a3412}.status.fulfilled{background:#dcfce7;color:#166534}.status.unavailable{background:#fee2e2;color:#991b1b}
+.review-form{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:270px}.review-form select,.review-form input{padding:7px;border:1px solid #cbd5e1;border-radius:7px;font:inherit;max-width:120px}.review-form input.note{max-width:160px}
+.success{padding:11px 14px;border-radius:9px;background:#ecfdf5;border:1px solid #a7f3d0;color:#166534;margin-bottom:14px}
+.empty{padding:24px;text-align:center;color:#64748b}
+@media(max-width:800px){.line{grid-template-columns:1fr 100px}.line .device-field{grid-column:1/-1}.line .remove-line{grid-column:1/-1}.table-wrap{overflow-x:auto}.review-form{min-width:240px}}
+</style>
+</head>
+<body>
+{{template "site_header" .}}
+<main class="page">
+<div class="topline">
+<div><h1>درخواست کالا از انبار</h1><div class="muted">ثبت درخواست قطعات موردنیاز تعمیرات و پیگیری پاسخ انباردار</div></div>
+<a class="btn secondary" href="/section-select">بازگشت به انتخاب بخش‌ها</a>
+</div>
+{{if .Created}}<div class="success">درخواست کالا با موفقیت ثبت شد و برای بررسی به انبار ارسال شد.</div>{{end}}
+
+{{if .CanRequest}}
+<section class="panel">
+<div class="topline"><div><h2>ثبت درخواست جدید</h2><div class="muted">کالا و دستگاه را از فهرست موجود انتخاب کنید؛ نام و کد از اطلاعات اصلی برنامه خوانده می‌شود.</div></div><div><span class="muted">تاریخ ثبت (غیرقابل ویرایش)</span><div class="request-date">{{.Today}}</div></div></div>
+<form method="post" action="/warehouse/requests" id="warehouse-request-form">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+<div class="lines" id="warehouse-lines">
+<div class="line">
+<div class="field lookup item-field"><label>کالا (جستجو با کد یا نام)</label><input class="item-search" type="text" autocomplete="off" placeholder="کد یا نام قطعه را بنویسید" required><input class="item-code" type="hidden" name="item_code"><div class="suggestions"></div></div>
+<div class="field"><label>تعداد درخواستی</label><input type="number" name="quantity" min="0.001" step="0.001" required></div>
+<div class="field lookup device-field"><label>محل مصرف (دستگاه)</label><input class="device-search" type="text" autocomplete="off" placeholder="کد یا نام دستگاه را بنویسید" required><input class="device-code" type="hidden" name="device_code"><div class="suggestions"></div></div>
+<button type="button" class="remove-line" title="حذف ردیف">حذف</button>
+</div>
+</div>
+<div class="actions"><button type="button" class="btn secondary" id="add-warehouse-line">افزودن قطعه دیگر</button><button type="submit" class="btn">ثبت درخواست برای انبار</button></div>
+</form>
+</section>
+{{end}}
+
+<section class="panel">
+<div class="topline"><div><h2>{{if .CanReview}}درخواست‌های ارسال‌شده به انبار{{else}}درخواست‌های من{{end}}</h2><div class="muted">{{if .CanReview}}درخواست‌های همه کاربران برای بررسی و ثبت مقدار تحویل‌شده نمایش داده می‌شود.{{else}}وضعیت بررسی و تعداد تحویل‌شده هر قطعه را مشاهده کنید.{{end}}</div></div></div>
+{{if .Requests}}
+<div class="table-wrap"><table>
+<thead><tr><th>شماره درخواست</th><th>درخواست‌کننده</th><th>تاریخ</th><th>کد کالا</th><th>نام کالا</th><th>تعداد درخواستی</th><th>دستگاه مصرف</th><th>وضعیت / تحویل</th></tr></thead>
+<tbody>
+{{range .Requests}}
+{{$request := .}}
+<tr class="request-head"><td>#{{.ID}}</td><td>{{.Requester}}</td><td>{{.Date}}</td><td colspan="4">وضعیت درخواست: {{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "partially_reviewed"}}بخشی بررسی شده{{else if eq .Status "fulfilled"}}تحویل کامل{{else if eq .Status "partially_fulfilled"}}تحویل ناقص{{else if eq .Status "unavailable"}}کالا موجود نیست{{else}}{{.Status}}{{end}}</td><td></td></tr>
+{{range .Items}}
+<tr>
+<td>#{{$request.ID}}</td><td>{{$request.Requester}}</td><td>{{$request.Date}}</td><td>{{.Code}}</td><td>{{.Name}} <span class="muted">({{.Unit}})</span></td><td>{{printf "%.3f" .RequestedQty}}</td><td>{{.DeviceCode}} - {{.DeviceName}}</td>
+<td>
+{{if and $.CanReview (eq .Availability "pending")}}
+<form method="post" action="/warehouse/review" class="review-form">
+<input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}">
+<select name="availability" class="availability-select" required><option value="">تعیین وضعیت</option><option value="available">موجود است</option><option value="unavailable">موجود نیست</option></select>
+<input type="number" name="issued_qty" min="0" max="{{.RequestedQty}}" step="0.001" placeholder="تعداد تحویل" class="issued-input" disabled>
+<input type="text" name="reviewer_note" maxlength="500" placeholder="توضیحات (اختیاری)" class="note">
+<button class="btn small">ثبت پاسخ</button>
+</form>
+{{else if eq .Availability "available"}}
+<span class="status fulfilled">موجود، تحویل: {{printf "%.3f" .IssuedQty}} {{.Unit}}</span>{{if .ReviewDate}}<div class="muted">تاریخ پاسخ: {{.ReviewDate}}</div>{{end}}{{if .ReviewerNote}}<div class="muted">{{.ReviewerNote}}</div>{{end}}
+{{else if eq .Availability "unavailable"}}
+<span class="status unavailable">موجود نیست</span>{{if .ReviewDate}}<div class="muted">تاریخ پاسخ: {{.ReviewDate}}</div>{{end}}{{if .ReviewerNote}}<div class="muted">{{.ReviewerNote}}</div>{{end}}
+{{else}}
+<span class="status pending">در انتظار بررسی انبار</span>
+{{end}}
+</td>
+</tr>
+{{end}}
+{{end}}
+</tbody></table></div>
+{{else}}<div class="empty">هنوز درخواستی ثبت نشده است.</div>{{end}}
+</section>
+</main>
+<script>
+(function(){
+var form=document.getElementById('warehouse-request-form');
+if(!form)return;
+var lines=document.getElementById('warehouse-lines');
+function bindLine(row){
+var itemInput=row.querySelector('.item-search'),deviceInput=row.querySelector('.device-search');
+var itemCode=row.querySelector('.item-code'),deviceCode=row.querySelector('.device-code');
+var itemBox=row.querySelector('.item-field .suggestions'),deviceBox=row.querySelector('.device-field .suggestions');
+function lookup(input,hidden,box,url){
+var timer;
+input.addEventListener('input',function(){
+hidden.value='';var q=input.value.trim();box.innerHTML='';box.style.display='none';
+if(q.length<2)return;
+clearTimeout(timer);timer=setTimeout(function(){
+fetch(url+'?q='+encodeURIComponent(q),{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('search');return r.json();}).then(function(items){
+box.innerHTML='';items.forEach(function(item){
+var b=document.createElement('button');b.type='button';b.className='suggestion';
+var strong=document.createElement('strong');strong.textContent=item.code+' ';b.appendChild(strong);
+b.appendChild(document.createTextNode(item.name+(item.unit?' ('+item.unit+')':'')));
+b.addEventListener('click',function(){input.value=item.code+' - '+item.name;hidden.value=item.code;box.style.display='none';});
+box.appendChild(b);
+});if(items.length){box.style.display='block';}
+}).catch(function(){box.style.display='none';});
+},180);
+});
+input.addEventListener('focus',function(){if(input.value.length>=2)input.dispatchEvent(new Event('input'));});
+}
+lookup(itemInput,itemCode,itemBox,'/api/warehouse/items');
+lookup(deviceInput,deviceCode,deviceBox,'/api/warehouse/devices');
+row.querySelector('.remove-line').addEventListener('click',function(){if(lines.children.length>1)row.remove();});
+}
+bindLine(lines.firstElementChild);
+document.getElementById('add-warehouse-line').addEventListener('click',function(){
+if(lines.children.length>=20)return;
+var row=lines.firstElementChild.cloneNode(true);
+row.querySelectorAll('input').forEach(function(input){input.value='';});
+row.querySelectorAll('.suggestions').forEach(function(box){box.innerHTML='';box.style.display='none';});
+lines.appendChild(row);bindLine(row);
+});
+form.addEventListener('submit',function(e){
+var valid=true;
+lines.querySelectorAll('.line').forEach(function(row){
+if(!row.querySelector('.item-code').value||!row.querySelector('.device-code').value)valid=false;
+});
+if(!valid){e.preventDefault();alert('کالا و دستگاه را از فهرست پیشنهادها انتخاب کنید.');}
+});
+})();
+document.querySelectorAll('.availability-select').forEach(function(select){
+var form=select.closest('form'),qty=form.querySelector('.issued-input');
+select.addEventListener('change',function(){qty.disabled=select.value!=='available';qty.required=select.value==='available';if(select.value!=='available')qty.value='';});
+});
+</script>
+</body>
+</html>
