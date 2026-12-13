@@ -1,3 +1,8 @@
+## 1.16.43 — 2026-12-13
+- Add a separate per-user permission for the FM111 monthly inspection plan in the user access editor.
+- Hide the FM111 navigation link and reject direct URL requests unless the user has the explicit `repair.fm111` permission; administrators retain access. Existing preventive/maintenance permissions remain unchanged.
+- Add authorization regression tests. Production deployment and Windows Server/browser/SQL Server runtime verification have not been performed.
+
 ## 2026-12-13 — Editable FM111 production planning fields (Industrial 1.16.41)
 - Made only the three production-coordination fields editable in the monthly FM111 plan: proposed production date, proposed production time, and notes. Device name/code, preventive operation, scheduled visit date, estimated-work-hours placeholder, and machine-state columns are not editable.
 - Added tenant-database persistence for each month's draft and immutable finalized snapshot. Saving a draft preserves the three entered values when the automatically generated schedule refreshes; finalizing locks the month and displays the saved snapshot rather than live schedule rows.

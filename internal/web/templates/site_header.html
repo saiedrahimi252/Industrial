@@ -127,7 +127,7 @@
   '/contractor-work':'repair.request_search','/consumables':'repair.request_search',
   '/reports/management':'repair.reports','/reports/hours':'repair.reports','/reports/mtbf':'repair.reports',
    '/reports/employee-hours':'repair.work_hours_report',
-  '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance','/maintenance/monthly-plan':'repair.preventive','/key-equipment':'repair.key_equipment'
+  '/reports/organizational-kpi':'repair.reports','/maintenance-recommendations':'repair.maintenance','/maintenance/monthly-plan':'repair.fm111','/key-equipment':'repair.key_equipment'
  };
  function pathOf(a){try{return new URL(a.href,location.origin).pathname.replace(/\/$/,'')||'/';}catch(e){return '';}}
  fetch('/api/my-permissions',{credentials:'same-origin',cache:'no-store'})

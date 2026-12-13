@@ -117,13 +117,17 @@ func validFM111Time(value string) bool {
 	return e1 == nil && e2 == nil && h >= 0 && h <= 23 && m >= 0 && m <= 59
 }
 
+func canAccessFM111(role string, permissions []string) bool {
+	return role == "admin" || containsPermission(permissions, "repair.fm111")
+}
+
 func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s, err := h.Sessions.Get(r)
 	if err != nil || s.UserID == 0 || s.CompanyDB == "" {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	if s.Role != "admin" && !containsPermission(s.Permissions, "repair.preventive") && !containsPermission(s.Permissions, "repair.maintenance") {
+	if !canAccessFM111(s.Role, s.Permissions) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}

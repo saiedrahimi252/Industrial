@@ -66,3 +66,25 @@ func TestValidFM111Time(t *testing.T) {
 		}
 	}
 }
+
+func TestCanAccessFM111(t *testing.T) {
+	tests := []struct {
+		name        string
+		role        string
+		permissions []string
+		want        bool
+	}{
+		{name: "admin always allowed", role: "admin", want: true},
+		{name: "explicit permission allowed", role: "user", permissions: []string{"repair.fm111"}, want: true},
+		{name: "preventive permission alone is not enough", role: "user", permissions: []string{"repair.preventive"}, want: false},
+		{name: "maintenance permission alone is not enough", role: "user", permissions: []string{"repair.maintenance"}, want: false},
+		{name: "no permission denied", role: "user", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := canAccessFM111(tt.role, tt.permissions); got != tt.want {
+				t.Fatalf("canAccessFM111(%q, %v) = %t, want %t", tt.role, tt.permissions, got, tt.want)
+			}
+		})
+	}
+}
