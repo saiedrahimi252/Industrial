@@ -74,11 +74,11 @@ func ensureWarehouseRequestSchema(db *sql.DB) error {
 			id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
 			request_id BIGINT NOT NULL,
 			item_code NVARCHAR(255) NOT NULL,
-			item_name NVARCHAR(500) NOT NULL,
+			item_name NVARCHAR(MAX) NOT NULL,
 			unit NVARCHAR(100) NULL,
 			requested_qty DECIMAL(18,3) NOT NULL,
 			device_code NVARCHAR(255) NOT NULL,
-			device_name NVARCHAR(500) NOT NULL,
+			device_name NVARCHAR(MAX) NOT NULL,
 			availability_status NVARCHAR(20) NOT NULL CONSTRAINT DF_warehouse_request_items_status DEFAULT 'pending',
 			issued_qty DECIMAL(18,3) NULL,
 			reviewer_note NVARCHAR(500) NULL,
@@ -411,9 +411,15 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_request_items SET availability_status=@p1,issued_qty=@p2,reviewer_note=@p3,reviewed_by_user_id=@p4,reviewed_by_name=@p5,review_date=@p6 WHERE id=@p7 AND availability_status='pending'`,
-		availability,issuedQty,note,s.UserID,reviewer,jalali.TodayString(),itemID); err != nil {
+	result, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_request_items SET availability_status=@p1,issued_qty=@p2,reviewer_note=@p3,reviewed_by_user_id=@p4,reviewed_by_name=@p5,review_date=@p6 WHERE id=@p7 AND availability_status='pending'`,
+		availability,issuedQty,note,s.UserID,reviewer,jalali.TodayString(),itemID)
+	if err != nil {
 		http.Error(w, "ثبت پاسخ انباردار انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	affected, err := result.RowsAffected()
+	if err != nil || affected != 1 {
+		http.Error(w, "این ردیف هم‌زمان توسط انبار بررسی شده است.", http.StatusConflict)
 		return
 	}
 	var pending, available, unavailable int
