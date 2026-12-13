@@ -80,7 +80,6 @@ func TestLegacyMTBFMetricStatusesCompareOnlyWhenFailuresExist(t *testing.T) {
 	}
 }
 
-
 func TestLegacyMTTRPassportTargets(t *testing.T) {
 	target, acceptance, ok := legacyMTTRPassportTargets(
 		sql.NullFloat64{Float64: 1, Valid: true},
