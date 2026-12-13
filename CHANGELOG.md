@@ -1,3 +1,8 @@
+## 1.17.2 — 2026-12-13
+- Add an administrator-only delete action for individual Warehouse request item rows. The server enforces the admin role independently of button visibility.
+- Delete only the selected item; if it was the last item, remove its now-empty request header. Otherwise recalculate the parent request status from the remaining items in the same transaction.
+- Add CSRF-protected POST handling and keep non-admin users unable to invoke the delete endpoint directly. Production SQL Server/browser verification and deployment have not been performed.
+
 ## 1.17.1 — 2026-12-13
 - Give the Warehouse section its own dedicated header template instead of reusing the maintenance navigation header.
 - Keep only the company identity, Warehouse navigation, signed-in user, section switcher, and logout in Warehouse pages; leave the shared maintenance header unchanged.

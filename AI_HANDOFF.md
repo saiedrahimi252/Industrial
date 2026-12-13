@@ -1,3 +1,9 @@
+### 2026-12-13 — Administrator-only Warehouse request item deletion (Industrial 1.17.2)
+- Added a delete action beside each Warehouse request item, rendered only for users whose session role is `admin`.
+- Added a POST endpoint that independently enforces `s.Role == "admin"` on the server; non-admin users receive HTTP 403 even when calling the endpoint directly. The form includes the session CSRF token and asks for confirmation.
+- Deletes only the selected item row. If it was the last row, the empty request header is deleted; otherwise the request status is recalculated from remaining rows within the same SQL transaction.
+- Bumped the application version to 1.17.2 and recorded this change in CHANGELOG.md. CI and production SQL Server/browser verification remain pending; no deployment has been performed.
+
 ### 2026-12-13 — Warehouse material request workflow (Industrial 1.17.0)
 - Added an independent Warehouse section, with `warehouse.request_create` and `warehouse.review` permissions. The section selector displays Warehouse only to users with one of these permissions; the warehouse request page and its APIs enforce their own permissions.
 - Maintenance users can add multiple request lines, search the existing `kalajadid` parts catalog and `dastgahjadid` device list by code/name, set requested quantities, and select a usage device for each line. The request date is generated server-side with the Jalali date helper and is not editable.
