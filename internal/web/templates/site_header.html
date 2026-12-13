@@ -121,7 +121,7 @@
   '/':'repair.dashboard','/attendance':'attendance.register','/requests/new':'repair.request_create','/tasks':'repair.tasks','/tasks/new':'repair.tasks',
   '/inspections/daily/new':'repair.daily_inspection','/inspections/daily':'repair.daily_inspection',
   '/inspections/preventive/new':'repair.preventive','/inspections/preventive':'repair.preventive',
-  '/devices':'repair.devices','/contractors':'repair.contractors','/goods':'repair.materials',
+  '/devices':'repair.devices','/contractors':'repair.contractors','/goods':'repair.materials','/warehouse/requests':['warehouse.request_create','warehouse.review'],
   '/reports/oil-consumption':'oil.manage','/oil-inventory':'oil.manage','/oil-consumption':'oil.consume',
   '/requests/pending':'repair.request_review','/requests':'repair.request_search',
   '/contractor-work':'repair.request_search','/consumables':'repair.request_search',
@@ -141,7 +141,7 @@
    }
    document.querySelectorAll('.app-nav a').forEach(function(a){
     var p=pathOf(a), key=access[p];
-    var visible=admin || (!!key && allowed.indexOf(key)!==-1);
+    var visible=admin || (!!key && (Array.isArray(key)?key.some(function(p){return allowed.indexOf(p)!==-1;}):allowed.indexOf(key)!==-1));
     if(p==='/admin/users'||p==='/feedback')visible=admin;
     a.style.display=visible?'block':'none';
    });
@@ -169,6 +169,11 @@
   });
 })();
 </script>
+<div class="app-menu">
+<span class="app-nav-label">📦 انبار ▾</span>
+<div class="app-menu-items"><a href="/warehouse/requests">درخواست کالا از انبار</a></div>
+</div>
+
 <div class="app-menu">
 <span class="app-nav-label">📝 ثبت اطلاعات ▾</span>
 <div class="app-menu-items">
