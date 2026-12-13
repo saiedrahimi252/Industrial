@@ -24,6 +24,13 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}
 th,td{border:1px solid #333;padding:8px 5px;text-align:center;vertical-align:middle;font-size:11px;line-height:1.8}
 thead th{font-weight:700;background:#f1f1f1}
 td.device,td.operation,td.notes{text-align:right}
+.plan-input{width:100%;min-width:0;border:1px solid #aab4bd;border-radius:4px;padding:6px 4px;font:inherit;text-align:center;background:#fff}
+.plan-notes{min-height:42px;resize:vertical;text-align:right}
+.plan-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.plan-actions button{font:inherit;padding:9px 16px;border:0;border-radius:5px;color:#fff;background:#175b83;cursor:pointer}
+.plan-actions .finalize{background:#16734b}
+.plan-status{font-size:12px;font-weight:700;margin:8px 0}
+.readonly-value{display:block;min-height:26px;white-space:pre-wrap;overflow-wrap:anywhere}
 .write-line{display:block;min-height:22px;border-bottom:1px dotted #777}
 .machine-check{white-space:nowrap;font-size:11px}
 .machine-check .square{font-size:17px;vertical-align:middle;margin-left:3px}
@@ -33,7 +40,10 @@ td.device,td.operation,td.notes{text-align:right}
  @page{size:A4 landscape;margin:9mm}
  body{background:#fff;padding:0}
  .page{max-width:none;border:0;padding:0;margin:0}
- .toolbar{display:none!important}
+ .toolbar,.plan-actions{display:none!important}
+ .plan-input{border:0!important;background:transparent!important;padding:0!important;box-shadow:none!important}
+ .plan-notes{resize:none;min-height:22px}
+ .readonly-value{min-height:22px}
  h1{font-size:16px}
  th,td{font-size:9px;padding:5px 3px;line-height:1.5}
  thead th{background:#eee!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -60,6 +70,7 @@ td.device,td.operation,td.notes{text-align:right}
 <div class="company">{{.CompanyName}}</div>
 <h1>اعلام برنامه زمانبندی ماهیانه بازدیدهای دوره ای</h1>
 <div class="revision">شماره بازنگری : 01</div>
+<div class="plan-status">وضعیت برنامه: {{.PlanStatusLabel}}</div>
 <div class="month-info"><span>سال: {{.Year}}</span><span>ماه: {{.Month}}</span><span>تعداد ردیف: {{.Count}}</span></div>
 </div>
 <div class="doc-meta">
@@ -68,6 +79,12 @@ td.device,td.operation,td.notes{text-align:right}
 </div>
 </div>
 
+{{if not .Finalized}}
+<form id="fm111-plan-form" method="post" action="/maintenance/monthly-plan">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+<input type="hidden" name="month" value="{{.MonthValue}}">
+</form>
+{{end}}
 <div class="table-wrap">
 <table>
 <colgroup>
@@ -93,17 +110,16 @@ td.device,td.operation,td.notes{text-align:right}
 <tbody>
 {{range .Rows}}
 <tr>
-<td>{{.Number}}</td>
+<td>{{.Number}}{{if not $.Finalized}}<input form="fm111-plan-form" type="hidden" name="schedule_id" value="{{.ScheduleID}}">{{end}}</td>
 <td class="device">{{.Device}}</td>
 <td>{{.Code}}</td>
 <td class="operation">{{.Operation}}</td>
 <td>{{.DueDate}}</td>
-<td><span class="write-line">&nbsp;</span></td>
-<td class="machine-check"><span class="square">□</span></td>
-<td class="machine-check"><span class="square">□</span></td>
-<td><span class="write-line">&nbsp;</span></td>
-<td><span class="write-line">&nbsp;</span></td>
-<td class="notes"><span class="write-line">&nbsp;</span></td>
+<td>{{if $.Finalized}}<span class="readonly-value">{{.EstimatedHours}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" inputmode="decimal" name="estimated_hours" value="{{.EstimatedHours}}" placeholder="مثلاً ۲.۵">{{end}}</td>
+<td colspan="2" class="machine-check">{{if $.Finalized}}<span class="readonly-value">{{.MachineState}}</span>{{else}}<select form="fm111-plan-form" class="plan-input" name="machine_state"><option value="">انتخاب وضعیت</option><option value="متوقف" {{if eq .MachineState "متوقف"}}selected{{end}}>متوقف</option><option value="در حال کار" {{if eq .MachineState "در حال کار"}}selected{{end}}>در حال کار</option></select>{{end}}</td>
+<td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedDate}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="proposed_date" value="{{.ProposedDate}}" placeholder="۱۴۰۵/۰۹/۱۵" maxlength="10">{{end}}</td>
+<td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedTime}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="proposed_time" value="{{.ProposedTime}}" placeholder="۱۴:۳۰" maxlength="5">{{end}}</td>
+<td class="notes">{{if $.Finalized}}<span class="readonly-value">{{.Notes}}</span>{{else}}<textarea form="fm111-plan-form" class="plan-input plan-notes" name="notes" maxlength="1000">{{.Notes}}</textarea>{{end}}</td>
 </tr>
 {{else}}
 <tr><td colspan="11">برای این ماه بازدیدی در برنامه ثبت نشده است.</td></tr>
@@ -111,6 +127,12 @@ td.device,td.operation,td.notes{text-align:right}
 </tbody>
 </table>
 </div>
+{{if not .Finalized}}
+<div class="plan-actions">
+<button form="fm111-plan-form" type="submit" name="action" value="save">ذخیره پیش‌نویس</button>
+<button form="fm111-plan-form" class="finalize" type="submit" name="action" value="finalize" onclick="return confirm('پس از ثبت نهایی، این برنامه قفل می‌شود و قابل ویرایش نخواهد بود. ادامه می‌دهید؟')">ثبت نهایی برنامه</button>
+</div>
+{{end}}
 <p class="notice">نکته : در صورت نیاز به توقف دستگاه زمانبندی مورد نیاز جهت تحویل دستگاه و انجام تعمیرات با واحد تولید و برنامه ریزی هماهنگ می گردد .</p>
 </main>
 </body>

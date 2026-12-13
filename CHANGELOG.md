@@ -1,3 +1,9 @@
+## 2026-12-13 — Editable FM111 production planning fields (Industrial 1.16.41)
+- Made only the three production-coordination fields editable in the monthly FM111 plan: proposed production date, proposed production time, and notes. Device name/code, preventive operation, scheduled visit date, estimated-work-hours placeholder, and machine-state columns are not editable.
+- Added tenant-database persistence for each month's draft and immutable finalized snapshot. Saving a draft preserves the three entered values when the automatically generated schedule refreshes; finalizing locks the month and displays the saved snapshot rather than live schedule rows.
+- Added Jalali date and 24-hour time validation, including Persian/Arabic time digits, and a focused time-validation test.
+- No production deployment or Windows Server/browser/SQL Server runtime verification has been performed. Automated CI must pass before merge.
+
 ## 2026-12-13 — Match monthly inspection plan to printed FM111 form (Industrial 1.16.40)
 - Reworked the monthly plan page to follow the FM111 paper layout and exact column order: row, machine, device code, preventive operation, date, estimated work hours, machine state (stopped / running), proposed production date/time, and notes.
 - Automatically populate the machine, code, operation group, and scheduled due date from the active monthly inspection schedule. Leave planning-only fields blank for production/maintenance coordination and handwritten completion on the printed form.
@@ -229,3 +235,10 @@
 - رفع خطای دریافت فهرست پیشنهادی در درخواست‌های چندبخشی با پردازش صحیح فرم پیش از خواندن داده‌ها.
 - افزودن امکان انتخاب بین افزودن موارد چک‌لیست هوشمند و جایگزینی کامل موارد فعال دستگاه؛ سوابق بازدیدهای قبلی حفظ می‌شوند.
 - اعتبارسنجی و حذف موارد خالی و تکراری در فهرست پیشنهادی پیش از ثبت.
+
+
+## 2026-12-13 — FM111 planning fields editable (Industrial 1.16.42)
+- Extended the monthly FM111 plan so estimated work hours and machine state (stopped / running) are editable alongside proposed production date, time, and notes.
+- Persisted both fields in tenant-specific monthly plan items, including finalized snapshots; added idempotent SQL Server column migrations for existing FM111 tables.
+- Added validation for numeric estimated hours (0–999.99, Persian/Arabic digits accepted) and the two supported machine states.
+- GitHub Actions must pass before merge. Production deployment and Windows Server/browser/SQL Server runtime verification have not been performed.

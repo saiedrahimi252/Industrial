@@ -1,3 +1,10 @@
+### 2026-12-13 — Editable FM111 production planning fields (Industrial 1.16.41)
+- Scope: /maintenance/monthly-plan only. The only editable fields are proposed production date, proposed production time, and notes. Device name, device code, preventive operation/discipline, due date, estimated work hours, and machine-state columns are not editable.
+- FM111 draft values are stored per tenant database and month. Draft display overlays saved values onto the current automatically generated schedule; the system-generated schedule remains the source of machine/code/operation/date values.
+- Finalization saves a month-specific snapshot of the displayed automatic values plus the three planning fields. Finalized plans are read from that snapshot and are locked against later edits, so schedule refreshes do not rewrite past finalized FM111 forms.
+- Date validation accepts Jalali dates supported by jalali.ParseJalaliDate; time validation accepts 24-hour HH:MM and Persian/Arabic digits. Notes are limited to 1000 characters.
+- CI/build, SQL Server migration, browser, and Windows Server runtime checks are still required. No production deployment or server verification has been performed.
+
 ### 2026-12-13 — Match monthly inspection plan to printed FM111 form (Industrial 1.16.40)
 - Reworked `/maintenance/monthly-plan` to visually follow the supplied FM111 form, including its title, document code, revision, exact column order, machine-state split columns, and production coordination note.
 - Device name, code, preventive operation/discipline, and due date are populated from the existing active schedule. Estimated work hours, machine state, proposed production date/time, and notes remain blank for manual completion on the printed form because no authoritative values are stored for these fields.
@@ -810,3 +817,10 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - When no historical MTTR baseline exists, target and acceptance are derived from the device passport: target downtime / target failure count; accepted downtime / accepted failure count.
 - Missing/invalid values or zero divisors display as "—". The MTTR status uses passport thresholds only when both thresholds are valid. No-failure rows remain neutral.
 - MTBF calculations are unchanged. Production deployment and Windows Server/SQL Server/browser verification have not been performed.
+
+
+## FM111 follow-up — Industrial 1.16.42
+- The editable FM111 planning fields now include estimated work hours and machine state (متوقف / در حال کار), in addition to proposed production date, proposed production time, and notes.
+- Both new values are persisted with monthly drafts and included in the immutable finalized snapshot.
+- Existing tenant databases receive idempotent defaulted column additions through the FM111 schema initializer.
+- Validate CI before merge; do not claim production deployment or runtime verification unless performed.
