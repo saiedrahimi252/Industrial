@@ -1,0 +1,435 @@
+package repair
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/jalali"
+	"github.com/saiedrahimi252/industrial/internal/tenant"
+	"github.com/saiedrahimi252/industrial/internal/web"
+)
+
+type WarehouseRequestHandler struct {
+	Tenants  tenant.Repository
+	Sessions *auth.SessionManager
+}
+
+type warehouseRequestItem struct {
+	ID             int64
+	Code           string
+	Name           string
+	Unit           string
+	RequestedQty   float64
+	DeviceCode     string
+	DeviceName     string
+	Availability   string
+	IssuedQty      float64
+	ReviewerNote   string
+	ReviewDate     string
+}
+
+type warehouseRequestView struct {
+	ID        int64
+	Requester string
+	Date      string
+	Status    string
+	Items     []warehouseRequestItem
+}
+
+func (h WarehouseRequestHandler) database(r *http.Request) (*sql.DB, *auth.Session, error) {
+	s, err := h.Sessions.Get(r)
+	if err != nil || s.UserID == 0 || s.CompanyDB == "" {
+		return nil, nil, fmt.Errorf("company session unavailable")
+	}
+	if db, ok := tenant.CompanyDBFromContext(r.Context()); ok {
+		return db, &s, nil
+	}
+	db, err := h.Tenants.ConfiguredCompanyDB(r.Context(), s.CompanyDB)
+	return db, &s, err
+}
+
+func ensureWarehouseRequestSchema(db *sql.DB) error {
+	statements := []string{
+		`IF OBJECT_ID('dbo.warehouse_requests','U') IS NULL
+		CREATE TABLE dbo.warehouse_requests (
+			id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+			requester_user_id BIGINT NOT NULL,
+			requester_name NVARCHAR(255) NOT NULL,
+			request_date NVARCHAR(10) NOT NULL,
+			created_at DATETIME2 NOT NULL CONSTRAINT DF_warehouse_requests_created_at DEFAULT SYSUTCDATETIME(),
+			status NVARCHAR(30) NOT NULL CONSTRAINT DF_warehouse_requests_status DEFAULT 'pending',
+			reviewed_by_user_id BIGINT NULL,
+			reviewed_by_name NVARCHAR(255) NULL,
+			reviewed_date NVARCHAR(10) NULL
+		)`,
+		`IF OBJECT_ID('dbo.warehouse_request_items','U') IS NULL
+		CREATE TABLE dbo.warehouse_request_items (
+			id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+			request_id BIGINT NOT NULL,
+			item_code NVARCHAR(255) NOT NULL,
+			item_name NVARCHAR(500) NOT NULL,
+			unit NVARCHAR(100) NULL,
+			requested_qty DECIMAL(18,3) NOT NULL,
+			device_code NVARCHAR(255) NOT NULL,
+			device_name NVARCHAR(500) NOT NULL,
+			availability_status NVARCHAR(20) NOT NULL CONSTRAINT DF_warehouse_request_items_status DEFAULT 'pending',
+			issued_qty DECIMAL(18,3) NULL,
+			reviewer_note NVARCHAR(500) NULL,
+			reviewed_by_user_id BIGINT NULL,
+			reviewed_by_name NVARCHAR(255) NULL,
+			review_date NVARCHAR(10) NULL,
+			CONSTRAINT FK_warehouse_request_items_request FOREIGN KEY (request_id) REFERENCES dbo.warehouse_requests(id)
+		)`,
+		`IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_warehouse_requests_requester' AND object_id=OBJECT_ID('dbo.warehouse_requests'))
+		CREATE INDEX IX_warehouse_requests_requester ON dbo.warehouse_requests(requester_user_id, created_at DESC)`,
+		`IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_warehouse_request_items_request' AND object_id=OBJECT_ID('dbo.warehouse_request_items'))
+		CREATE INDEX IX_warehouse_request_items_request ON dbo.warehouse_request_items(request_id, id)`,
+	}
+	for _, statement := range statements {
+		if _, err := db.Exec(statement); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func warehouseRequestStatus(pending, available, unavailable int, issued, requested float64) string {
+	if pending > 0 {
+		if available+unavailable == 0 {
+			return "pending"
+		}
+		return "partially_reviewed"
+	}
+	if available > 0 {
+		if issued+0.0001 >= requested {
+			return "fulfilled"
+		}
+		return "partially_fulfilled"
+	}
+	return "unavailable"
+}
+
+func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	db, s, err := h.database(r)
+	if err != nil {
+		http.Error(w, "برای ادامه وارد سامانه شوید.", http.StatusUnauthorized)
+		return
+	}
+	canRequest := allowed(s, "warehouse.request_create")
+	canReview := allowed(s, "warehouse.review")
+	if !canRequest && !canReview {
+		http.Error(w, "شما مجوز دسترسی به درخواست کالا از انبار را ندارید.", http.StatusForbidden)
+		return
+	}
+	if err := ensureWarehouseRequestSchema(db); err != nil {
+		log.Printf("warehouse request schema initialization failed: %v", err)
+		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
+		return
+	}
+	if r.Method == http.MethodPost {
+		if !canRequest {
+			http.Error(w, "شما مجوز ثبت درخواست کالا را ندارید.", http.StatusForbidden)
+			return
+		}
+		h.create(w, r, db, s)
+		return
+	}
+	if r.Method != http.MethodGet {
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+		return
+	}
+	requests, err := loadWarehouseRequests(r, db, s, canReview)
+	if err != nil {
+		log.Printf("warehouse requests load failed: %v", err)
+		http.Error(w, "بارگذاری درخواست‌های انبار انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	web.Render(w, "warehouse_requests.html", map[string]any{
+		"PageTitle": "درخواست کالا از انبار",
+		"CSRFToken": s.CSRFToken,
+		"Today": jalali.TodayString(),
+		"CanRequest": canRequest,
+		"CanReview": canReview,
+		"Requests": requests,
+		"Created": r.URL.Query().Get("created") == "1",
+	})
+}
+
+func (h WarehouseRequestHandler) create(w http.ResponseWriter, r *http.Request, db *sql.DB, s *auth.Session) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "اطلاعات درخواست معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+	codes := r.Form["item_code"]
+	quantities := r.Form["quantity"]
+	deviceCodes := r.Form["device_code"]
+	if len(codes) == 0 || len(codes) > 20 || len(codes) != len(quantities) || len(codes) != len(deviceCodes) {
+		http.Error(w, "حداقل یک ردیف کالا و حداکثر ۲۰ ردیف لازم است.", http.StatusBadRequest)
+		return
+	}
+	type line struct {
+		code, name, unit string
+		qty float64
+		deviceCode, deviceName string
+	}
+	lines := make([]line, 0, len(codes))
+	for i := range codes {
+		code := strings.TrimSpace(codes[i])
+		deviceCode := strings.TrimSpace(deviceCodes[i])
+		qty, err := strconv.ParseFloat(normalizeDigits(quantities[i]), 64)
+		if code == "" || deviceCode == "" || err != nil || qty <= 0 || math.IsNaN(qty) || math.IsInf(qty, 0) || qty > 1000000000 {
+			http.Error(w, "کالا، دستگاه و تعداد معتبر برای همه ردیف‌ها الزامی است.", http.StatusBadRequest)
+			return
+		}
+		var itemName, unit string
+		if err := db.QueryRowContext(r.Context(), `SELECT TOP 1 name, ISNULL(vahed,N'') FROM dbo.kalajadid WHERE CAST(cod AS NVARCHAR(255))=@p1`, code).Scan(&itemName, &unit); err != nil {
+			if err == sql.ErrNoRows {
+				http.Error(w, "یکی از کالاهای انتخاب‌شده در فهرست قطعات وجود ندارد.", http.StatusBadRequest)
+			} else {
+				http.Error(w, "بررسی اطلاعات کالا انجام نشد.", http.StatusInternalServerError)
+			}
+			return
+		}
+		var deviceName string
+		if err := db.QueryRowContext(r.Context(), `SELECT TOP 1 name FROM dbo.dastgahjadid WHERE CAST(cod AS NVARCHAR(255))=@p1`, deviceCode).Scan(&deviceName); err != nil {
+			if err == sql.ErrNoRows {
+				http.Error(w, "یکی از دستگاه‌های انتخاب‌شده در فهرست دستگاه‌ها وجود ندارد.", http.StatusBadRequest)
+			} else {
+				http.Error(w, "بررسی اطلاعات دستگاه انجام نشد.", http.StatusInternalServerError)
+			}
+			return
+		}
+		lines = append(lines, line{code: code, name: itemName, unit: unit, qty: qty, deviceCode: deviceCode, deviceName: deviceName})
+	}
+
+	tx, err := db.BeginTx(r.Context(), nil)
+	if err != nil {
+		http.Error(w, "ثبت درخواست آغاز نشد.", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+	requester := strings.TrimSpace(s.FullName)
+	if requester == "" {
+		requester = s.Username
+	}
+	requestDate := jalali.TodayString()
+	var requestID int64
+	if err := tx.QueryRowContext(r.Context(), `INSERT INTO dbo.warehouse_requests (requester_user_id, requester_name, request_date) OUTPUT INSERTED.id VALUES (@p1,@p2,@p3)`, s.UserID, requester, requestDate).Scan(&requestID); err != nil {
+		http.Error(w, "ثبت سربرگ درخواست انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	for _, item := range lines {
+		if _, err := tx.ExecContext(r.Context(), `INSERT INTO dbo.warehouse_request_items (request_id,item_code,item_name,unit,requested_qty,device_code,device_name) VALUES (@p1,@p2,@p3,@p4,@p5,@p6,@p7)`,
+			requestID, item.code, item.name, item.unit, item.qty, item.deviceCode, item.deviceName); err != nil {
+			log.Printf("warehouse request item insert failed: %v", err)
+			http.Error(w, "ثبت یکی از ردیف‌های درخواست انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		http.Error(w, "ثبت نهایی درخواست انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/warehouse/requests?created=1", http.StatusSeeOther)
+}
+
+func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canReview bool) ([]warehouseRequestView, error) {
+	query := `SELECT r.id,r.requester_name,r.request_date,r.status,
+		i.id,i.item_code,i.item_name,ISNULL(i.unit,N''),i.requested_qty,i.device_code,i.device_name,
+		i.availability_status,COALESCE(i.issued_qty,0),ISNULL(i.reviewer_note,N''),ISNULL(i.review_date,N'')
+		FROM dbo.warehouse_requests r
+		INNER JOIN dbo.warehouse_request_items i ON i.request_id=r.id`
+	args := []any{}
+	if !canReview {
+		query += ` WHERE r.requester_user_id=@p1`
+		args = append(args, s.UserID)
+	}
+	query += ` ORDER BY r.created_at DESC,r.id DESC,i.id ASC`
+	rows, err := db.QueryContext(r.Context(), query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	requests := make([]warehouseRequestView, 0)
+	indexes := make(map[int64]int)
+	for rows.Next() {
+		var requestID, itemID int64
+		var requester, date, status string
+		var item warehouseRequestItem
+		if err := rows.Scan(&requestID,&requester,&date,&status,&itemID,&item.Code,&item.Name,&item.Unit,&item.RequestedQty,&item.DeviceCode,&item.DeviceName,&item.Availability,&item.IssuedQty,&item.ReviewerNote,&item.ReviewDate); err != nil {
+			return nil, err
+		}
+		item.ID = itemID
+		idx, ok := indexes[requestID]
+		if !ok {
+			idx = len(requests)
+			indexes[requestID] = idx
+			requests = append(requests, warehouseRequestView{ID:requestID,Requester:requester,Date:date,Status:status,Items:make([]warehouseRequestItem,0,2)})
+		}
+		requests[idx].Items = append(requests[idx].Items,item)
+	}
+	return requests, rows.Err()
+}
+
+func (h WarehouseRequestHandler) SearchItems(w http.ResponseWriter, r *http.Request) {
+	h.searchCatalog(w, r, true)
+}
+
+func (h WarehouseRequestHandler) SearchDevices(w http.ResponseWriter, r *http.Request) {
+	h.searchCatalog(w, r, false)
+}
+
+func (h WarehouseRequestHandler) searchCatalog(w http.ResponseWriter, r *http.Request, items bool) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.database(r)
+	if err != nil || !allowed(s, "warehouse.request_create") {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if len([]rune(q)) < 2 {
+		_, _ = w.Write([]byte("[]"))
+		return
+	}
+	var query string
+	if items {
+		query = `SELECT TOP 25 CAST(cod AS NVARCHAR(255)),name,ISNULL(vahed,N'') FROM dbo.kalajadid
+			WHERE CAST(cod AS NVARCHAR(255)) LIKE @p1 OR name LIKE @p2
+			ORDER BY CASE WHEN CAST(cod AS NVARCHAR(255))=@p3 THEN 0 WHEN name=@p4 THEN 1 ELSE 2 END,name`
+	} else {
+		query = `SELECT TOP 25 CAST(cod AS NVARCHAR(255)),name,N'' FROM dbo.dastgahjadid
+			WHERE CAST(cod AS NVARCHAR(255)) LIKE @p1 OR name LIKE @p2
+			ORDER BY CASE WHEN CAST(cod AS NVARCHAR(255))=@p3 THEN 0 WHEN name=@p4 THEN 1 ELSE 2 END,name`
+	}
+	rows, err := db.QueryContext(r.Context(), query, "%"+q+"%", "%"+q+"%", q, q)
+	if err != nil {
+		log.Printf("warehouse catalog search failed: %v", err)
+		http.Error(w, "catalog search failed", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	type result struct {
+		Code string `json:"code"`
+		Name string `json:"name"`
+		Unit string `json:"unit,omitempty"`
+	}
+	results := make([]result, 0, 25)
+	for rows.Next() {
+		var x result
+		if err := rows.Scan(&x.Code,&x.Name,&x.Unit); err != nil {
+			http.Error(w, "catalog search failed", http.StatusInternalServerError)
+			return
+		}
+		results = append(results,x)
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "catalog search failed", http.StatusInternalServerError)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(results)
+}
+
+func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.database(r)
+	if err != nil || !allowed(s, "warehouse.review") {
+		http.Error(w, "شما مجوز بررسی درخواست‌های انبار را ندارید.", http.StatusForbidden)
+		return
+	}
+	if err := ensureWarehouseRequestSchema(db); err != nil {
+		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "اطلاعات بررسی معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+	itemID, err := strconv.ParseInt(r.FormValue("item_id"),10,64)
+	if err != nil || itemID <= 0 {
+		http.Error(w, "شناسه ردیف درخواست معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+	availability := r.FormValue("availability")
+	if availability != "available" && availability != "unavailable" {
+		http.Error(w, "وضعیت موجودی معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+	issuedQty := 0.0
+	if availability == "available" {
+		issuedQty, err = strconv.ParseFloat(normalizeDigits(r.FormValue("issued_qty")),64)
+		if err != nil || issuedQty < 0 || math.IsNaN(issuedQty) || math.IsInf(issuedQty,0) {
+			http.Error(w, "تعداد تحویلی معتبر نیست.", http.StatusBadRequest)
+			return
+		}
+	}
+	note := strings.TrimSpace(r.FormValue("reviewer_note"))
+	if len([]rune(note)) > 500 {
+		http.Error(w, "توضیحات بیش از حد مجاز است.", http.StatusBadRequest)
+		return
+	}
+	var requestID int64
+	var requestedQty float64
+	var currentStatus string
+	if err := db.QueryRowContext(r.Context(), `SELECT request_id,requested_qty,availability_status FROM dbo.warehouse_request_items WHERE id=@p1`,itemID).Scan(&requestID,&requestedQty,&currentStatus); err != nil {
+		http.Error(w, "ردیف درخواست پیدا نشد.", http.StatusNotFound)
+		return
+	}
+	if currentStatus != "pending" {
+		http.Error(w, "این ردیف قبلاً توسط انبار بررسی شده است.", http.StatusConflict)
+		return
+	}
+	if issuedQty > requestedQty {
+		http.Error(w, "تعداد تحویلی نمی‌تواند بیشتر از تعداد درخواستی باشد.", http.StatusBadRequest)
+		return
+	}
+	reviewer := strings.TrimSpace(s.FullName)
+	if reviewer == "" {
+		reviewer = s.Username
+	}
+	tx, err := db.BeginTx(r.Context(),nil)
+	if err != nil {
+		http.Error(w, "ثبت بررسی آغاز نشد.", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_request_items SET availability_status=@p1,issued_qty=@p2,reviewer_note=@p3,reviewed_by_user_id=@p4,reviewed_by_name=@p5,review_date=@p6 WHERE id=@p7 AND availability_status='pending'`,
+		availability,issuedQty,note,s.UserID,reviewer,jalali.TodayString(),itemID); err != nil {
+		http.Error(w, "ثبت پاسخ انباردار انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	var pending, available, unavailable int
+	var totalIssued, totalRequested float64
+	if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*),SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),SUM(COALESCE(issued_qty,0)),SUM(requested_qty) FROM dbo.warehouse_request_items WHERE request_id=@p1`,requestID).Scan(&pending,&pending,&available,&unavailable,&totalIssued,&totalRequested); err != nil {
+		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	status := warehouseRequestStatus(pending,available,unavailable,totalIssued,totalRequested)
+	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1,reviewed_by_user_id=@p2,reviewed_by_name=@p3,reviewed_date=@p4 WHERE id=@p5`,status,s.UserID,reviewer,jalali.TodayString(),requestID); err != nil {
+		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		http.Error(w, "ثبت نهایی پاسخ انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w,r,"/warehouse/requests",http.StatusSeeOther)
+}
