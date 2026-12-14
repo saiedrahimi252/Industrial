@@ -1,3 +1,8 @@
+### 2026-12-14 — Isolate Warehouse request navigation (Industrial 1.17.3)
+- Removed only the `📦 انبار` / `/warehouse/requests` menu block from `internal/web/templates/site_header.html`, so users in the maintenance section no longer see the Warehouse request menu even when they also have Warehouse permissions.
+- Kept the dedicated `internal/web/templates/warehouse_header.html` navigation intact. Left the separate oil/fluids inventory menu and all other maintenance navigation unchanged.
+- Bumped `internal/version/version.go` to 1.17.3 and added the matching `CHANGELOG.md` entry. CI and production browser/server verification remain pending; this change has not been deployed.
+
 ### 2026-12-13 — Administrator-only Warehouse request item deletion (Industrial 1.17.2)
 - Added a delete action beside each Warehouse request item, rendered only for users whose session role is `admin`.
 - Added a POST endpoint that independently enforces `s.Role == "admin"` on the server; non-admin users receive HTTP 403 even when calling the endpoint directly. The form includes the session CSRF token and asks for confirmation.
