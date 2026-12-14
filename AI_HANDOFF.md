@@ -1,3 +1,9 @@
+### 2026-12-14 — Preserve deleted Warehouse request rows (Industrial 1.17.4)
+- `DeleteItem` now soft-deletes only the selected request item by setting `deleted_at`, `deleted_by_user_id`, and `deleted_by_name`; it no longer physically deletes the item or its parent request.
+- Existing tenant databases gain the nullable audit columns through idempotent `COL_LENGTH` checks. Newly created request-item tables include the same columns.
+- Deleted rows remain visible to the requester and Warehouse reviewers, are visually dimmed and labeled «حذف‌شده», and cannot be reviewed or deleted again. Active status/quantity aggregates ignore deleted rows. A request with no active items remains stored with status `deleted`.
+- Version bumped to 1.17.4. CI and production SQL Server/browser verification are pending; no deployment has been performed.
+
 ### 2026-12-14 — Isolate Warehouse request navigation (Industrial 1.17.3)
 - Removed only the `📦 انبار` / `/warehouse/requests` menu block from `internal/web/templates/site_header.html`, so users in the maintenance section no longer see the Warehouse request menu even when they also have Warehouse permissions.
 - Kept the dedicated `internal/web/templates/warehouse_header.html` navigation intact. Left the separate oil/fluids inventory menu and all other maintenance navigation unchanged.
