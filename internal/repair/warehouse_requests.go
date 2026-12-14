@@ -481,30 +481,57 @@ func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Reque
 
 	var requestID int64
 	if err := tx.QueryRowContext(r.Context(), `SELECT request_id FROM dbo.warehouse_request_items WITH (UPDLOCK, ROWLOCK) WHERE id=@p1 AND deleted_at IS NULL`, itemID).Scan(&requestID); err != nil {
-		if err == sql.ErrNoRows { http.Error(w, "ردیف قطعه پیدا نشد یا قبلاً حذف شده است.", http.StatusNotFound) } else { http.Error(w, "خواندن ردیف قطعه انجام نشد.", http.StatusInternalServerError) }
+		if err == sql.ErrNoRows {
+			http.Error(w, "ردیف قطعه پیدا نشد یا قبلاً حذف شده است.", http.StatusNotFound)
+		} else {
+			http.Error(w, "خواندن ردیف قطعه انجام نشد.", http.StatusInternalServerError)
+		}
 		return
 	}
 	deletedBy := strings.TrimSpace(s.FullName)
-	if deletedBy == "" { deletedBy = s.Username }
+	if deletedBy == "" {
+		deletedBy = s.Username
+	}
 	result, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_request_items SET deleted_at=SYSUTCDATETIME(),deleted_by_user_id=@p1,deleted_by_name=@p2 WHERE id=@p3 AND request_id=@p4 AND deleted_at IS NULL`, s.UserID, deletedBy, itemID, requestID)
-	if err != nil { http.Error(w, "علامت‌گذاری ردیف به‌عنوان حذف‌شده انجام نشد.", http.StatusInternalServerError); return }
+	if err != nil {
+		http.Error(w, "علامت‌گذاری ردیف به‌عنوان حذف‌شده انجام نشد.", http.StatusInternalServerError)
+		return
+	}
 	affected, err := result.RowsAffected()
-	if err != nil || affected != 1 { http.Error(w, "ردیف قطعه هم‌زمان تغییر کرده است.", http.StatusConflict); return }
+	if err != nil || affected != 1 {
+		http.Error(w, "ردیف قطعه هم‌زمان تغییر کرده است.", http.StatusConflict)
+		return
+	}
 
 	var remaining int
 	if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM dbo.warehouse_request_items WHERE request_id=@p1 AND deleted_at IS NULL`, requestID).Scan(&remaining); err != nil {
-		http.Error(w, "بررسی ردیف‌های فعال انجام نشد.", http.StatusInternalServerError); return
+		http.Error(w, "بررسی ردیف‌های فعال انجام نشد.", http.StatusInternalServerError)
+		return
 	}
 	if remaining == 0 {
-		if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status='deleted' WHERE id=@p1`, requestID); err != nil { http.Error(w, "به‌روزرسانی وضعیت درخواست حذف‌شده انجام نشد.", http.StatusInternalServerError); return }
+		if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status='deleted' WHERE id=@p1`, requestID); err != nil {
+			http.Error(w, "به‌روزرسانی وضعیت درخواست حذف‌شده انجام نشد.", http.StatusInternalServerError)
+			return
+		}
 	} else {
 		var pending, available, unavailable int
 		var totalIssued, totalRequested float64
-		if err := tx.QueryRowContext(r.Context(), `SELECT SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),COALESCE(SUM(COALESCE(issued_qty,0)),0),COALESCE(SUM(requested_qty),0) FROM dbo.warehouse_request_items WHERE request_id=@p1 AND deleted_at IS NULL`, requestID).Scan(&pending, &available, &unavailable, &totalIssued, &totalRequested); err != nil { http.Error(w, "محاسبه وضعیت درخواست انجام نشد.", http.StatusInternalServerError); return }
+		if err := tx.QueryRowContext(r.Context(), `SELECT
+			SUM(CASE WHEN availability_status='pending' THEN 1 ELSE 0 END),
+			SUM(CASE WHEN availability_status='available' THEN 1 ELSE 0 END),
+			SUM(CASE WHEN availability_status='unavailable' THEN 1 ELSE 0 END),
+			COALESCE(SUM(COALESCE(issued_qty,0)),0),COALESCE(SUM(requested_qty),0)
+			FROM dbo.warehouse_request_items WHERE request_id=@p1 AND deleted_at IS NULL`, requestID).Scan(&pending, &available, &unavailable, &totalIssued, &totalRequested); err != nil {
+			http.Error(w, "محاسبه وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
+			return
+		}
 		status := warehouseRequestStatus(pending, available, unavailable, totalIssued, totalRequested)
-		if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1 WHERE id=@p2`, status, requestID); err != nil { http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError); return }
+		if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1 WHERE id=@p2`, status, requestID); err != nil {
+			http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
+			return
+		}
 	}
-		if err := tx.Commit(); err != nil {
+	if err := tx.Commit(); err != nil {
 		http.Error(w, "ثبت نهایی حذف انجام نشد.", http.StatusInternalServerError)
 		return
 	}
