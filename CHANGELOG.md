@@ -1,3 +1,7 @@
+## 1.17.3 — 2026-12-14
+- Remove the Warehouse material-request menu from the shared maintenance header. Warehouse requests remain accessible through the dedicated Warehouse header only; other maintenance and oil/consumables navigation is unchanged.
+- Bump the application version to 1.17.3. Automated CI and production browser/server verification are pending; no deployment has been performed.
+
 ## 1.17.2 — 2026-12-13
 - Add an administrator-only delete action for individual Warehouse request item rows. The server enforces the admin role independently of button visibility.
 - Delete only the selected item; if it was the last item, remove its now-empty request header. Otherwise recalculate the parent request status from the remaining items in the same transaction.
