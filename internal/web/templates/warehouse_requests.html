@@ -60,6 +60,15 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <section class="panel">
 <div class="topline"><div><h2>{{if .CanReview}}درخواست‌های ارسال‌شده به انبار{{else}}درخواست‌های من{{end}}</h2><div class="muted">{{if .CanReview}}درخواست‌های همه کاربران برای بررسی و ثبت مقدار تحویل‌شده نمایش داده می‌شود.{{else}}وضعیت بررسی و تعداد تحویل‌شده هر قطعه را مشاهده کنید.{{end}}</div></div></div>
 {{if .Requests}}
+{{if .CanReview}}
+<div class="daily-print-list" style="margin:0 0 14px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
+<strong>چاپ فرم روزانه</strong>
+<div class="muted" style="margin:5px 0 9px">همه درخواست‌کنندگان هر روز در یک مجموعه قرار می‌گیرند؛ هر برگه شامل حداکثر ۶ درخواست است.</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+{{range .DailyGroups}}<a class="btn secondary small" href="/warehouse/requests/print?date={{.Date}}" target="_blank">چاپ {{.Date}} ({{.Count}} درخواست)</a>{{end}}
+</div>
+</div>
+{{end}}
 <div class="table-wrap"><table>
 <thead><tr><th>شماره درخواست</th><th>درخواست‌کننده</th><th>تاریخ</th><th>اقلام درخواست و پاسخ انبار</th><th>وضعیت درخواست</th></tr></thead>
 <tbody>
