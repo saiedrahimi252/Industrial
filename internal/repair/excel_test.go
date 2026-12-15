@@ -127,7 +127,6 @@ func TestBuildFM107XLSXWritesCellsInColumnOrder(t *testing.T) {
 	}
 }
 
-
 func TestMapFM107DeviceRowUsesExactTemplateColumnOrder(t *testing.T) {
 	values := [20]string{
 		"101", "سالن تولید 1", "C-101", "سازنده", "20", "1401", "SN-1", "1402",

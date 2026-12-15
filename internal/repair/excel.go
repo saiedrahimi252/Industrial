@@ -222,7 +222,7 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 
 	rtl, showGrid := true, false
 	if err := book.SetSheetView(sheetName, 0, &excelize.ViewOptions{
-		RightToLeft:  &rtl,
+		RightToLeft:   &rtl,
 		ShowGridLines: &showGrid,
 	}); err != nil {
 		return nil, err
@@ -391,16 +391,16 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 		return nil, err
 	}
 	if err := book.SetDefinedName(&excelize.DefinedName{
-		Name: "_xlnm.Print_Area",
+		Name:     "_xlnm.Print_Area",
 		RefersTo: fmt.Sprintf("%s!$A$1:$U$%d", sheetName, lastRow),
-		Scope: sheetName,
+		Scope:    sheetName,
 	}); err != nil {
 		return nil, err
 	}
 	if err := book.SetDefinedName(&excelize.DefinedName{
-		Name: "_xlnm.Print_Titles",
+		Name:     "_xlnm.Print_Titles",
 		RefersTo: sheetName + "!$5:$6",
-		Scope: sheetName,
+		Scope:    sheetName,
 	}); err != nil {
 		return nil, err
 	}
