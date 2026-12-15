@@ -295,7 +295,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		log.Printf("device passport target metrics unavailable for cod %q: %v", cod, err)
 	}
 
-	passportKeys := []string{"manufacturer_country", "manufacturer_company", "useful_life", "manufacture_date", "serial_number", "commissioning_date", "purchase_condition", "technical_info", "energy_consumption", "other_energy", "cooling_system", "dimensions_length", "dimensions_width", "dimensions_height", "accessories", "operation_description", "notes"}
+	passportKeys := []string{"central_goods_code", "manufacturer_country", "manufacturer_company", "useful_life", "manufacture_date", "serial_number", "commissioning_date", "purchase_condition", "technical_info", "energy_consumption", "other_energy", "energy_cutting", "energy_hydraulic", "oil_consumption", "cooling_system", "dimensions_length", "dimensions_width", "dimensions_height", "accessories", "operation_description", "notes"}
 	passport := map[string]string{}
 
 	if r.Method == http.MethodPost {
@@ -368,7 +368,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		}
 		passportArgs = append(passportArgs, now)
 
-		const updateSQL = "UPDATE machine_passport SET device_name=@p1,source_name=@p2,source_cod=@p3,manufacturer_country=@p4,manufacturer_company=@p5,useful_life=@p6,manufacture_date=@p7,serial_number=@p8,commissioning_date=@p9,purchase_condition=@p10,technical_info=@p11,energy_consumption=@p12,other_energy=@p13,cooling_system=@p14,dimensions_length=@p15,dimensions_width=@p16,dimensions_height=@p17,accessories=@p18,operation_description=@p19,notes=@p20,updated_at=@p21 WHERE device_cod=@p22"
+		const updateSQL = "UPDATE machine_passport SET device_name=@p1,source_name=@p2,source_cod=@p3,central_goods_code=@p4,manufacturer_country=@p5,manufacturer_company=@p6,useful_life=@p7,manufacture_date=@p8,serial_number=@p9,commissioning_date=@p10,purchase_condition=@p11,technical_info=@p12,energy_consumption=@p13,other_energy=@p14,energy_cutting=@p15,energy_hydraulic=@p16,oil_consumption=@p17,cooling_system=@p18,dimensions_length=@p19,dimensions_width=@p20,dimensions_height=@p21,accessories=@p22,operation_description=@p23,notes=@p24,updated_at=@p25 WHERE device_cod=@p26"
 		updateArgs := append([]any{}, passportArgs[1:]...)
 		updateArgs = append(updateArgs, d.Cod)
 		res, err := tx.ExecContext(r.Context(), updateSQL, updateArgs...)
@@ -378,7 +378,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		}
 		affected, _ := res.RowsAffected()
 		if affected == 0 {
-			insertSQL := "INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22)"
+			insertSQL := "INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,central_goods_code,manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,energy_cutting,energy_hydraulic,oil_consumption,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20,@p21,@p22,@p23,@p24,@p25,@p26)"
 			if _, err := tx.ExecContext(r.Context(), insertSQL, passportArgs...); err != nil {
 				http.Error(w, "passport save failed", http.StatusInternalServerError)
 				return
@@ -412,12 +412,12 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := db.QueryContext(r.Context(), "SELECT manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=@p1", cod)
+	rows, err := db.QueryContext(r.Context(), "SELECT central_goods_code,manufacturer_country,manufacturer_company,useful_life,manufacture_date,serial_number,commissioning_date,purchase_condition,technical_info,energy_consumption,other_energy,energy_cutting,energy_hydraulic,oil_consumption,cooling_system,dimensions_length,dimensions_width,dimensions_height,accessories,operation_description,notes FROM machine_passport WHERE device_cod=@p1", cod)
 	if err == nil {
 		defer rows.Close()
 		if rows.Next() {
-			var values [17]sql.NullString
-			if err := rows.Scan(&values[0], &values[1], &values[2], &values[3], &values[4], &values[5], &values[6], &values[7], &values[8], &values[9], &values[10], &values[11], &values[12], &values[13], &values[14], &values[15], &values[16]); err != nil {
+			var values [21]sql.NullString
+			if err := rows.Scan(&values[0], &values[1], &values[2], &values[3], &values[4], &values[5], &values[6], &values[7], &values[8], &values[9], &values[10], &values[11], &values[12], &values[13], &values[14], &values[15], &values[16], &values[17], &values[18], &values[19], &values[20]); err != nil {
 				http.Error(w, "passport query failed", http.StatusInternalServerError)
 				return
 			}
