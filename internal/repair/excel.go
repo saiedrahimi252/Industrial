@@ -168,12 +168,7 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 			http.Error(w, "passport list read failed", http.StatusInternalServerError)
 			return
 		}
-		data = append(data, []string{
-			strconv.Itoa(len(data) + 1), values[1], values[0], values[2], values[3],
-			values[4], values[5], values[6], values[7], values[8],
-			values[9], values[10], values[11], values[12], values[13], values[14],
-			values[15], values[16], values[17], values[18], values[19],
-		})
+		data = append(data, mapFM107DeviceRow(len(data)+1, values))
 	}
 	if err := rows.Err(); err != nil {
 		http.Error(w, "passport list read failed", http.StatusInternalServerError)
@@ -195,6 +190,16 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Disposition", "attachment; filename=FM107_all_devices.xlsx")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(xlsx)))
 	_, _ = w.Write(xlsx)
+}
+
+// mapFM107DeviceRow maps machine_passport values to the 21 FM107 columns.
+func mapFM107DeviceRow(rowNumber int, values [20]string) []string {
+	return []string{
+		strconv.Itoa(rowNumber), values[1], values[0], values[2], values[3],
+		values[4], values[5], values[6], values[7], values[8],
+		values[9], values[10], values[11], values[12], values[13], values[14],
+		values[15], values[16], values[17], values[18], values[19],
+	}
 }
 
 // fm107Logo contains the current tenant logo in a spreadsheet-supported raster format.
