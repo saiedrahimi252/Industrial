@@ -43,9 +43,12 @@ func TestBuildPassportXLSXIncludesEveryDeviceRow(t *testing.T) {
 		sheet = string(body)
 		break
 	}
-	for _, want := range []string{"rightToLeft=\"1\"", "دستگاه اول", "A001", "دستگاه دوم", "A002", "r=\"3\""} {
+	if !strings.Contains(sheet, `rightToLeft="true"`) && !strings.Contains(sheet, `rightToLeft="1"`) {
+		t.Error("FM107 sheet is not right-to-left")
+	}
+	for _, want := range []string{"لیست دستگاه ها", "كد سند : FM107", "K5:N5", "Q5:S5", "دستگاه اول", "A002", `r="8"`} {
 		if !strings.Contains(sheet, want) {
-			t.Errorf("worksheet does not contain %q", want)
+			t.Errorf("FM107 worksheet does not contain %q", want)
 		}
 	}
 }
