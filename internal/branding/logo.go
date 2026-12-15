@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/version"
@@ -32,8 +33,8 @@ func (Handler) Settings(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		info, err := os.Stat(logoFilePath(s.CompanyID))
-		hasLogo := err == nil && info.Mode().IsRegular()
+		currentPath, info, err := currentLogoPath(s.CompanyID)
+		hasLogo := err == nil && currentPath != "" && info.Mode().IsRegular()
 		logoVersion := ""
 		if hasLogo {
 			logoVersion = strconv.FormatInt(info.ModTime().UnixNano(), 10)
@@ -44,7 +45,7 @@ func (Handler) Settings(w http.ResponseWriter, r *http.Request) {
 			"Version": version.Current,
 		})
 	case http.MethodPost:
-		r.Body = http.MaxBytesReader(w, r.Body, maxLogoBytes+1<<20)
+		r.Body = http.MaxBytesReader(w, r.Body, maxLogoBytes+(1<<20))
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			http.Error(w, "فایل لوگو معتبر نیست یا حجم آن بیش از حد مجاز است.", http.StatusBadRequest)
 			return
@@ -65,12 +66,12 @@ func (Handler) Settings(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		path := logoFilePath(s.CompanyID)
-		if err := os.MkdirAll(filepath.Dir(path), 0750); err != nil {
+		dir := logoDirPath(s.CompanyID)
+		if err := os.MkdirAll(dir, 0750); err != nil {
 			http.Error(w, "ذخیره‌سازی لوگو در سرور انجام نشد.", http.StatusInternalServerError)
 			return
 		}
-		tmp, err := os.CreateTemp(filepath.Dir(path), ".logo-*")
+		tmp, err := os.CreateTemp(dir, ".logo-*")
 		if err != nil {
 			http.Error(w, "ذخیره‌سازی لوگو در سرور انجام نشد.", http.StatusInternalServerError)
 			return
@@ -91,14 +92,15 @@ func (Handler) Settings(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "ذخیره‌سازی لوگو انجام نشد.", http.StatusInternalServerError)
 			return
 		}
-		finalPath := filepath.Join(filepath.Dir(path), "logo"+ext)
+		finalPath := filepath.Join(dir, fmt.Sprintf("logo-%020d%s", time.Now().UnixNano(), ext))
 		if err := os.Rename(tmpName, finalPath); err != nil {
 			http.Error(w, "جایگزینی لوگو انجام نشد.", http.StatusInternalServerError)
 			return
 		}
-		for _, oldExt := range []string{".png", ".jpg", ".svg"} {
-			if oldExt != ext {
-				_ = os.Remove(filepath.Join(filepath.Dir(path), "logo"+oldExt))
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			if entry.Name() != filepath.Base(finalPath) && strings.HasPrefix(entry.Name(), "logo-") {
+				_ = os.Remove(filepath.Join(dir, entry.Name()))
 			}
 		}
 		http.Redirect(w, r, "/admin/company-logo?saved=1", http.StatusSeeOther)
@@ -117,31 +119,36 @@ func (Handler) Logo(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	for _, candidate := range []struct{ ext, mime string }{
-		{".png", "image/png"}, {".jpg", "image/jpeg"}, {".svg", "image/svg+xml"},
-	} {
-		path := filepath.Join(filepath.Dir(logoFilePath(s.CompanyID)), "logo"+candidate.ext)
-		f, err := os.Open(path)
-		if err != nil {
-			continue
-		}
-		defer f.Close()
-		w.Header().Set("Content-Type", candidate.mime)
+	path, _, err := currentLogoPath(s.CompanyID)
+	if err != nil || path == "" {
+		http.NotFound(w, r)
+		return
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	mime := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml"}[ext]
+	if mime == "" {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	w.Header().Set("Content-Type", mime)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
-		if candidate.ext == ".svg" {
+		if ext == ".svg" {
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
 		}
 		if r.Method == http.MethodHead {
 			return
 		}
-		_, _ = io.Copy(w, f)
-		return
-	}
-	http.NotFound(w, r)
+	_, _ = io.Copy(w, f)
 }
 
-func logoFilePath(companyID int64) string {
+func logoDirPath(companyID int64) string {
 	root := strings.TrimSpace(os.Getenv("CMMS_DATA_DIR"))
 	if root == "" {
 		if exe, err := os.Executable(); err == nil {
@@ -150,7 +157,26 @@ func logoFilePath(companyID int64) string {
 			root = "data"
 		}
 	}
-	return filepath.Join(root, "company-logos", strconv.FormatInt(companyID, 10), "logo.png")
+	return filepath.Join(root, "company-logos", strconv.FormatInt(companyID, 10))
+}
+
+func currentLogoPath(companyID int64) (string, os.FileInfo, error) {
+	entries, err := os.ReadDir(logoDirPath(companyID))
+	if err != nil {
+		return "", nil, err
+	}
+	for i := len(entries) - 1; i >= 0; i-- {
+		name := entries[i].Name()
+		ext := strings.ToLower(filepath.Ext(name))
+		if !strings.HasPrefix(name, "logo-") || (ext != ".png" && ext != ".jpg" && ext != ".svg") {
+			continue
+		}
+		info, err := entries[i].Info()
+		if err == nil && info.Mode().IsRegular() {
+			return filepath.Join(logoDirPath(companyID), name), info, nil
+		}
+	}
+	return "", nil, os.ErrNotExist
 }
 
 func validateLogo(data []byte) (string, error) {
