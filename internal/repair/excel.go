@@ -229,31 +229,41 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{{Type: "left", Style: 1}, {Type: "right", Style: 1}, {Type: "top", Style: 1}, {Type: "bottom", Style: 1}},
 	})
-	if err != nil {\n\t\treturn nil, err\n\t}
+	if err != nil {
+	\treturn nil, err
+	}
 	metaStyle, err := book.NewStyle(&excelize.Style{
 		Font: &excelize.Font{Family: "Tahoma", Size: 9, Bold: true},
 		Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{{Type: "left", Style: 1}, {Type: "right", Style: 1}, {Type: "top", Style: 1}, {Type: "bottom", Style: 1}},
 	})
-	if err != nil {\n\t\treturn nil, err\n\t}
+	if err != nil {
+	\treturn nil, err
+	}
 	headerStyle, err := book.NewStyle(&excelize.Style{
 		Font: &excelize.Font{Family: "Tahoma", Size: 9, Bold: true},
 		Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"D9E2F3"}},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{{Type: "left", Style: 1}, {Type: "right", Style: 1}, {Type: "top", Style: 1}, {Type: "bottom", Style: 1}},
 	})
-	if err != nil {\n\t\treturn nil, err\n\t}
+	if err != nil {
+	\treturn nil, err
+	}
 	dataStyle, err := book.NewStyle(&excelize.Style{
 		Font: &excelize.Font{Family: "Tahoma", Size: 9},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
 		Border: []excelize.Border{{Type: "left", Style: 1}, {Type: "right", Style: 1}, {Type: "top", Style: 1}, {Type: "bottom", Style: 1}},
 	})
-	if err != nil {\n\t\treturn nil, err\n\t}
+	if err != nil {
+	\treturn nil, err
+	}
 
 	widths := []float64{7, 24, 12, 16, 20, 11, 14, 16, 15, 28, 12, 12, 10, 10, 12, 20, 11, 11, 11, 22, 24}
 	for i, width := range widths {
 		col := excelColumn(i + 1)
-		if err := book.SetColWidth(sheetName, col, col, width); err != nil { return nil, err }
+		if err := book.SetColWidth(sheetName, col, col, width); err != nil {
+		return nil, err
+	}
 	}
 
 	merges := [][2]string{
@@ -266,7 +276,9 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 		{"T5", "T6"}, {"U5", "U6"}, {"K5", "N5"}, {"Q5", "S5"},
 	}
 	for _, merge := range merges {
-		if err := book.MergeCell(sheetName, merge[0], merge[1]); err != nil { return nil, err }
+		if err := book.MergeCell(sheetName, merge[0], merge[1]); err != nil {
+		return nil, err
+	}
 	}
 
 	values := map[string]string{
@@ -284,29 +296,51 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 		"Q6": "طول", "R6": "عرض", "S6": "ارتفاع",
 	}
 	for cell, value := range values {
-		if err := book.SetCellStr(sheetName, cell, value); err != nil { return nil, err }
+		if err := book.SetCellStr(sheetName, cell, value); err != nil {
+		return nil, err
 	}
-	if err := book.SetCellStyle(sheetName, "A1", "B3", titleStyle); err != nil { return nil, err }
-	if err := book.SetCellStyle(sheetName, "C1", "U1", titleStyle); err != nil { return nil, err }
-	if err := book.SetCellStyle(sheetName, "C2", "U3", metaStyle); err != nil { return nil, err }
-	if err := book.SetCellStyle(sheetName, "A5", "U6", headerStyle); err != nil { return nil, err }
+	}
+	if err := book.SetCellStyle(sheetName, "A1", "B3", titleStyle); err != nil {
+		return nil, err
+	}
+	if err := book.SetCellStyle(sheetName, "C1", "U1", titleStyle); err != nil {
+		return nil, err
+	}
+	if err := book.SetCellStyle(sheetName, "C2", "U3", metaStyle); err != nil {
+		return nil, err
+	}
+	if err := book.SetCellStyle(sheetName, "A5", "U6", headerStyle); err != nil {
+		return nil, err
+	}
 	for rowIndex, row := range rows {
 		rowNumber := rowIndex + 7
 		for col := 0; col < 21; col++ {
 			value := ""
-			if col < len(row) {\n\t\t\t\tvalue = row[col]\n\t\t\t}
-			if err := book.SetCellStr(sheetName, excelColumn(col+1)+strconv.Itoa(rowNumber), value); err != nil { return nil, err }
+			if col < len(row) {
+	\t\t\tvalue = row[col]
+	\t\t}
+			if err := book.SetCellStr(sheetName, excelColumn(col+1)+strconv.Itoa(rowNumber), value); err != nil {
+		return nil, err
+	}
 		}
-		if err := book.SetCellStyle(sheetName, "A"+strconv.Itoa(rowNumber), "U"+strconv.Itoa(rowNumber), dataStyle); err != nil { return nil, err }
-		if err := book.SetRowHeight(sheetName, rowNumber, 30); err != nil { return nil, err }
+		if err := book.SetCellStyle(sheetName, "A"+strconv.Itoa(rowNumber), "U"+strconv.Itoa(rowNumber), dataStyle); err != nil {
+		return nil, err
+	}
+		if err := book.SetRowHeight(sheetName, rowNumber, 30); err != nil {
+		return nil, err
+	}
 	}
 	for row, height := range map[int]float64{1: 34, 2: 24, 3: 24, 4: 8, 5: 38, 6: 30} {
-		if err := book.SetRowHeight(sheetName, row, height); err != nil { return nil, err }
+		if err := book.SetRowHeight(sheetName, row, height); err != nil {
+		return nil, err
+	}
 	}
 
 	if len(logos) > 0 && logos[0] != nil && len(logos[0].data) > 0 {
 		ext := logos[0].extension
-		if ext == ".jpeg" {\n\t\t\text = ".jpg"\n\t\t}
+		if ext == ".jpeg" {
+	\t\text = ".jpg"
+	\t}
 		if ext == ".png" || ext == ".jpg" || ext == ".svg" {
 			if err := book.AddPictureFromBytes(sheetName, "A1", &excelize.Picture{
 				Extension: ext, File: logos[0].data,
@@ -321,7 +355,9 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 		Orientation: &orientation, Size: &paperSize, FitToWidth: &fitWidth, FitToHeight: &fitHeight,
 	}); err != nil { return nil, err }
 	fitToPage := true
-	if err := book.SetSheetProps(sheetName, &excelize.SheetPropsOptions{FitToPage: &fitToPage}); err != nil { return nil, err }
+	if err := book.SetSheetProps(sheetName, &excelize.SheetPropsOptions{FitToPage: &fitToPage}); err != nil {
+		return nil, err
+	}
 	left, right, top, bottom, header, footer := 0.2, 0.2, 0.4, 0.4, 0.2, 0.2
 	if err := book.SetPageMargins(sheetName, &excelize.PageLayoutMarginsOptions{
 		Left: &left, Right: &right, Top: &top, Bottom: &bottom, Header: &header, Footer: &footer,
@@ -334,6 +370,8 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 	}); err != nil { return nil, err }
 
 	buf, err := book.WriteToBuffer()
-	if err != nil {\n\t\treturn nil, err\n\t}
+	if err != nil {
+	\treturn nil, err
+	}
 	return buf.Bytes(), nil
 }
