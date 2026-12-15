@@ -1,3 +1,7 @@
+## 1.17.11 — 2026-12-15
+- Add an «خروجی اکسل همه دستگاه‌ها» action to the device list. Export all company devices, including devices without a completed passport, using the FM107 column set; values come from the tenant's device and machine_passport tables.
+- Keep the existing single-device passport export unchanged. The oil-consumption and separated energy subfields are blank where no corresponding structured field exists in the current Industrial schema.
+
 ## 1.17.10 — 2026-12-15
 - Format requested and issued quantities in the daily Warehouse FM040 print form without forced trailing decimal zeros (for example, 3 instead of 3.000 and 3.5 instead of 3.500). Keep the underlying quantities unchanged.
 
