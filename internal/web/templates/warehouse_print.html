@@ -3,38 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>فرم روزانه درخواست کالا از انبار - {{.Date}}</title>
+<title>فرم درخواست کالا از انبار - {{.Date}}</title>
 <style>
-@page{size:A4 landscape;margin:7mm}
+@page{size:A4 landscape;margin:5mm}
 *{box-sizing:border-box}
 body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 .toolbar{padding:10px;text-align:center;background:#eef2f5}
 .toolbar button,.toolbar a{font:inherit;padding:8px 16px;margin:0 4px;border:1px solid #64748b;border-radius:5px;background:#fff;color:#111;text-decoration:none;cursor:pointer}
-.print-page{width:100%;min-height:196mm;height:auto;overflow:visible;page-break-after:always;position:relative;border:1.5px solid #111;padding:4mm 5mm 3mm}
+.print-page{width:100%;height:200mm;max-height:200mm;overflow:hidden;page-break-after:always;position:relative;border:1.5px solid #111;padding:3mm 4mm 2mm}
 .print-page:last-child{page-break-after:auto}
-.form-head{display:grid;grid-template-columns:1.1fr 3fr 1.1fr;min-height:25mm;border:1px solid #111}
+.form-head{display:grid;grid-template-columns:1.15fr 3.25fr .85fr;min-height:31mm;border:1px solid #111}
 .doc-fields{display:grid;grid-template-rows:repeat(4,1fr);border-left:1px solid #111;font-size:9px}
-.doc-fields div{padding:3px 6px;border-bottom:1px solid #aaa}
+.doc-fields div{display:flex;align-items:center;padding:2px 6px;border-bottom:1px solid #999}
 .doc-fields div:last-child{border-bottom:0}
-.form-title{display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:bold}
-.brand{border-right:1px solid #111;display:flex;align-items:center;justify-content:center;padding:3px}
-.brand svg{width:100%;max-width:155px;height:62px}
-.unit-line{border:1px solid #111;border-top:0;padding:5px 8px;font-size:10px;font-weight:bold;min-height:8mm}
-.page-info{float:left;font-weight:normal}
-.request-block{border:1px solid #222;margin-top:2mm;break-inside:avoid}
-.request-title{display:flex;justify-content:space-between;gap:8px;background:#eee;border-bottom:1px solid #222;padding:4px 7px;font-size:10px;font-weight:bold}
-.request-title .status{font-weight:normal}
-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}
-th,td{border:1px solid #333;padding:3px 4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
-th{background:#e5e5e5;font-weight:bold}
-td.desc{text-align:right}
+.form-title{display:flex;align-items:center;justify-content:center;text-align:center;font-size:22px;font-weight:bold}
+.brand{border-right:1px solid #111;display:flex;align-items:center;justify-content:center;padding:2px}
+.brand svg{width:100%;max-width:130px;height:58px}
+.unit-line{border:1px solid #111;border-top:0;padding:4px 8px;font-size:10px;font-weight:bold;min-height:7mm;text-align:right}
+.requests-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:2mm;font-size:8.5px}
+.requests-table th,.requests-table td{border:1px solid #222;padding:2.5px 3px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+.requests-table thead th{background:#e5e5e5;font-weight:bold}
+.requests-table .group-head th{background:#d6d6d6;font-size:9px}
+.requests-table .request-band td{background:#ededed;text-align:right;font-size:8.5px;font-weight:bold;padding:3px 6px;border-top:1.4px solid #111}
+.requests-table tbody tr.item-row{height:4mm}
+.requests-table td.desc{text-align:right}
 .deleted{color:#777;text-decoration:line-through}
-.signatures{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;border:1px solid #111;border-top:0;min-height:17mm}
-.signatures div{padding:5px 6px;border-left:1px solid #111;font-size:9px}
+.signatures{display:grid;grid-template-columns:1.25fr 1.25fr 1fr 1fr;border:1px solid #111;border-top:0;min-height:20mm}
+.signatures div{padding:4px 6px;border-left:1px solid #111;font-size:8.5px;text-align:right}
 .signatures div:last-child{border-left:0}
-.signature-space{height:10mm}
-.day-footer{font-size:8px;text-align:left;margin-top:2mm}
-@media print{.toolbar{display:none}.print-page{margin:0}.request-block,.signatures{break-inside:avoid}}
+.signature-space{height:12mm}
+@media print{.toolbar{display:none}.print-page{margin:0}.requests-table tr,.signatures{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -46,7 +44,7 @@ td.desc{text-align:right}
 <div>شماره سند: <strong>FM040</strong></div>
 <div>شماره بازنگری: <strong>00</strong></div>
 <div>تاریخ درخواست: <strong>{{$.Date}}</strong></div>
-<div>شماره برگه: <strong>{{.PageNumber}} از {{.TotalPages}}</strong></div>
+<div>شماره درخواست: <strong>تجمیعی روزانه</strong></div>
 </div>
 <div class="form-title">درخواست کالا از انبار</div>
 <div class="brand">
@@ -57,32 +55,48 @@ td.desc{text-align:right}
 </svg>
 </div>
 </header>
-<div class="unit-line">واحد درخواست‌کننده: درخواست‌های تجمیعی همه واحدها <span class="page-info">تاریخ: {{$.Date}} | تعداد درخواست این برگه: {{len .Requests}}</span></div>
-{{range .Requests}}
-<div class="request-block">
-<div class="request-title">
-<span>شماره درخواست: #{{.ID}}　 |　 درخواست‌کننده: {{.Requester}}</span>
-<span class="status">وضعیت: {{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "partially_reviewed"}}بخشی بررسی شده{{else if eq .Status "fulfilled"}}تحویل کامل{{else if eq .Status "partially_fulfilled"}}تحویل ناقص{{else if eq .Status "unavailable"}}موجود نیست{{else if eq .Status "deleted"}}حذف‌شده{{else}}{{.Status}}{{end}}</span>
-</div>
-<table>
-<thead><tr><th style="width:4%">ردیف</th><th style="width:29%">شرح کالا</th><th style="width:11%">تعداد درخواستی</th><th style="width:9%">واحد کالا</th><th style="width:23%">مورد مصرف</th><th style="width:12%">تعداد تحویلی</th><th style="width:12%">کد کالا</th></tr></thead>
-<tbody>
-{{range $i,$item := .Items}}
-<tr {{if $item.Deleted}}class="deleted"{{end}}>
-<td>{{$item.RowNumber}}</td><td class="desc">{{$item.Name}}</td><td>{{printf "%.3f" $item.RequestedQty}}</td><td>{{$item.Unit}}</td><td>{{$item.DeviceCode}} - {{$item.DeviceName}}</td><td>{{if eq $item.Availability "available"}}{{printf "%.3f" $item.IssuedQty}}{{else}}—{{end}}</td><td>{{$item.Code}}</td>
+<div class="unit-line">واحد درخواست‌کننده: درخواست‌های تجمیعی روزانه</div>
+<table class="requests-table">
+<thead>
+<tr class="group-head">
+<th rowspan="2" style="width:3%">ردیف</th>
+<th colspan="4">درخواست‌کننده</th>
+<th colspan="2">انبار</th>
 </tr>
+<tr>
+<th style="width:31%">شرح کالا</th>
+<th style="width:11%">تعداد/مقدار درخواستی</th>
+<th style="width:10%">واحد کالا</th>
+<th style="width:13%">مورد مصرف</th>
+<th style="width:11%">تعداد/مقدار تحویلی</th>
+<th style="width:21%">کد کالا</th>
+</tr>
+</thead>
+<tbody>
+{{range .Requests}}
+<tr class="request-band">
+<td colspan="7">شماره درخواست: #{{.ID}}　 |　 درخواست‌کننده: {{.Requester}}</td>
+</tr>
+{{range $item := .Items}}
+<tr class="item-row {{if $item.Deleted}}deleted{{end}}">
+<td>{{$item.RowNumber}}</td>
+<td class="desc">{{$item.Name}}</td>
+<td>{{printf "%.3f" $item.RequestedQty}}</td>
+<td>{{$item.Unit}}</td>
+<td>{{$item.DeviceCode}} - {{$item.DeviceName}}</td>
+<td>{{if eq $item.Availability "available"}}{{printf "%.3f" $item.IssuedQty}}{{else}}—{{end}}</td>
+<td>{{$item.Code}}</td>
+</tr>
+{{end}}
 {{end}}
 </tbody>
 </table>
-</div>
-{{end}}
 <div class="signatures">
 <div>نام و امضاء درخواست‌کننده:<div class="signature-space"></div></div>
 <div>نام و امضاء تأییدکننده:<div class="signature-space"></div></div>
 <div>نام و امضاء تحویل‌گیرنده:<div class="signature-space"></div></div>
 <div>نام و امضاء انباردار:<div class="signature-space"></div></div>
 </div>
-<div class="day-footer">{{if $.CompanyName}}{{$.CompanyName}}{{else}}فرم درخواست کالا از انبار{{end}}　 |　 فرم روزانه بر اساس تاریخ ثبت درخواست‌ها</div>
 </section>
 {{end}}
 </body>
