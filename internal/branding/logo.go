@@ -232,7 +232,7 @@ func validateSVG(data []byte) error {
 				rootSeen = true
 			}
 			switch name {
-			case "script", "foreignobject", "iframe", "object", "embed", "audio", "video":
+			case "script", "foreignobject", "iframe", "object", "embed", "audio", "video", "animate", "animatemotion", "animatetransform", "set":
 				return fmt.Errorf("unsafe SVG element: %s", name)
 			case "style":
 				styleDepth++
