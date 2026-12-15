@@ -2,7 +2,7 @@
 - Added administrator-only `/admin/company-logo` settings page and authenticated `/company-logo` image endpoint. One logo is stored per company ID, so a single upload/replacement updates all shared app headers and wired print forms for that company.
 - Accepted PNG, JPG, and SVG up to 5 MB. PNG/JPG are decoded for valid dimensions; SVG validation rejects scripts, event attributes, external references, foreignObject, and unsafe style content.
 - Storage defaults to `data/company-logos/<company-id>/` beside the server executable; set `CMMS_DATA_DIR` to choose another persistent data root. Logo files are not committed to Git or stored in SQL Server.
-- Wired the shared maintenance/Warehouse headers, FM111 print template, and Warehouse FM040 daily print template to the authenticated logo endpoint. Added focused validation tests.
+- Wired the shared maintenance/Warehouse headers, FM073 8D print template, FM111 print template, and Warehouse FM040 daily print template to the authenticated logo endpoint. Added focused validation tests. The authenticated image endpoint skips company SQL connection resolution to avoid an extra database lookup for each shared header image.
 - Version bumped to 1.17.8. GitHub Actions and real browser upload/print checks must pass before merge/deployment. No server deployment or live logo upload has been performed.
 
 ### 2026-12-15 — Match daily Warehouse print to supplied FM040 form (Industrial 1.17.7)
