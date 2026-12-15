@@ -1,3 +1,11 @@
+### 2026-12-15 — Daily Warehouse request print forms (Industrial 1.17.6)
+- Added date-based print links to the Warehouse requests page for users with `warehouse.review` permission. All requesters' requests for a selected Jalali date are combined.
+- Added `GET /warehouse/requests/print?date=YYYY/MM/DD` and `internal/web/templates/warehouse_print.html`. The print view splits a day into sheets of at most six request headers; each request retains all its item rows, requester, requested quantities, units, consumption device, item code, warehouse issue quantity, and signature fields.
+- Print form is based on the user's supplied FM040 scan: document number/revision/date fields, title, G4I/seal mark recreated from the scan, request and warehouse columns, and signature areas. The logo mark is a vector recreation, not an original high-resolution corporate asset.
+- Print route requires `warehouse.review`; regular request creation/review/delete behavior and database schema are unchanged.
+- Added unit tests for six-request pagination and daily grouping across requesters. CI/build and live SQL Server/browser verification are pending. No production deployment has been performed.
+- This branch is based on PR #76 (single-row request display); PR #76 remains a separate open PR until merged or superseded.
+
 ### 2026-12-15 — One table row per Warehouse request (Industrial 1.17.5)
 - Changed only `internal/web/templates/warehouse_requests.html` so each request renders as one table row. The request-level status now appears in a dedicated cell on that same row; all items and their per-item review/deletion controls are grouped inside the items cell.
 - Removed the extra request-summary row that duplicated the request number, requester, and date above the item rows.

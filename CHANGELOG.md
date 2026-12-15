@@ -1,3 +1,9 @@
+## 1.17.6 — 2026-12-15
+- Add daily Warehouse request printing for all requesters together, grouped by Jalali request date. Each printed A4 landscape sheet contains up to six requests; additional requests for the same day continue on separate sheets.
+- Add a print action for each day to the Warehouse request list and a print-only form modeled on the supplied FM040 form, including its document/revision/date fields, requester and item details, warehouse issue quantities, signature areas, and a recreated G4I/seal mark based on the supplied scan.
+- Printing is restricted to users with warehouse review permission. No request data, database schema, review workflow, or soft-delete behavior is changed.
+- Added unit tests for six-request pagination and combining different requesters on the same day. Automated CI and production browser/SQL Server verification are pending; no deployment has been performed.
+
 ## 1.17.5 — 2026-12-15
 - Render each Warehouse request as exactly one table row. Show the request-level status in that same row and list all requested items, their individual warehouse responses, and administrator item actions together inside the items cell. Remove the separate request-summary row that previously duplicated request number/requester/date.
 - Preserve per-item review, soft-delete, issued-quantity, notes, and deleted-item visibility behavior. No database schema or request workflow changes.
