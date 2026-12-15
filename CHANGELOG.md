@@ -1,3 +1,7 @@
+## 1.17.9 — 2026-12-15
+- Improve the daily Warehouse FM040 print layout: show each request number and requester as a clearly separated two-column subheader immediately above that request's item rows.
+- Rename the document-level aggregate label to report type, avoiding confusion with each individual request number. Preserve six requests per sheet, shared company logo, item columns, and signature blocks.
+
 ## 1.17.8 — 2026-12-15
 - Add an administrator-only company logo settings page with one-time upload and replacement for PNG, JPG, and sanitized SVG files (maximum 5 MB).
 - Store each company's logo persistently under the server data directory (or CMMS_DATA_DIR override), keyed by company ID; serve it through the authenticated company session so shared navigation and print templates use the same logo.
