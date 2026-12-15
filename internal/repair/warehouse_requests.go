@@ -257,10 +257,10 @@ func (h WarehouseRequestHandler) PrintDaily(w http.ResponseWriter, r *http.Reque
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	web.Render(w, "warehouse_print.html", map[string]any{
-		"PageTitle": "فرم روزانه درخواست کالا از انبار",
+		"PageTitle":   "فرم روزانه درخواست کالا از انبار",
 		"CompanyName": s.CompanyName,
-		"Date": date,
-		"Pages": pages,
+		"Date":        date,
+		"Pages":       pages,
 	})
 }
 
