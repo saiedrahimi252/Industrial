@@ -1,3 +1,10 @@
+## 1.17.13 — 2026-12-15
+- Rebuild the all-device FM107 workbook in code with the two-level grouped headers, right-to-left layout, print area, landscape A4 setup, and repeated header rows; no external Excel template is required at runtime.
+- Embed the authenticated company's PNG/JPG logo in the document header when a raster logo is configured.
+- Correct the 21-column mapping, use natural ordering for numeric device codes before alphanumeric codes, and add explicit passport fields for central goods code, cutting/hydraulic energy, and oil consumption.
+- Add additive SQL Server columns and editable passport fields for the new FM107 data, preserving existing passport values and existing energy-consumption data.
+- Add tests for exact column mapping, grouped layout, print settings, and logo embedding.
+
 ## 1.17.12 — 2026-12-15
 - Fix FM107 all-device Excel cell ordering so worksheet cells are serialized in ascending column order.
 - Leave the central goods code and unsupported energy subfields blank instead of copying unrelated device codes or guessing energy categories; retain only the directly matching "سایر انرژی" value.
