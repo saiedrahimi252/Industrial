@@ -85,7 +85,11 @@ func TestBuildFM107XLSXUsesGroupedHeadersAndDeviceRows(t *testing.T) {
 }
 
 func TestBuildFM107XLSXWritesCellsInColumnOrder(t *testing.T) {
-	data, err := buildFM107XLSX([][]string{{"1", "دستگاه", "A001"}})
+	row := make([]string, 21)
+	for i := range row {
+		row[i] = "x"
+	}
+	data, err := buildFM107XLSX([][]string{row})
 	if err != nil {
 		t.Fatalf("buildFM107XLSX() error = %v", err)
 	}
