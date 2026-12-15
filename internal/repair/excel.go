@@ -202,7 +202,7 @@ func mapFM107DeviceRow(rowNumber int, values [20]string) []string {
 	}
 }
 
-// fm107Logo contains the current tenant logo in a spreadsheet-supported raster format.
+// fm107Logo contains the current tenant logo in a spreadsheet-supported image format.
 type fm107Logo struct {
 	data      []byte
 	extension string
