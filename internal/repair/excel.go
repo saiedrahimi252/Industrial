@@ -177,7 +177,7 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 
 	var logo *fm107Logo
 	if imageData, extension, logoErr := branding.ReadLogoForRequest(r); logoErr == nil {
-		if extension == ".png" || extension == ".jpg" || extension == ".jpeg" {
+		if extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".svg" {
 			logo = &fm107Logo{data: imageData, extension: extension}
 		}
 	}
@@ -286,6 +286,7 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 	for cell, value := range values {
 		if err := book.SetCellStr(sheetName, cell, value); err != nil { return nil, err }
 	}
+	if err := book.SetCellStyle(sheetName, "A1", "B3", titleStyle); err != nil { return nil, err }
 	if err := book.SetCellStyle(sheetName, "C1", "U1", titleStyle); err != nil { return nil, err }
 	if err := book.SetCellStyle(sheetName, "C2", "U3", metaStyle); err != nil { return nil, err }
 	if err := book.SetCellStyle(sheetName, "A5", "U6", headerStyle); err != nil { return nil, err }
@@ -306,7 +307,7 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 	if len(logos) > 0 && logos[0] != nil && len(logos[0].data) > 0 {
 		ext := logos[0].extension
 		if ext == ".jpeg" { ext = ".jpg" }
-		if ext == ".png" || ext == ".jpg" {
+		if ext == ".png" || ext == ".jpg" || ext == ".svg" {
 			if err := book.AddPictureFromBytes(sheetName, "A1", &excelize.Picture{
 				Extension: ext, File: logos[0].data,
 				Format: &excelize.GraphicOptions{AltText: "لوگوی شرکت", LockAspectRatio: true, ScaleX: 0.75, ScaleY: 0.75},
@@ -319,11 +320,18 @@ func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
 	if err := book.SetPageLayout(sheetName, &excelize.PageLayoutOptions{
 		Orientation: &orientation, Size: &paperSize, FitToWidth: &fitWidth, FitToHeight: &fitHeight,
 	}); err != nil { return nil, err }
+	fitToPage := true
+	if err := book.SetSheetProps(sheetName, &excelize.SheetPropsOptions{FitToPage: &fitToPage}); err != nil { return nil, err }
+	left, right, top, bottom, header, footer := 0.2, 0.2, 0.4, 0.4, 0.2, 0.2
 	if err := book.SetPageMargins(sheetName, &excelize.PageLayoutMarginsOptions{
-		Left: 0.2, Right: 0.2, Top: 0.4, Bottom: 0.4, Header: 0.2, Footer: 0.2,
+		Left: &left, Right: &right, Top: &top, Bottom: &bottom, Header: &header, Footer: &footer,
 	}); err != nil { return nil, err }
-	if err := book.SetPrintArea(sheetName, []string{fmt.Sprintf("A1:U%d", lastRow)}); err != nil { return nil, err }
-	if err := book.SetRepeatingRows(sheetName, "5:6"); err != nil { return nil, err }
+	if err := book.SetDefinedName(&excelize.DefinedName{
+		Name: "_xlnm.Print_Area", RefersTo: fmt.Sprintf("%s!$A$1:$U$%d", sheetName, lastRow), Scope: sheetName,
+	}); err != nil { return nil, err }
+	if err := book.SetDefinedName(&excelize.DefinedName{
+		Name: "_xlnm.Print_Titles", RefersTo: sheetName + "!$5:$6", Scope: sheetName,
+	}); err != nil { return nil, err }
 
 	buf, err := book.WriteToBuffer()
 	if err != nil { return nil, err }
