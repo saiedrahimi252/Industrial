@@ -3,11 +3,11 @@ package repair
 import (
 	"archive/zip"
 	"bytes"
-	"io"
-	"strings"
 	"image"
 	"image/color"
 	"image/png"
+	"io"
+	"strings"
 	"testing"
 )
 
