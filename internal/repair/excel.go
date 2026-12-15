@@ -137,3 +137,61 @@ func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(xlsx)))
 	_, _ = w.Write(xlsx)
 }
+
+ 
+// ExportAllPassports exports the passport data for every device in the selected company.
+func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request) {
+	db, _, err := h.db(r)
+	if err != nil {
+		http.Error(w, "company database unavailable", http.StatusInternalServerError)
+		return
+	}
+	// pooled: do not close company DB
+
+	rows, err := db.QueryContext(r.Context(), "SELECT d.cod,d.name,ISNULL(mp.source_cod,''),ISNULL(mp.manufacturer_company,''),ISNULL(mp.useful_life,''),ISNULL(mp.manufacture_date,''),ISNULL(mp.serial_number,''),ISNULL(mp.commissioning_date,''),ISNULL(mp.technical_info,''),ISNULL(mp.energy_consumption,''),ISNULL(mp.other_energy,''),ISNULL(mp.cooling_system,''),ISNULL(mp.dimensions_length,''),ISNULL(mp.dimensions_width,''),ISNULL(mp.dimensions_height,''),ISNULL(mp.accessories,''),ISNULL(mp.notes,'') FROM dastgahjadid d LEFT JOIN machine_passport mp ON mp.device_cod=d.cod ORDER BY d.cod")
+	if err != nil {
+		http.Error(w, "passport list query failed", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	headers := []string{
+		"ردیف", "نام دستگاه", "کد دستگاه", "کد کالای مرکزی", "شرکت سازنده",
+		"عمر مفید", "تاریخ ساخت", "سریال دستگاه", "تاریخ راه‌اندازی",
+		"کاتالوگ و اطلاعات فنی", "برق", "سایر", "برشی", "هیدرولیک",
+		"روغن مصرفی", "سیستم خنک‌کننده تابلو برق", "طول", "عرض", "ارتفاع",
+		"تجهیزات جانبی", "توضیحات",
+	}
+	data := make([][]string, 0)
+	for rows.Next() {
+		var values [17]string
+		dest := make([]any, len(values))
+		for i := range values {
+			dest[i] = &values[i]
+		}
+		if err := rows.Scan(dest...); err != nil {
+			http.Error(w, "passport list read failed", http.StatusInternalServerError)
+			return
+		}
+		data = append(data, []string{
+			strconv.Itoa(len(data) + 1), values[1], values[0], values[2],
+			values[3], values[4], values[5], values[6], values[7], values[8],
+			values[9], values[10], "", "", "", values[11],
+			values[12], values[13], values[14], values[15], values[16],
+		})
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "passport list read failed", http.StatusInternalServerError)
+		return
+	}
+
+	xlsx, err := buildPassportXLSX(headers, data)
+	if err != nil {
+		http.Error(w, "excel generation failed", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", "attachment; filename=FM107_all_devices.xlsx")
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(xlsx)))
+	_, _ = w.Write(xlsx)
+}
