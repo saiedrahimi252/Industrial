@@ -213,15 +213,15 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	web.Render(w, "warehouse_requests.html", map[string]any{
-		"PageTitle":  "درخواست کالا از انبار",
-		"CSRFToken":  s.CSRFToken,
-		"Today":      jalali.TodayString(),
-		"IsAdmin":    s.Role == "admin",
+		"PageTitle":	"درخواست کالا از انبار",
+		"CSRFToken":	s.CSRFToken,
+		"Today":	jalali.TodayString(),
+		"IsAdmin":	s.Role == "admin",
 		"CanRequest": canRequest,
-		"CanReview":  canReview,
-		"Requests":   requests,
+		"CanReview":	canReview,
+		"Requests":	requests,
 		"DailyGroups": warehouseDailyGroups(requests),
-		"Created":    r.URL.Query().Get("created") == "1",
+		"Created":	r.URL.Query().Get("created") == "1",
 	})
 }
 
