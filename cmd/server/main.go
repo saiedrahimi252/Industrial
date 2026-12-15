@@ -464,6 +464,10 @@ func main() {
 			return
 		}
 		h := repair.DeviceHandler{Config: cfg, Tenants: tenantRepo, Sessions: sessions}
+		if r.URL.Path == "/devices/passports/export" && r.Method == http.MethodGet {
+			h.ExportAllPassports(w, r)
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, "/delete") && r.Method == "POST" {
 			h.Delete(w, r)
 			return
