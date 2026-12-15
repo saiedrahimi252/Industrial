@@ -10,7 +10,7 @@
 body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 .toolbar{padding:10px;text-align:center;background:#eef2f5}
 .toolbar button,.toolbar a{font:inherit;padding:8px 16px;margin:0 4px;border:1px solid #64748b;border-radius:5px;background:#fff;color:#111;text-decoration:none;cursor:pointer}
-.print-page{width:100%;height:200mm;max-height:200mm;overflow:hidden;page-break-after:always;position:relative;border:1.5px solid #111;padding:3mm 4mm 2mm}
+.print-page{width:100%;min-height:200mm;height:auto;overflow:visible;page-break-after:always;position:relative;border:1.5px solid #111;padding:3mm 4mm 2mm}
 .print-page:last-child{page-break-after:auto}
 .form-head{display:grid;grid-template-columns:1.15fr 3.25fr .85fr;min-height:31mm;border:1px solid #111}
 .doc-fields{display:grid;grid-template-rows:repeat(4,1fr);border-left:1px solid #111;font-size:9px}
