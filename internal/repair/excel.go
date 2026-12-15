@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/saiedrahimi252/industrial/internal/branding"
+	"github.com/xuri/excelize/v2"
 )
 
 var passportExportHeaders = []string{
@@ -148,7 +150,7 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 	}
 	// pooled: do not close company DB
 
-	rows, err := db.QueryContext(r.Context(), "SELECT d.cod,d.name,ISNULL(mp.manufacturer_company,''),ISNULL(mp.useful_life,''),ISNULL(mp.manufacture_date,''),ISNULL(mp.serial_number,''),ISNULL(mp.commissioning_date,''),ISNULL(mp.technical_info,''),ISNULL(mp.other_energy,''),ISNULL(mp.cooling_system,''),ISNULL(mp.dimensions_length,''),ISNULL(mp.dimensions_width,''),ISNULL(mp.dimensions_height,''),ISNULL(mp.accessories,''),ISNULL(mp.notes,'') FROM dastgahjadid d LEFT JOIN machine_passport mp ON mp.device_cod=d.cod ORDER BY d.cod")
+	rows, err := db.QueryContext(r.Context(), "SELECT d.cod,d.name,ISNULL(mp.central_goods_code,''),ISNULL(mp.manufacturer_company,''),ISNULL(mp.useful_life,''),ISNULL(mp.manufacture_date,''),ISNULL(mp.serial_number,''),ISNULL(mp.commissioning_date,''),ISNULL(mp.technical_info,''),ISNULL(mp.energy_consumption,''),ISNULL(mp.other_energy,''),ISNULL(mp.energy_cutting,''),ISNULL(mp.energy_hydraulic,''),ISNULL(mp.oil_consumption,''),ISNULL(mp.cooling_system,''),ISNULL(mp.dimensions_length,''),ISNULL(mp.dimensions_width,''),ISNULL(mp.dimensions_height,''),ISNULL(mp.accessories,''),ISNULL(mp.notes,'') FROM dastgahjadid d LEFT JOIN machine_passport mp ON mp.device_cod=d.cod ORDER BY CASE WHEN TRY_CONVERT(BIGINT,d.cod) IS NOT NULL THEN 0 ELSE 1 END, TRY_CONVERT(BIGINT,d.cod), d.cod")
 	if err != nil {
 		http.Error(w, "passport list query failed", http.StatusInternalServerError)
 		return
@@ -157,7 +159,7 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 
 	data := make([][]string, 0)
 	for rows.Next() {
-		var values [15]string
+		var values [20]string
 		dest := make([]any, len(values))
 		for i := range values {
 			dest[i] = &values[i]
@@ -166,19 +168,20 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 			http.Error(w, "passport list read failed", http.StatusInternalServerError)
 			return
 		}
-		data = append(data, []string{
-			strconv.Itoa(len(data) + 1), values[1], values[0], "", values[2],
-			values[3], values[4], values[5], values[6], values[7],
-			"", values[8], "", "", "", values[9],
-			values[10], values[11], values[12], values[13], values[14],
-		})
+		data = append(data, mapFM107DeviceRow(len(data)+1, values))
 	}
 	if err := rows.Err(); err != nil {
 		http.Error(w, "passport list read failed", http.StatusInternalServerError)
 		return
 	}
 
-	xlsx, err := buildFM107XLSX(data)
+	var logo *fm107Logo
+	if imageData, extension, logoErr := branding.ReadLogoForRequest(r); logoErr == nil {
+		if extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".svg" {
+			logo = &fm107Logo{data: imageData, extension: extension}
+		}
+	}
+	xlsx, err := buildFM107XLSX(data, logo)
 	if err != nil {
 		http.Error(w, "excel generation failed", http.StatusInternalServerError)
 		return
@@ -189,76 +192,221 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 	_, _ = w.Write(xlsx)
 }
 
-// buildFM107XLSX creates the two-level, right-to-left FM107 sheet header.
-func buildFM107XLSX(rows [][]string) ([]byte, error) {
-	var sheet strings.Builder
-	sheet.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" rightToLeft=\"1\" showGridLines=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"24\"/><cols>")
-	widths := []int{7, 24, 12, 16, 20, 11, 14, 16, 15, 28, 12, 12, 10, 10, 12, 20, 11, 11, 11, 22, 24}
+// mapFM107DeviceRow maps machine_passport values to the 21 FM107 columns.
+func mapFM107DeviceRow(rowNumber int, values [20]string) []string {
+	return []string{
+		strconv.Itoa(rowNumber), values[1], values[0], values[2], values[3],
+		values[4], values[5], values[6], values[7], values[8],
+		values[9], values[10], values[11], values[12], values[13], values[14],
+		values[15], values[16], values[17], values[18], values[19],
+	}
+}
+
+// fm107Logo contains the current tenant logo in a spreadsheet-supported image format.
+type fm107Logo struct {
+	data      []byte
+	extension string
+}
+
+// buildFM107XLSX creates the FM107 form as a self-contained workbook. It does not
+// depend on an external template file, so the server only needs the compiled program.
+func buildFM107XLSX(rows [][]string, logos ...*fm107Logo) ([]byte, error) {
+	const sheetName = "FM107"
+	book := excelize.NewFile()
+	defer book.Close()
+
+	defaultSheet := book.GetSheetName(0)
+	if err := book.SetSheetName(defaultSheet, sheetName); err != nil {
+		return nil, err
+	}
+
+	rtl, showGrid := true, false
+	if err := book.SetSheetView(sheetName, 0, &excelize.ViewOptions{
+		RightToLeft:   &rtl,
+		ShowGridLines: &showGrid,
+	}); err != nil {
+		return nil, err
+	}
+
+	border := []excelize.Border{
+		{Type: "left", Style: 1},
+		{Type: "right", Style: 1},
+		{Type: "top", Style: 1},
+		{Type: "bottom", Style: 1},
+	}
+	titleStyle, err := book.NewStyle(&excelize.Style{
+		Font:      &excelize.Font{Family: "Tahoma", Size: 12, Bold: true},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
+		Border:    border,
+	})
+	if err != nil {
+		return nil, err
+	}
+	metaStyle, err := book.NewStyle(&excelize.Style{
+		Font:      &excelize.Font{Family: "Tahoma", Size: 9, Bold: true},
+		Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center", WrapText: true},
+		Border:    border,
+	})
+	if err != nil {
+		return nil, err
+	}
+	headerStyle, err := book.NewStyle(&excelize.Style{
+		Font:      &excelize.Font{Family: "Tahoma", Size: 9, Bold: true},
+		Fill:      excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"D9E2F3"}},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
+		Border:    border,
+	})
+	if err != nil {
+		return nil, err
+	}
+	dataStyle, err := book.NewStyle(&excelize.Style{
+		Font:      &excelize.Font{Family: "Tahoma", Size: 9},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
+		Border:    border,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	widths := []float64{7, 24, 12, 16, 20, 11, 14, 16, 15, 28, 12, 12, 10, 10, 12, 20, 11, 11, 11, 22, 24}
 	for i, width := range widths {
-		sheet.WriteString("<col min=\"" + strconv.Itoa(i+1) + "\" max=\"" + strconv.Itoa(i+1) + "\" width=\"" + strconv.Itoa(width) + "\" customWidth=\"1\"/>")
-	}
-	sheet.WriteString("</cols><sheetData>")
-
-	writeRow := func(row int, height int, cells map[int]string, style int) {
-		sheet.WriteString("<row r=\"" + strconv.Itoa(row) + "\" ht=\"" + strconv.Itoa(height) + "\" customHeight=\"1\">")
-		columns := make([]int, 0, len(cells))
-		for col := range cells {
-			columns = append(columns, col)
-		}
-		sort.Ints(columns)
-		for _, col := range columns {
-			value := cells[col]
-			ref := excelColumn(col) + strconv.Itoa(row)
-			sheet.WriteString("<c r=\"" + ref + "\" s=\"" + strconv.Itoa(style) + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + xmlEscape(value) + "</t></is></c>")
-		}
-		sheet.WriteString("</row>")
-	}
-
-	writeRow(1, 36, map[int]string{1: "لیست دستگاه ها / پرونده ی دستگاه ها (شناسنامه و مشخصات فني ماشين آلات)", 18: "كد سند : FM107"}, 1)
-	writeRow(2, 25, map[int]string{1: "شماره بازنگری : 01"}, 2)
-	writeRow(3, 25, map[int]string{1: "تاریخ تهیه : 1401.07.15", 15: "تاریخ بروز رسانی :"}, 2)
-	writeRow(4, 10, nil, 0)
-	writeRow(5, 34, map[int]string{
-		1: "ردیف", 2: "نام دستگاه", 3: "کد دستگاه", 4: "کد کالای مرکزی",
-		5: "شرکت سازنده", 6: "عمر مفید", 7: "تاریخ ساخت", 8: "سریال دستگاه",
-		9: "تاریخ راه اندازی", 10: "کاتالوگ و اطلاعات فنی",
-		11: "انرژی مصرفی", 15: "روغن مصرفی", 16: "سیستم خنک کننده تابلو برق",
-		17: "ابعاد", 20: "تجهیزات جانبی", 21: "توضیحات",
-	}, 3)
-	writeRow(6, 30, map[int]string{11: "برق", 12: "سایر", 13: "برشی", 14: "هیدرولیک", 17: "طول", 18: "عرض", 19: "ارتفاع"}, 3)
-	for i, values := range rows {
-		cells := make(map[int]string, len(values))
-		for col, value := range values {
-			cells[col+1] = value
-		}
-		writeRow(i+7, 34, cells, 4)
-	}
-	sheet.WriteString("</sheetData><mergeCells count=\"21\"><mergeCell ref=\"A1:Q1\"/><mergeCell ref=\"R1:U1\"/><mergeCell ref=\"A2:U2\"/><mergeCell ref=\"A3:N3\"/><mergeCell ref=\"O3:U3\"/>")
-	for _, col := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "O", "P", "T", "U"} {
-		sheet.WriteString("<mergeCell ref=\"" + col + "5:" + col + "6\"/>")
-	}
-	sheet.WriteString("<mergeCell ref=\"K5:N5\"/><mergeCell ref=\"Q5:S5\"/></mergeCells><pageMargins left=\"0.2\" right=\"0.2\" top=\"0.4\" bottom=\"0.4\" header=\"0.2\" footer=\"0.2\"/><pageSetup orientation=\"landscape\" paperSize=\"9\" fitToWidth=\"1\" fitToHeight=\"0\"/></worksheet>")
-
-	files := map[string]string{
-		"[Content_Types].xml":        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>",
-		"_rels/.rels":                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>",
-		"xl/workbook.xml":            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"FM107\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
-		"xl/_rels/workbook.xml.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>",
-		"xl/styles.xml":              "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"3\"><font><sz val=\"10\"/><name val=\"Tahoma\"/></font><font><b/><sz val=\"14\"/><name val=\"Tahoma\"/></font><font><b/><sz val=\"10\"/><name val=\"Tahoma\"/></font></fonts><fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFD9E2F3\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"thin\"><color rgb=\"FF808080\"/></top><bottom style=\"thin\"><color rgb=\"FF808080\"/></bottom><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"5\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf></cellXfs></styleSheet>",
-		"xl/worksheets/sheet1.xml":   sheet.String(),
-	}
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for name, body := range files {
-		w, err := zw.Create(name)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := w.Write([]byte(body)); err != nil {
+		col := excelColumn(i + 1)
+		if err := book.SetColWidth(sheetName, col, col, width); err != nil {
 			return nil, err
 		}
 	}
-	if err := zw.Close(); err != nil {
+
+	merges := [][2]string{
+		{"A1", "B3"}, // reserved for the tenant logo
+		{"C1", "Q1"}, {"R1", "U1"}, {"C2", "U2"},
+		{"C3", "N3"}, {"O3", "U3"},
+		{"A5", "A6"}, {"B5", "B6"}, {"C5", "C6"}, {"D5", "D6"},
+		{"E5", "E6"}, {"F5", "F6"}, {"G5", "G6"}, {"H5", "H6"},
+		{"I5", "I6"}, {"J5", "J6"}, {"O5", "O6"}, {"P5", "P6"},
+		{"T5", "T6"}, {"U5", "U6"}, {"K5", "N5"}, {"Q5", "S5"},
+	}
+	for _, merge := range merges {
+		if err := book.MergeCell(sheetName, merge[0], merge[1]); err != nil {
+			return nil, err
+		}
+	}
+
+	values := map[string]string{
+		"C1": "لیست دستگاه ها / پرونده ی دستگاه ها (شناسنامه و مشخصات فني ماشين آلات)",
+		"R1": "كد سند : FM107",
+		"C2": "شماره بازنگری : 01",
+		"C3": "تاریخ تهیه : 1401.07.15",
+		"O3": "تاریخ بروز رسانی :",
+		"A5": "ردیف", "B5": "نام دستگاه", "C5": "کد دستگاه", "D5": "کد کالای مرکزی",
+		"E5": "شرکت سازنده", "F5": "عمر مفید", "G5": "تاریخ ساخت", "H5": "سریال دستگاه",
+		"I5": "تاریخ راه اندازی", "J5": "کاتالوگ و اطلاعات فنی", "K5": "انرژی مصرفی",
+		"O5": "روغن مصرفی", "P5": "سیستم خنک کننده تابلو برق", "Q5": "ابعاد",
+		"T5": "تجهیزات جانبی", "U5": "توضیحات",
+		"K6": "برق", "L6": "سایر", "M6": "برشی", "N6": "هیدرولیک",
+		"Q6": "طول", "R6": "عرض", "S6": "ارتفاع",
+	}
+	for cell, value := range values {
+		if err := book.SetCellStr(sheetName, cell, value); err != nil {
+			return nil, err
+		}
+	}
+	if err := book.SetCellStyle(sheetName, "A1", "B3", titleStyle); err != nil {
+		return nil, err
+	}
+	if err := book.SetCellStyle(sheetName, "C1", "U1", titleStyle); err != nil {
+		return nil, err
+	}
+	if err := book.SetCellStyle(sheetName, "C2", "U3", metaStyle); err != nil {
+		return nil, err
+	}
+	if err := book.SetCellStyle(sheetName, "A5", "U6", headerStyle); err != nil {
+		return nil, err
+	}
+
+	for rowIndex, row := range rows {
+		rowNumber := rowIndex + 7
+		for col := 0; col < 21; col++ {
+			value := ""
+			if col < len(row) {
+				value = row[col]
+			}
+			cell := excelColumn(col+1) + strconv.Itoa(rowNumber)
+			if err := book.SetCellStr(sheetName, cell, value); err != nil {
+				return nil, err
+			}
+		}
+		startCell := "A" + strconv.Itoa(rowNumber)
+		endCell := "U" + strconv.Itoa(rowNumber)
+		if err := book.SetCellStyle(sheetName, startCell, endCell, dataStyle); err != nil {
+			return nil, err
+		}
+		if err := book.SetRowHeight(sheetName, rowNumber, 30); err != nil {
+			return nil, err
+		}
+	}
+
+	rowHeights := map[int]float64{1: 34, 2: 24, 3: 24, 4: 8, 5: 38, 6: 30}
+	for row, height := range rowHeights {
+		if err := book.SetRowHeight(sheetName, row, height); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(logos) > 0 && logos[0] != nil && len(logos[0].data) > 0 {
+		extension := logos[0].extension
+		if extension == ".jpeg" {
+			extension = ".jpg"
+		}
+		if extension == ".png" || extension == ".jpg" || extension == ".svg" {
+			if err := book.AddPictureFromBytes(sheetName, "A1", &excelize.Picture{
+				Extension: extension,
+				File:      logos[0].data,
+				Format: &excelize.GraphicOptions{
+					AltText: "لوگوی شرکت", LockAspectRatio: true, ScaleX: 0.75, ScaleY: 0.75,
+				},
+			}); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	lastRow := 6 + len(rows)
+	orientation, paperSize, fitWidth, fitHeight := "landscape", 9, 1, 0
+	if err := book.SetPageLayout(sheetName, &excelize.PageLayoutOptions{
+		Orientation: &orientation,
+		Size:        &paperSize,
+		FitToWidth:  &fitWidth,
+		FitToHeight: &fitHeight,
+	}); err != nil {
+		return nil, err
+	}
+	fitToPage := true
+	if err := book.SetSheetProps(sheetName, &excelize.SheetPropsOptions{FitToPage: &fitToPage}); err != nil {
+		return nil, err
+	}
+	left, right, top, bottom, header, footer := 0.2, 0.2, 0.4, 0.4, 0.2, 0.2
+	if err := book.SetPageMargins(sheetName, &excelize.PageLayoutMarginsOptions{
+		Left: &left, Right: &right, Top: &top, Bottom: &bottom, Header: &header, Footer: &footer,
+	}); err != nil {
+		return nil, err
+	}
+	if err := book.SetDefinedName(&excelize.DefinedName{
+		Name:     "_xlnm.Print_Area",
+		RefersTo: fmt.Sprintf("%s!$A$1:$U$%d", sheetName, lastRow),
+		Scope:    sheetName,
+	}); err != nil {
+		return nil, err
+	}
+	if err := book.SetDefinedName(&excelize.DefinedName{
+		Name:     "_xlnm.Print_Titles",
+		RefersTo: sheetName + "!$5:$6",
+		Scope:    sheetName,
+	}); err != nil {
+		return nil, err
+	}
+
+	buf, err := book.WriteToBuffer()
+	if err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

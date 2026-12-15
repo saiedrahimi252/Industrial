@@ -179,6 +179,23 @@ func currentLogoPath(companyID int64) (string, os.FileInfo, error) {
 	return "", nil, os.ErrNotExist
 }
 
+// ReadLogoForRequest returns the authenticated tenant's current logo for document exports.
+func ReadLogoForRequest(r *http.Request) ([]byte, string, error) {
+	s, ok := auth.SessionFromContext(r.Context())
+	if !ok || s.CompanyID <= 0 {
+		return nil, "", os.ErrNotExist
+	}
+	path, _, err := currentLogoPath(s.CompanyID)
+	if err != nil {
+		return nil, "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "", err
+	}
+	return data, strings.ToLower(filepath.Ext(path)), nil
+}
+
 func validateLogo(data []byte) (string, error) {
 	if len(data) == 0 || len(data) > maxLogoBytes {
 		return "", errors.New("حجم لوگو باید کمتر از ۵ مگابایت باشد.")

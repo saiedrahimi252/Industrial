@@ -78,6 +78,7 @@ a:hover{text-decoration:underline}
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <div class="grid">
+      <label>کد کالای مرکزی<input name="central_goods_code" value="{{index .Passport "central_goods_code"}}"></label>
       <label>کشور سازنده<input name="manufacturer_country" value="{{index .Passport "manufacturer_country"}}"></label>
       <label>شرکت سازنده<input name="manufacturer_company" value="{{index .Passport "manufacturer_company"}}"></label>
       <label>عمر مفید<input name="useful_life" value="{{index .Passport "useful_life"}}"></label>
@@ -85,8 +86,11 @@ a:hover{text-decoration:underline}
       <label>سریال دستگاه<input name="serial_number" value="{{index .Passport "serial_number"}}"></label>
       <label>تاریخ راه‌اندازی<input name="commissioning_date" value="{{index .Passport "commissioning_date"}}"></label>
       <label>وضعیت هنگام خرید<input name="purchase_condition" value="{{index .Passport "purchase_condition"}}"></label>
-      <label>انرژی مصرفی<input name="energy_consumption" value="{{index .Passport "energy_consumption"}}"></label>
+      <label>انرژی مصرفی برق<input name="energy_consumption" value="{{index .Passport "energy_consumption"}}"></label>
       <label>سایر انرژی<input name="other_energy" value="{{index .Passport "other_energy"}}"></label>
+      <label>انرژی برشی<input name="energy_cutting" value="{{index .Passport "energy_cutting"}}"></label>
+      <label>انرژی هیدرولیک<input name="energy_hydraulic" value="{{index .Passport "energy_hydraulic"}}"></label>
+      <label>روغن مصرفی<input name="oil_consumption" value="{{index .Passport "oil_consumption"}}"></label>
       <label>سیستم خنک‌کننده<input name="cooling_system" value="{{index .Passport "cooling_system"}}"></label>
       <label>طول (cm)<input name="dimensions_length" value="{{index .Passport "dimensions_length"}}"></label>
       <label>عرض (cm)<input name="dimensions_width" value="{{index .Passport "dimensions_width"}}"></label>
