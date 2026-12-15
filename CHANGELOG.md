@@ -1,7 +1,7 @@
 ## 1.17.8 — 2026-12-15
 - Add an administrator-only company logo settings page with one-time upload and replacement for PNG, JPG, and sanitized SVG files (maximum 5 MB).
 - Store each company's logo persistently under the server data directory (or CMMS_DATA_DIR override), keyed by company ID; serve it through the authenticated company session so shared navigation and print templates use the same logo.
-- Apply the shared logo to maintenance and Warehouse headers, the FM111 print form, and the daily Warehouse FM040 print form. No tenant database schema or request/maintenance workflow changes.
+- Apply the shared logo to maintenance and Warehouse headers, the FM073 8D form, the FM111 print form, and the daily Warehouse FM040 print form. No tenant database schema or request/maintenance workflow changes.
 - Add image validation and SVG active-content rejection tests. GitHub Actions validation is required before merge; production upload/browser verification and deployment have not been performed.
 
 ## 1.17.7 — 2026-12-15
