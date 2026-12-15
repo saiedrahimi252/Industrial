@@ -1,3 +1,8 @@
+## 1.17.4 — 2026-12-14
+- Convert Warehouse request-item deletion to soft delete: preserve item and request records, record deletion timestamp and administrator identity, and render deleted rows dimmed with a «حذف‌شده» label.
+- Keep deleted rows visible to the requester and Warehouse reviewers; prevent further review or repeat deletion of a deleted row. Exclude deleted rows from active request status and fulfillment calculations. Keep the request header and mark it deleted when no active items remain.
+- Add tenant-database-safe schema compatibility columns through idempotent SQL checks. Automated CI and SQL Server/browser runtime verification are pending; no production deployment has been performed.
+
 ## 1.17.3 — 2026-12-14
 - Remove the Warehouse material-request menu from the shared maintenance header. Warehouse requests remain accessible through the dedicated Warehouse header only; other maintenance and oil/consumables navigation is unchanged.
 - Bump the application version to 1.17.3. Automated CI and production browser/server verification are pending; no deployment has been performed.
