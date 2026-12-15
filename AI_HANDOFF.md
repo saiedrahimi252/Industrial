@@ -1,3 +1,8 @@
+### 2026-12-15 — Match daily Warehouse print to supplied FM040 form (Industrial 1.17.7)
+- Updated only `internal/web/templates/warehouse_print.html` for the daily Warehouse print view. The page now follows the supplied FM040 landscape form: document number/revision/date/request fields, centered title, G4I/seal mark, requester/warehouse grouped table headings, and the original four signature areas.
+- Each printed sheet has one document header and one shared table header. Each request number/requester appears as a separator row inside that table; the existing handler continues to paginate at no more than six requests per sheet and retains every request's item rows.
+- No request data, handler pagination, database schema, permission, or review workflow changed. Version bumped to 1.17.7 and recorded in CHANGELOG.md. GitHub Actions and browser print-layout verification are pending; no server deployment has been performed.
+
 ### 2026-12-15 — Daily Warehouse request print forms (Industrial 1.17.6)
 - Added date-based print links to the Warehouse requests page for users with `warehouse.review` permission. All requesters' requests for a selected Jalali date are combined.
 - Added `GET /warehouse/requests/print?date=YYYY/MM/DD` and `internal/web/templates/warehouse_print.html`. The print view splits a day into sheets of at most six request headers; each request retains all its item rows, requester, requested quantities, units, consumption device, item code, warehouse issue quantity, and signature fields.
