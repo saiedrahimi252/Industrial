@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -147,7 +148,7 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 	}
 	// pooled: do not close company DB
 
-	rows, err := db.QueryContext(r.Context(), "SELECT d.cod,d.name,ISNULL(mp.source_cod,''),ISNULL(mp.manufacturer_company,''),ISNULL(mp.useful_life,''),ISNULL(mp.manufacture_date,''),ISNULL(mp.serial_number,''),ISNULL(mp.commissioning_date,''),ISNULL(mp.technical_info,''),ISNULL(mp.energy_consumption,''),ISNULL(mp.other_energy,''),ISNULL(mp.cooling_system,''),ISNULL(mp.dimensions_length,''),ISNULL(mp.dimensions_width,''),ISNULL(mp.dimensions_height,''),ISNULL(mp.accessories,''),ISNULL(mp.notes,'') FROM dastgahjadid d LEFT JOIN machine_passport mp ON mp.device_cod=d.cod ORDER BY d.cod")
+	rows, err := db.QueryContext(r.Context(), "SELECT d.cod,d.name,ISNULL(mp.manufacturer_company,''),ISNULL(mp.useful_life,''),ISNULL(mp.manufacture_date,''),ISNULL(mp.serial_number,''),ISNULL(mp.commissioning_date,''),ISNULL(mp.technical_info,''),ISNULL(mp.other_energy,''),ISNULL(mp.cooling_system,''),ISNULL(mp.dimensions_length,''),ISNULL(mp.dimensions_width,''),ISNULL(mp.dimensions_height,''),ISNULL(mp.accessories,''),ISNULL(mp.notes,'') FROM dastgahjadid d LEFT JOIN machine_passport mp ON mp.device_cod=d.cod ORDER BY d.cod")
 	if err != nil {
 		http.Error(w, "passport list query failed", http.StatusInternalServerError)
 		return
@@ -156,7 +157,7 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 
 	data := make([][]string, 0)
 	for rows.Next() {
-		var values [17]string
+		var values [15]string
 		dest := make([]any, len(values))
 		for i := range values {
 			dest[i] = &values[i]
@@ -166,10 +167,10 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 			return
 		}
 		data = append(data, []string{
-			strconv.Itoa(len(data) + 1), values[1], values[0], values[2],
-			values[3], values[4], values[5], values[6], values[7], values[8],
-			values[9], values[10], "", "", "", values[11],
-			values[12], values[13], values[14], values[15], values[16],
+			strconv.Itoa(len(data) + 1), values[1], values[0], "", values[2],
+			values[3], values[4], values[5], values[6], values[7],
+			"", values[8], "", "", "", values[9],
+			values[10], values[11], values[12], values[13], values[14],
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -200,7 +201,13 @@ func buildFM107XLSX(rows [][]string) ([]byte, error) {
 
 	writeRow := func(row int, height int, cells map[int]string, style int) {
 		sheet.WriteString("<row r=\"" + strconv.Itoa(row) + "\" ht=\"" + strconv.Itoa(height) + "\" customHeight=\"1\">")
-		for col, value := range cells {
+		columns := make([]int, 0, len(cells))
+		for col := range cells {
+			columns = append(columns, col)
+		}
+		sort.Ints(columns)
+		for _, col := range columns {
+			value := cells[col]
 			ref := excelColumn(col) + strconv.Itoa(row)
 			sheet.WriteString("<c r=\"" + ref + "\" s=\"" + strconv.Itoa(style) + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + xmlEscape(value) + "</t></is></c>")
 		}
