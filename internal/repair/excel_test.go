@@ -83,3 +83,47 @@ func TestBuildFM107XLSXUsesGroupedHeadersAndDeviceRows(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildFM107XLSXWritesCellsInColumnOrder(t *testing.T) {
+	row := make([]string, 21)
+	for i := range row {
+		row[i] = "x"
+	}
+	data, err := buildFM107XLSX([][]string{row})
+	if err != nil {
+		t.Fatalf("buildFM107XLSX() error = %v", err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("xlsx is not a valid zip archive: %v", err)
+	}
+	var sheet string
+	for _, file := range zr.File {
+		if file.Name != "xl/worksheets/sheet1.xml" {
+			continue
+		}
+		rc, err := file.Open()
+		if err != nil {
+			t.Fatalf("open worksheet: %v", err)
+		}
+		body, readErr := io.ReadAll(rc)
+		_ = rc.Close()
+		if readErr != nil {
+			t.Fatalf("read worksheet: %v", readErr)
+		}
+		sheet = string(body)
+		break
+	}
+	last := -1
+	for col := 1; col <= 21; col++ {
+		cell := `r="` + excelColumn(col) + `7"`
+		pos := strings.Index(sheet, cell)
+		if pos < 0 {
+			t.Fatalf("worksheet is missing cell %s", cell)
+		}
+		if pos <= last {
+			t.Fatalf("cells are not in ascending column order at %s", cell)
+		}
+		last = pos
+	}
+}

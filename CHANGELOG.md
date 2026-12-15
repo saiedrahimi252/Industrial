@@ -1,3 +1,7 @@
+## 1.17.12 — 2026-12-15
+- Fix FM107 all-device Excel cell ordering so worksheet cells are serialized in ascending column order.
+- Leave the central goods code and unsupported energy subfields blank instead of copying unrelated device codes or guessing energy categories; retain only the directly matching "سایر انرژی" value.
+
 ## 1.17.11 — 2026-12-15
 - Add an «خروجی اکسل همه دستگاه‌ها» action to the device list. Export all company devices, including devices without a completed passport, using the FM107 column set; values come from the tenant's device and machine_passport tables.
 - Keep the existing single-device passport export unchanged. The oil-consumption and separated energy subfields are blank where no corresponding structured field exists in the current Industrial schema.
