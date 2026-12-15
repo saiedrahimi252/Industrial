@@ -5,40 +5,40 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>فرم درخواست کالا از انبار - {{.Date}}</title>
 <style>
-@page{size:A4 landscape;margin:5mm}
+@page{size:A5 portrait;margin:4mm}
 *{box-sizing:border-box}
 body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 .toolbar{padding:10px;text-align:center;background:#eef2f5}
 .toolbar button,.toolbar a{font:inherit;padding:8px 16px;margin:0 4px;border:1px solid #64748b;border-radius:5px;background:#fff;color:#111;text-decoration:none;cursor:pointer}
-.print-page{width:100%;min-height:200mm;height:auto;overflow:visible;page-break-after:always;position:relative;border:1.5px solid #111;padding:3mm 4mm 2mm}
-.print-page:last-child{page-break-after:auto}
-.form-head{display:grid;grid-template-columns:1.15fr 3.25fr .85fr;min-height:31mm;border:1px solid #111}
-.doc-fields{display:grid;grid-template-rows:repeat(4,1fr);border-left:1px solid #111;font-size:9px}
-.doc-fields div{display:flex;align-items:center;padding:2px 6px;border-bottom:1px solid #999}
+.print-page{width:100%;height:auto;min-height:0;overflow:visible;position:relative;border:1.2px solid #111;padding:2mm;margin:0 0 3mm;break-inside:avoid-page;page-break-after:auto}
+.print-page:last-child{margin-bottom:0}
+.form-head{display:grid;direction:ltr;grid-template-columns:1.15fr 3.25fr .85fr;min-height:23mm;border:1px solid #111}
+.doc-fields{direction:rtl;display:grid;grid-template-rows:repeat(3,1fr);border-right:1px solid #111;font-size:8px}
+.doc-fields div{display:flex;align-items:center;padding:1px 4px;border-bottom:1px solid #999}
 .doc-fields div:last-child{border-bottom:0}
-.form-title{display:flex;align-items:center;justify-content:center;text-align:center;font-size:22px;font-weight:bold}
-.brand{border-right:1px solid #111;display:flex;align-items:center;justify-content:center;padding:2px}
-.brand img{width:100%;max-width:130px;max-height:58px;object-fit:contain}
-.unit-line{border:1px solid #111;border-top:0;padding:4px 8px;font-size:10px;font-weight:bold;min-height:7mm;text-align:right}
-.requests-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:2mm;font-size:7.2px}
-.requests-table th,.requests-table td{border:1px solid #222;padding:3px 2px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+.form-title{display:flex;align-items:center;justify-content:center;text-align:center;font-size:17px;font-weight:bold;direction:rtl}
+.brand{border-left:1px solid #111;display:flex;align-items:center;justify-content:center;padding:2px}
+.brand img{width:100%;max-width:95px;max-height:42px;object-fit:contain}
+.unit-line{border:1px solid #111;border-top:0;padding:2px 6px;font-size:8px;font-weight:bold;min-height:5mm;text-align:right}
+.requests-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1.2mm;font-size:6.2px}
+.requests-table th,.requests-table td{border:1px solid #222;padding:2px 1px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
 .requests-table thead th{background:#e5e5e5;font-weight:bold}
-.requests-table .group-head th{background:#d6d6d6;font-size:8px}
+.requests-table .group-head th{background:#d6d6d6;font-size:6.8px}
 .requests-table tbody tr.request-row{break-inside:avoid}
 .requests-table td.items-cell{padding:0;vertical-align:top}
-.items-subtable{width:100%;height:100%;border-collapse:collapse;table-layout:fixed;font-size:7.2px}
-.items-subtable td{padding:4px 2px;border:0;border-left:1px solid #aaa;border-bottom:1px solid #aaa;line-height:1.45;vertical-align:middle;overflow-wrap:anywhere}
+.items-subtable{width:100%;height:100%;border-collapse:collapse;table-layout:fixed;font-size:6.2px}
+.items-subtable td{padding:2px 1px;border:0;border-left:1px solid #aaa;border-bottom:1px solid #aaa;line-height:1.25;vertical-align:middle;overflow-wrap:anywhere}
 .items-subtable tr:last-child td{border-bottom:0}
 .items-subtable td:last-child{border-left:0}
 .items-subtable .description-column{text-align:right}
 .deleted{color:#777;text-decoration:line-through}
 .request-status{font-weight:bold;white-space:normal}
 .status-pending{color:#92400e}.status-partial{color:#92400e}.status-done{color:#166534}.status-unavailable{color:#991b1b}.status-deleted{color:#777}
-.signatures{display:grid;grid-template-columns:1.25fr 1.25fr 1fr 1fr;border:1px solid #111;border-top:0;min-height:20mm}
-.signatures div{padding:4px 6px;border-left:1px solid #111;font-size:8.5px;text-align:right}
+.signatures{display:grid;grid-template-columns:1.25fr 1.25fr 1fr 1fr;border:1px solid #111;border-top:0;min-height:14mm;break-inside:avoid}
+.signatures div{padding:2px 4px;border-left:1px solid #111;font-size:7px;text-align:right}
 .signatures div:last-child{border-left:0}
-.signature-space{height:12mm}
-@media print{.toolbar{display:none}.print-page{margin:0}.requests-table tr,.signatures{break-inside:avoid}}
+.signature-space{height:7mm}
+@media print{.toolbar{display:none}.print-page{margin:0 0 2mm}.requests-table tr,.signatures{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -50,25 +50,24 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 <div>شماره سند: <strong>FM040</strong></div>
 <div>شماره بازنگری: <strong>00</strong></div>
 <div>تاریخ درخواست: <strong>{{$.Date}}</strong></div>
-<div>نوع گزارش: <strong>تجمیعی روزانه</strong></div>
 </div>
 <div class="form-title">درخواست کالا از انبار</div>
 <div class="brand">
 <img src="/company-logo" alt="لوگوی شرکت" onerror="this.style.display='none'">
 </div>
 </header>
-<div class="unit-line">واحد درخواست‌کننده: درخواست‌های تجمیعی روزانه</div>
+<div class="unit-line">واحد درخواست‌کننده: تعمیرات</div>
 <table class="requests-table">
 <colgroup>
-<col style="width:7%">
+<col style="width:8%">
 <col style="width:9%">
-<col style="width:18%">
-<col style="width:8%">
-<col style="width:7%">
-<col style="width:6%">
-<col style="width:17%">
-<col style="width:8%">
 <col style="width:20%">
+<col style="width:8%">
+<col style="width:8%">
+<col style="width:6%">
+<col style="width:20%">
+<col style="width:8%">
+<col style="width:13%">
 </colgroup>
 <thead>
 <tr class="group-head">
