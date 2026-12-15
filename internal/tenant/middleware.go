@@ -91,7 +91,7 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 				http.Redirect(w, r, "/section-select?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 				return
 			}
-			if s.AppSection == "production" && !strings.HasPrefix(path, "/production") {
+			if s.AppSection == "production" && !strings.HasPrefix(path, "/production") && path != "/company-logo" && path != "/admin/company-logo" {
 				http.Redirect(w, r, "/production/dashboard", http.StatusFound)
 				return
 			}
