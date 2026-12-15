@@ -44,6 +44,59 @@ type warehouseRequestView struct {
 	Items     []warehouseRequestItem
 }
 
+type warehouseDayGroup struct {
+	Date  string
+	Count int
+}
+
+type warehousePrintPage struct {
+	Date        string
+	PageNumber  int
+	TotalPages  int
+	Requests    []warehouseRequestView
+}
+
+func warehouseDailyGroups(requests []warehouseRequestView) []warehouseDayGroup {
+	groups := make([]warehouseDayGroup, 0)
+	indexes := make(map[string]int)
+	for _, request := range requests {
+		idx, ok := indexes[request.Date]
+		if !ok {
+			idx = len(groups)
+			indexes[request.Date] = idx
+			groups = append(groups, warehouseDayGroup{Date: request.Date})
+		}
+		groups[idx].Count++
+	}
+	return groups
+}
+
+func warehousePrintPages(requests []warehouseRequestView, date string) []warehousePrintPage {
+	daily := make([]warehouseRequestView, 0)
+	for _, request := range requests {
+		if request.Date == date {
+			daily = append(daily, request)
+		}
+	}
+	if len(daily) == 0 {
+		return nil
+	}
+	const requestsPerPage = 6
+	totalPages := (len(daily) + requestsPerPage - 1) / requestsPerPage
+	pages := make([]warehousePrintPage, 0, totalPages)
+	for start := 0; start < len(daily); start += requestsPerPage {
+		end := start + requestsPerPage
+		if end > len(daily) {
+			end = len(daily)
+		}
+		pages = append(pages, warehousePrintPage{
+			Date: date, PageNumber: len(pages) + 1, TotalPages: totalPages,
+			Requests: daily[start:end],
+		})
+	}
+	return pages
+}
+
 func (h WarehouseRequestHandler) database(r *http.Request) (*sql.DB, *auth.Session, error) {
 	s, err := h.Sessions.Get(r)
 	if err != nil || s.UserID == 0 || s.CompanyDB == "" {
@@ -166,7 +219,47 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		"CanRequest": canRequest,
 		"CanReview":  canReview,
 		"Requests":   requests,
+		"DailyGroups": warehouseDailyGroups(requests),
 		"Created":    r.URL.Query().Get("created") == "1",
+	})
+}
+
+func (h WarehouseRequestHandler) PrintDaily(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.database(r)
+	if err != nil || !allowed(s, "warehouse.review") {
+		http.Error(w, "فقط کاربران مجاز به بررسی درخواست‌های انبار می‌توانند فرم روزانه را چاپ کنند.", http.StatusForbidden)
+		return
+	}
+	if err := ensureWarehouseRequestSchema(db); err != nil {
+		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
+		return
+	}
+	date := strings.TrimSpace(r.URL.Query().Get("date"))
+	if len(date) != 10 || date[4] != '/' || date[7] != '/' {
+		http.Error(w, "تاریخ انتخاب‌شده معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+	requests, err := loadWarehouseRequests(r, db, s, true)
+	if err != nil {
+		log.Printf("warehouse daily print load failed: %v", err)
+		http.Error(w, "بارگذاری درخواست‌های روزانه انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+	pages := warehousePrintPages(requests, date)
+	if len(pages) == 0 {
+		http.Error(w, "برای این تاریخ درخواستی ثبت نشده است.", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	web.Render(w, "warehouse_print.html", map[string]any{
+		"PageTitle": "فرم روزانه درخواست کالا از انبار",
+		"CompanyName": s.CompanyName,
+		"Date": date,
+		"Pages": pages,
 	})
 }
 
