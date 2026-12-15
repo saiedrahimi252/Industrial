@@ -58,23 +58,20 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 <table class="requests-table">
 <thead>
 <tr class="group-head">
-<th style="width:4%">ردیف</th>
-<th colspan="2" style="width:22%">مشخصات درخواست</th>
+<th colspan="2" style="width:26%">مشخصات درخواست</th>
 <th style="width:60%">اقلام درخواست و پاسخ انبار (همه در یک ردیف)</th>
 <th style="width:14%">وضعیت درخواست</th>
 </tr>
 <tr>
-<th>ردیف</th>
-<th style="width:10%">شماره درخواست</th>
-<th style="width:12%">درخواست‌کننده</th>
+<th style="width:12%">شماره درخواست</th>
+<th style="width:14%">درخواست‌کننده</th>
 <th>شرح کالا، کد، مقدار، واحد، محل مصرف و مقدار تحویلی</th>
 <th>وضعیت</th>
 </tr>
 </thead>
 <tbody>
-{{range $index, $request := .Requests}}
+{{range $request := .Requests}}
 <tr class="request-row">
-<td>{{add $index 1}}</td>
 <td>#{{$request.ID}}</td>
 <td>{{$request.Requester}}</td>
 <td class="items-cell">{{range $itemIndex, $item := $request.Items}}<span class="item-inline {{if $item.Deleted}}deleted{{end}}"><strong>{{$item.Code}} - {{$item.Name}}</strong>؛ درخواست: {{printf "%g" $item.RequestedQty}} {{$item.Unit}}؛ مصرف: {{$item.DeviceCode}} - {{$item.DeviceName}}؛ تحویل: {{if eq $item.Availability "available"}}{{printf "%g" $item.IssuedQty}}{{else}}—{{end}}{{if $item.Deleted}}؛ حذف‌شده{{else if eq $item.Availability "unavailable"}}؛ ناموجود{{else if eq $item.Availability "pending"}}؛ در انتظار بررسی{{end}}{{if $item.ReviewerNote}}؛ توضیح: {{$item.ReviewerNote}}{{end}}</span>{{end}}</td>
