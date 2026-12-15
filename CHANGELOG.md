@@ -1,3 +1,8 @@
+## 1.17.7 — 2026-12-15
+- Refine daily Warehouse printing to match the supplied FM040 form: one document header and one shared two-level table header per sheet, with the original requester/warehouse column grouping and signature area.
+- Display each request number and requester as a separator row within the shared table; retain all item rows and the existing six-requests-per-sheet pagination.
+- Change only the print presentation and application version; request data, database schema, permissions, and warehouse workflow are unchanged. Automated CI and browser print-layout verification are pending; no deployment has been performed.
+
 ## 1.17.6 — 2026-12-15
 - Add daily Warehouse request printing for all requesters together, grouped by Jalali request date. Each printed A4 landscape sheet contains up to six requests; additional requests for the same day continue on separate sheets.
 - Add a print action for each day to the Warehouse request list and a print-only form modeled on the supplied FM040 form, including its document/revision/date fields, requester and item details, warehouse issue quantities, signature areas, and a recreated G4I/seal mark based on the supplied scan.
