@@ -217,10 +217,10 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		"CSRFToken":	s.CSRFToken,
 		"Today":	jalali.TodayString(),
 		"IsAdmin":	s.Role == "admin",
-		"CanRequest": canRequest,
+		"CanRequest":	canRequest,
 		"CanReview":	canReview,
 		"Requests":	requests,
-		"DailyGroups": warehouseDailyGroups(requests),
+		"DailyGroups":	warehouseDailyGroups(requests),
 		"Created":	r.URL.Query().Get("created") == "1",
 	})
 }
