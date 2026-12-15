@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "fix/fm107-template-logo-and-data-20261215"]
   pull_request:
 
 permissions:
