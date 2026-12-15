@@ -15,6 +15,7 @@ func TestValidateSVGRejectsActiveContent(t *testing.T) {
 		`<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.com/a.png"/></svg>`,
 		`<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://example.com/x.css)</style></svg>`,
 		`<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div>unsafe</div></foreignObject></svg>`,
+		`<svg xmlns="http://www.w3.org/2000/svg"><animate attributeName="href" values="javascript:alert(1)"/></svg>`,
 	}
 	for _, input := range cases {
 		if err := validateSVG([]byte(input)); err == nil {
