@@ -137,14 +137,14 @@ func (Handler) Logo(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	w.Header().Set("Content-Type", mime)
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Cache-Control", "no-store, max-age=0")
-		if ext == ".svg" {
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
-		}
-		if r.Method == http.MethodHead {
-			return
-		}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store, max-age=0")
+	if ext == ".svg" {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+	}
+	if r.Method == http.MethodHead {
+		return
+	}
 	_, _ = io.Copy(w, f)
 }
 
