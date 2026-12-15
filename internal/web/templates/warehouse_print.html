@@ -24,7 +24,7 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 .requests-table th,.requests-table td{border:1px solid #222;padding:2.5px 3px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
 .requests-table thead th{background:#e5e5e5;font-weight:bold}
 .requests-table .group-head th{background:#d6d6d6;font-size:9px}
-.requests-table .request-band td{background:#ededed;text-align:right;font-size:8.5px;font-weight:bold;padding:3px 6px;border-top:1.4px solid #111}
+.requests-table .request-band td{background:#e2e6e9;text-align:right;font-size:8.5px;font-weight:bold;padding:0;border-top:1.5px solid #111;border-bottom:1px solid #555}.request-meta{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}.request-meta span{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:7mm}.request-meta span:first-child{border-left:1px solid #888}.request-meta strong{font-weight:normal;color:#333}.request-meta b{font-size:9px;color:#000}
 .requests-table tbody tr.item-row{height:4mm}
 .requests-table td.desc{text-align:right}
 .deleted{color:#777;text-decoration:line-through}
@@ -44,7 +44,7 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 <div>شماره سند: <strong>FM040</strong></div>
 <div>شماره بازنگری: <strong>00</strong></div>
 <div>تاریخ درخواست: <strong>{{$.Date}}</strong></div>
-<div>شماره درخواست: <strong>تجمیعی روزانه</strong></div>
+<div>نوع گزارش: <strong>تجمیعی روزانه</strong></div>
 </div>
 <div class="form-title">درخواست کالا از انبار</div>
 <div class="brand">
@@ -71,7 +71,7 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 <tbody>
 {{range .Requests}}
 <tr class="request-band">
-<td colspan="7">شماره درخواست: #{{.ID}}　 |　 درخواست‌کننده: {{.Requester}}</td>
+<td colspan="7"><div class="request-meta"><span><strong>شماره درخواست:</strong><b>#{{.ID}}</b></span><span><strong>درخواست‌کننده:</strong><b>{{.Requester}}</b></span></div></td>
 </tr>
 {{range $item := .Items}}
 <tr class="item-row {{if $item.Deleted}}deleted{{end}}">
