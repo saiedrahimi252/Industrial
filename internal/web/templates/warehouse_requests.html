@@ -23,6 +23,7 @@ h1{font-size:22px;margin:0 0 16px}h2{font-size:17px;margin:0 0 14px;color:#155e7
 table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;border-bottom:1px solid #e8edf2;text-align:right;vertical-align:middle}th{background:#f1f5f9;color:#334155;font-size:13px}
 .request-head td{background:#ecfeff;font-weight:700;color:#155e75}.status{display:inline-block;padding:4px 8px;border-radius:20px;background:#f1f5f9;font-size:12px;white-space:nowrap}
 .status.pending{background:#fff7ed;color:#9a3412}.status.fulfilled{background:#dcfce7;color:#166534}.status.unavailable{background:#fee2e2;color:#991b1b}.deleted-row{opacity:.48;background:#f8fafc}.deleted-row td{color:#64748b}.status.deleted{background:#e2e8f0;color:#475569}
+.request-items{display:grid;gap:8px;min-width:360px}.request-item{padding:9px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fbfdff}.request-item+.request-item{margin-top:2px}.item-title{font-weight:700;color:#1e293b}.item-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;color:#64748b;font-size:12px}.request-status-cell{white-space:nowrap;min-width:130px}
 .review-form{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:270px}.review-form select,.review-form input{padding:7px;border:1px solid #cbd5e1;border-radius:7px;font:inherit;max-width:120px}.review-form input.note{max-width:160px}
 .success{padding:11px 14px;border-radius:9px;background:#ecfdf5;border:1px solid #a7f3d0;color:#166534;margin-bottom:14px}
 .empty{padding:24px;text-align:center;color:#64748b}
@@ -60,21 +61,26 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <div class="topline"><div><h2>{{if .CanReview}}درخواست‌های ارسال‌شده به انبار{{else}}درخواست‌های من{{end}}</h2><div class="muted">{{if .CanReview}}درخواست‌های همه کاربران برای بررسی و ثبت مقدار تحویل‌شده نمایش داده می‌شود.{{else}}وضعیت بررسی و تعداد تحویل‌شده هر قطعه را مشاهده کنید.{{end}}</div></div></div>
 {{if .Requests}}
 <div class="table-wrap"><table>
-<thead><tr><th>شماره درخواست</th><th>درخواست‌کننده</th><th>تاریخ</th><th>کد کالا</th><th>نام کالا</th><th>تعداد درخواستی</th><th>دستگاه مصرف</th><th>وضعیت / تحویل</th>{{if $.IsAdmin}}<th>عملیات</th>{{end}}</tr></thead>
+<thead><tr><th>شماره درخواست</th><th>درخواست‌کننده</th><th>تاریخ</th><th>اقلام درخواست و پاسخ انبار</th><th>وضعیت درخواست</th></tr></thead>
 <tbody>
 {{range .Requests}}
-{{$request := .}}
-<tr class="request-head {{if eq .Status "deleted"}}deleted-row{{end}}"><td>#{{.ID}}</td><td>{{.Requester}}</td><td>{{.Date}}</td><td colspan="4">وضعیت درخواست: {{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "partially_reviewed"}}بخشی بررسی شده{{else if eq .Status "fulfilled"}}تحویل کامل{{else if eq .Status "partially_fulfilled"}}تحویل ناقص{{else if eq .Status "unavailable"}}کالا موجود نیست{{else if eq .Status "deleted"}}همه ردیف‌ها حذف شده‌اند{{else}}{{.Status}}{{end}}</td><td></td>{{if $.IsAdmin}}<td></td>{{end}}</tr>
-{{range .Items}}
-<tr {{if .Deleted}}class="deleted-row"{{end}}>
-<td>#{{$request.ID}}</td><td>{{$request.Requester}}</td><td>{{$request.Date}}</td><td>{{.Code}}</td><td>{{.Name}} <span class="muted">({{.Unit}})</span></td><td>{{printf "%.3f" .RequestedQty}}</td><td>{{.DeviceCode}} - {{.DeviceName}}</td>
+<tr {{if eq .Status "deleted"}}class="deleted-row"{{end}}>
+<td>#{{.ID}}</td>
+<td>{{.Requester}}</td>
+<td>{{.Date}}</td>
 <td>
+<div class="request-items">
+{{range .Items}}
+<div class="request-item {{if .Deleted}}deleted-row{{end}}">
+<div class="item-title">{{.Code}} - {{.Name}} <span class="muted">({{.Unit}})</span></div>
+<div class="item-meta"><span>تعداد درخواستی: {{printf "%.3f" .RequestedQty}}</span><span>دستگاه: {{.DeviceCode}} - {{.DeviceName}}</span></div>
+<div style="margin-top:7px">
 {{if .Deleted}}
 <span class="status deleted">حذف‌شده</span>
 {{else if and $.CanReview (eq .Availability "pending")}}
 <form method="post" action="/warehouse/review" class="review-form">
 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}">
-<select name="availability" class="availability-select" required><option value="">تعیین وضعیت</option><option value="available">موجود است</option><option value="unavailable">موجود نیست</option></select>
+<select name="availability" class="availability-select" required><option value="">تعیین وضعیت این قلم</option><option value="available">موجود است</option><option value="unavailable">موجود نیست</option></select>
 <input type="number" name="issued_qty" min="0" max="{{.RequestedQty}}" step="0.001" placeholder="تعداد تحویل" class="issued-input" disabled>
 <input type="text" name="reviewer_note" maxlength="500" placeholder="توضیحات (اختیاری)" class="note">
 <button class="btn small">ثبت پاسخ</button>
@@ -86,10 +92,22 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 {{else}}
 <span class="status pending">در انتظار بررسی انبار</span>
 {{end}}
-</td>
-{{if $.IsAdmin}}<td>{{if .Deleted}}<span class="muted">قبلاً حذف شده</span>{{else}}<form method="post" action="/warehouse/items/delete" onsubmit="return confirm(&quot;این ردیف فقط علامت‌گذاری می‌شود و اطلاعاتش باقی می‌ماند. ادامه می‌دهید؟&quot;);"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}"><button type="submit" class="remove-line">حذف قطعه</button></form>{{end}}</td>{{end}}
-</tr>
+{{if $.IsAdmin}}<div style="margin-top:6px">{{if .Deleted}}<span class="muted">قبلاً حذف شده</span>{{else}}<form method="post" action="/warehouse/items/delete" onsubmit="return confirm(&quot;این ردیف فقط علامت‌گذاری می‌شود و اطلاعاتش باقی می‌ماند. ادامه می‌دهید؟&quot;);"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}"><button type="submit" class="remove-line">حذف قطعه</button></form>{{end}}</div>{{end}}
+</div>
+</div>
 {{end}}
+</div>
+</td>
+<td class="request-status-cell">
+{{if eq .Status "deleted"}}<span class="status deleted">همه اقلام حذف شده‌اند</span>
+{{else if eq .Status "pending"}}<span class="status pending">در انتظار بررسی</span>
+{{else if eq .Status "partially_reviewed"}}<span class="status pending">بخشی بررسی شده</span>
+{{else if eq .Status "fulfilled"}}<span class="status fulfilled">تحویل کامل</span>
+{{else if eq .Status "partially_fulfilled"}}<span class="status pending">تحویل ناقص</span>
+{{else if eq .Status "unavailable"}}<span class="status unavailable">کالا موجود نیست</span>
+{{else}}<span class="status">{{.Status}}</span>{{end}}
+</td>
+</tr>
 {{end}}
 </tbody></table></div>
 {{else}}<div class="empty">هنوز درخواستی ثبت نشده است.</div>{{end}}

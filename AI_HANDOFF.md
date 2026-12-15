@@ -1,3 +1,9 @@
+### 2026-12-15 — One table row per Warehouse request (Industrial 1.17.5)
+- Changed only `internal/web/templates/warehouse_requests.html` so each request renders as one table row. The request-level status now appears in a dedicated cell on that same row; all items and their per-item review/deletion controls are grouped inside the items cell.
+- Removed the extra request-summary row that duplicated the request number, requester, and date above the item rows.
+- Preserved per-item review forms, issued quantities, reviewer notes, soft-deleted item labels, and admin-only delete actions. No database or handler logic changed.
+- Bumped `internal/version/version.go` to 1.17.5 and added the matching changelog entry. CI and production SQL Server/browser verification are pending; no production deployment has been performed.
+
 ### 2026-12-14 — Preserve deleted Warehouse request rows (Industrial 1.17.4)
 - `DeleteItem` now soft-deletes only the selected request item by setting `deleted_at`, `deleted_by_user_id`, and `deleted_by_name`; it no longer physically deletes the item or its parent request.
 - Existing tenant databases gain the nullable audit columns through idempotent `COL_LENGTH` checks. Newly created request-item tables include the same columns.

@@ -1,3 +1,8 @@
+## 1.17.5 — 2026-12-15
+- Render each Warehouse request as exactly one table row. Show the request-level status in that same row and list all requested items, their individual warehouse responses, and administrator item actions together inside the items cell. Remove the separate request-summary row that previously duplicated request number/requester/date.
+- Preserve per-item review, soft-delete, issued-quantity, notes, and deleted-item visibility behavior. No database schema or request workflow changes.
+- Automated CI and production SQL Server/browser verification are pending; no production deployment has been performed.
+
 ## 1.17.4 — 2026-12-14
 - Convert Warehouse request-item deletion to soft delete: preserve item and request records, record deletion timestamp and administrator identity, and render deleted rows dimmed with a «حذف‌شده» label.
 - Keep deleted rows visible to the requester and Warehouse reviewers; prevent further review or repeat deletion of a deleted row. Exclude deleted rows from active request status and fulfillment calculations. Keep the request header and mark it deleted when no active items remain.
