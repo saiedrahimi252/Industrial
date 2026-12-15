@@ -1,3 +1,8 @@
+## 1.17.14 — 2026-12-15
+- Rework only the daily Warehouse FM040 print table so each request occupies one row: request number, requester, all item details, warehouse issue information, and overall request status appear together without a separate request-summary row.
+- Keep multiple requested items inline in the same request row, preserve deleted-item markings and reviewer notes, and retain the company logo, six requests per sheet, daily grouping, and signature blocks.
+- No warehouse request data, database schema, permissions, or review workflow changes.
+
 ## 1.17.13 — 2026-12-15
 - Rebuild the all-device FM107 workbook in code with the two-level grouped headers, right-to-left layout, print area, landscape A4 setup, and repeated header rows; no external Excel template is required at runtime.
 - Embed the authenticated company's PNG/JPG/SVG logo in the document header when a company logo is configured.
