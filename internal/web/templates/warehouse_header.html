@@ -5,7 +5,7 @@ body,input,button,select,textarea{font-family:Vazirmatn,Tahoma,sans-serif!import
 .warehouse-navbar{direction:rtl;position:sticky;top:0;z-index:1030;background:linear-gradient(90deg,#155e75,#0f766e);box-shadow:0 2px 12px rgba(15,23,42,.12);color:#fff}
 .warehouse-navbar-inner{width:100%;min-height:64px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 18px;box-sizing:border-box}
 .warehouse-brand{font-weight:800;font-size:17px;color:#fff!important;text-decoration:none;display:flex;align-items:center;gap:8px;white-space:nowrap;margin-left:14px}
-.warehouse-nav{display:flex;align-items:center;flex:1 1 auto}
+.warehouse-brand-logo{max-width:84px;max-height:42px;object-fit:contain;background:#fff;border-radius:4px;padding:2px}.warehouse-nav{display:flex;align-items:center;flex:1 1 auto}
 .warehouse-nav a,.warehouse-user-area a{color:#fff;text-decoration:none;padding:9px 11px;border-radius:8px;font-size:14px;font-weight:500;white-space:nowrap}
 .warehouse-nav a:hover,.warehouse-user-area a:hover{background:rgba(255,255,255,.14)}
 .warehouse-user-area{margin-right:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -14,10 +14,11 @@ body,input,button,select,textarea{font-family:Vazirmatn,Tahoma,sans-serif!import
 </style>
 <header class="warehouse-navbar">
 <nav class="warehouse-navbar-inner">
-<a class="warehouse-brand" href="/section-select">📦 {{if .CompanyName}}{{.CompanyName}}{{else}}انبار{{end}}</a>
+<a class="warehouse-brand" href="/section-select"><img class="warehouse-brand-logo" src="/company-logo" alt="لوگوی شرکت" onerror="this.style.display='none'">📦 {{if .CompanyName}}{{.CompanyName}}{{else}}انبار{{end}}</a>
 <div class="warehouse-nav"><a href="/warehouse/requests">📦 درخواست کالا از انبار</a></div>
 <div class="warehouse-user-area">
 <div class="warehouse-user">◉ {{if .FullName}}{{.FullName}}{{else}}کاربر{{end}}</div>
+{{if .IsAdmin}}<a href="/admin/company-logo">🖼 لوگوی شرکت</a>{{end}}
 <a href="/section-select">⇄ تغییر بخش</a>
 <a href="/logout">⇥ خروج</a>
 </div>

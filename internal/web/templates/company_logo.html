@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت لوگوی شرکت</title>
+<style>
+body{margin:0;background:#f4f7f9;font-family:Tahoma,Arial,sans-serif;color:#24313b}
+.logo-page{max-width:760px;margin:28px auto;padding:24px;background:#fff;border:1px solid #dfe5e9;border-radius:12px}
+.logo-page h1{font-size:21px;margin:0 0 12px}
+.logo-page p{line-height:2}
+.logo-preview{min-height:150px;display:flex;align-items:center;justify-content:center;border:1px dashed #aab5bd;border-radius:10px;margin:18px 0;padding:16px;background:#fafcfd}
+.logo-preview img{max-width:100%;max-height:180px;object-fit:contain}
+.logo-page input[type=file]{display:block;width:100%;padding:12px;border:1px solid #cbd5dc;border-radius:8px;box-sizing:border-box;margin:12px 0}
+.logo-page button{padding:10px 20px;border:0;border-radius:8px;background:#0f766e;color:#fff;font:inherit;cursor:pointer}
+.success{padding:10px;border-radius:8px;background:#e8f7ed;color:#17633b}
+.note{font-size:13px;color:#52616b}
+</style>
+</head>
+<body>
+{{template "site_header" .}}
+<main class="logo-page">
+<h1>لوگوی شرکت</h1>
+<p>لوگو را فقط یک‌بار بارگذاری کنید. از این پس سربرگ سامانه و فرم‌های چاپی شرکت از همین فایل استفاده می‌کنند.</p>
+{{if .Saved}}<p class="success">لوگوی شرکت با موفقیت ذخیره شد.</p>{{end}}
+<div class="logo-preview">
+{{if .HasLogo}}<img src="/company-logo?v={{.LogoVersion}}" alt="لوگوی فعلی شرکت">{{else}}<span>هنوز لوگویی بارگذاری نشده است.</span>{{end}}
+</div>
+<form method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+<label for="logo">انتخاب فایل لوگو (PNG، JPG یا SVG، حداکثر ۵ مگابایت)</label>
+<input id="logo" name="logo" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" required>
+<button type="submit">ذخیره و اعمال در همه فرم‌ها</button>
+</form>
+<p class="note">با بارگذاری فایل جدید، لوگوی قبلی جایگزین می‌شود. فایل روی سرور ذخیره می‌شود و با راه‌اندازی مجدد برنامه یا انتشار نسخه جدید باقی می‌ماند.</p>
+</main>
+</body>
+</html>

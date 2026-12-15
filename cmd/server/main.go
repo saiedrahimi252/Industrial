@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
+	"github.com/saiedrahimi252/industrial/internal/branding"
 	"github.com/saiedrahimi252/industrial/internal/config"
 	"github.com/saiedrahimi252/industrial/internal/database"
 	"github.com/saiedrahimi252/industrial/internal/repair"
@@ -49,6 +50,9 @@ func main() {
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
 
 	mux := http.NewServeMux()
+	logoHandler := branding.Handler{}
+	mux.HandleFunc("/admin/company-logo", logoHandler.Settings)
+	mux.HandleFunc("/company-logo", logoHandler.Logo)
 	mux.HandleFunc("/api/my-permissions", func(w http.ResponseWriter, r *http.Request) {
 		s, err := sessions.Get(r)
 		if err != nil || s.UserID == 0 {

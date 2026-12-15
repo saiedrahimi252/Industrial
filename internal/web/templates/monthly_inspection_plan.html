@@ -13,7 +13,8 @@ body{margin:0;padding:18px;background:#eef1f4;color:#111;font-family:Tahoma,Aria
 .toolbar input,.toolbar button{font:inherit;padding:8px 11px;border:1px solid #9aa4ad;border-radius:4px;background:#fff}
 .toolbar button{background:#175b83;color:#fff;border-color:#175b83;cursor:pointer}
 .toolbar .print{background:#16734b;border-color:#16734b}
-.document-head{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:start;margin-bottom:12px}
+.document-head{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:start;margin-bottom:12px}
+.document-logo{max-width:105px;max-height:65px;object-fit:contain;align-self:start;justify-self:start}
 h1{font-size:19px;text-align:center;margin:0 0 12px;font-weight:700}
 .company{text-align:center;font-size:13px;font-weight:700;margin-bottom:6px}
 .doc-meta{border:1px solid #555;padding:8px 12px;min-width:190px;font-size:12px;line-height:2}
@@ -77,6 +78,7 @@ td.device,td.operation,td.notes{text-align:right}
 <div>كد سند : <strong>FM111</strong></div>
 <div>شماره بازنگری : <strong>01</strong></div>
 </div>
+<img class="document-logo" src="/company-logo" alt="لوگوی شرکت" onerror="this.style.display='none'">
 </div>
 
 {{if not .Finalized}}

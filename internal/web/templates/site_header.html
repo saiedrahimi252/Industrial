@@ -5,7 +5,7 @@
 .app-navbar{font-family:Vazirmatn,Tahoma,Arial,sans-serif;direction:rtl;position:sticky;top:0;z-index:1030;background:linear-gradient(90deg,var(--brand-2),var(--brand-1));box-shadow:0 2px 12px rgba(15,23,42,.12);color:#fff}
 .app-navbar-inner{width:100%;min-height:64px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:8px 18px;box-sizing:border-box}
 .app-brand{font-weight:800;font-size:17px;color:#fff!important;text-decoration:none;display:flex;align-items:center;gap:8px;white-space:nowrap;margin-left:14px;flex:0 0 auto}
-.app-brand i{font-style:normal;font-size:21px}
+.app-brand i{font-style:normal;font-size:21px}.app-brand-logo{max-width:84px;max-height:42px;object-fit:contain;background:#fff;border-radius:4px;padding:2px}
 .app-nav{display:flex;align-items:center;gap:2px;flex-wrap:wrap;min-width:0;flex:1 1 650px}
 .app-menu,.app-nav>a{flex:0 0 auto}
 .app-nav a,.app-nav-label{color:#fff;text-decoration:none;padding:9px 11px;border-radius:8px;font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:5px}
@@ -38,7 +38,7 @@
 
 <header class="app-navbar">
 <nav class="app-navbar-inner">
-<a class="app-brand" href="/"><i>🛠</i>{{if .CompanyName}}{{.CompanyName}}{{else}}سیستم مدیریت تعمیرات
+<a class="app-brand" href="/"><img class="app-brand-logo" src="/company-logo" alt="لوگوی شرکت" onerror="this.style.display='none'"><i>🛠</i>{{if .CompanyName}}{{.CompanyName}}{{else}}سیستم مدیریت تعمیرات
 {{end}}</a>
 <script>
 /* Shared slashless Jalali date and colonless time input formatting. */
@@ -142,7 +142,7 @@
    document.querySelectorAll('.app-nav a').forEach(function(a){
     var p=pathOf(a), key=access[p];
     var visible=admin || (!!key && (Array.isArray(key)?key.some(function(p){return allowed.indexOf(p)!==-1;}):allowed.indexOf(key)!==-1));
-    if(p==='/admin/users'||p==='/feedback')visible=admin;
+    if(p==='/admin/users'||p==='/feedback'||p==='/admin/company-logo')visible=admin;
     a.style.display=visible?'block':'none';
    });
    document.querySelectorAll('.app-nav .app-menu').forEach(function(menu){
@@ -232,6 +232,7 @@
 <a href="/contractors">♙ مدیریت مجری‌ها</a>
 <a href="/goods">▣ مدیریت کالا و قطعات</a>
 <a href="/admin/users">♟ مدیریت کاربران</a>
+<a href="/admin/company-logo">🖼 بارگذاری لوگوی شرکت</a>
 <a href="/admin/work-rules">🕒 تعریف قوانین کارکرد و شیفت‌ها</a>
 <a href="/feedback">💬 نظرات و پیشنهادات</a>
 </div>

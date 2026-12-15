@@ -91,10 +91,22 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 				http.Redirect(w, r, "/section-select?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 				return
 			}
-			if s.AppSection == "production" && !strings.HasPrefix(path, "/production") {
+			if s.AppSection == "production" && !strings.HasPrefix(path, "/production") && path != "/company-logo" && path != "/admin/company-logo" {
 				http.Redirect(w, r, "/production/dashboard", http.StatusFound)
 				return
 			}
+		}
+
+		// The authenticated logo is a static file; avoid resolving a SQL connection for each header image.
+		if path == "/company-logo" {
+			s.CompanyDB = company.DBName
+			s.CompanyName = company.Name
+			if err := sessions.Set(w, s); err != nil {
+				http.Error(w, "session error", http.StatusInternalServerError)
+				return
+			}
+			next.ServeHTTP(w, auth.WithSession(r, &s))
+			return
 		}
 
 		// Keep the session's company database aligned with the authoritative master record.

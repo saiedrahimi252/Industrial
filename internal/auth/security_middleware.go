@@ -50,6 +50,10 @@ func CSRFMiddleware(sessions *SessionManager, next http.Handler) http.Handler {
 				// Prefer the explicit header for JavaScript requests. FormValue parses the
 				// request body and may consume multipart form data before the handler.
 				// Traditional HTML forms continue to use the csrf_token field.
+				// Bound the company-logo multipart upload before FormValue parses it.
+				if r.URL.Path == "/admin/company-logo" && r.Method == http.MethodPost {
+					r.Body = http.MaxBytesReader(w, r.Body, (5<<20)+(1<<20))
+				}
 				source := "header"
 				supplied := r.Header.Get("X-CSRF-Token")
 				if supplied == "" {
