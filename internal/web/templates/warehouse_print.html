@@ -20,16 +20,17 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 .brand{border-right:1px solid #111;display:flex;align-items:center;justify-content:center;padding:2px}
 .brand img{width:100%;max-width:130px;max-height:58px;object-fit:contain}
 .unit-line{border:1px solid #111;border-top:0;padding:4px 8px;font-size:10px;font-weight:bold;min-height:7mm;text-align:right}
-.requests-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:2mm;font-size:7.5px}
-.requests-table th,.requests-table td{border:1px solid #222;padding:4px 3px;text-align:center;vertical-align:middle}
+.requests-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:2mm;font-size:7.2px}
+.requests-table th,.requests-table td{border:1px solid #222;padding:3px 2px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
 .requests-table thead th{background:#e5e5e5;font-weight:bold}
-.requests-table .group-head th{background:#d6d6d6;font-size:8.5px}
-.requests-table tbody tr.request-row{height:9mm;break-inside:avoid}
-.requests-table td.items-cell{direction:rtl;text-align:right;white-space:nowrap;overflow:hidden;font-size:7px;line-height:1.5}
-.item-inline{display:inline;white-space:nowrap}
-.item-inline+.item-inline:before{content:"  |  ";font-weight:bold;color:#555}
+.requests-table .group-head th{background:#d6d6d6;font-size:8px}
+.requests-table tbody tr.request-row{break-inside:avoid}
+.requests-table td.item-column{padding:0;vertical-align:top}
+.item-stack{display:block;min-height:8mm;padding:4px 2px;border-bottom:1px solid #aaa;line-height:1.45;overflow-wrap:anywhere}
+.item-stack:last-child{border-bottom:0}
+.description-column{text-align:right!important}
 .deleted{color:#777;text-decoration:line-through}
-.request-status{font-weight:bold;white-space:nowrap}
+.request-status{font-weight:bold;white-space:normal}
 .status-pending{color:#92400e}.status-partial{color:#92400e}.status-done{color:#166534}.status-unavailable{color:#991b1b}.status-deleted{color:#777}
 .signatures{display:grid;grid-template-columns:1.25fr 1.25fr 1fr 1fr;border:1px solid #111;border-top:0;min-height:20mm}
 .signatures div{padding:4px 6px;border-left:1px solid #111;font-size:8.5px;text-align:right}
@@ -56,16 +57,32 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 </header>
 <div class="unit-line">واحد درخواست‌کننده: درخواست‌های تجمیعی روزانه</div>
 <table class="requests-table">
+<colgroup>
+<col style="width:7%">
+<col style="width:9%">
+<col style="width:18%">
+<col style="width:8%">
+<col style="width:7%">
+<col style="width:6%">
+<col style="width:17%">
+<col style="width:8%">
+<col style="width:20%">
+</colgroup>
 <thead>
 <tr class="group-head">
-<th colspan="2" style="width:26%">مشخصات درخواست</th>
-<th style="width:60%">اقلام درخواست و پاسخ انبار (همه در یک ردیف)</th>
-<th style="width:14%">وضعیت درخواست</th>
+<th colspan="2">مشخصات درخواست</th>
+<th colspan="6">مشخصات اقلام درخواست و تحویل انبار</th>
+<th>وضعیت درخواست</th>
 </tr>
 <tr>
-<th style="width:12%">شماره درخواست</th>
-<th style="width:14%">درخواست‌کننده</th>
-<th>شرح کالا، کد، مقدار، واحد، محل مصرف و مقدار تحویلی</th>
+<th>شماره درخواست</th>
+<th>درخواست‌کننده</th>
+<th>شرح کالا</th>
+<th>کد کالا</th>
+<th>مقدار درخواستی</th>
+<th>واحد</th>
+<th>محل مصرف</th>
+<th>مقدار تحویلی</th>
 <th>وضعیت</th>
 </tr>
 </thead>
@@ -74,7 +91,12 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 <tr class="request-row">
 <td>#{{$request.ID}}</td>
 <td>{{$request.Requester}}</td>
-<td class="items-cell">{{range $itemIndex, $item := $request.Items}}<span class="item-inline {{if $item.Deleted}}deleted{{end}}"><strong>{{$item.Code}} - {{$item.Name}}</strong>؛ درخواست: {{printf "%g" $item.RequestedQty}} {{$item.Unit}}؛ مصرف: {{$item.DeviceCode}} - {{$item.DeviceName}}؛ تحویل: {{if eq $item.Availability "available"}}{{printf "%g" $item.IssuedQty}}{{else}}—{{end}}{{if $item.Deleted}}؛ حذف‌شده{{else if eq $item.Availability "unavailable"}}؛ ناموجود{{else if eq $item.Availability "pending"}}؛ در انتظار بررسی{{end}}{{if $item.ReviewerNote}}؛ توضیح: {{$item.ReviewerNote}}{{end}}</span>{{end}}</td>
+<td class="item-column description-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.Name}}{{if $item.Deleted}} (حذف‌شده){{end}}{{if $item.ReviewerNote}}<br><small>توضیح: {{$item.ReviewerNote}}</small>{{end}}</span>{{end}}</td>
+<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.Code}}</span>{{end}}</td>
+<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{printf "%g" $item.RequestedQty}}</span>{{end}}</td>
+<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.Unit}}</span>{{end}}</td>
+<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.DeviceCode}} - {{$item.DeviceName}}</span>{{end}}</td>
+<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{if eq $item.Availability "available"}}{{printf "%g" $item.IssuedQty}}{{else}}—{{end}}</span>{{end}}</td>
 <td class="request-status">
 {{if eq $request.Status "deleted"}}<span class="status-deleted">حذف‌شده</span>
 {{else if eq $request.Status "pending"}}<span class="status-pending">در انتظار بررسی</span>
