@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فرم روزانه درخواست کالا از انبار - {{.Date}}</title>
+<style>
+@page{size:A4 landscape;margin:7mm}
+*{box-sizing:border-box}
+body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
+.toolbar{padding:10px;text-align:center;background:#eef2f5}
+.toolbar button,.toolbar a{font:inherit;padding:8px 16px;margin:0 4px;border:1px solid #64748b;border-radius:5px;background:#fff;color:#111;text-decoration:none;cursor:pointer}
+.print-page{width:100%;height:196mm;overflow:hidden;page-break-after:always;position:relative;border:1.5px solid #111;padding:4mm 5mm 3mm}
+.print-page:last-child{page-break-after:auto}
+.form-head{display:grid;grid-template-columns:1.1fr 3fr 1.1fr;min-height:25mm;border:1px solid #111}
+.doc-fields{display:grid;grid-template-rows:repeat(4,1fr);border-left:1px solid #111;font-size:9px}
+.doc-fields div{padding:3px 6px;border-bottom:1px solid #aaa}
+.doc-fields div:last-child{border-bottom:0}
+.form-title{display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:bold}
+.brand{border-right:1px solid #111;display:flex;align-items:center;justify-content:center;padding:3px}
+.brand svg{width:100%;max-width:155px;height:62px}
+.unit-line{border:1px solid #111;border-top:0;padding:5px 8px;font-size:10px;font-weight:bold;min-height:8mm}
+.page-info{float:left;font-weight:normal}
+.request-block{border:1px solid #222;margin-top:2mm;break-inside:avoid}
+.request-title{display:flex;justify-content:space-between;gap:8px;background:#eee;border-bottom:1px solid #222;padding:4px 7px;font-size:10px;font-weight:bold}
+.request-title .status{font-weight:normal}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}
+th,td{border:1px solid #333;padding:3px 4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+th{background:#e5e5e5;font-weight:bold}
+td.desc{text-align:right}
+.deleted{color:#777;text-decoration:line-through}
+.signatures{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;border:1px solid #111;border-top:0;min-height:17mm}
+.signatures div{padding:5px 6px;border-left:1px solid #111;font-size:9px}
+.signatures div:last-child{border-left:0}
+.signature-space{height:10mm}
+.day-footer{font-size:8px;text-align:left;margin-top:2mm}
+@media print{.toolbar{display:none}.print-page{margin:0}.request-block,.signatures{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="toolbar"><button onclick="window.print()">چاپ فرم‌ها</button><a href="/warehouse/requests">بازگشت</a></div>
+{{range .Pages}}
+<section class="print-page">
+<header class="form-head">
+<div class="doc-fields">
+<div>شماره سند: <strong>FM040</strong></div>
+<div>شماره بازنگری: <strong>00</strong></div>
+<div>تاریخ درخواست: <strong>{{$.Date}}</strong></div>
+<div>شماره برگه: <strong>{{.PageNumber}} از {{.TotalPages}}</strong></div>
+</div>
+<div class="form-title">درخواست کالا از انبار</div>
+<div class="brand">
+<svg viewBox="0 0 300 110" role="img" aria-label="نشان G4I و نشان سازمانی">
+<circle cx="48" cy="48" r="34" fill="none" stroke="#111" stroke-width="4"/><circle cx="48" cy="48" r="27" fill="none" stroke="#111" stroke-width="1.5"/><path d="M30 49h36M48 30v36M35 36l26 26M61 36L35 62" stroke="#111" stroke-width="1.2" opacity=".8"/>
+<text x="275" y="58" text-anchor="end" font-family="Arial,sans-serif" font-size="61" font-weight="900" letter-spacing="-5" fill="#111">G4I</text>
+<text x="275" y="78" text-anchor="end" font-family="Arial,sans-serif" font-size="10" fill="#111">G4I INDUSTRIAL</text>
+</svg>
+</div>
+</header>
+<div class="unit-line">واحد درخواست‌کننده: درخواست‌های تجمیعی همه واحدها <span class="page-info">تاریخ: {{$.Date}} | تعداد درخواست این برگه: {{len .Requests}}</span></div>
+{{range .Requests}}
+<div class="request-block">
+<div class="request-title">
+<span>شماره درخواست: #{{.ID}}　 |　 درخواست‌کننده: {{.Requester}}</span>
+<span class="status">وضعیت: {{if eq .Status "pending"}}در انتظار بررسی{{else if eq .Status "partially_reviewed"}}بخشی بررسی شده{{else if eq .Status "fulfilled"}}تحویل کامل{{else if eq .Status "partially_fulfilled"}}تحویل ناقص{{else if eq .Status "unavailable"}}موجود نیست{{else if eq .Status "deleted"}}حذف‌شده{{else}}{{.Status}}{{end}}</span>
+</div>
+<table>
+<thead><tr><th style="width:4%">ردیف</th><th style="width:29%">شرح کالا</th><th style="width:11%">تعداد درخواستی</th><th style="width:9%">واحد کالا</th><th style="width:23%">مورد مصرف</th><th style="width:12%">تعداد تحویلی</th><th style="width:12%">کد کالا</th></tr></thead>
+<tbody>
+{{range $i,$item := .Items}}
+<tr {{if $item.Deleted}}class="deleted"{{end}}>
+<td>{{$i}}</td><td class="desc">{{$item.Name}}</td><td>{{printf "%.3f" $item.RequestedQty}}</td><td>{{$item.Unit}}</td><td>{{$item.DeviceCode}} - {{$item.DeviceName}}</td><td>{{if eq $item.Availability "available"}}{{printf "%.3f" $item.IssuedQty}}{{else}}—{{end}}</td><td>{{$item.Code}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{end}}
+<div class="signatures">
+<div>نام و امضاء درخواست‌کننده:<div class="signature-space"></div></div>
+<div>نام و امضاء تأییدکننده:<div class="signature-space"></div></div>
+<div>نام و امضاء تحویل‌گیرنده:<div class="signature-space"></div></div>
+<div>نام و امضاء انباردار:<div class="signature-space"></div></div>
+</div>
+<div class="day-footer">{{if $.CompanyName}}{{$.CompanyName}}{{else}}فرم درخواست کالا از انبار{{end}}　 |　 فرم روزانه بر اساس تاریخ ثبت درخواست‌ها</div>
+</section>
+{{end}}
+</body>
+</html>
