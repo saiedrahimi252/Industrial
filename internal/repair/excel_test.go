@@ -169,13 +169,13 @@ func TestBuildFM107XLSXEmbedsLogoAndPrintLayout(t *testing.T) {
 	for _, file := range zr.File {
 		rc, err := file.Open()
 		if err != nil {
-	\t\tt.Fatal(err)
-	\t}
+			t.Fatal(err)
+		}
 		body, readErr := io.ReadAll(rc)
 		_ = rc.Close()
 		if readErr != nil {
-	\t\tt.Fatal(readErr)
-	\t}
+			t.Fatal(readErr)
+		}
 		files[file.Name] = string(body)
 	}
 	if _, ok := files["xl/media/image1.png"]; !ok {
