@@ -155,13 +155,6 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 	}
 	defer rows.Close()
 
-	headers := []string{
-		"ردیف", "نام دستگاه", "کد دستگاه", "کد کالای مرکزی", "شرکت سازنده",
-		"عمر مفید", "تاریخ ساخت", "سریال دستگاه", "تاریخ راه‌اندازی",
-		"کاتالوگ و اطلاعات فنی", "برق", "سایر", "برشی", "هیدرولیک",
-		"روغن مصرفی", "سیستم خنک‌کننده تابلو برق", "طول", "عرض", "ارتفاع",
-		"تجهیزات جانبی", "توضیحات",
-	}
 	data := make([][]string, 0)
 	for rows.Next() {
 		var values [17]string
