@@ -77,10 +77,10 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 <tr class="item-row {{if $item.Deleted}}deleted{{end}}">
 <td>{{$item.RowNumber}}</td>
 <td class="desc">{{$item.Name}}</td>
-<td>{{printf "%.3f" $item.RequestedQty}}</td>
+<td>{{printf "%g" $item.RequestedQty}}</td>
 <td>{{$item.Unit}}</td>
 <td>{{$item.DeviceCode}} - {{$item.DeviceName}}</td>
-<td>{{if eq $item.Availability "available"}}{{printf "%.3f" $item.IssuedQty}}{{else}}—{{end}}</td>
+<td>{{if eq $item.Availability "available"}}{{printf "%g" $item.IssuedQty}}{{else}}—{{end}}</td>
 <td>{{$item.Code}}</td>
 </tr>
 {{end}}

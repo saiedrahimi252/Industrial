@@ -1,3 +1,7 @@
+### 2026-12-15 — Compact quantity formatting in FM040 (Industrial 1.17.10)
+- Updated the daily Warehouse print template to render requested and issued quantities using compact general numeric formatting. Whole values display without a decimal part (3), and fractional values retain only significant decimal digits (3.5, 2.25) instead of fixed three-decimal padding.
+- This is display-only; stored and calculated quantities are unchanged. Version bumped from 1.17.9 to 1.17.10. No production deployment or browser print verification has been performed.
+
 ### 2026-12-15 — Request metadata in FM040 print subheaders (Industrial 1.17.9)
 - In the daily Warehouse print form, each request now has a distinct two-column subheader immediately above its item rows: request number and requester name. This keeps the six-requests-per-sheet layout while making ownership and request identity easy to see.
 - Renamed the document-level "شماره درخواست" aggregate label to "نوع گزارش" because each request has its own number. Preserved the shared logo, table columns, and signature area.
