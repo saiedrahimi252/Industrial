@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "fix/warehouse-daily-print-rebased-20261215"]
   pull_request:
 
 permissions:
