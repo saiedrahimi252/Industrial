@@ -138,7 +138,6 @@ func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(xlsx)
 }
 
-
 // ExportAllPassports exports the passport data for every device in the selected company.
 func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request) {
 	db, _, err := h.db(r)
@@ -188,7 +187,6 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(xlsx)))
 	_, _ = w.Write(xlsx)
 }
-
 
 // buildFM107XLSX creates the two-level, right-to-left FM107 sheet header.
 func buildFM107XLSX(rows [][]string) ([]byte, error) {
