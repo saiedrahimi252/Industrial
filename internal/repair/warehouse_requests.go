@@ -51,10 +51,10 @@ type warehouseDayGroup struct {
 }
 
 type warehousePrintPage struct {
-	Date        string
-	PageNumber  int
-	TotalPages  int
-	Requests    []warehouseRequestView
+	Date       string
+	PageNumber int
+	TotalPages int
+	Requests   []warehouseRequestView
 }
 
 func warehouseDailyGroups(requests []warehouseRequestView) []warehouseDayGroup {
