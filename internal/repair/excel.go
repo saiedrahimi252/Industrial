@@ -138,7 +138,7 @@ func (h DeviceHandler) ExportPassport(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(xlsx)
 }
 
- 
+
 // ExportAllPassports exports the passport data for every device in the selected company.
 func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request) {
 	db, _, err := h.db(r)
