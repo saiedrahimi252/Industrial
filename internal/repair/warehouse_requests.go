@@ -23,6 +23,7 @@ type WarehouseRequestHandler struct {
 
 type warehouseRequestItem struct {
 	ID           int64
+	RowNumber    int
 	Code         string
 	Name         string
 	Unit         string
@@ -379,6 +380,7 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 			indexes[requestID] = idx
 			requests = append(requests, warehouseRequestView{ID: requestID, Requester: requester, Date: date, Status: status, Items: make([]warehouseRequestItem, 0, 2)})
 		}
+		item.RowNumber = len(requests[idx].Items) + 1
 		requests[idx].Items = append(requests[idx].Items, item)
 	}
 	return requests, rows.Err()
