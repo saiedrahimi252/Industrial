@@ -25,10 +25,12 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 .requests-table thead th{background:#e5e5e5;font-weight:bold}
 .requests-table .group-head th{background:#d6d6d6;font-size:8px}
 .requests-table tbody tr.request-row{break-inside:avoid}
-.requests-table td.item-column{padding:0;vertical-align:top}
-.item-stack{display:block;min-height:8mm;padding:4px 2px;border-bottom:1px solid #aaa;line-height:1.45;overflow-wrap:anywhere}
-.item-stack:last-child{border-bottom:0}
-.description-column{text-align:right!important}
+.requests-table td.items-cell{padding:0;vertical-align:top}
+.items-subtable{width:100%;height:100%;border-collapse:collapse;table-layout:fixed;font-size:7.2px}
+.items-subtable td{padding:4px 2px;border:0;border-left:1px solid #aaa;border-bottom:1px solid #aaa;line-height:1.45;vertical-align:middle;overflow-wrap:anywhere}
+.items-subtable tr:last-child td{border-bottom:0}
+.items-subtable td:last-child{border-left:0}
+.items-subtable .description-column{text-align:right}
 .deleted{color:#777;text-decoration:line-through}
 .request-status{font-weight:bold;white-space:normal}
 .status-pending{color:#92400e}.status-partial{color:#92400e}.status-done{color:#166534}.status-unavailable{color:#991b1b}.status-deleted{color:#777}
@@ -91,12 +93,30 @@ body{margin:0;color:#111;background:#fff;font-family:Tahoma,Arial,sans-serif}
 <tr class="request-row">
 <td>#{{$request.ID}}</td>
 <td>{{$request.Requester}}</td>
-<td class="item-column description-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.Name}}{{if $item.Deleted}} (حذف‌شده){{end}}{{if $item.ReviewerNote}}<br><small>توضیح: {{$item.ReviewerNote}}</small>{{end}}</span>{{end}}</td>
-<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.Code}}</span>{{end}}</td>
-<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{printf "%g" $item.RequestedQty}}</span>{{end}}</td>
-<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.Unit}}</span>{{end}}</td>
-<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{$item.DeviceCode}} - {{$item.DeviceName}}</span>{{end}}</td>
-<td class="item-column">{{range $item := $request.Items}}<span class="item-stack {{if $item.Deleted}}deleted{{end}}">{{if eq $item.Availability "available"}}{{printf "%g" $item.IssuedQty}}{{else}}—{{end}}</span>{{end}}</td>
+<td class="items-cell" colspan="6">
+<table class="items-subtable">
+<colgroup>
+<col style="width:28.125%">
+<col style="width:12.5%">
+<col style="width:10.9375%">
+<col style="width:9.375%">
+<col style="width:26.5625%">
+<col style="width:12.5%">
+</colgroup>
+<tbody>
+{{range $item := $request.Items}}
+<tr>
+<td class="description-column {{if $item.Deleted}}deleted{{end}}">{{$item.Name}}{{if $item.Deleted}} (حذف‌شده){{end}}{{if $item.ReviewerNote}}<br><small>توضیح: {{$item.ReviewerNote}}</small>{{end}}{{if eq $item.Availability "unavailable"}}<br><small>ناموجود</small>{{else if eq $item.Availability "pending"}}<br><small>در انتظار بررسی</small>{{end}}</td>
+<td class="{{if $item.Deleted}}deleted{{end}}">{{$item.Code}}</td>
+<td class="{{if $item.Deleted}}deleted{{end}}">{{printf "%g" $item.RequestedQty}}</td>
+<td class="{{if $item.Deleted}}deleted{{end}}">{{$item.Unit}}</td>
+<td class="{{if $item.Deleted}}deleted{{end}}">{{$item.DeviceCode}} - {{$item.DeviceName}}</td>
+<td class="{{if $item.Deleted}}deleted{{end}}">{{if eq $item.Availability "available"}}{{printf "%g" $item.IssuedQty}}{{else}}—{{end}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</td>
 <td class="request-status">
 {{if eq $request.Status "deleted"}}<span class="status-deleted">حذف‌شده</span>
 {{else if eq $request.Status "pending"}}<span class="status-pending">در انتظار بررسی</span>
