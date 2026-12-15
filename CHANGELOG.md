@@ -1,3 +1,6 @@
+## 1.17.10 — 2026-12-15
+- Format requested and issued quantities in the daily Warehouse FM040 print form without forced trailing decimal zeros (for example, 3 instead of 3.000 and 3.5 instead of 3.500). Keep the underlying quantities unchanged.
+
 ## 1.17.9 — 2026-12-15
 - Improve the daily Warehouse FM040 print layout: show each request number and requester as a clearly separated two-column subheader immediately above that request's item rows.
 - Rename the document-level aggregate label to report type, avoiding confusion with each individual request number. Preserve six requests per sheet, shared company logo, item columns, and signature blocks.
