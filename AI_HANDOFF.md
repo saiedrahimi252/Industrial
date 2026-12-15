@@ -1,3 +1,8 @@
+### 2026-12-15 — Request metadata in FM040 print subheaders (Industrial 1.17.9)
+- In the daily Warehouse print form, each request now has a distinct two-column subheader immediately above its item rows: request number and requester name. This keeps the six-requests-per-sheet layout while making ownership and request identity easy to see.
+- Renamed the document-level "شماره درخواست" aggregate label to "نوع گزارش" because each request has its own number. Preserved the shared logo, table columns, and signature area.
+- Version bumped from 1.17.8 to 1.17.9. No deployment or browser print verification has been performed.
+
 ### 2026-12-15 — Persistent company logo upload (Industrial 1.17.8)
 - Added administrator-only `/admin/company-logo` settings page and authenticated `/company-logo` image endpoint. One logo is stored per company ID, so a single upload/replacement updates all shared app headers and wired print forms for that company.
 - Accepted PNG, JPG, and SVG up to 5 MB. PNG/JPG are decoded for valid dimensions; SVG validation rejects scripts, event attributes, external references, foreignObject, and unsafe style content.
