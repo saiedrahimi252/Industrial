@@ -2,7 +2,7 @@ name: Go
 
 on:
   push:
-    branches: ["main", "fix/warehouse-daily-print-rebased-20261215"]
+    branches: ["main"]
   pull_request:
 
 permissions:
@@ -27,8 +27,6 @@ jobs:
             git commit -m "Format Go source files"
             git push
           fi
-      - name: Debug Go formatting diff
-        run: gofmt -d internal/repair/warehouse_requests.go
       - name: Check Go formatting
         run: |
           files="$(gofmt -l $(find . -name '*.go' -not -path './vendor/*'))"
