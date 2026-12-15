@@ -79,7 +79,10 @@ func TestBuildFM107XLSXUsesGroupedHeadersAndDeviceRows(t *testing.T) {
 		}
 		sheet += string(body)
 	}
-	for _, want := range []string{"rightToLeft=\"1\"", "لیست دستگاه ها", "كد سند : FM107", "K5:N5", "Q5:S5", "دستگاه اول", "A002", "r=\"8\""} {
+	if !strings.Contains(sheet, `rightToLeft="true"`) && !strings.Contains(sheet, `rightToLeft="1"`) {
+		t.Error("FM107 sheet is not right-to-left")
+	}
+	for _, want := range []string{"لیست دستگاه ها", "كد سند : FM107", "K5:N5", "Q5:S5", "دستگاه اول", "A002", `r="8"`} {
 		if !strings.Contains(sheet, want) {
 			t.Errorf("FM107 worksheet does not contain %q", want)
 		}
