@@ -185,7 +185,7 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	xlsx, err := buildPassportXLSX(headers, data)
+	xlsx, err := buildFM107XLSX(data)
 	if err != nil {
 		http.Error(w, "excel generation failed", http.StatusInternalServerError)
 		return
@@ -194,4 +194,74 @@ func (h DeviceHandler) ExportAllPassports(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Disposition", "attachment; filename=FM107_all_devices.xlsx")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(xlsx)))
 	_, _ = w.Write(xlsx)
+}
+
+
+// buildFM107XLSX creates the two-level, right-to-left FM107 sheet header.
+func buildFM107XLSX(rows [][]string) ([]byte, error) {
+	var sheet strings.Builder
+	sheet.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" rightToLeft=\"1\" showGridLines=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"24\"/><cols>")
+	widths := []int{7, 24, 12, 16, 20, 11, 14, 16, 15, 28, 12, 12, 10, 10, 12, 20, 11, 11, 11, 22, 24}
+	for i, width := range widths {
+		sheet.WriteString("<col min=\"" + strconv.Itoa(i+1) + "\" max=\"" + strconv.Itoa(i+1) + "\" width=\"" + strconv.Itoa(width) + "\" customWidth=\"1\"/>")
+	}
+	sheet.WriteString("</cols><sheetData>")
+
+	writeRow := func(row int, height int, cells map[int]string, style int) {
+		sheet.WriteString("<row r=\"" + strconv.Itoa(row) + "\" ht=\"" + strconv.Itoa(height) + "\" customHeight=\"1\">")
+		for col, value := range cells {
+			ref := excelColumn(col) + strconv.Itoa(row)
+			sheet.WriteString("<c r=\"" + ref + "\" s=\"" + strconv.Itoa(style) + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + xmlEscape(value) + "</t></is></c>")
+		}
+		sheet.WriteString("</row>")
+	}
+
+	writeRow(1, 36, map[int]string{1: "لیست دستگاه ها / پرونده ی دستگاه ها (شناسنامه و مشخصات فني ماشين آلات)", 18: "كد سند : FM107"}, 1)
+	writeRow(2, 25, map[int]string{1: "شماره بازنگری : 01"}, 2)
+	writeRow(3, 25, map[int]string{1: "تاریخ تهیه : 1401.07.15", 15: "تاریخ بروز رسانی :"}, 2)
+	writeRow(4, 10, nil, 0)
+	writeRow(5, 34, map[int]string{
+		1: "ردیف", 2: "نام دستگاه", 3: "کد دستگاه", 4: "کد کالای مرکزی",
+		5: "شرکت سازنده", 6: "عمر مفید", 7: "تاریخ ساخت", 8: "سریال دستگاه",
+		9: "تاریخ راه اندازی", 10: "کاتالوگ و اطلاعات فنی",
+		11: "انرژی مصرفی", 15: "روغن مصرفی", 16: "سیستم خنک کننده تابلو برق",
+		17: "ابعاد", 20: "تجهیزات جانبی", 21: "توضیحات",
+	}, 3)
+	writeRow(6, 30, map[int]string{11: "برق", 12: "سایر", 13: "برشی", 14: "هیدرولیک", 17: "طول", 18: "عرض", 19: "ارتفاع"}, 3)
+	for i, values := range rows {
+		cells := make(map[int]string, len(values))
+		for col, value := range values {
+			cells[col+1] = value
+		}
+		writeRow(i+7, 34, cells, 4)
+	}
+	sheet.WriteString("</sheetData><mergeCells count=\"21\"><mergeCell ref=\"A1:Q1\"/><mergeCell ref=\"R1:U1\"/><mergeCell ref=\"A2:U2\"/><mergeCell ref=\"A3:N3\"/><mergeCell ref=\"O3:U3\"/>")
+	for _, col := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "O", "P", "T", "U"} {
+		sheet.WriteString("<mergeCell ref=\"" + col + "5:" + col + "6\"/>")
+	}
+	sheet.WriteString("<mergeCell ref=\"K5:N5\"/><mergeCell ref=\"Q5:S5\"/></mergeCells><pageMargins left=\"0.2\" right=\"0.2\" top=\"0.4\" bottom=\"0.4\" header=\"0.2\" footer=\"0.2\"/><pageSetup orientation=\"landscape\" paperSize=\"9\" fitToWidth=\"1\" fitToHeight=\"0\"/></worksheet>")
+
+	files := map[string]string{
+		"[Content_Types].xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>",
+		"_rels/.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>",
+		"xl/workbook.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"FM107\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
+		"xl/_rels/workbook.xml.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>",
+		"xl/styles.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"3\"><font><sz val=\"10\"/><name val=\"Tahoma\"/></font><font><b/><sz val=\"14\"/><name val=\"Tahoma\"/></font><font><b/><sz val=\"10\"/><name val=\"Tahoma\"/></font></fonts><fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFD9E2F3\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color rgb=\"FF808080\"/></left><right style=\"thin\"><color rgb=\"FF808080\"/></right><top style=\"thin\"><color rgb=\"FF808080\"/></top><bottom style=\"thin\"><color rgb=\"FF808080\"/></bottom><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"5\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf></cellXfs></styleSheet>",
+		"xl/worksheets/sheet1.xml": sheet.String(),
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, body := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			return nil, err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
