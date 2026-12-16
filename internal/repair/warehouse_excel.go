@@ -12,6 +12,11 @@ import (
 
 const warehouseFM040TemplateName = "درخواست کالا از انبارFM040.xlsx"
 
+const warehouseFM040FirstDataRow = 11
+const warehouseFM040RowsPerSheet = 6
+
+type warehouseFM040Line struct { request warehouseRequestView; item warehouseRequestItem }
+
 type warehouseTemplatePicture struct {
 	cell    string
 	picture excelize.Picture
@@ -124,11 +129,14 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "بارگذاری درخواست‌های روزانه انجام نشد.", http.StatusInternalServerError)
 		return
 	}
-	pages := warehousePrintPages(requests, date)
-	if len(pages) == 0 {
+	requestPages := warehousePrintPages(requests, date)
+	if len(requestPages) == 0 {
 		http.Error(w, "برای این تاریخ درخواستی ثبت نشده است.", http.StatusNotFound)
 		return
 	}
+	var dayRequests []warehouseRequestView
+	for _, requestPage := range requestPages { dayRequests = append(dayRequests, requestPage.Requests...) }
+	pages := warehouseFM040Pages(dayRequests, date)
 
 	templatePath, err := warehouseFM040TemplatePath()
 	if err != nil {
@@ -203,7 +211,7 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		}
 	}
 	for pageIndex, page := range pages {
-		if err := fillWarehouseFM040Sheet(f, pageSheets[pageIndex], page); err != nil {
+		if err := fillWarehouseFM040Sheet(f, pageSheets[pageIndex], page.Date, page.Lines); err != nil {
 			http.Error(w, "تکمیل اطلاعات فرم FM040 انجام نشد.", http.StatusInternalServerError)
 			return
 		}
@@ -217,78 +225,27 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-func fillWarehouseFM040Sheet(f *excelize.File, sheet string, page warehousePrintPage) error {
-	if err := f.SetCellValue(sheet, "H1", "شماره سند: FM040\nشماره بازنگری: 00\nتاریخ درخواست: "+page.Date); err != nil {
-		return err
-	}
+type warehouseFM040Page struct { Date string; Lines []warehouseFM040Line }
 
-	// Clear only the six data rows. All formatting and fixed signature cells
-	// remain exactly as supplied in the source workbook.
-	for row := 7; row <= 12; row++ {
-		for col := 1; col <= 9; col++ {
-			cell, err := excelize.CoordinatesToCellName(col, row)
-			if err != nil {
-				return err
-			}
-			if err := f.SetCellValue(sheet, cell, ""); err != nil {
-				return err
-			}
-		}
-	}
+func warehouseFM040Pages(requests []warehouseRequestView, date string) []warehouseFM040Page {
+ var lines []warehouseFM040Line
+ for _, request := range requests { for _, item := range request.Items { lines = append(lines, warehouseFM040Line{request: request, item: item}) } }
+ var pages []warehouseFM040Page
+ for start := 0; start < len(lines); start += warehouseFM040RowsPerSheet { end := start + warehouseFM040RowsPerSheet; if end > len(lines) { end = len(lines) }; pages = append(pages, warehouseFM040Page{Date: date, Lines: lines[start:end]}) }
+ return pages
+}
 
-	for i, request := range page.Requests {
-		row := i + 7
-		descriptions := make([]string, 0, len(request.Items))
-		codes := make([]string, 0, len(request.Items))
-		quantities := make([]string, 0, len(request.Items))
-		units := make([]string, 0, len(request.Items))
-		devices := make([]string, 0, len(request.Items))
-		issued := make([]string, 0, len(request.Items))
-		for _, item := range request.Items {
-			name := item.Name
-			if item.Deleted {
-				name += " (حذف‌شده)"
-			}
-			if item.ReviewerNote != "" {
-				name += "\nتوضیح: " + item.ReviewerNote
-			}
-			if item.Availability == "unavailable" {
-				name += "\nناموجود"
-			}
-			if item.Availability == "pending" {
-				name += "\nدر انتظار بررسی"
-			}
-			descriptions = append(descriptions, name)
-			codes = append(codes, item.Code)
-			quantities = append(quantities, fmt.Sprintf("%g", item.RequestedQty))
-			units = append(units, item.Unit)
-			devices = append(devices, strings.TrimSpace(item.DeviceCode+" - "+item.DeviceName))
-			if item.Availability == "available" {
-				issued = append(issued, fmt.Sprintf("%g", item.IssuedQty))
-			} else {
-				issued = append(issued, "—")
-			}
-		}
-		values := []any{
-			fmt.Sprintf("#%d", request.ID),
-			request.Requester,
-			strings.Join(descriptions, "\n────────\n"),
-			strings.Join(codes, "\n"),
-			strings.Join(quantities, "\n"),
-			strings.Join(units, "\n"),
-			strings.Join(devices, "\n"),
-			strings.Join(issued, "\n"),
-			warehouseExcelStatus(request.Status),
-		}
-		for col, value := range values {
-			cell, err := excelize.CoordinatesToCellName(col+1, row)
-			if err != nil {
-				return err
-			}
-			if err := f.SetCellValue(sheet, cell, value); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+// Fill only the six item rows. Rows 7-10 are fixed labels and headers.
+func fillWarehouseFM040Sheet(f *excelize.File, sheet, date string, lines []warehouseFM040Line) error {
+ if err := f.SetCellValue(sheet, "H1", "شماره سند: FM040\\nشماره بازنگری: 00\\nتاریخ درخواست: "+date); err != nil { return err }
+ for offset := 0; offset < warehouseFM040RowsPerSheet; offset++ { row := warehouseFM040FirstDataRow + offset; for _, col := range []string{"D","F","G","H","I"} { if err := f.SetCellValue(sheet, fmt.Sprintf("%s%d", col, row), ""); err != nil { return err } } }
+ for i, line := range lines {
+  row := warehouseFM040FirstDataRow + i; item := line.item; description := item.Name
+  if item.Deleted { description += " (حذف‌شده)" }; if item.ReviewerNote != "" { description += "\\nتوضیح: "+item.ReviewerNote }; if item.Availability == "unavailable" { description += "\\nناموجود" } else if item.Availability == "pending" { description += "\\nدر انتظار بررسی" }
+  description += fmt.Sprintf("\\nدرخواست #%d - %s", line.request.ID, line.request.Requester)
+  issued := "—"; if item.Availability == "available" { issued = fmt.Sprintf("%g", item.IssuedQty) } else if item.Availability == "unavailable" { issued = "ناموجود" }
+  values := []struct{ cell string; value any }{{fmt.Sprintf("C%d",row),i+1},{fmt.Sprintf("D%d",row),description},{fmt.Sprintf("F%d",row),fmt.Sprintf("%g",item.RequestedQty)},{fmt.Sprintf("G%d",row),item.Unit},{fmt.Sprintf("H%d",row),strings.TrimSpace(item.DeviceCode+" - "+item.DeviceName)},{fmt.Sprintf("I%d",row),issued}}
+  for _, value := range values { if err := f.SetCellValue(sheet,value.cell,value.value); err != nil { return err } }
+ }
+ return nil
 }
