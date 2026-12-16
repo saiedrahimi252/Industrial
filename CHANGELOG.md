@@ -1,3 +1,7 @@
+## 1.17.22 — 2026-12-16
+- Build the Warehouse daily Excel export from the checked-in `درخواست کالا از انبارFM040.xlsx` workbook instead of recreating a lookalike. Preserve the source workbook's original formatting, merged cells, row/column dimensions, logo/images, sheet layout, and print settings; update only the date and request data cells.
+- Keep the existing daily grouping, six requests per sheet, status/details, and compact quantities.
+
 ## 1.17.21 — 2026-12-16
 - Match the Warehouse daily Excel export to the FM040 layout: retain all six request rows on every sheet and keep signature fields fixed in rows 13-14 even when fewer than six requests exist. Preserve the nine columns, compact quantities, daily grouping, logo, and A5 portrait layout.
 - No request data, database schema, permissions, or review workflow changed.
