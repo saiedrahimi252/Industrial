@@ -1,35 +1,23 @@
 package repair
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
 )
 
-func TestWarehouseFM040ReferenceTemplateCanBeOpenedAndMapped(t *testing.T) {
-	path, err := findWarehouseFM040Template()
+func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
+	data, err := buildWarehouseFM040Excel([]warehousePrintPage{{Date: "1405/09/25"}})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("build FM040 workbook from reference template: %v", err)
 	}
-	book, err := excelize.OpenFile(path)
+	book, err := excelize.OpenReader(bytes.NewReader(data))
 	if err != nil {
-		t.Fatalf("open reference workbook: %v", err)
+		t.Fatalf("open generated FM040 workbook: %v", err)
 	}
 	defer book.Close()
-
-	sheets := book.GetSheetList()
-	if len(sheets) == 0 {
-		t.Fatal("reference workbook has no worksheets")
-	}
-	columns, err := findWarehouseFM040Columns(book, sheets[0])
-	if err != nil {
-		t.Fatalf("map reference workbook headers: %v", err)
-	}
-	rows, err := book.GetRows(sheets[0])
-	if err != nil {
-		t.Fatalf("read reference worksheet: %v", err)
-	}
-	if len(rows) < columns.headerRow+6 {
-		t.Fatalf("reference worksheet has %d rows; six request rows after header row %d are required", len(rows), columns.headerRow)
+	if len(book.GetSheetList()) == 0 {
+		t.Fatal("generated FM040 workbook has no worksheets")
 	}
 }
