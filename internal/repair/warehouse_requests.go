@@ -45,6 +45,7 @@ type warehouseRequestItem struct {
 
 type warehouseRequestView struct {
 	ID              int64
+	DisplayNumber   int64
 	RequesterUserID int64
 	ExportNumber    int64
 	Requester       string
@@ -103,7 +104,7 @@ func warehousePrintPages(requests []warehouseRequestView, date string) []warehou
 		daily[i].ExportNumber = groupNumbers[daily[i].RequesterUserID]
 	}
 
-	const requestsPerPage = 6
+	const requestsPerPage = 3
 	totalPages := (len(daily) + requestsPerPage - 1) / requestsPerPage
 	pages := make([]warehousePrintPage, 0, totalPages)
 	for start := 0; start < len(daily); start += requestsPerPage {
@@ -366,7 +367,23 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 		item.RowNumber = len(requests[idx].Items) + 1
 		requests[idx].Items = append(requests[idx].Items, item)
 	}
-	return requests, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// The application list uses the same daily/user numbering as the FM040 export.
+	displayNumbers := make(map[string]int64)
+	for _, request := range requests {
+		key := fmt.Sprintf("%d|%s", request.RequesterUserID, request.Date)
+		number, ok := displayNumbers[key]
+		if !ok || request.ID < number {
+			displayNumbers[key] = request.ID
+		}
+	}
+	for i := range requests {
+		key := fmt.Sprintf("%d|%s", requests[i].RequesterUserID, requests[i].Date)
+		requests[i].DisplayNumber = displayNumbers[key]
+	}
+	return requests, nil
 }
 
 func (h WarehouseRequestHandler) SearchItems(w http.ResponseWriter, r *http.Request) {
@@ -758,7 +775,7 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 	}
 
 	const blockStride = 18
-	const maxBlocks = 6
+	const maxBlocks = 3
 	const itemsPerBlock = 5
 
 	for pageIdx, page := range pages {
