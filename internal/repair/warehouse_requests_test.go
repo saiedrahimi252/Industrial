@@ -26,7 +26,7 @@ func TestWarehouseRequestStatus(t *testing.T) {
 	}
 }
 
-func TestWarehousePrintPagesSixRequestsPerPageAndByDate(t *testing.T) {
+func TestWarehousePrintPagesThreeRequestsPerPageAndByDate(t *testing.T) {
 	requests := make([]warehouseRequestView, 14)
 	for i := range requests {
 		date := "1405/09/24"
@@ -39,7 +39,7 @@ func TestWarehousePrintPagesSixRequestsPerPageAndByDate(t *testing.T) {
 	if len(pages) != 3 {
 		t.Fatalf("got %d pages, want 3", len(pages))
 	}
-	wantCounts := []int{6, 6, 1}
+	wantCounts := []int{3, 3, 1}
 	for i, page := range pages {
 		if len(page.Requests) != wantCounts[i] {
 			t.Errorf("page %d has %d requests, want %d", i+1, len(page.Requests), wantCounts[i])
