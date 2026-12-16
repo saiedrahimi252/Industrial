@@ -821,6 +821,7 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 5+base), page.Date)
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 6+base), strconv.FormatInt(req.ExportNumber, 10))
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: تعمیرات")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 8+base), "نام درخواست کننده: "+req.Requester)
 
 			itemIdx := 0
 			for _, it := range req.Items {
