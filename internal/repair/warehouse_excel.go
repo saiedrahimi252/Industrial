@@ -65,7 +65,6 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 	for pageIndex, page := range pages {
 		sheet := fmt.Sprintf("FM040-%d", pageIndex+1)
 		if pageIndex == 0 {
-			sheet = defaultSheet
 			if err := f.SetSheetName(defaultSheet, sheet); err != nil {
 				http.Error(w, "ساخت فایل اکسل انجام نشد.", http.StatusInternalServerError)
 				return
