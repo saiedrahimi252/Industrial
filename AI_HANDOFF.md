@@ -1,3 +1,8 @@
+### 2026-12-17 — Merge requester/day items in FM040 Excel export (Industrial 1.17.34)
+- Fixed daily Excel export grouping: database request records belonging to the same requester and Jalali date are merged into one FM040 form, matching the shared request number shown in the application list.
+- Each form receives up to five item rows; requesters with more than five items continue on additional forms with the same request number. This prevents one-item forms and omitted item rows caused by rendering each database request record separately.
+- Added regression coverage for same-requester aggregation, five-row continuation, date filtering, and five forms per worksheet. CI validation is pending; no production deployment has been performed.
+
 ### 2026-12-16 — Excel download for Warehouse FM040 daily print (Industrial 1.17.19)
 - Added `GET /warehouse/requests/export?date=YYYY/MM/DD`, restricted to the existing `warehouse.review` permission. The export reuses the same date grouping and six-requests-per-sheet pagination as the browser print route.
 - Added an Excel download link next to each daily print link. The workbook contains the FM040 document heading, requester unit, grouped table headings, all nine existing columns, request/item data, compact quantities, deleted-item labels, reviewer notes, status text, signature fields, and A5 portrait fit-to-page settings. The authenticated company PNG/JPG logo is embedded when available; SVG logos are currently omitted from the workbook.
