@@ -1,3 +1,7 @@
+## 1.17.32 — 2026-12-16
+- Move FM040 date and request-number values into separate, non-merged cells so the date and number no longer overwrite each other.
+- Add a regression test that checks both values and confirms the original labels remain visible.
+
 ## 1.17.31 — 2026-12-16
 - Write FM040 date and request-number values into separate adjacent cells, avoiding the vertically merged cell that caused one value to overwrite the other.
 - Preserve the original “تاریخ درخواست:” and “شماره درخواست:” labels.
