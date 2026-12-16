@@ -135,6 +135,31 @@ func findWarehouseFM040Columns(f *excelize.File, sheet string) (warehouseFM040Co
 	return best, nil
 }
 
+// CopySheet in excelize does not copy embedded pictures. Reattach each picture
+// from the untouched source sheet at its original anchor and with its stored format.
+func copyWarehouseFM040Pictures(f *excelize.File, sourceSheet, targetSheet string) error {
+	cells, err := f.GetPictureCells(sourceSheet)
+	if err != nil {
+		return err
+	}
+	for _, cell := range cells {
+		pictures, err := f.GetPictures(sourceSheet, cell)
+		if err != nil {
+			return err
+		}
+		for _, picture := range pictures {
+			if err := f.AddPictureFromBytes(targetSheet, cell, &excelize.Picture{
+				Extension: picture.Extension,
+				File:      picture.File,
+				Format:    picture.Format,
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func warehouseFM040CellValue(f *excelize.File, sheet, needle, replacement string) {
 	rows, err := f.GetRows(sheet)
 	if err != nil { return }
@@ -224,6 +249,10 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 				return
 			}
 			sheet = f.GetSheetName(newSheetID)
+			if pictureErr := copyWarehouseFM040Pictures(f, templateSheet, sheet); pictureErr != nil {
+				http.Error(w, "کپی تصاویر قالب اصلی FM040 انجام نشد.", http.StatusInternalServerError)
+				return
+			}
 		}
 		if err := fillWarehouseFM040Page(f, sheet, columns, page); err != nil {
 			http.Error(w, "پرکردن اطلاعات در قالب اصلی FM040 انجام نشد: "+err.Error(), http.StatusInternalServerError)
