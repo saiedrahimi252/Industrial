@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/saiedrahimi252/industrial/internal/branding"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -285,6 +284,3 @@ func fillWarehouseFM040Page(f *excelize.File, sheet string, columns warehouseFM0
 	warehouseFM040CellValue(f, sheet, "تاریخ درخواست", page.Date)
 	return nil
 }
-
-// Keep the logo reader referenced by the package's existing branding integration.
-var _ = branding.ReadLogoForRequest
