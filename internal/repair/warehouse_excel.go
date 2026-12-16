@@ -159,39 +159,55 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// The committed workbook is the single blank master sheet. Remove any
-	// additional starter sheets so the export contains only generated pages.
+	// Keep only the first master worksheet. Save its images, then temporarily
+	// remove them while copying: Excelize CopySheet does not support sheets
+	// containing drawing objects. The original images are restored on every
+	// generated worksheet after all copies have been made.
 	for _, name := range sheetNames[1:] {
 		if err := f.DeleteSheet(name); err != nil {
 			http.Error(w, "آماده‌سازی برگه‌های فایل اکسل انجام نشد.", http.StatusInternalServerError)
 			return
 		}
 	}
-
-	for pageIndex, page := range pages {
-		sheet := templateSheet
-		if pageIndex > 0 {
-			sheet = fmt.Sprintf("FM040-%d", pageIndex+1)
-			newIndex, err := f.NewSheet(sheet)
-			if err != nil {
-				http.Error(w, "ساخت برگه جدید در فایل اکسل انجام نشد.", http.StatusInternalServerError)
-				return
-			}
-			if err := f.CopySheet(templateIndex, newIndex); err != nil {
-				http.Error(w, "کپی قالب اصلی FM040 انجام نشد.", http.StatusInternalServerError)
-				return
-			}
-			if err := copyWarehouseTemplatePictures(f, sheet, pictures); err != nil {
-				http.Error(w, "کپی تصویرهای قالب FM040 انجام نشد.", http.StatusInternalServerError)
-				return
-			}
-		}
-		if err := fillWarehouseFM040Sheet(f, sheet, page); err != nil {
-			http.Error(w, "تکمیل اطلاعات فرم FM040 انجام نشد.", http.StatusInternalServerError)
+	pictureCells := make(map[string]bool)
+	for _, item := range pictures {
+		pictureCells[item.cell] = true
+	}
+	for cell := range pictureCells {
+		if err := f.DeletePicture(templateSheet, cell); err != nil {
+			http.Error(w, "آماده‌سازی تصویرهای قالب FM040 انجام نشد.", http.StatusInternalServerError)
 			return
 		}
 	}
 
+	pageSheets := make([]string, 0, len(pages))
+	pageSheets = append(pageSheets, templateSheet)
+	for pageIndex := 1; pageIndex < len(pages); pageIndex++ {
+		sheet := fmt.Sprintf("FM040-%d", pageIndex+1)
+		newIndex, err := f.NewSheet(sheet)
+		if err != nil {
+			http.Error(w, "ساخت برگه جدید در فایل اکسل انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+		if err := f.CopySheet(templateIndex, newIndex); err != nil {
+			http.Error(w, "کپی قالب اصلی FM040 انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+		pageSheets = append(pageSheets, sheet)
+	}
+
+	for _, sheet := range pageSheets {
+		if err := copyWarehouseTemplatePictures(f, sheet, pictures); err != nil {
+			http.Error(w, "کپی تصویرهای قالب FM040 انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+	}
+	for pageIndex, page := range pages {
+		if err := fillWarehouseFM040Sheet(f, pageSheets[pageIndex], page); err != nil {
+			http.Error(w, "تکمیل اطلاعات فرم FM040 انجام نشد.", http.StatusInternalServerError)
+			return
+		}
+	}
 	f.SetActiveSheet(0)
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=FM040-%s.xlsx", strings.ReplaceAll(date, "/", "-")))
