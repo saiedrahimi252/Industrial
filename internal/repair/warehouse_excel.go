@@ -148,8 +148,8 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	templateSheet := sheetNames[0]
-	templateIndex := f.GetSheetIndex(templateSheet)
-	if templateIndex < 0 {
+	templateIndex, indexErr := f.GetSheetIndex(templateSheet)
+	if indexErr != nil || templateIndex < 0 {
 		http.Error(w, "برگه اصلی قالب FM040 پیدا نشد.", http.StatusInternalServerError)
 		return
 	}
