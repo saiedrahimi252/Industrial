@@ -82,40 +82,71 @@ func warehouseDailyGroups(requests []warehouseRequestView) []warehouseDayGroup {
 }
 
 func warehousePrintPages(requests []warehouseRequestView, date string) []warehousePrintPage {
-	daily := make([]warehouseRequestView, 0)
-	for _, request := range requests {
-		if request.Date == date {
-			daily = append(daily, request)
-		}
+	// Keep every request from the same requester and date together. Preserve
+	// the order in which each requester first appears in the daily list.
+	type requesterDay struct {
+		userID int64
+		name   string
+		date   string
 	}
-	if len(daily) == 0 {
+	groups := make([][]warehouseRequestView, 0)
+	groupIndexes := make(map[requesterDay]int)
+	for _, request := range requests {
+		if request.Date != date {
+			continue
+		}
+		key := requesterDay{userID: request.RequesterUserID, name: request.Requester, date: request.Date}
+		idx, ok := groupIndexes[key]
+		if !ok {
+			idx = len(groups)
+			groupIndexes[key] = idx
+			groups = append(groups, nil)
+		}
+		groups[idx] = append(groups[idx], request)
+	}
+	if len(groups) == 0 {
 		return nil
 	}
-	// Requests submitted by the same user on the same day share one
-	// visible FM040 request number. Keep the underlying database IDs intact.
-	groupNumbers := make(map[int64]int64)
-	for _, request := range daily {
-		number, ok := groupNumbers[request.RequesterUserID]
-		if !ok || request.ID < number {
-			groupNumbers[request.RequesterUserID] = request.ID
+
+	// All requests by one requester on one day share the lowest request ID.
+	for i := range groups {
+		var number int64
+		for _, request := range groups[i] {
+			if number == 0 || request.ID < number {
+				number = request.ID
+			}
 		}
-	}
-	for i := range daily {
-		daily[i].ExportNumber = groupNumbers[daily[i].RequesterUserID]
+		for j := range groups[i] {
+			groups[i][j].ExportNumber = number
+		}
 	}
 
-	const requestsPerPage = 3
-	totalPages := (len(daily) + requestsPerPage - 1) / requestsPerPage
-	pages := make([]warehousePrintPage, 0, totalPages)
-	for start := 0; start < len(daily); start += requestsPerPage {
-		end := start + requestsPerPage
-		if end > len(daily) {
-			end = len(daily)
+	const requestsPerPage = 5
+	pages := make([]warehousePrintPage, 0)
+	current := make([]warehouseRequestView, 0, requestsPerPage)
+	flush := func() {
+		if len(current) == 0 {
+			return
 		}
-		pages = append(pages, warehousePrintPage{
-			Date: date, PageNumber: len(pages) + 1, TotalPages: totalPages,
-			Requests: daily[start:end],
-		})
+		pages = append(pages, warehousePrintPage{Date: date, Requests: current})
+		current = make([]warehouseRequestView, 0, requestsPerPage)
+	}
+	for _, group := range groups {
+		// Do not split a requester/day group when it fits on one worksheet.
+		if len(group) <= requestsPerPage && len(current)+len(group) > requestsPerPage {
+			flush()
+		}
+		for _, request := range group {
+			if len(current) == requestsPerPage {
+				flush()
+			}
+			current = append(current, request)
+		}
+	}
+	flush()
+	for i := range pages {
+		pages[i].PageNumber = i + 1
+		pages[i].TotalPages = len(pages)
 	}
 	return pages
 }
@@ -775,7 +806,7 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 	}
 
 	const blockStride = 18
-	const maxBlocks = 3
+	const maxBlocks = 5
 	const itemsPerBlock = 5
 
 	for pageIdx, page := range pages {
@@ -799,8 +830,8 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 
 		for b := 0; b < maxBlocks; b++ {
 			base := b * blockStride
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 5+base), "")
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 6+base), "")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("K%d", 5+base), "")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("K%d", 6+base), "")
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "")
 			for i := 0; i < itemsPerBlock; i++ {
 				row := 11 + base + i
