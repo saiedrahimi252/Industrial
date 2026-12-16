@@ -745,3 +745,9 @@ Build and test the Go foundation, then migrate modules in dependency order.
 - Precision: a6c6d7f9af82f5b6d65701dd154680e31e654c41
 ### Validation
 - GitHub Actions/build and SQL Server/browser runtime have not yet been verified. Do not treat the change as runtime-tested. Repair remains unchanged.
+
+
+## 2026-12-17 — Correct FM040 daily Excel item grouping
+- Updated `warehousePrintPages` so multiple database request records for the same requester and day are merged into a single FM040 form, preserving the lowest request ID as the displayed request number.
+- Split merged item lists into consecutive five-row FM040 forms when needed; subsequent forms retain the same request number. Different requesters and dates remain separate.
+- Added regression tests for requester/day aggregation, long lists spanning forms, daily date filtering, and five forms per worksheet. Bumped application version to 1.17.34. CI and production deployment verification remain pending.
