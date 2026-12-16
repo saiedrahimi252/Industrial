@@ -8,7 +8,7 @@ import (
 )
 
 func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
-	data, err := buildWarehouseFM040Excel([]warehousePrintPage{{Date: "1405/09/25"}})
+	data, err := buildWarehouseFM040Excel([]warehousePrintPage{{Date: "1405/09/25", Requests: []warehouseRequestView{{Requester: "علی رضا بیاتی", ExportNumber: 12}}}})
 	if err != nil {
 		t.Fatalf("build FM040 workbook from reference template: %v", err)
 	}
@@ -19,6 +19,13 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 	defer book.Close()
 	if len(book.GetSheetList()) == 0 {
 		t.Fatal("generated FM040 workbook has no worksheets")
+	}
+	name, err := book.GetCellValue(book.GetSheetList()[0], "C8")
+	if err != nil {
+		t.Fatalf("read requester name cell: %v", err)
+	}
+	if name != "نام درخواست کننده: علی رضا بیاتی" {
+		t.Fatalf("expected requester name in FM040 form, got %q", name)
 	}
 }
 
