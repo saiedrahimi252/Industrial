@@ -82,14 +82,15 @@ func warehouseDailyGroups(requests []warehouseRequestView) []warehouseDayGroup {
 }
 
 func warehousePrintPages(requests []warehouseRequestView, date string) []warehousePrintPage {
-	// Keep every request from the same requester and date together. Preserve
-	// the order in which each requester first appears in the daily list.
+	// FM040 is one form per requester and day, not one form per database
+	// request row. Several request records can share the same displayed
+	// request number; merge their item rows before filling the five-line form.
 	type requesterDay struct {
 		userID int64
 		name   string
 		date   string
 	}
-	groups := make([][]warehouseRequestView, 0)
+	groups := make([]warehouseRequestView, 0)
 	groupIndexes := make(map[requesterDay]int)
 	for _, request := range requests {
 		if request.Date != date {
@@ -100,49 +101,56 @@ func warehousePrintPages(requests []warehouseRequestView, date string) []warehou
 		if !ok {
 			idx = len(groups)
 			groupIndexes[key] = idx
-			groups = append(groups, nil)
+			merged := request
+			merged.Items = append([]warehouseRequestItem(nil), request.Items...)
+			groups = append(groups, merged)
+			continue
 		}
-		groups[idx] = append(groups[idx], request)
+		if request.ID < groups[idx].ID {
+			groups[idx].ID = request.ID
+		}
+		groups[idx].Items = append(groups[idx].Items, request.Items...)
 	}
 	if len(groups) == 0 {
 		return nil
 	}
 
-	// All requests by one requester on one day share the lowest request ID.
-	for i := range groups {
-		var number int64
-		for _, request := range groups[i] {
-			if number == 0 || request.ID < number {
-				number = request.ID
-			}
+	// One FM040 form has five item rows. If a requester has more than five
+	// items, continue on another form while keeping the same request number.
+	const itemsPerForm = 5
+	forms := make([]warehouseRequestView, 0, len(groups))
+	for _, group := range groups {
+		group.ExportNumber = group.ID
+		if len(group.Items) == 0 {
+			forms = append(forms, group)
+			continue
 		}
-		for j := range groups[i] {
-			groups[i][j].ExportNumber = number
+		for start := 0; start < len(group.Items); start += itemsPerForm {
+			end := start + itemsPerForm
+			if end > len(group.Items) {
+				end = len(group.Items)
+			}
+			form := group
+			form.Items = append([]warehouseRequestItem(nil), group.Items[start:end]...)
+			forms = append(forms, form)
 		}
 	}
 
-	const requestsPerPage = 5
+	const formsPerPage = 5
 	pages := make([]warehousePrintPage, 0)
-	current := make([]warehouseRequestView, 0, requestsPerPage)
+	current := make([]warehouseRequestView, 0, formsPerPage)
 	flush := func() {
 		if len(current) == 0 {
 			return
 		}
 		pages = append(pages, warehousePrintPage{Date: date, Requests: current})
-		current = make([]warehouseRequestView, 0, requestsPerPage)
+		current = make([]warehouseRequestView, 0, formsPerPage)
 	}
-	for _, group := range groups {
-		// Do not split a requester/day group when it fits on one worksheet.
-		// Oversized groups start on a fresh sheet before being split.
-		if len(current) > 0 && (len(group) > requestsPerPage || len(group) <= requestsPerPage && len(current)+len(group) > requestsPerPage) {
+	for _, form := range forms {
+		if len(current) == formsPerPage {
 			flush()
 		}
-		for _, request := range group {
-			if len(current) == requestsPerPage {
-				flush()
-			}
-			current = append(current, request)
-		}
+		current = append(current, form)
 	}
 	flush()
 	for i := range pages {
