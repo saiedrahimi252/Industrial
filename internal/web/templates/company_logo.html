@@ -18,7 +18,11 @@ body{margin:0;background:#f4f7f9;font-family:Tahoma,Arial,sans-serif;color:#2431
 </style>
 </head>
 <body>
+{{if eq .AppSection "warehouse"}}
+{{template "warehouse_header" .}}
+{{else}}
 {{template "site_header" .}}
+{{end}}
 <main class="logo-page">
 <h1>لوگوی شرکت</h1>
 <p>لوگو را فقط یک‌بار بارگذاری کنید. از این پس سربرگ سامانه و فرم‌های چاپی شرکت از همین فایل استفاده می‌کنند.</p>
