@@ -74,7 +74,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <tbody>
 {{range .Requests}}
 <tr {{if eq .Status "deleted"}}class="deleted-row"{{end}}>
-<td>#{{.ID}}</td>
+<td>#{{.DisplayNumber}}</td>
 <td>{{.Requester}}</td>
 <td>{{.Date}}</td>
 <td>
