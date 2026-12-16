@@ -1,3 +1,6 @@
+# 1.17.34 — 2026-12-17
+- Fix daily FM040 Excel export to combine all item rows for each requester/day into the same form. When a requester has more than five items, continue the remaining items on additional FM040 forms using the same request number.
+
 ## 1.17.33 — 2026-12-16
 - Correct the FM040 exporter to write date and request number into the two separate, unmerged value cells next to their original labels.
 
