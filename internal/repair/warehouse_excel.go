@@ -202,7 +202,18 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 	return nil
 }
 
-func warehouseBoolPtr(v bool) *bool { return &v }
-func warehouseIntPtr(v int) *int { return &v }
-func warehouseFloatPtr(v float64) *float64 { return &v }
-func warehouseStringPtr(v string) *string { return &v }
+func warehouseBoolPtr(v bool) *bool {
+	return &v
+}
+
+func warehouseIntPtr(v int) *int {
+	return &v
+}
+
+func warehouseFloatPtr(v float64) *float64 {
+	return &v
+}
+
+func warehouseStringPtr(v string) *string {
+	return &v
+}
