@@ -1,3 +1,7 @@
+## 1.17.18 — 2026-12-16
+- Preserve the active application section on the company-logo settings page: opening and saving the logo from Warehouse keeps the dedicated Warehouse header; opening it from Maintenance keeps the Maintenance header.
+- No logo storage, upload validation, permissions, Warehouse requests, or maintenance workflows changed.
+
 ## 1.17.17 — 2026-12-16
 - Format requested and issued quantities in the Warehouse request list without forced trailing decimal zeros (for example, 1 instead of 1.000 and 2.5 instead of 2.500). Keep stored numeric values and all non-Warehouse displays unchanged.
 
