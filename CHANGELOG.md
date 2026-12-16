@@ -1,3 +1,7 @@
+## 1.17.31 — 2026-12-16
+- Write FM040 date and request-number values into separate adjacent cells, avoiding the vertically merged cell that caused one value to overwrite the other.
+- Preserve the original “تاریخ درخواست:” and “شماره درخواست:” labels.
+
 ## 1.17.30 — 2026-12-16
 - Correct the FM040 value-cell positions: keep “تاریخ درخواست:” and “شماره درخواست:” intact and write their values in the adjacent dedicated cells.
 - Verify the original labels and the date/number values with an Excel regression test.
