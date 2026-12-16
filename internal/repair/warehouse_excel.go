@@ -135,16 +135,28 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 		descriptions, codes, quantities, units, devices, issued := make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0)
 		for _, item := range request.Items {
 			name := item.Name
-			if item.Deleted { name += " (حذف‌شده)" }
-			if item.ReviewerNote != "" { name += "\nتوضیح: " + item.ReviewerNote }
-			if item.Availability == "unavailable" { name += "\nناموجود" }
-			if item.Availability == "pending" { name += "\nدر انتظار بررسی" }
+			if item.Deleted {
+				name += " (حذف‌شده)"
+			}
+			if item.ReviewerNote != "" {
+				name += "\nتوضیح: " + item.ReviewerNote
+			}
+			if item.Availability == "unavailable" {
+				name += "\nناموجود"
+			}
+			if item.Availability == "pending" {
+				name += "\nدر انتظار بررسی"
+			}
 			descriptions = append(descriptions, name)
 			codes = append(codes, item.Code)
 			quantities = append(quantities, fmt.Sprintf("%g", item.RequestedQty))
 			units = append(units, item.Unit)
 			devices = append(devices, strings.TrimSpace(item.DeviceCode+" - "+item.DeviceName))
-			if item.Availability == "available" { issued = append(issued, fmt.Sprintf("%g", item.IssuedQty)) } else { issued = append(issued, "—") }
+			if item.Availability == "available" {
+				issued = append(issued, fmt.Sprintf("%g", item.IssuedQty))
+			} else {
+				issued = append(issued, "—")
+			}
 		}
 		values := []any{fmt.Sprintf("#%d", request.ID), request.Requester, strings.Join(descriptions, "\n────────\n"), strings.Join(codes, "\n"), strings.Join(quantities, "\n"), strings.Join(units, "\n"), strings.Join(devices, "\n"), strings.Join(issued, "\n"), warehouseExcelStatus(request.Status)}
 		for col, value := range values {
@@ -159,7 +171,9 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 	for col, label := range []string{"نام و امضاء درخواست‌کننده:", "نام و امضاء تأییدکننده:", "نام و امضاء تحویل‌گیرنده:", "نام و امضاء انباردار:"} {
 		startCol := col*2 + 1
 		endCol := startCol + 1
-		if col == 3 { endCol = 9 }
+		if col == 3 {
+			endCol = 9
+		}
 		start, _ := excelize.CoordinatesToCellName(startCol, signStart)
 		end, _ := excelize.CoordinatesToCellName(endCol, signStart+1)
 		_ = f.MergeCell(sheet, start, end)
@@ -178,7 +192,15 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 	return nil
 }
 
-func warehouseBoolPtr(v bool) *bool { return &v }
-func warehouseIntPtr(v int) *int { return &v }
-func warehouseFloatPtr(v float64) *float64 { return &v }
-func warehouseStringPtr(v string) *string { return &v }
+func warehouseBoolPtr(v bool) *bool {
+	return &v
+}
+func warehouseIntPtr(v int) *int {
+	return &v
+}
+func warehouseFloatPtr(v float64) *float64 {
+	return &v
+}
+func warehouseStringPtr(v string) *string {
+	return &v
+}
