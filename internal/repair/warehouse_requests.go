@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/jalali"
@@ -652,23 +653,45 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 }
 
 func findFM040Template() (string, error) {
-	candidates := []string{
-		"درخواست کالا از انبارFM040.xlsx",
-		filepath.Join(".", "درخواست کالا از انبارFM040.xlsx"),
+	const templateName = "درخواست کالا از انبارFM040.xlsx"
+
+	// The application may be launched from the repository root, from a
+	// service directory, or from Go's package test working directory.
+	// Search ancestors of the working directory, executable, and source file
+	// so the repository-root template is found consistently in each case.
+	roots := make([]string, 0, 3)
+	if wd, err := os.Getwd(); err == nil {
+		roots = append(roots, wd)
 	}
 	if exe, err := os.Executable(); err == nil {
-		dir := filepath.Dir(exe)
-		candidates = append(candidates,
-			filepath.Join(dir, "درخواست کالا از انبارFM040.xlsx"),
-			filepath.Join(dir, "..", "درخواست کالا از انبارFM040.xlsx"),
-		)
+		roots = append(roots, filepath.Dir(exe))
 	}
-	for _, p := range candidates {
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return p, nil
+	if _, sourceFile, _, ok := runtime.Caller(0); ok {
+		roots = append(roots, filepath.Dir(sourceFile))
+	}
+
+	seen := make(map[string]struct{})
+	for _, root := range roots {
+		dir, err := filepath.Abs(root)
+		if err != nil {
+			continue
+		}
+		for depth := 0; depth < 10; depth++ {
+			if _, exists := seen[dir]; !exists {
+				seen[dir] = struct{}{}
+				candidate := filepath.Join(dir, templateName)
+				if st, err := os.Stat(candidate); err == nil && !st.IsDir() {
+					return candidate, nil
+				}
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
 		}
 	}
-	return "", fmt.Errorf("فایل قالب FM040 پیدا نشد")
+	return "", fmt.Errorf("فایل قالب FM040 پیدا نشد؛ مسیرهای کاری، اجرایی و پوشه‌های والد بررسی شدند")
 }
 
 func formatCompactQty(v float64) string {
