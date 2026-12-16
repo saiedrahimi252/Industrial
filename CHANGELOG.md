@@ -1,3 +1,7 @@
+## 1.17.22 — 2026-12-16
+- Generate Warehouse daily Excel exports by opening and filling the untouched repository-root FM040 workbook. Preserve the source workbook's existing images, fonts, borders, merged cells, dimensions, sheet structure, and print settings; duplicate the original worksheet for additional pages and fill at most six requests per sheet.
+- Fail clearly if the original template or expected column headers cannot be found; never recreate or overwrite the reference workbook.
+
 ## 1.17.21 — 2026-12-16
 - Match the Warehouse daily Excel export to the FM040 layout: retain all six request rows on every sheet and keep signature fields fixed in rows 13-14 even when fewer than six requests exist. Preserve the nine columns, compact quantities, daily grouping, logo, and A5 portrait layout.
 - No request data, database schema, permissions, or review workflow changed.
