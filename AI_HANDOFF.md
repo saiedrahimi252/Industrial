@@ -1,3 +1,8 @@
+### 2026-12-16 — Use the committed FM040 workbook as the Warehouse Excel source (Industrial 1.17.22)
+- The canonical blank workbook is the root-level file `درخواست کالا از انبارFM040.xlsx`. Do not recreate its formatting in Go and do not edit the master file during export.
+- `WarehouseRequestHandler.ExportDaily` opens that workbook from beside the executable (with parent-directory fallback), retains its original worksheet layout and embedded images, and writes the date plus request data into rows 7-12 only. For additional pages, it copies the master worksheet and explicitly re-adds its images because Excelize `CopySheet` does not copy drawing objects.
+- The export continues to group by Jalali date and six requests per sheet. This source-template change is version 1.17.22. GitHub Actions tests and Excel desktop visual verification are still required; no production deployment or Windows Server verification has been performed.
+
 ### 2026-12-16 — Excel download for Warehouse FM040 daily print (Industrial 1.17.19)
 - Added `GET /warehouse/requests/export?date=YYYY/MM/DD`, restricted to the existing `warehouse.review` permission. The export reuses the same date grouping and six-requests-per-sheet pagination as the browser print route.
 - Added an Excel download link next to each daily print link. The workbook contains the FM040 document heading, requester unit, grouped table headings, all nine existing columns, request/item data, compact quantities, deleted-item labels, reviewer notes, status text, signature fields, and A5 portrait fit-to-page settings. The authenticated company PNG/JPG logo is embedded when available; SVG logos are currently omitted from the workbook.
