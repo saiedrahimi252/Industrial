@@ -28,7 +28,7 @@ func warehouseExcelStatus(status string) string {
 	}
 }
 
-// ExportDaily produces an Excel version of the existing FM040 daily print form.
+// ExportDaily produces the FM040 workbook for one warehouse request date.
 func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
@@ -87,6 +87,8 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// buildWarehouseExcelPage keeps the FM040 source layout: fixed six request rows,
+// fixed signature area at rows 13-14, and the original nine-column structure.
 func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrintPage, r *http.Request) error {
 	widths := map[string]float64{"A": 11, "B": 16, "C": 28, "D": 13, "E": 14, "F": 10, "G": 25, "H": 14, "I": 17}
 	for col, width := range widths {
@@ -129,6 +131,16 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 	}
 	_ = f.SetRowHeight(sheet, 6, 32)
 
+	// Style all six rows, including unused rows, so the grid stays identical
+	// when a day has fewer than six requests.
+	for row := 7; row <= 12; row++ {
+		_ = f.SetRowHeight(sheet, row, 58)
+		for col := 1; col <= 9; col++ {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			_ = f.SetCellValue(sheet, cell, "")
+			_ = f.SetCellStyle(sheet, cell, cell, cellStyle)
+		}
+	}
 	for i, request := range page.Requests {
 		row := i + 7
 		descriptions, codes, quantities, units, devices, issued := make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0)
@@ -161,26 +173,25 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 		for col, value := range values {
 			cell, _ := excelize.CoordinatesToCellName(col+1, row)
 			_ = f.SetCellValue(sheet, cell, value)
-			_ = f.SetCellStyle(sheet, cell, cell, cellStyle)
 		}
-		_ = f.SetRowHeight(sheet, row, 58)
 	}
-	last := len(page.Requests) + 6
-	signStart := last + 1
+
+	// The source FM040 form reserves rows 13-14 for signatures regardless
+	// of the number of requests in the sheet.
 	for col, label := range []string{"نام و امضاء درخواست‌کننده:", "نام و امضاء تأییدکننده:", "نام و امضاء تحویل‌گیرنده:", "نام و امضاء انباردار:"} {
 		startCol := col*2 + 1
 		endCol := startCol + 1
 		if col == 3 {
 			endCol = 9
 		}
-		start, _ := excelize.CoordinatesToCellName(startCol, signStart)
-		end, _ := excelize.CoordinatesToCellName(endCol, signStart+1)
+		start, _ := excelize.CoordinatesToCellName(startCol, 13)
+		end, _ := excelize.CoordinatesToCellName(endCol, 14)
 		_ = f.MergeCell(sheet, start, end)
 		_ = f.SetCellValue(sheet, start, label)
 		_ = f.SetCellStyle(sheet, start, end, signStyle)
 	}
-	_ = f.SetRowHeight(sheet, signStart, 38)
-	_ = f.SetRowHeight(sheet, signStart+1, 18)
+	_ = f.SetRowHeight(sheet, 13, 38)
+	_ = f.SetRowHeight(sheet, 14, 18)
 	_ = f.SetPageLayout(sheet, &excelize.PageLayoutOptions{Size: warehouseIntPtr(11), Orientation: warehouseStringPtr("portrait"), FitToWidth: warehouseIntPtr(1), FitToHeight: warehouseIntPtr(1)})
 	_ = f.SetPageMargins(sheet, &excelize.PageLayoutMarginsOptions{Left: warehouseFloatPtr(0.16), Right: warehouseFloatPtr(0.16), Top: warehouseFloatPtr(0.16), Bottom: warehouseFloatPtr(0.16), Header: warehouseFloatPtr(0), Footer: warehouseFloatPtr(0)})
 	_ = f.SetSheetView(sheet, 0, &excelize.ViewOptions{RightToLeft: warehouseBoolPtr(true)})
@@ -191,15 +202,7 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 	return nil
 }
 
-func warehouseBoolPtr(v bool) *bool {
-	return &v
-}
-func warehouseIntPtr(v int) *int {
-	return &v
-}
-func warehouseFloatPtr(v float64) *float64 {
-	return &v
-}
-func warehouseStringPtr(v string) *string {
-	return &v
-}
+func warehouseBoolPtr(v bool) *bool { return &v }
+func warehouseIntPtr(v int) *int { return &v }
+func warehouseFloatPtr(v float64) *float64 { return &v }
+func warehouseStringPtr(v string) *string { return &v }
