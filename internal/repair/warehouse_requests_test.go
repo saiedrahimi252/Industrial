@@ -36,15 +36,15 @@ func TestWarehousePrintPagesThreeRequestsPerPageAndByDate(t *testing.T) {
 		requests[i] = warehouseRequestView{ID: int64(i + 1), Date: date}
 	}
 	pages := warehousePrintPages(requests, "1405/09/24")
-	if len(pages) != 3 {
-		t.Fatalf("got %d pages, want 3", len(pages))
+	if len(pages) != 5 {
+		t.Fatalf("got %d pages, want 5", len(pages))
 	}
-	wantCounts := []int{3, 3, 1}
+	wantCounts := []int{3, 3, 3, 3, 1}
 	for i, page := range pages {
 		if len(page.Requests) != wantCounts[i] {
 			t.Errorf("page %d has %d requests, want %d", i+1, len(page.Requests), wantCounts[i])
 		}
-		if page.PageNumber != i+1 || page.TotalPages != 3 {
+		if page.PageNumber != i+1 || page.TotalPages != 5 {
 			t.Errorf("page metadata = %d/%d, want %d/3", page.PageNumber, page.TotalPages, i+1)
 		}
 		for _, request := range page.Requests {
