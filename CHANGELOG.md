@@ -1,3 +1,6 @@
+## 1.17.33 — 2026-12-16
+- Correct the FM040 exporter to write date and request number into the two separate, unmerged value cells next to their original labels.
+
 ## 1.17.32 — 2026-12-16
 - Move FM040 date and request-number values into separate, non-merged cells so the date and number no longer overwrite each other.
 - Add a regression test that checks both values and confirms the original labels remain visible.
