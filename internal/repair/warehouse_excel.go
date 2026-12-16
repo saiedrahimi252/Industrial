@@ -62,16 +62,16 @@ func findWarehouseFM040Template() (string, error) {
 }
 
 type warehouseFM040Columns struct {
-	requestNo int
-	requester int
-	description int
-	code int
+	requestNo    int
+	requester    int
+	description  int
+	code         int
 	requestedQty int
-	unit int
-	device int
-	issuedQty int
-	status int
-	headerRow int
+	unit         int
+	device       int
+	issuedQty    int
+	status       int
+	headerRow    int
 }
 
 func fm040HeaderMatch(value string, aliases ...string) bool {
@@ -123,7 +123,9 @@ func findWarehouseFM040Columns(f *excelize.File, sheet string) (warehouseFM040Co
 		}
 		matches := 0
 		for _, col := range []int{candidate.requestNo, candidate.requester, candidate.description, candidate.code, candidate.requestedQty, candidate.unit, candidate.device, candidate.issuedQty, candidate.status} {
-			if col > 0 { matches++ }
+			if col > 0 {
+				matches++
+			}
 		}
 		if matches > bestMatches {
 			best, bestMatches = candidate, matches
@@ -162,7 +164,9 @@ func copyWarehouseFM040Pictures(f *excelize.File, sourceSheet, targetSheet strin
 
 func warehouseFM040CellValue(f *excelize.File, sheet, needle, replacement string) {
 	rows, err := f.GetRows(sheet)
-	if err != nil { return }
+	if err != nil {
+		return
+	}
 	for rowIndex, row := range rows {
 		for colIndex, value := range row {
 			if strings.Contains(strings.ReplaceAll(value, "‌", ""), strings.ReplaceAll(needle, "‌", "")) {
@@ -292,16 +296,28 @@ func fillWarehouseFM040Page(f *excelize.File, sheet string, columns warehouseFM0
 			descriptions, codes, quantities, units, devices, issued := make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0)
 			for _, item := range request.Items {
 				name := item.Name
-				if item.Deleted { name += " (حذف‌شده)" }
-				if item.ReviewerNote != "" { name += "\nتوضیح: " + item.ReviewerNote }
-				if item.Availability == "unavailable" { name += "\nناموجود" }
-				if item.Availability == "pending" { name += "\nدر انتظار بررسی" }
+				if item.Deleted {
+					name += " (حذف‌شده)"
+				}
+				if item.ReviewerNote != "" {
+					name += "\nتوضیح: " + item.ReviewerNote
+				}
+				if item.Availability == "unavailable" {
+					name += "\nناموجود"
+				}
+				if item.Availability == "pending" {
+					name += "\nدر انتظار بررسی"
+				}
 				descriptions = append(descriptions, name)
 				codes = append(codes, item.Code)
 				quantities = append(quantities, fmt.Sprintf("%g", item.RequestedQty))
 				units = append(units, item.Unit)
 				devices = append(devices, strings.TrimSpace(item.DeviceCode+" - "+item.DeviceName))
-				if item.Availability == "available" { issued = append(issued, fmt.Sprintf("%g", item.IssuedQty)) } else { issued = append(issued, "—") }
+				if item.Availability == "available" {
+					issued = append(issued, fmt.Sprintf("%g", item.IssuedQty))
+				} else {
+					issued = append(issued, "—")
+				}
 			}
 			values = []any{
 				fmt.Sprintf("#%d", request.ID), request.Requester,
@@ -314,8 +330,12 @@ func fillWarehouseFM040Page(f *excelize.File, sheet string, columns warehouseFM0
 		targets := []int{columns.requestNo, columns.requester, columns.description, columns.code, columns.requestedQty, columns.unit, columns.device, columns.issuedQty, columns.status}
 		for index, col := range targets {
 			cell, err := excelize.CoordinatesToCellName(col, row)
-			if err != nil { return err }
-			if err := f.SetCellValue(sheet, cell, values[index]); err != nil { return err }
+			if err != nil {
+				return err
+			}
+			if err := f.SetCellValue(sheet, cell, values[index]); err != nil {
+				return err
+			}
 		}
 	}
 	warehouseFM040CellValue(f, sheet, "تاریخ درخواست", page.Date)
