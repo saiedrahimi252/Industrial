@@ -645,7 +645,7 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 
 	filename := "FM040_" + strings.ReplaceAll(date, "/", "-") + ".xlsx"
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", attachment; filename="FM040.xlsx"; filename*=UTF-8''+url.PathEscape(filename))
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"FM040.xlsx\"; filename*=UTF-8''%s", url.PathEscape(filename)))
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(xlsx)))
 	_, _ = w.Write(xlsx)
 }
