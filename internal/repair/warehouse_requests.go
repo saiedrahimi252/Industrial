@@ -133,7 +133,8 @@ func warehousePrintPages(requests []warehouseRequestView, date string) []warehou
 	}
 	for _, group := range groups {
 		// Do not split a requester/day group when it fits on one worksheet.
-		if len(group) <= requestsPerPage && len(current)+len(group) > requestsPerPage {
+		// Oversized groups start on a fresh sheet before being split.
+		if len(current) > 0 && (len(group) > requestsPerPage || len(group) <= requestsPerPage && len(current)+len(group) > requestsPerPage) {
 			flush()
 		}
 		for _, request := range group {
