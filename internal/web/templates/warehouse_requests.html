@@ -82,7 +82,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 {{range .Items}}
 <div class="request-item {{if .Deleted}}deleted-row{{end}}">
 <div class="item-title">{{.Code}} - {{.Name}} <span class="muted">({{.Unit}})</span></div>
-<div class="item-meta"><span>تعداد درخواستی: {{printf "%.3f" .RequestedQty}}</span><span>دستگاه: {{.DeviceCode}} - {{.DeviceName}}</span></div>
+<div class="item-meta"><span>تعداد درخواستی: {{printf "%g" .RequestedQty}}</span><span>دستگاه: {{.DeviceCode}} - {{.DeviceName}}</span></div>
 <div style="margin-top:7px">
 {{if .Deleted}}
 <span class="status deleted">حذف‌شده</span>
@@ -95,7 +95,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <button class="btn small">ثبت پاسخ</button>
 </form>
 {{else if eq .Availability "available"}}
-<span class="status fulfilled">موجود، تحویل: {{printf "%.3f" .IssuedQty}} {{.Unit}}</span>{{if .ReviewDate}}<div class="muted">تاریخ پاسخ: {{.ReviewDate}}</div>{{end}}{{if .ReviewerNote}}<div class="muted">{{.ReviewerNote}}</div>{{end}}
+<span class="status fulfilled">موجود، تحویل: {{printf "%g" .IssuedQty}} {{.Unit}}</span>{{if .ReviewDate}}<div class="muted">تاریخ پاسخ: {{.ReviewDate}}</div>{{end}}{{if .ReviewerNote}}<div class="muted">{{.ReviewerNote}}</div>{{end}}
 {{else if eq .Availability "unavailable"}}
 <span class="status unavailable">موجود نیست</span>{{if .ReviewDate}}<div class="muted">تاریخ پاسخ: {{.ReviewDate}}</div>{{end}}{{if .ReviewerNote}}<div class="muted">{{.ReviewerNote}}</div>{{end}}
 {{else}}
