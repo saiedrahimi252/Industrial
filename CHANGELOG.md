@@ -1,3 +1,8 @@
+## 1.17.25 — 2026-12-16
+- Show the fixed requesting unit label “تعمیرات” on FM040 exports instead of the individual submitter's name.
+- Give requests from the same user on the same day one shared visible FM040 request number (the lowest existing request ID in that group), while preserving each request's original database ID and item rows.
+- Add regression coverage for shared numbering and separation between different requesters.
+
 ## 1.17.24 — 2026-12-16
 - Fix FM040 template discovery when the application or Go tests run outside the repository root by searching parent directories from the working directory, executable, and source location.
 - Keep the original FM040 workbook unchanged; no request data, database schema, permissions, or review workflow changed.
