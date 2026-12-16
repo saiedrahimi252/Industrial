@@ -40,7 +40,7 @@ func (Handler) Settings(w http.ResponseWriter, r *http.Request) {
 			logoVersion = strconv.FormatInt(info.ModTime().UnixNano(), 10)
 		}
 		web.Render(w, "company_logo.html", map[string]any{
-			"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role,
+			"CompanyName": s.CompanyName, "FullName": s.FullName, "Role": s.Role, "AppSection": s.AppSection,
 			"CSRFToken": s.CSRFToken, "HasLogo": hasLogo, "LogoVersion": logoVersion, "Saved": r.URL.Query().Get("saved") == "1",
 			"Version": version.Current,
 		})
