@@ -166,6 +166,9 @@ func warehouseFM040CellValue(f *excelize.File, sheet, needle, replacement string
 	for rowIndex, row := range rows {
 		for colIndex, value := range row {
 			if strings.Contains(strings.ReplaceAll(value, "‌", ""), strings.ReplaceAll(needle, "‌", "")) {
+				if replacement != "" && strings.Contains(value, replacement) {
+					return
+				}
 				cell, err := excelize.CoordinatesToCellName(colIndex+1, rowIndex+1)
 				if err == nil {
 					_ = f.SetCellValue(sheet, cell, strings.TrimSpace(value+" "+replacement))
