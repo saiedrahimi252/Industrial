@@ -1,3 +1,6 @@
+## 1.17.17 — 2026-12-16
+- Format requested and issued quantities in the Warehouse request list without forced trailing decimal zeros (for example, 1 instead of 1.000 and 2.5 instead of 2.500). Keep stored numeric values and all non-Warehouse displays unchanged.
+
 ## 1.17.16 — 2026-12-15
 - Change the daily Warehouse FM040 print output to compact A5 portrait layout; render multiple generated forms sequentially in order without forced duplicate copies.
 - Reduce the request-status column, remove the report-type field, and set the requester unit to «تعمیرات».
