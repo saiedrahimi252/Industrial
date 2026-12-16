@@ -46,3 +46,23 @@ func TestWarehousePrintPagesShareNumberForSameRequesterAndDay(t *testing.T) {
 		t.Fatal("grouping must not change the underlying request IDs")
 	}
 }
+
+func TestWarehousePrintPagesUseOnlyThreeCompleteFM040FormsPerSheet(t *testing.T) {
+	requests := []warehouseRequestView{
+		{ID: 10, RequesterUserID: 1, Date: "1405/09/25"},
+		{ID: 11, RequesterUserID: 1, Date: "1405/09/25"},
+		{ID: 12, RequesterUserID: 1, Date: "1405/09/25"},
+		{ID: 13, RequesterUserID: 1, Date: "1405/09/25"},
+	}
+	pages := warehousePrintPages(requests, "1405/09/25")
+	if len(pages) != 2 || len(pages[0].Requests) != 3 || len(pages[1].Requests) != 1 {
+		t.Fatalf("expected 3 complete forms on first sheet and 1 on second, got %#v", pages)
+	}
+	for _, page := range pages {
+		for _, request := range page.Requests {
+			if request.ExportNumber != 10 {
+				t.Fatalf("all requests by the same user/day must share number 10, got %d", request.ExportNumber)
+			}
+		}
+	}
+}
