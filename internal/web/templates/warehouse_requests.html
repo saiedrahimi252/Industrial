@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <strong>چاپ فرم روزانه</strong>
 <div class="muted" style="margin:5px 0 9px">همه درخواست‌کنندگان هر روز در یک مجموعه قرار می‌گیرند؛ هر برگه شامل حداکثر ۶ درخواست است.</div>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
-{{range .DailyGroups}}<a class="btn secondary small" href="/warehouse/requests/print?date={{.Date}}" target="_blank">چاپ {{.Date}} ({{.Count}} درخواست)</a>{{end}}
+{{range .DailyGroups}}<a class="btn secondary small" href="/warehouse/requests/print?date={{.Date}}" target="_blank">چاپ {{.Date}} ({{.Count}} درخواست)</a> <a class="btn small" href="/warehouse/requests/export?date={{.Date}}">خروجی اکسل {{.Date}}</a>{{end}}
 </div>
 </div>
 {{end}}
