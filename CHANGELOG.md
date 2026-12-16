@@ -1,3 +1,7 @@
+## 1.17.27 — 2026-12-16
+- Include the requester's full name on each FM040 form in the daily Excel export, alongside the fixed requesting-unit label.
+- Add a regression test verifying the requester name is written into the form.
+
 ## 1.17.26 — 2026-12-16
 - Display one shared request number in the application list for all requests made by the same user on the same day, matching the FM040 export.
 - Limit each FM040 worksheet to three complete template forms; additional daily requests continue on duplicated template sheets so title, table headings, and signature areas remain intact.
