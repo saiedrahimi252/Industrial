@@ -20,7 +20,18 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 	if len(book.GetSheetList()) == 0 {
 		t.Fatal("generated FM040 workbook has no worksheets")
 	}
-	name, err := book.GetCellValue(book.GetSheetList()[0], "C8")
+	sheet := book.GetSheetList()[0]
+	dateLabel, _ := book.GetCellValue(sheet, "J5")
+	numberLabel, _ := book.GetCellValue(sheet, "J6")
+	if dateLabel == "1405/09/25" || numberLabel == "12" || dateLabel == "" || numberLabel == "" {
+		t.Fatalf("FM040 labels must remain intact; J5=%q J6=%q", dateLabel, numberLabel)
+	}
+	dateValue, _ := book.GetCellValue(sheet, "K5")
+	numberValue, _ := book.GetCellValue(sheet, "K6")
+	if dateValue != "1405/09/25" || numberValue != "12" {
+		t.Fatalf("expected date and request number in value cells K5/K6, got %q and %q", dateValue, numberValue)
+	}
+	name, err := book.GetCellValue(sheet, "C8")
 	if err != nil {
 		t.Fatalf("read requester name cell: %v", err)
 	}
