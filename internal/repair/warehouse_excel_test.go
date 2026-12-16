@@ -22,13 +22,13 @@ func TestWarehouseFM040TemplateIsBlankMaster(t *testing.T) {
 	// numbers in column C. Only the item-entry cells must be blank.
 	for row := warehouseFM040FirstDataRow; row < warehouseFM040FirstDataRow+warehouseFM040RowsPerSheet; row++ {
 		for _, col := range []string{"D", "F", "G", "H", "I"} {
-			cell := col + excelize.ToAlphaString(row)
+			cell := fmt.Sprintf("%s%d", col, row)
 			value, err := f.GetCellValue(sheet, cell)
 			if err != nil { t.Fatal(err) }
 			if value != "" { t.Errorf("master template data cell %s must be blank, got %q", cell, value) }
 		}
 		wantNumber := row - warehouseFM040FirstDataRow + 1
-		gotNumber, err := f.GetCellValue(sheet, "C"+excelize.ToAlphaString(row))
+		gotNumber, err := f.GetCellValue(sheet, fmt.Sprintf("C%d", row))
 		if err != nil { t.Fatal(err) }
 		if gotNumber != fmt.Sprint(wantNumber) { t.Errorf("fixed row number at C%d: got %q, want %d", row, gotNumber, wantNumber) }
 	}
