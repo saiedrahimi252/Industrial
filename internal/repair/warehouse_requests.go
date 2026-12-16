@@ -10,11 +10,11 @@ import (
 	"strconv"
 	"strings"
 
-    "net/url"
+	"github.com/xuri/excelize/v2"
+	"net/url"
 	"os"
 	"path/filepath"
-	"github.com/xuri/excelize/v2"
-	
+
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
@@ -598,6 +598,7 @@ func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Reque
 	}
 	http.Redirect(w, r, "/warehouse/requests", http.StatusSeeOther)
 }
+
 // ExportDaily generates a daily FM040 Excel export from the repository-root template.
 func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -727,7 +728,7 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 			sheetName = baseSheet
 		} else {
 			sheetName = fmt.Sprintf("صفحه%d", pageIdx+1)
-						fromIdx, err := book.GetSheetIndex(baseSheet)
+			fromIdx, err := book.GetSheetIndex(baseSheet)
 			if err != nil || fromIdx < 0 {
 				return nil, fmt.Errorf("شیت پایه پیدا نشد")
 			}
