@@ -1,3 +1,9 @@
+## 1.17.29 — 2026-12-16
+- Preserve the FM040 date and request-number labels by writing their values into adjacent cells instead of overwriting the labels.
+- Fit up to five complete FM040 request forms on each worksheet.
+- Group requests from the same requester and date together so a group of up to five requests stays on one worksheet, even when records are interleaved.
+- Add regression tests for label preservation, five-form pagination, and requester/day grouping.
+
 ## 1.17.28 — 2026-12-16
 - Correct the warehouse pagination regression test to expect five pages for thirteen requests at three requests per page.
 - Increment the application version for the test correction.
