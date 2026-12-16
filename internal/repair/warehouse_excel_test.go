@@ -43,8 +43,8 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 func TestWarehousePrintPagesShareNumberForSameRequesterAndDay(t *testing.T) {
 	requests := []warehouseRequestView{
 		{ID: 42, RequesterUserID: 7, Requester: "علی رضا بیاتی", Date: "1405/09/25"},
-		{ID: 39, RequesterUserID: 7, Requester: "علی رضا بیاتی", Date: "1405/09/25"},
 		{ID: 55, RequesterUserID: 8, Requester: "کاربر دیگر", Date: "1405/09/25"},
+		{ID: 39, RequesterUserID: 7, Requester: "علی رضا بیاتی", Date: "1405/09/25"},
 		{ID: 12, RequesterUserID: 7, Requester: "علی رضا بیاتی", Date: "1405/09/24"},
 	}
 
