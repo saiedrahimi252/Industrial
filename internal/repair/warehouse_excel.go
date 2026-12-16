@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/xuri/excelize/v2"
 	"github.com/saiedrahimi252/industrial/internal/branding"
+	"github.com/xuri/excelize/v2"
 )
 
 func warehouseExcelStatus(status string) string {
