@@ -1,3 +1,7 @@
+## 1.17.24 — 2026-12-16
+- Fix FM040 template discovery when the application or Go tests run outside the repository root by searching parent directories from the working directory, executable, and source location.
+- Keep the original FM040 workbook unchanged; no request data, database schema, permissions, or review workflow changed.
+
 ## 1.17.23 — 2026-12-16
 - Fix Warehouse FM040 Excel export to use the fixed cell layout of the original template instead of the obsolete nine-header row scanner, which incorrectly rejected the real workbook (5 of 9 matches).
 - Remove the duplicate/obsolete exporter and repair the malformed Content-Disposition header so the Go package formats and compiles.
@@ -14,9 +18,7 @@
 
 ## 1.17.20 — 2026-12-16
 - Keep the daily Excel export in the dedicated Warehouse requests page and remove the browser-print action/route/template from this workflow. The Excel export remains date-grouped and keeps the existing FM040 columns and six-requests-per-worksheet layout.
-- No request data, database schema, permissions, or review workflow changed.
 
 ## 1.17.19 — 2026-12-16
 - Add an Excel download beside the existing daily Warehouse FM040 print link. Export the same date-filtered requests, at most six requests per worksheet, with the same nine columns, request/item details, statuses, deleted markings, notes, signature areas, A5 portrait print setup, and the authenticated company logo when it is PNG/JPG.
 - Keep the existing browser print template, request data, database schema, permissions, and review workflow unchanged.
-
