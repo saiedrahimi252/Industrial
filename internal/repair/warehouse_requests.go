@@ -225,45 +225,6 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-func (h WarehouseRequestHandler) PrintDaily(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
-		return
-	}
-	db, s, err := h.database(r)
-	if err != nil || !allowed(s, "warehouse.review") {
-		http.Error(w, "فقط کاربران مجاز به بررسی درخواست‌های انبار می‌توانند فرم روزانه را چاپ کنند.", http.StatusForbidden)
-		return
-	}
-	if err := ensureWarehouseRequestSchema(db); err != nil {
-		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
-		return
-	}
-	date := strings.TrimSpace(r.URL.Query().Get("date"))
-	if len(date) != 10 || date[4] != '/' || date[7] != '/' {
-		http.Error(w, "تاریخ انتخاب‌شده معتبر نیست.", http.StatusBadRequest)
-		return
-	}
-	requests, err := loadWarehouseRequests(r, db, s, true)
-	if err != nil {
-		log.Printf("warehouse daily print load failed: %v", err)
-		http.Error(w, "بارگذاری درخواست‌های روزانه انجام نشد.", http.StatusInternalServerError)
-		return
-	}
-	pages := warehousePrintPages(requests, date)
-	if len(pages) == 0 {
-		http.Error(w, "برای این تاریخ درخواستی ثبت نشده است.", http.StatusNotFound)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	web.Render(w, "warehouse_print.html", map[string]any{
-		"PageTitle":   "فرم روزانه درخواست کالا از انبار",
-		"CompanyName": s.CompanyName,
-		"Date":        date,
-		"Pages":       pages,
-	})
-}
-
 func (h WarehouseRequestHandler) create(w http.ResponseWriter, r *http.Request, db *sql.DB, s *auth.Session) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)

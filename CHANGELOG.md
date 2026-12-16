@@ -1,3 +1,7 @@
+## 1.17.20 — 2026-12-16
+- Keep the daily Excel export in the dedicated Warehouse requests page and remove the browser-print action/route/template from this workflow. The Excel export remains date-grouped and keeps the existing FM040 columns and six-requests-per-worksheet layout.
+- No request data, database schema, permissions, or review workflow changed.
+
 ## 1.17.19 — 2026-12-16
 - Add an Excel download beside the existing daily Warehouse FM040 print link. Export the same date-filtered requests, at most six requests per worksheet, with the same nine columns, request/item details, statuses, deleted markings, notes, signature areas, A5 portrait print setup, and the authenticated company logo when it is PNG/JPG.
 - Keep the existing browser print template, request data, database schema, permissions, and review workflow unchanged.
