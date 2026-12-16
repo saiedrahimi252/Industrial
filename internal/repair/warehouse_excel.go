@@ -174,7 +174,7 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 	_ = f.SetSheetView(sheet, 0, &excelize.ViewOptions{RightToLeft: warehouseBoolPtr(true)})
 	if data, ext, err := branding.ReadLogoForRequest(r); err == nil && (ext == ".png" || ext == ".jpg") {
 		pictureExt := strings.TrimPrefix(ext, ".")
-		_ = f.AddPictureFromBytes(sheet, "I1", &excelize.Picture{Extension: "." + pictureExt, File: data, Format: &excelize.GraphicOptions{ScaleX: 0.55, ScaleY: 0.55, LockAspectRatio: true}})
+		_ = f.AddPictureFromBytes(sheet, "A1", &excelize.Picture{Extension: "." + pictureExt, File: data, Format: &excelize.GraphicOptions{ScaleX: 0.55, ScaleY: 0.55, LockAspectRatio: true}})
 	}
 	return nil
 }
