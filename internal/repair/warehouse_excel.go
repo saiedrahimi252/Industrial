@@ -169,14 +169,17 @@ func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrint
 	}
 	_ = f.SetRowHeight(sheet, signStart, 38)
 	_ = f.SetRowHeight(sheet, signStart+1, 18)
-	_ = f.SetPageLayout(sheet, &excelize.PageLayoutOptions{Size: 11, Orientation: "portrait", FitToWidth: 1, FitToHeight: 1})
-	_ = f.SetPageMargins(sheet, &excelize.PageLayoutMarginsOptions{Left: 0.16, Right: 0.16, Top: 0.16, Bottom: 0.16, Header: 0, Footer: 0})
-	_ = f.SetSheetView(sheet, 0, &excelize.ViewOptions{RightToLeft: boolPtr(true)})
+	_ = f.SetPageLayout(sheet, &excelize.PageLayoutOptions{Size: warehouseIntPtr(11), Orientation: warehouseStringPtr("portrait"), FitToWidth: warehouseIntPtr(1), FitToHeight: warehouseIntPtr(1)})
+	_ = f.SetPageMargins(sheet, &excelize.PageLayoutMarginsOptions{Left: warehouseFloatPtr(0.16), Right: warehouseFloatPtr(0.16), Top: warehouseFloatPtr(0.16), Bottom: warehouseFloatPtr(0.16), Header: warehouseFloatPtr(0), Footer: warehouseFloatPtr(0)})
+	_ = f.SetSheetView(sheet, 0, &excelize.ViewOptions{RightToLeft: warehouseBoolPtr(true)})
 	if data, ext, err := branding.ReadLogoForRequest(r); err == nil && (ext == ".png" || ext == ".jpg") {
 		pictureExt := strings.TrimPrefix(ext, ".")
-		_ = f.AddPictureFromBytes(sheet, "I1", &excelize.Picture{Extension: "." + pictureExt, File: data, Format: `{"x_scale":0.55,"y_scale":0.55,"autofit":true}`})
+		_ = f.AddPictureFromBytes(sheet, "I1", &excelize.Picture{Extension: "." + pictureExt, File: data, Format: &excelize.GraphicOptions{ScaleX: 0.55, ScaleY: 0.55, LockAspectRatio: true}})
 	}
 	return nil
 }
 
-func boolPtr(v bool) *bool { return &v }
+func warehouseBoolPtr(v bool) *bool { return &v }
+func warehouseIntPtr(v int) *int { return &v }
+func warehouseFloatPtr(v float64) *float64 { return &v }
+func warehouseStringPtr(v string) *string { return &v }
