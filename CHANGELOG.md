@@ -1,3 +1,9 @@
+## 1.17.23 — 2026-12-16
+- Fix Warehouse FM040 Excel export to use the fixed cell layout of the original template instead of the obsolete nine-header row scanner, which incorrectly rejected the real workbook (5 of 9 matches).
+- Remove the duplicate/obsolete exporter and repair the malformed Content-Disposition header so the Go package formats and compiles.
+- Add a regression test that generates and reopens an FM040 workbook from the reference template.
+- No request data, database schema, permissions, or review workflow changed.
+
 ## 1.17.22 — 2026-12-16
 - Generate Warehouse daily Excel exports by opening and filling the untouched repository-root FM040 workbook. Preserve the source workbook's existing images, fonts, borders, merged cells, dimensions, sheet structure, and print settings; duplicate the original worksheet for additional pages and fill at most six requests per sheet.
 - Fail clearly if the original template or expected column headers cannot be found; never recreate or overwrite the reference workbook.
