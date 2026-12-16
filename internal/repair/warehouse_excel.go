@@ -261,7 +261,12 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		if pageIndex > 0 {
 			_ = f.SetSheetName(sheet, fmt.Sprintf("FM040-%d", pageIndex+1))
 		} else {
-			_ = f.SetSheetName(sheet, "FM040-1")
+			if renameErr := f.SetSheetName(sheet, "FM040-1"); renameErr != nil {
+				http.Error(w, "تغییر نام برگه نخست اکسل انجام نشد.", http.StatusInternalServerError)
+				return
+			}
+			// Keep the renamed first worksheet as the source for subsequent copies.
+			templateSheet = "FM040-1"
 		}
 	}
 	f.SetActiveSheet(0)
