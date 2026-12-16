@@ -831,8 +831,8 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 
 		for b := 0; b < maxBlocks; b++ {
 			base := b * blockStride
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("L%d", 5+base), "")
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("L%d", 6+base), "")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 5+base), "")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 6+base), "")
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "")
 			for i := 0; i < itemsPerBlock; i++ {
 				row := 11 + base + i
