@@ -1,3 +1,7 @@
+## 1.17.28 — 2026-12-16
+- Correct the warehouse pagination regression test to expect five pages for thirteen requests at three requests per page.
+- Increment the application version for the test correction.
+
 ## 1.17.27 — 2026-12-16
 - Include the requester's full name on each FM040 form in the daily Excel export, alongside the fixed requesting-unit label.
 - Add a regression test verifying the requester name is written into the form.
