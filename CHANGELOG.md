@@ -1,3 +1,8 @@
+## 1.17.26 — 2026-12-16
+- Display one shared request number in the application list for all requests made by the same user on the same day, matching the FM040 export.
+- Limit each FM040 worksheet to three complete template forms; additional daily requests continue on duplicated template sheets so title, table headings, and signature areas remain intact.
+- Add regression coverage for shared numbering across worksheet boundaries and the three-form sheet capacity.
+
 ## 1.17.25 — 2026-12-16
 - Show the fixed requesting unit label “تعمیرات” on FM040 exports instead of the individual submitter's name.
 - Give requests from the same user on the same day one shared visible FM040 request number (the lowest existing request ID in that group), while preserving each request's original database ID and item rows.
