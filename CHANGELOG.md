@@ -1,3 +1,7 @@
+## 1.17.19 — 2026-12-16
+- Add an Excel download beside the existing daily Warehouse FM040 print link. Export the same date-filtered requests, at most six requests per worksheet, with the same nine columns, request/item details, statuses, deleted markings, notes, signature areas, A5 portrait print setup, and the authenticated company logo when it is PNG/JPG.
+- Keep the existing browser print template, request data, database schema, permissions, and review workflow unchanged.
+
 ## 1.17.18 — 2026-12-16
 - Preserve the active application section on the company-logo settings page: opening and saving the logo from Warehouse keeps the dedicated Warehouse header; opening it from Maintenance keeps the Maintenance header.
 - No logo storage, upload validation, permissions, Warehouse requests, or maintenance workflows changed.
