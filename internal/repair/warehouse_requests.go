@@ -44,11 +44,13 @@ type warehouseRequestItem struct {
 }
 
 type warehouseRequestView struct {
-	ID        int64
-	Requester string
-	Date      string
-	Status    string
-	Items     []warehouseRequestItem
+	ID              int64
+	RequesterUserID int64
+	ExportNumber    int64
+	Requester       string
+	Date            string
+	Status          string
+	Items           []warehouseRequestItem
 }
 
 type warehouseDayGroup struct {
@@ -88,6 +90,19 @@ func warehousePrintPages(requests []warehouseRequestView, date string) []warehou
 	if len(daily) == 0 {
 		return nil
 	}
+	// Requests submitted by the same user on the same day share one
+	// visible FM040 request number. Keep the underlying database IDs intact.
+	groupNumbers := make(map[int64]int64)
+	for _, request := range daily {
+		number, ok := groupNumbers[request.RequesterUserID]
+		if !ok || request.ID < number {
+			groupNumbers[request.RequesterUserID] = request.ID
+		}
+	}
+	for i := range daily {
+		daily[i].ExportNumber = groupNumbers[daily[i].RequesterUserID]
+	}
+
 	const requestsPerPage = 6
 	totalPages := (len(daily) + requestsPerPage - 1) / requestsPerPage
 	pages := make([]warehousePrintPage, 0, totalPages)
@@ -314,7 +329,7 @@ func (h WarehouseRequestHandler) create(w http.ResponseWriter, r *http.Request, 
 }
 
 func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canReview bool) ([]warehouseRequestView, error) {
-	query := `SELECT r.id,r.requester_name,r.request_date,r.status,
+	query := `SELECT r.id,r.requester_user_id,r.requester_name,r.request_date,r.status,
 		i.id,i.item_code,i.item_name,ISNULL(i.unit,N''),i.requested_qty,i.device_code,i.device_name,
 		i.availability_status,COALESCE(i.issued_qty,0),ISNULL(i.reviewer_note,N''),ISNULL(i.review_date,N''),
 		CASE WHEN i.deleted_at IS NULL THEN CAST(0 AS BIT) ELSE CAST(1 AS BIT) END
@@ -336,8 +351,9 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 	for rows.Next() {
 		var requestID, itemID int64
 		var requester, date, status string
+		var requesterUserID int64
 		var item warehouseRequestItem
-		if err := rows.Scan(&requestID, &requester, &date, &status, &itemID, &item.Code, &item.Name, &item.Unit, &item.RequestedQty, &item.DeviceCode, &item.DeviceName, &item.Availability, &item.IssuedQty, &item.ReviewerNote, &item.ReviewDate, &item.Deleted); err != nil {
+		if err := rows.Scan(&requestID, &requesterUserID, &requester, &date, &status, &itemID, &item.Code, &item.Name, &item.Unit, &item.RequestedQty, &item.DeviceCode, &item.DeviceName, &item.Availability, &item.IssuedQty, &item.ReviewerNote, &item.ReviewDate, &item.Deleted); err != nil {
 			return nil, err
 		}
 		item.ID = itemID
@@ -345,7 +361,7 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 		if !ok {
 			idx = len(requests)
 			indexes[requestID] = idx
-			requests = append(requests, warehouseRequestView{ID: requestID, Requester: requester, Date: date, Status: status, Items: make([]warehouseRequestItem, 0, 2)})
+			requests = append(requests, warehouseRequestView{ID: requestID, RequesterUserID: requesterUserID, Requester: requester, Date: date, Status: status, Items: make([]warehouseRequestItem, 0, 2)})
 		}
 		item.RowNumber = len(requests[idx].Items) + 1
 		requests[idx].Items = append(requests[idx].Items, item)
@@ -786,8 +802,8 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 			}
 			base := b * blockStride
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 5+base), page.Date)
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 6+base), strconv.FormatInt(req.ID, 10))
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: "+req.Requester)
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 6+base), strconv.FormatInt(req.ExportNumber, 10))
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: تعمیرات")
 
 			itemIdx := 0
 			for _, it := range req.Items {
