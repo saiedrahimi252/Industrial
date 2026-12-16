@@ -10,6 +10,11 @@ import (
 	"strconv"
 	"strings"
 
+    "net/url"
+	"os"
+	"path/filepath"
+	"github.com/xuri/excelize/v2"
+	
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
@@ -592,4 +597,204 @@ func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	http.Redirect(w, r, "/warehouse/requests", http.StatusSeeOther)
+}
+// ExportDaily generates a daily FM040 Excel export from the repository-root template.
+func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.database(r)
+	if err != nil || !allowed(s, "warehouse.review") {
+		http.Error(w, "شما مجوز دانلود خروجی اکسل انبار را ندارید.", http.StatusForbidden)
+		return
+	}
+	if err := ensureWarehouseRequestSchema(db); err != nil {
+		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
+		return
+	}
+
+	date := strings.TrimSpace(r.URL.Query().Get("date"))
+	if date == "" {
+		date = jalali.TodayString()
+	}
+	if _, ok := jalali.ParseJalaliDate(date); !ok {
+		http.Error(w, "تاریخ درخواست معتبر نیست.", http.StatusBadRequest)
+		return
+	}
+
+	requests, err := loadWarehouseRequests(r, db, s, true)
+	if err != nil {
+		log.Printf("warehouse export load failed: %v", err)
+		http.Error(w, "بارگذاری درخواست‌های انبار برای خروجی انجام نشد.", http.StatusInternalServerError)
+		return
+	}
+
+	pages := warehousePrintPages(requests, date)
+	if len(pages) == 0 {
+		http.Error(w, "برای تاریخ انتخاب‌شده هیچ درخواستی وجود ندارد.", http.StatusNotFound)
+		return
+	}
+
+	xlsx, err := buildWarehouseFM040Excel(pages)
+	if err != nil {
+		log.Printf("warehouse FM040 excel build failed: %v", err)
+		http.Error(w, "تولید فایل اکسل انجام نشد: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	filename := "FM040_" + strings.ReplaceAll(date, "/", "-") + ".xlsx"
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", attachment; filename="FM040.xlsx"; filename*=UTF-8''+url.PathEscape(filename))
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(xlsx)))
+	_, _ = w.Write(xlsx)
+}
+
+func findFM040Template() (string, error) {
+	candidates := []string{
+		"درخواست کالا از انبارFM040.xlsx",
+		filepath.Join(".", "درخواست کالا از انبارFM040.xlsx"),
+	}
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		candidates = append(candidates,
+			filepath.Join(dir, "درخواست کالا از انبارFM040.xlsx"),
+			filepath.Join(dir, "..", "درخواست کالا از انبارFM040.xlsx"),
+		)
+	}
+	for _, p := range candidates {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p, nil
+		}
+	}
+	return "", fmt.Errorf("فایل قالب FM040 پیدا نشد")
+}
+
+func formatCompactQty(v float64) string {
+	if v == 0 {
+		return ""
+	}
+	if v == float64(int64(v)) {
+		return strconv.FormatInt(int64(v), 10)
+	}
+	s := strconv.FormatFloat(v, 'f', 3, 64)
+	s = strings.TrimRight(s, "0")
+	s = strings.TrimRight(s, ".")
+	return s
+}
+
+func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
+	templatePath, err := findFM040Template()
+	if err != nil {
+		return nil, err
+	}
+
+	book, err := excelize.OpenFile(templatePath)
+	if err != nil {
+		return nil, fmt.Errorf("باز کردن قالب FM040: %w", err)
+	}
+	defer book.Close()
+
+	sheetList := book.GetSheetList()
+	if len(sheetList) == 0 {
+		return nil, fmt.Errorf("قالب FM040 هیچ شیتی ندارد")
+	}
+	baseSheet := sheetList[0]
+
+	headerChecks := map[string]string{
+		"C9": "ردیف",
+		"D9": "شرح کالا",
+		"F9": "تعداد/مقدار درخواستی",
+		"G9": "واحد کالا",
+		"H9": "مورد مصرف",
+		"I9": "تعداد/مقدار تحویلی",
+		"J9": "کد کالا",
+	}
+	for cell, want := range headerChecks {
+		got, _ := book.GetCellValue(baseSheet, cell)
+		if !strings.Contains(got, strings.TrimSpace(want)) && got != want {
+			return nil, fmt.Errorf("هدر قالب در سلول %s پیدا نشد", cell)
+		}
+	}
+
+	const blockStride = 18
+	const maxBlocks = 6
+	const itemsPerBlock = 5
+
+	for pageIdx, page := range pages {
+		var sheetName string
+		if pageIdx == 0 {
+			sheetName = baseSheet
+		} else {
+			sheetName = fmt.Sprintf("صفحه%d", pageIdx+1)
+						fromIdx, err := book.GetSheetIndex(baseSheet)
+			if err != nil || fromIdx < 0 {
+				return nil, fmt.Errorf("شیت پایه پیدا نشد")
+			}
+			toIdx, err := book.NewSheet(sheetName)
+			if err != nil {
+				return nil, err
+			}
+			if err := book.CopySheet(fromIdx, toIdx); err != nil {
+				return nil, err
+			}
+		}
+
+		for b := 0; b < maxBlocks; b++ {
+			base := b * blockStride
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 5+base), "")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 6+base), "")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "")
+			for i := 0; i < itemsPerBlock; i++ {
+				row := 11 + base + i
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("D%d", row), "")
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("F%d", row), "")
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("G%d", row), "")
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("H%d", row), "")
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("I%d", row), "")
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", row), "")
+			}
+		}
+
+		for b, req := range page.Requests {
+			if b >= maxBlocks {
+				break
+			}
+			base := b * blockStride
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 5+base), page.Date)
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 6+base), strconv.FormatInt(req.ID, 10))
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: "+req.Requester)
+
+			itemIdx := 0
+			for _, it := range req.Items {
+				if it.Deleted {
+					continue
+				}
+				if itemIdx >= itemsPerBlock {
+					break
+				}
+				row := 11 + base + itemIdx
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", row), strconv.Itoa(itemIdx+1))
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("D%d", row), it.Name)
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("F%d", row), formatCompactQty(it.RequestedQty))
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("G%d", row), it.Unit)
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("H%d", row), it.DeviceName)
+				issued := ""
+				if it.Availability == "available" {
+					issued = formatCompactQty(it.IssuedQty)
+				} else if it.Availability == "unavailable" {
+					issued = "—"
+				}
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("I%d", row), issued)
+				_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", row), it.Code)
+				itemIdx++
+			}
+		}
+	}
+
+	buf, err := book.WriteToBuffer()
+	if err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
