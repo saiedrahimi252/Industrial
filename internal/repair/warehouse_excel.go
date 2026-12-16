@@ -3,11 +3,14 @@ package repair
 import (
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
-	"github.com/saiedrahimi252/industrial/internal/branding"
 	"github.com/xuri/excelize/v2"
 )
+
+const warehouseFM040Template = "درخواست کالا از انبارFM040.xlsx"
 
 func warehouseExcelStatus(status string) string {
 	switch status {
@@ -28,7 +31,156 @@ func warehouseExcelStatus(status string) string {
 	}
 }
 
-// ExportDaily produces the FM040 workbook for one warehouse request date.
+// findWarehouseFM040Template locates the untouched reference workbook next to
+// the application executable, in the working directory, or in a parent folder.
+func findWarehouseFM040Template() (string, error) {
+	roots := make([]string, 0, 2)
+	if cwd, err := os.Getwd(); err == nil {
+		roots = append(roots, cwd)
+	}
+	if exe, err := os.Executable(); err == nil {
+		roots = append(roots, filepath.Dir(exe))
+	}
+	seen := make(map[string]bool)
+	for _, root := range roots {
+		for i := 0; i < 6 && root != ""; i++ {
+			candidate := filepath.Join(root, warehouseFM040Template)
+			if !seen[candidate] {
+				seen[candidate] = true
+				if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+					return candidate, nil
+				}
+			}
+			parent := filepath.Dir(root)
+			if parent == root {
+				break
+			}
+			root = parent
+		}
+	}
+	return "", fmt.Errorf("قالب اصلی %q در کنار برنامه یا پوشه‌های والد پیدا نشد", warehouseFM040Template)
+}
+
+type warehouseFM040Columns struct {
+	requestNo int
+	requester int
+	description int
+	code int
+	requestedQty int
+	unit int
+	device int
+	issuedQty int
+	status int
+	headerRow int
+}
+
+func fm040HeaderMatch(value string, aliases ...string) bool {
+	value = strings.NewReplacer(" ", "", "‌", "", "\n", "", "\r", "", ":", "").Replace(strings.TrimSpace(value))
+	for _, alias := range aliases {
+		alias = strings.NewReplacer(" ", "", "‌", "", "\n", "", "\r", "", ":", "").Replace(alias)
+		if value != "" && strings.Contains(value, alias) {
+			return true
+		}
+	}
+	return false
+}
+
+func findWarehouseFM040Columns(f *excelize.File, sheet string) (warehouseFM040Columns, error) {
+	rows, err := f.GetRows(sheet)
+	if err != nil {
+		return warehouseFM040Columns{}, err
+	}
+	best := warehouseFM040Columns{}
+	bestMatches := 0
+	for rowIndex, row := range rows {
+		candidate := warehouseFM040Columns{
+			requestNo: -1, requester: -1, description: -1, code: -1,
+			requestedQty: -1, unit: -1, device: -1, issuedQty: -1, status: -1,
+			headerRow: rowIndex + 1,
+		}
+		for colIndex, value := range row {
+			col := colIndex + 1
+			switch {
+			case fm040HeaderMatch(value, "شماره درخواست"):
+				candidate.requestNo = col
+			case fm040HeaderMatch(value, "درخواست‌کننده", "نام درخواست کننده", "نام درخواست‌کننده"):
+				candidate.requester = col
+			case fm040HeaderMatch(value, "شرح کالا", "شرح قلم"):
+				candidate.description = col
+			case fm040HeaderMatch(value, "کد کالا"):
+				candidate.code = col
+			case fm040HeaderMatch(value, "مقدار درخواستی", "تعداد درخواستی"):
+				candidate.requestedQty = col
+			case fm040HeaderMatch(value, "واحد"):
+				candidate.unit = col
+			case fm040HeaderMatch(value, "محل مصرف", "دستگاه مصرف‌کننده"):
+				candidate.device = col
+			case fm040HeaderMatch(value, "مقدار تحویلی", "مقدار تحویل"):
+				candidate.issuedQty = col
+			case fm040HeaderMatch(value, "وضعیت درخواست", "وضعیت"):
+				candidate.status = col
+			}
+		}
+		matches := 0
+		for _, col := range []int{candidate.requestNo, candidate.requester, candidate.description, candidate.code, candidate.requestedQty, candidate.unit, candidate.device, candidate.issuedQty, candidate.status} {
+			if col > 0 { matches++ }
+		}
+		if matches > bestMatches {
+			best, bestMatches = candidate, matches
+		}
+	}
+	if bestMatches < 8 || best.requestNo < 0 || best.requester < 0 || best.description < 0 || best.code < 0 || best.requestedQty < 0 || best.unit < 0 || best.device < 0 || best.issuedQty < 0 || best.status < 0 {
+		return warehouseFM040Columns{}, fmt.Errorf("سرستون‌های موردنیاز در قالب اصلی FM040 پیدا نشدند (تطبیق %d از ۹)", bestMatches)
+	}
+	return best, nil
+}
+
+// CopySheet in excelize does not copy embedded pictures. Reattach each picture
+// from the untouched source sheet at its original anchor and with its stored format.
+func copyWarehouseFM040Pictures(f *excelize.File, sourceSheet, targetSheet string) error {
+	cells, err := f.GetPictureCells(sourceSheet)
+	if err != nil {
+		return err
+	}
+	for _, cell := range cells {
+		pictures, err := f.GetPictures(sourceSheet, cell)
+		if err != nil {
+			return err
+		}
+		for _, picture := range pictures {
+			if err := f.AddPictureFromBytes(targetSheet, cell, &excelize.Picture{
+				Extension: picture.Extension,
+				File:      picture.File,
+				Format:    picture.Format,
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func warehouseFM040CellValue(f *excelize.File, sheet, needle, replacement string) {
+	rows, err := f.GetRows(sheet)
+	if err != nil { return }
+	for rowIndex, row := range rows {
+		for colIndex, value := range row {
+			if strings.Contains(strings.ReplaceAll(value, "‌", ""), strings.ReplaceAll(needle, "‌", "")) {
+				if replacement != "" && strings.Contains(value, replacement) {
+					return
+				}
+				cell, err := excelize.CoordinatesToCellName(colIndex+1, rowIndex+1)
+				if err == nil {
+					_ = f.SetCellValue(sheet, cell, strings.TrimSpace(value+" "+replacement))
+				}
+				return
+			}
+		}
+	}
+}
+
+// ExportDaily fills copies of the repository's original FM040 workbook.
+// It deliberately does not recreate styles, dimensions, merges, images or print settings.
 func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
@@ -59,23 +211,65 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	f := excelize.NewFile()
+	templatePath, err := findWarehouseFM040Template()
+	if err != nil {
+		http.Error(w, "قالب اصلی FM040 در سرور پیدا نشد: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	f, err := excelize.OpenFile(templatePath)
+	if err != nil {
+		http.Error(w, "بازکردن قالب اصلی FM040 انجام نشد.", http.StatusInternalServerError)
+		return
+	}
 	defer f.Close()
-	defaultSheet := f.GetSheetName(0)
+
+	sheets := f.GetSheetList()
+	if len(sheets) == 0 {
+		http.Error(w, "قالب اصلی FM040 فاقد برگه است.", http.StatusInternalServerError)
+		return
+	}
+	templateSheet := sheets[0]
+	columns, err := findWarehouseFM040Columns(f, templateSheet)
+	if err != nil {
+		http.Error(w, "ساختار قالب اصلی FM040 قابل تشخیص نیست: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 	for pageIndex, page := range pages {
-		sheet := fmt.Sprintf("FM040-%d", pageIndex+1)
-		if pageIndex == 0 {
-			if err := f.SetSheetName(defaultSheet, sheet); err != nil {
-				http.Error(w, "ساخت فایل اکسل انجام نشد.", http.StatusInternalServerError)
+		sheet := templateSheet
+		if pageIndex > 0 {
+			newSheetID, createErr := f.NewSheet(fmt.Sprintf("FM040-%d", pageIndex+1))
+			if createErr != nil {
+				http.Error(w, "ایجاد برگه جدید در فایل اکسل انجام نشد.", http.StatusInternalServerError)
 				return
 			}
-		} else if _, err := f.NewSheet(sheet); err != nil {
-			http.Error(w, "ساخت فایل اکسل انجام نشد.", http.StatusInternalServerError)
+			templateID, getErr := f.GetSheetIndex(templateSheet)
+			if getErr != nil {
+				http.Error(w, "خواندن برگه قالب اصلی انجام نشد.", http.StatusInternalServerError)
+				return
+			}
+			if copyErr := f.CopySheet(templateID, newSheetID); copyErr != nil {
+				http.Error(w, "کپی قالب اصلی برای برگه بعدی انجام نشد.", http.StatusInternalServerError)
+				return
+			}
+			sheet = f.GetSheetName(newSheetID)
+			if pictureErr := copyWarehouseFM040Pictures(f, templateSheet, sheet); pictureErr != nil {
+				http.Error(w, "کپی تصاویر قالب اصلی FM040 انجام نشد.", http.StatusInternalServerError)
+				return
+			}
+		}
+		if err := fillWarehouseFM040Page(f, sheet, columns, page); err != nil {
+			http.Error(w, "پرکردن اطلاعات در قالب اصلی FM040 انجام نشد: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		if err := buildWarehouseExcelPage(f, sheet, page, r); err != nil {
-			http.Error(w, "ساخت فرم اکسل انجام نشد.", http.StatusInternalServerError)
-			return
+		if pageIndex > 0 {
+			_ = f.SetSheetName(sheet, fmt.Sprintf("FM040-%d", pageIndex+1))
+		} else {
+			if renameErr := f.SetSheetName(sheet, "FM040-1"); renameErr != nil {
+				http.Error(w, "تغییر نام برگه نخست اکسل انجام نشد.", http.StatusInternalServerError)
+				return
+			}
+			// Keep the renamed first worksheet as the source for subsequent copies.
+			templateSheet = "FM040-1"
 		}
 	}
 	f.SetActiveSheet(0)
@@ -87,133 +281,43 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// buildWarehouseExcelPage keeps the FM040 source layout: fixed six request rows,
-// fixed signature area at rows 13-14, and the original nine-column structure.
-func buildWarehouseExcelPage(f *excelize.File, sheet string, page warehousePrintPage, r *http.Request) error {
-	widths := map[string]float64{"A": 11, "B": 16, "C": 28, "D": 13, "E": 14, "F": 10, "G": 25, "H": 14, "I": 17}
-	for col, width := range widths {
-		if err := f.SetColWidth(sheet, col, col, width); err != nil {
-			return err
-		}
-	}
-	titleStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Size: 16, Family: "Tahoma"}, Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", ReadingOrder: 2}})
-	metaStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Size: 9, Family: "Tahoma"}, Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "center", ReadingOrder: 2}, Border: []excelize.Border{{Type: "bottom", Color: "777777", Style: 1}}})
-	groupStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Size: 10, Family: "Tahoma"}, Fill: excelize.Fill{Type: "pattern", Color: []string{"D6D6D6"}, Pattern: 1}, Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true, ReadingOrder: 2}, Border: []excelize.Border{{Type: "left", Color: "222222", Style: 1}, {Type: "right", Color: "222222", Style: 1}, {Type: "top", Color: "222222", Style: 1}, {Type: "bottom", Color: "222222", Style: 1}}})
-	headerStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Size: 9, Family: "Tahoma"}, Fill: excelize.Fill{Type: "pattern", Color: []string{"E5E5E5"}, Pattern: 1}, Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true, ReadingOrder: 2}, Border: []excelize.Border{{Type: "left", Color: "222222", Style: 1}, {Type: "right", Color: "222222", Style: 1}, {Type: "top", Color: "222222", Style: 1}, {Type: "bottom", Color: "222222", Style: 1}}})
-	cellStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Size: 8, Family: "Tahoma"}, Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true, ReadingOrder: 2}, Border: []excelize.Border{{Type: "left", Color: "222222", Style: 1}, {Type: "right", Color: "222222", Style: 1}, {Type: "top", Color: "222222", Style: 1}, {Type: "bottom", Color: "222222", Style: 1}}})
-	signStyle, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Size: 9, Family: "Tahoma"}, Alignment: &excelize.Alignment{Horizontal: "right", Vertical: "top", WrapText: true, ReadingOrder: 2}, Border: []excelize.Border{{Type: "left", Color: "222222", Style: 1}, {Type: "right", Color: "222222", Style: 1}, {Type: "top", Color: "222222", Style: 1}, {Type: "bottom", Color: "222222", Style: 1}}})
-
-	_ = f.MergeCell(sheet, "A1", "A3")
-	_ = f.MergeCell(sheet, "B1", "G1")
-	_ = f.MergeCell(sheet, "H1", "I3")
-	_ = f.SetCellValue(sheet, "H1", "شماره سند: FM040\nشماره بازنگری: 00\nتاریخ درخواست: "+page.Date)
-	_ = f.SetCellValue(sheet, "B1", "درخواست کالا از انبار")
-	_ = f.SetCellStyle(sheet, "H1", "I3", metaStyle)
-	_ = f.SetCellStyle(sheet, "B1", "G1", titleStyle)
-	_ = f.SetRowHeight(sheet, 1, 25)
-	_ = f.SetRowHeight(sheet, 2, 8)
-	_ = f.SetRowHeight(sheet, 3, 8)
-	_ = f.MergeCell(sheet, "A4", "I4")
-	_ = f.SetCellValue(sheet, "A4", "واحد درخواست‌کننده: تعمیرات")
-	_ = f.SetCellStyle(sheet, "A4", "I4", metaStyle)
-	_ = f.MergeCell(sheet, "A5", "B5")
-	_ = f.MergeCell(sheet, "C5", "H5")
-	_ = f.SetCellValue(sheet, "A5", "مشخصات درخواست")
-	_ = f.SetCellValue(sheet, "C5", "مشخصات اقلام درخواست و تحویل انبار")
-	_ = f.SetCellValue(sheet, "I5", "وضعیت درخواست")
-	_ = f.SetCellStyle(sheet, "A5", "I5", groupStyle)
-	_ = f.SetRowHeight(sheet, 5, 22)
-	headers := []string{"شماره درخواست", "درخواست‌کننده", "شرح کالا", "کد کالا", "مقدار درخواستی", "واحد", "محل مصرف", "مقدار تحویلی", "وضعیت"}
-	for i, value := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 6)
-		_ = f.SetCellValue(sheet, cell, value)
-		_ = f.SetCellStyle(sheet, cell, cell, headerStyle)
-	}
-	_ = f.SetRowHeight(sheet, 6, 32)
-
-	// Style all six rows, including unused rows, so the grid stays identical
-	// when a day has fewer than six requests.
-	for row := 7; row <= 12; row++ {
-		_ = f.SetRowHeight(sheet, row, 58)
-		for col := 1; col <= 9; col++ {
-			cell, _ := excelize.CoordinatesToCellName(col, row)
-			_ = f.SetCellValue(sheet, cell, "")
-			_ = f.SetCellStyle(sheet, cell, cell, cellStyle)
-		}
-	}
-	for i, request := range page.Requests {
-		row := i + 7
-		descriptions, codes, quantities, units, devices, issued := make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0)
-		for _, item := range request.Items {
-			name := item.Name
-			if item.Deleted {
-				name += " (حذف‌شده)"
+func fillWarehouseFM040Page(f *excelize.File, sheet string, columns warehouseFM040Columns, page warehousePrintPage) error {
+	const requestsPerPage = 6
+	dataStart := columns.headerRow + 1
+	for i := 0; i < requestsPerPage; i++ {
+		row := dataStart + i
+		values := []any{"", "", "", "", "", "", "", "", ""}
+		if i < len(page.Requests) {
+			request := page.Requests[i]
+			descriptions, codes, quantities, units, devices, issued := make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0), make([]string, 0)
+			for _, item := range request.Items {
+				name := item.Name
+				if item.Deleted { name += " (حذف‌شده)" }
+				if item.ReviewerNote != "" { name += "\nتوضیح: " + item.ReviewerNote }
+				if item.Availability == "unavailable" { name += "\nناموجود" }
+				if item.Availability == "pending" { name += "\nدر انتظار بررسی" }
+				descriptions = append(descriptions, name)
+				codes = append(codes, item.Code)
+				quantities = append(quantities, fmt.Sprintf("%g", item.RequestedQty))
+				units = append(units, item.Unit)
+				devices = append(devices, strings.TrimSpace(item.DeviceCode+" - "+item.DeviceName))
+				if item.Availability == "available" { issued = append(issued, fmt.Sprintf("%g", item.IssuedQty)) } else { issued = append(issued, "—") }
 			}
-			if item.ReviewerNote != "" {
-				name += "\nتوضیح: " + item.ReviewerNote
-			}
-			if item.Availability == "unavailable" {
-				name += "\nناموجود"
-			}
-			if item.Availability == "pending" {
-				name += "\nدر انتظار بررسی"
-			}
-			descriptions = append(descriptions, name)
-			codes = append(codes, item.Code)
-			quantities = append(quantities, fmt.Sprintf("%g", item.RequestedQty))
-			units = append(units, item.Unit)
-			devices = append(devices, strings.TrimSpace(item.DeviceCode+" - "+item.DeviceName))
-			if item.Availability == "available" {
-				issued = append(issued, fmt.Sprintf("%g", item.IssuedQty))
-			} else {
-				issued = append(issued, "—")
+			values = []any{
+				fmt.Sprintf("#%d", request.ID), request.Requester,
+				strings.Join(descriptions, "\n────────\n"), strings.Join(codes, "\n"),
+				strings.Join(quantities, "\n"), strings.Join(units, "\n"),
+				strings.Join(devices, "\n"), strings.Join(issued, "\n"),
+				warehouseExcelStatus(request.Status),
 			}
 		}
-		values := []any{fmt.Sprintf("#%d", request.ID), request.Requester, strings.Join(descriptions, "\n────────\n"), strings.Join(codes, "\n"), strings.Join(quantities, "\n"), strings.Join(units, "\n"), strings.Join(devices, "\n"), strings.Join(issued, "\n"), warehouseExcelStatus(request.Status)}
-		for col, value := range values {
-			cell, _ := excelize.CoordinatesToCellName(col+1, row)
-			_ = f.SetCellValue(sheet, cell, value)
+		targets := []int{columns.requestNo, columns.requester, columns.description, columns.code, columns.requestedQty, columns.unit, columns.device, columns.issuedQty, columns.status}
+		for index, col := range targets {
+			cell, err := excelize.CoordinatesToCellName(col, row)
+			if err != nil { return err }
+			if err := f.SetCellValue(sheet, cell, values[index]); err != nil { return err }
 		}
 	}
-
-	// The source FM040 form reserves rows 13-14 for signatures regardless
-	// of the number of requests in the sheet.
-	for col, label := range []string{"نام و امضاء درخواست‌کننده:", "نام و امضاء تأییدکننده:", "نام و امضاء تحویل‌گیرنده:", "نام و امضاء انباردار:"} {
-		startCol := col*2 + 1
-		endCol := startCol + 1
-		if col == 3 {
-			endCol = 9
-		}
-		start, _ := excelize.CoordinatesToCellName(startCol, 13)
-		end, _ := excelize.CoordinatesToCellName(endCol, 14)
-		_ = f.MergeCell(sheet, start, end)
-		_ = f.SetCellValue(sheet, start, label)
-		_ = f.SetCellStyle(sheet, start, end, signStyle)
-	}
-	_ = f.SetRowHeight(sheet, 13, 38)
-	_ = f.SetRowHeight(sheet, 14, 18)
-	_ = f.SetPageLayout(sheet, &excelize.PageLayoutOptions{Size: warehouseIntPtr(11), Orientation: warehouseStringPtr("portrait"), FitToWidth: warehouseIntPtr(1), FitToHeight: warehouseIntPtr(1)})
-	_ = f.SetPageMargins(sheet, &excelize.PageLayoutMarginsOptions{Left: warehouseFloatPtr(0.16), Right: warehouseFloatPtr(0.16), Top: warehouseFloatPtr(0.16), Bottom: warehouseFloatPtr(0.16), Header: warehouseFloatPtr(0), Footer: warehouseFloatPtr(0)})
-	_ = f.SetSheetView(sheet, 0, &excelize.ViewOptions{RightToLeft: warehouseBoolPtr(true)})
-	if data, ext, err := branding.ReadLogoForRequest(r); err == nil && (ext == ".png" || ext == ".jpg") {
-		pictureExt := strings.TrimPrefix(ext, ".")
-		_ = f.AddPictureFromBytes(sheet, "A1", &excelize.Picture{Extension: "." + pictureExt, File: data, Format: &excelize.GraphicOptions{ScaleX: 0.55, ScaleY: 0.55, LockAspectRatio: true}})
-	}
+	warehouseFM040CellValue(f, sheet, "تاریخ درخواست", page.Date)
 	return nil
-}
-
-func warehouseBoolPtr(v bool) *bool {
-	return &v
-}
-
-func warehouseIntPtr(v int) *int {
-	return &v
-}
-
-func warehouseFloatPtr(v float64) *float64 {
-	return &v
-}
-
-func warehouseStringPtr(v string) *string {
-	return &v
 }
