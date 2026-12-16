@@ -376,6 +376,7 @@ func main() {
 	warehouseRequests := repair.WarehouseRequestHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/warehouse/requests", warehouseRequests.ServeHTTP)
 	mux.HandleFunc("/warehouse/requests/print", warehouseRequests.PrintDaily)
+	mux.HandleFunc("/warehouse/requests/export", warehouseRequests.ExportDaily)
 	mux.HandleFunc("/warehouse/review", warehouseRequests.Review)
 	mux.HandleFunc("/warehouse/items/delete", warehouseRequests.DeleteItem)
 	mux.HandleFunc("/api/warehouse/items", warehouseRequests.SearchItems)
