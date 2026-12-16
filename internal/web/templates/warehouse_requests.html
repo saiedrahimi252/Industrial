@@ -63,7 +63,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 {{if .CanReview}}
 <div class="daily-print-list" style="margin:0 0 14px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
 <strong>خروجی اکسل روزانه</strong>
-<div class="muted" style="margin:5px 0 9px">همه درخواست‌های ثبت‌شده هر روز در یک فایل اکسل قرار می‌گیرند؛ هر برگه شامل حداکثر ۶ درخواست است.</div>
+<div class="muted" style="margin:5px 0 9px">همه درخواست‌های ثبت‌شده هر روز در یک فایل اکسل قرار می‌گیرند؛ هر برگه شامل ۳ فرم کامل است؛ درخواست‌های بیشتر در برگه‌های بعدی قرار می‌گیرند.</div>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
 {{range .DailyGroups}}<a class="btn small" href="/warehouse/requests/export?date={{.Date}}">خروجی اکسل {{.Date}}</a>{{end}}
 </div>
