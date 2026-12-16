@@ -29,7 +29,7 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 	dateValue, _ := book.GetCellValue(sheet, "K5")
 	numberValue, _ := book.GetCellValue(sheet, "K6")
 	if dateValue != "1405/09/25" || numberValue != "12" {
-		t.Fatalf("expected date and request number in value cells K5/K6, got %q and %q", dateValue, numberValue)
+		t.Fatalf("expected date and request number in value cells K5/K6, got K5=%q K6=%q; nearby cells J5=%q L5=%q M5=%q I5=%q J6=%q L6=%q M6=%q I6=%q", dateValue, numberValue, cellValue(t, book, sheet, "J5"), cellValue(t, book, sheet, "L5"), cellValue(t, book, sheet, "M5"), cellValue(t, book, sheet, "I5"), cellValue(t, book, sheet, "J6"), cellValue(t, book, sheet, "L6"), cellValue(t, book, sheet, "M6"), cellValue(t, book, sheet, "I6"))
 	}
 	name, err := book.GetCellValue(sheet, "C8")
 	if err != nil {
@@ -84,4 +84,13 @@ func TestWarehousePrintPagesUseFiveCompleteFM040FormsPerSheet(t *testing.T) {
 			}
 		}
 	}
+}
+
+func cellValue(t *testing.T, book *excelize.File, sheet, cell string) string {
+	t.Helper()
+	value, err := book.GetCellValue(sheet, cell)
+	if err != nil {
+		t.Fatalf("read %s: %v", cell, err)
+	}
+	return value
 }
