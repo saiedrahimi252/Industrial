@@ -1,3 +1,8 @@
+### 2026-12-16 — Excel download for Warehouse FM040 daily print (Industrial 1.17.19)
+- Added `GET /warehouse/requests/export?date=YYYY/MM/DD`, restricted to the existing `warehouse.review` permission. The export reuses the same date grouping and six-requests-per-sheet pagination as the browser print route.
+- Added an Excel download link next to each daily print link. The workbook contains the FM040 document heading, requester unit, grouped table headings, all nine existing columns, request/item data, compact quantities, deleted-item labels, reviewer notes, status text, signature fields, and A5 portrait fit-to-page settings. The authenticated company PNG/JPG logo is embedded when available; SVG logos are currently omitted from the workbook.
+- The existing HTML print template and warehouse workflow are unchanged. Version bumped to 1.17.19. CI build/tests and Excel-open/print rendering checks are required before merge. No production deployment has been performed.
+
 ### 2026-12-15 — Compact quantity formatting in FM040 (Industrial 1.17.10)
 - Updated the daily Warehouse print template to render requested and issued quantities using compact general numeric formatting. Whole values display without a decimal part (3), and fractional values retain only significant decimal digits (3.5, 2.25) instead of fixed three-decimal padding.
 - This is display-only; stored and calculated quantities are unchanged. Version bumped from 1.17.9 to 1.17.10. No production deployment or browser print verification has been performed.
