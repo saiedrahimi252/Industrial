@@ -26,10 +26,10 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 	if dateLabel == "1405/09/25" || numberLabel == "12" || dateLabel == "" || numberLabel == "" {
 		t.Fatalf("FM040 labels must remain intact; J5=%q J6=%q", dateLabel, numberLabel)
 	}
-	dateValue, _ := book.GetCellValue(sheet, "L5")
-	numberValue, _ := book.GetCellValue(sheet, "L6")
+	dateValue, _ := book.GetCellValue(sheet, "M5")
+	numberValue, _ := book.GetCellValue(sheet, "M6")
 	if dateValue != "1405/09/25" || numberValue != "12" {
-		t.Fatalf("expected date and request number in value cells L5/L6, got L5=%q L6=%q; nearby cells J5=%q K5=%q M5=%q I5=%q J6=%q K6=%q M6=%q I6=%q", dateValue, numberValue, cellValue(t, book, sheet, "J5"), cellValue(t, book, sheet, "K5"), cellValue(t, book, sheet, "M5"), cellValue(t, book, sheet, "I5"), cellValue(t, book, sheet, "J6"), cellValue(t, book, sheet, "K6"), cellValue(t, book, sheet, "M6"), cellValue(t, book, sheet, "I6"))
+		t.Fatalf("expected date and request number in value cells M5/M6, got M5=%q M6=%q; nearby cells J5=%q K5=%q M5=%q I5=%q J6=%q K6=%q M6=%q I6=%q", dateValue, numberValue, cellValue(t, book, sheet, "J5"), cellValue(t, book, sheet, "L5"), cellValue(t, book, sheet, "M5"), cellValue(t, book, sheet, "I5"), cellValue(t, book, sheet, "J6"), cellValue(t, book, sheet, "L6"), cellValue(t, book, sheet, "M6"), cellValue(t, book, sheet, "I6"))
 	}
 	name, err := book.GetCellValue(sheet, "C8")
 	if err != nil {
