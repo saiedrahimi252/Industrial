@@ -780,6 +780,52 @@ func formatCompactQty(v float64) string {
 	return s
 }
 
+// centerWarehouseText centers every non-empty cell while retaining its existing font, border, fill, and number format.
+func centerWarehouseText(book *excelize.File, sheet string) error {
+	rows, err := book.GetRows(sheet)
+	if err != nil {
+		return err
+	}
+	styles := make(map[int]int)
+	for rowIndex, row := range rows {
+		for colIndex, value := range row {
+			if strings.TrimSpace(value) == "" {
+				continue
+			}
+			cell, err := excelize.CoordinatesToCellName(colIndex+1, rowIndex+1)
+			if err != nil {
+				return err
+			}
+			styleID, err := book.GetCellStyle(sheet, cell)
+			if err != nil {
+				return err
+			}
+			centeredID, ok := styles[styleID]
+			if !ok {
+				style, err := book.GetStyle(styleID)
+				if err != nil {
+					return err
+				}
+				if style.Alignment == nil {
+					style.Alignment = &excelize.Alignment{}
+				}
+				style.Alignment.Horizontal = "center"
+				style.Alignment.Vertical = "center"
+				style.Alignment.WrapText = true
+				centeredID, err = book.NewStyle(style)
+				if err != nil {
+					return err
+				}
+				styles[styleID] = centeredID
+			}
+			if err := book.SetCellStyle(sheet, cell, cell, centeredID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 	templatePath, err := findFM040Template()
 	if err != nil {
@@ -858,8 +904,21 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 				break
 			}
 			base := b * blockStride
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 5+base), page.Date)
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 6+base), strconv.FormatInt(req.ExportNumber, 10))
+			dateCell := fmt.Sprintf("M%d", 5+base)
+			numberCell := fmt.Sprintf("M%d", 6+base)
+			requestNumber := strconv.FormatInt(req.ExportNumber, 10)
+			if err := book.SetCellStr(sheetName, dateCell, page.Date); err != nil {
+				return nil, fmt.Errorf("ثبت تاریخ درخواست در سلول %s: %w", dateCell, err)
+			}
+			if err := book.SetCellStr(sheetName, numberCell, requestNumber); err != nil {
+				return nil, fmt.Errorf("ثبت شماره درخواست در سلول %s: %w", numberCell, err)
+			}
+			if got, _ := book.GetCellValue(sheetName, dateCell); got != page.Date {
+				return nil, fmt.Errorf("تاریخ درخواست در سلول %s ذخیره نشد", dateCell)
+			}
+			if got, _ := book.GetCellValue(sheetName, numberCell); got != requestNumber {
+				return nil, fmt.Errorf("شماره درخواست در سلول %s ذخیره نشد", numberCell)
+			}
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: تعمیرات")
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 8+base), "نام درخواست کننده: "+req.Requester)
 
@@ -887,6 +946,9 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 				_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", row), it.Code)
 				itemIdx++
 			}
+		}
+		if err := centerWarehouseText(book, sheetName); err != nil {
+			return nil, fmt.Errorf("وسط‌چین کردن نوشته‌های شیت %s: %w", sheetName, err)
 		}
 	}
 
