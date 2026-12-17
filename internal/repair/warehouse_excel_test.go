@@ -118,7 +118,7 @@ func TestWarehouseFM040CentersTextAndKeepsDateAndNumber(t *testing.T) {
 	}
 	defer book.Close()
 	sheet := book.GetSheetList()[0]
-	for cell, want := range map[string]string{"M5": "1405/09/26", "M6": "123"} {
+	for cell, want := range map[string]string{"J5": "تاریخ درخواست: 1405/09/26", "J6": "شماره درخواست: 123"} {
 		got, err := book.GetCellValue(sheet, cell)
 		if err != nil || got != want {
 			t.Fatalf("%s: got %q, want %q (err=%v)", cell, got, want, err)
