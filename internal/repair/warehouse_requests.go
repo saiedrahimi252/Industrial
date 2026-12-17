@@ -780,7 +780,59 @@ func formatCompactQty(v float64) string {
 	return s
 }
 
+func copyWarehouseFM040Pictures(book *excelize.File, sourceSheet, targetSheet string) error {
+	cells, err := book.GetPictureCells(sourceSheet)
+	if err != nil {
+		return fmt.Errorf("read FM040 template picture cells: %w", err)
+	}
+	for _, cell := range cells {
+		pictures, err := book.GetPictures(sourceSheet, cell)
+		if err != nil {
+			return fmt.Errorf("read FM040 template picture at %s: %w", cell, err)
+		}
+		for _, picture := range pictures {
+			copy := &excelize.Picture{
+				Extension: picture.Extension,
+				File:      picture.File,
+				Format:    picture.Format,
+			}
+			if err := book.AddPictureFromBytes(targetSheet, cell, copy); err != nil {
+				return fmt.Errorf("copy FM040 picture at %s: %w", cell, err)
+			}
+		}
+	}
+	return nil
+}
+
+func warehouseFM040ItemDescription(item warehouseRequestItem) string {
+	description := strings.TrimSpace(item.Name)
+	if item.Deleted {
+		description += " (حذف‌شده)"
+	}
+	if note := strings.TrimSpace(item.ReviewerNote); note != "" {
+		description += "\nتوضیح انبار: " + note
+	}
+	switch item.Availability {
+	case "unavailable":
+		description += "\nوضعیت: ناموجود"
+	case "pending":
+		description += "\nوضعیت: در انتظار بررسی"
+	}
+	return description
+}
+
+func setWarehouseFM040Cell(book *excelize.File, sheet, cell, value string) error {
+	if err := book.SetCellStr(sheet, cell, value); err != nil {
+		return fmt.Errorf("write FM040 cell %s: %w", cell, err)
+	}
+	return nil
+}
+
 func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
+	if len(pages) == 0 {
+		return nil, fmt.Errorf("هیچ درخواستی برای ساخت فایل FM040 وجود ندارد")
+	}
+
 	templatePath, err := findFM040Template()
 	if err != nil {
 		return nil, err
@@ -808,7 +860,10 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 		"J9": "کد کالا",
 	}
 	for cell, want := range headerChecks {
-		got, _ := book.GetCellValue(baseSheet, cell)
+		got, err := book.GetCellValue(baseSheet, cell)
+		if err != nil {
+			return nil, fmt.Errorf("خواندن سرستون %s در قالب FM040: %w", cell, err)
+		}
 		if !strings.Contains(got, strings.TrimSpace(want)) && got != want {
 			return nil, fmt.Errorf("هدر قالب در سلول %s پیدا نشد", cell)
 		}
@@ -819,10 +874,8 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 	const itemsPerBlock = 5
 
 	for pageIdx, page := range pages {
-		var sheetName string
-		if pageIdx == 0 {
-			sheetName = baseSheet
-		} else {
+		sheetName := baseSheet
+		if pageIdx > 0 {
 			sheetName = fmt.Sprintf("صفحه%d", pageIdx+1)
 			fromIdx, err := book.GetSheetIndex(baseSheet)
 			if err != nil || fromIdx < 0 {
@@ -830,69 +883,101 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 			}
 			toIdx, err := book.NewSheet(sheetName)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("ایجاد شیت %s: %w", sheetName, err)
 			}
 			if err := book.CopySheet(fromIdx, toIdx); err != nil {
+				return nil, fmt.Errorf("کپی قالب برای شیت %s: %w", sheetName, err)
+			}
+			if err := copyWarehouseFM040Pictures(book, baseSheet, sheetName); err != nil {
 				return nil, err
 			}
 		}
 
-		for b := 0; b < maxBlocks; b++ {
-			base := b * blockStride
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 5+base), "")
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 6+base), "")
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "")
-			for i := 0; i < itemsPerBlock; i++ {
-				row := 11 + base + i
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("D%d", row), "")
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("F%d", row), "")
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("G%d", row), "")
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("H%d", row), "")
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("I%d", row), "")
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", row), "")
+		set := func(cell, value string) error {
+			return setWarehouseFM040Cell(book, sheetName, cell, value)
+		}
+
+		// A copied worksheet may contain values from the first page. Clear
+		// every request-specific field, including the requester name in C8.
+		for block := 0; block < maxBlocks; block++ {
+			base := block * blockStride
+			for _, cell := range []string{
+				fmt.Sprintf("M%d", 5+base),
+				fmt.Sprintf("M%d", 6+base),
+				fmt.Sprintf("C%d", 7+base),
+				fmt.Sprintf("C%d", 8+base),
+			} {
+				if err := set(cell, ""); err != nil {
+					return nil, err
+				}
+			}
+			for item := 0; item < itemsPerBlock; item++ {
+				row := 11 + base + item
+				for _, col := range []string{"D", "F", "G", "H", "I", "J"} {
+					if err := set(fmt.Sprintf("%s%d", col, row), ""); err != nil {
+						return nil, err
+					}
+				}
 			}
 		}
 
-		for b, req := range page.Requests {
-			if b >= maxBlocks {
-				break
+		for block, request := range page.Requests {
+			if block >= maxBlocks {
+				return nil, fmt.Errorf("تعداد فرم‌های صفحه %d از ظرفیت قالب (%d فرم) بیشتر است", pageIdx+1, maxBlocks)
 			}
-			base := b * blockStride
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 5+base), page.Date)
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 6+base), strconv.FormatInt(req.ExportNumber, 10))
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: تعمیرات")
-			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 8+base), "نام درخواست کننده: "+req.Requester)
+			base := block * blockStride
+			if err := set(fmt.Sprintf("M%d", 5+base), page.Date); err != nil {
+				return nil, err
+			}
+			if err := set(fmt.Sprintf("M%d", 6+base), strconv.FormatInt(request.ExportNumber, 10)); err != nil {
+				return nil, err
+			}
+			if err := set(fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: تعمیرات"); err != nil {
+				return nil, err
+			}
+			if err := set(fmt.Sprintf("C%d", 8+base), "نام درخواست کننده: "+request.Requester); err != nil {
+				return nil, err
+			}
 
-			itemIdx := 0
-			for _, it := range req.Items {
-				if it.Deleted {
-					continue
-				}
-				if itemIdx >= itemsPerBlock {
+			for itemIndex, item := range request.Items {
+				if itemIndex >= itemsPerBlock {
 					break
 				}
-				row := 11 + base + itemIdx
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", row), strconv.Itoa(itemIdx+1))
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("D%d", row), it.Name)
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("F%d", row), formatCompactQty(it.RequestedQty))
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("G%d", row), it.Unit)
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("H%d", row), it.DeviceName)
+				row := 11 + base + itemIndex
+				if err := set(fmt.Sprintf("D%d", row), warehouseFM040ItemDescription(item)); err != nil {
+					return nil, err
+				}
+				if err := set(fmt.Sprintf("F%d", row), formatCompactQty(item.RequestedQty)); err != nil {
+					return nil, err
+				}
+				if err := set(fmt.Sprintf("G%d", row), item.Unit); err != nil {
+					return nil, err
+				}
+				device := strings.TrimSpace(strings.TrimSpace(item.DeviceCode) + " - " + strings.TrimSpace(item.DeviceName))
+				device = strings.Trim(device, "- ")
+				if err := set(fmt.Sprintf("H%d", row), device); err != nil {
+					return nil, err
+				}
 				issued := ""
-				if it.Availability == "available" {
-					issued = formatCompactQty(it.IssuedQty)
-				} else if it.Availability == "unavailable" {
+				switch item.Availability {
+				case "available":
+					issued = formatCompactQty(item.IssuedQty)
+				case "unavailable":
 					issued = "—"
 				}
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("I%d", row), issued)
-				_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", row), it.Code)
-				itemIdx++
+				if err := set(fmt.Sprintf("I%d", row), issued); err != nil {
+					return nil, err
+				}
+				if err := set(fmt.Sprintf("J%d", row), item.Code); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
 
 	buf, err := book.WriteToBuffer()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("ذخیره فایل اکسل FM040: %w", err)
 	}
 	return buf.Bytes(), nil
 }
