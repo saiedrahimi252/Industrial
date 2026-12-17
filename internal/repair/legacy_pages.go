@@ -2380,20 +2380,42 @@ func seedCommonGoods(r *http.Request, db *sql.DB) error {
 	return tx.Commit()
 }
 
-func nextGoodsCodeFromMax(max int64) string {
-	if max < 1000 {
-		max = 1000
+func nextGoodsCodeFromUsed(used []int64) string {
+	candidate := int64(1001)
+	sort.Slice(used, func(i, j int) bool { return used[i] < used[j] })
+	for _, code := range used {
+		if code < candidate {
+			continue
+		}
+		if code == candidate {
+			candidate++
+			continue
+		}
+		if code > candidate {
+			break
+		}
 	}
-	return strconv.FormatInt(max+1, 10)
+	return strconv.FormatInt(candidate, 10)
 }
 
 func nextGoodsCode(ctx context.Context, db *sql.DB) (string, error) {
-	var max int64
-	err := db.QueryRowContext(ctx, "SELECT ISNULL(MAX(TRY_CONVERT(BIGINT, LTRIM(RTRIM(cod)))),1000) FROM kalajadid").Scan(&max)
+	rows, err := db.QueryContext(ctx, "SELECT TRY_CONVERT(BIGINT, LTRIM(RTRIM(cod))) FROM kalajadid WHERE TRY_CONVERT(BIGINT, LTRIM(RTRIM(cod))) >= 1001 ORDER BY TRY_CONVERT(BIGINT, LTRIM(RTRIM(cod)))")
 	if err != nil {
 		return "", err
 	}
-	return nextGoodsCodeFromMax(max), nil
+	defer rows.Close()
+	used := make([]int64, 0)
+	for rows.Next() {
+		var code int64
+		if err := rows.Scan(&code); err != nil {
+			return "", err
+		}
+		used = append(used, code)
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	return nextGoodsCodeFromUsed(used), nil
 }
 
 func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
