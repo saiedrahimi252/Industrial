@@ -1,3 +1,6 @@
+# 1.17.35 — 2026-12-17
+- اصلاح متن خروجی اکسل بخش انبار به ظرفیت واقعی قالب FM040: هر برگه شامل حداکثر پنج فرم درخواست است. منطق صفحه‌بندی و قالب اصلی حفظ شد.
+
 # 1.17.34 — 2026-12-17
 - Fix daily FM040 Excel export to combine all item rows for each requester/day into the same form. When a requester has more than five items, continue the remaining items on additional FM040 forms using the same request number.
 
