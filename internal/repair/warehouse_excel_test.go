@@ -108,7 +108,7 @@ func cellValue(t *testing.T, book *excelize.File, sheet, cell string) string {
 }
 
 func TestWarehouseFM040CentersTextAndKeepsDateAndNumber(t *testing.T) {
-	data, err := buildWarehouseFM040Excel([]warehousePrintPage{{Date: "1405/09/26", Requests: []warehouseRequestView{{Requester: "کاربر آزمایشی", ExportNumber: 123}}}})
+	data, err := buildWarehouseFM040Excel([]warehousePrintPage{{Date: "1405/09/26", Requests: []warehouseRequestView{{Requester: "کاربر آزمایشی", ExportNumber: 123, Items: []warehouseRequestItem{{Name: "کالای ناموجود", Availability: "unavailable"}, {Name: "کالای موجود", Availability: "available", IssuedQty: 2}}}}}})
 	if err != nil {
 		t.Fatalf("build FM040 workbook: %v", err)
 	}
@@ -118,6 +118,12 @@ func TestWarehouseFM040CentersTextAndKeepsDateAndNumber(t *testing.T) {
 	}
 	defer book.Close()
 	sheet := book.GetSheetList()[0]
+	if got := cellValue(t, book, sheet, "I11"); got != "موجود نیست" {
+		t.Fatalf("unavailable item must show موجود نیست in issued quantity, got %q", got)
+	}
+	if got := cellValue(t, book, sheet, "I12"); got != "2" {
+		t.Fatalf("available item must retain issued quantity, got %q", got)
+	}
 	for cell, want := range map[string]string{"J5": "تاریخ درخواست: 1405/09/26", "J6": "شماره درخواست: 123"} {
 		got, err := book.GetCellValue(sheet, cell)
 		if err != nil || got != want {
