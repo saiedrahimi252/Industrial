@@ -58,7 +58,13 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 {{end}}
 
 <section class="panel">
-<div class="topline"><div><h2>{{if .CanReview}}درخواست‌های ارسال‌شده به انبار{{else}}درخواست‌های من{{end}}</h2><div class="muted">{{if .CanReview}}درخواست‌های همه کاربران برای بررسی و ثبت مقدار تحویل‌شده نمایش داده می‌شود.{{else}}وضعیت بررسی و تعداد تحویل‌شده هر قطعه را مشاهده کنید.{{end}}</div></div></div>
+<div class="topline"><div><h2>{{if .CanReview}}درخواست‌های ارسال‌شده به انبار{{else}}درخواست‌های من{{end}}</h2><div class="muted">{{if .CanReview}}درخواست‌های امروز برای بررسی نمایش داده می‌شوند؛ برای سوابق روزهای قبل جستجو کنید.{{else}}درخواست‌های امروز شما نمایش داده می‌شوند؛ سوابق قبلی را می‌توانید جستجو کنید.{{end}}</div></div></div>
+<form method="get" action="/warehouse/requests" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px">
+<input type="search" name="q" value="{{.SearchQuery}}" placeholder="جستجو در سوابق: شماره، نام درخواست‌کننده، تاریخ، کد یا نام کالا و دستگاه" style="flex:1;min-width:260px;box-sizing:border-box;padding:11px;border:1px solid #ccd5de;border-radius:8px;font:inherit">
+<button type="submit" class="btn">جستجوی سوابق</button>
+{{if .IsSearching}}<a class="btn secondary" href="/warehouse/requests">نمایش درخواست‌های امروز</a>{{end}}
+</form>
+{{if .IsSearching}}<div class="muted" style="margin:-4px 0 12px">نتایج جستجو در تمام تاریخ‌ها نمایش داده می‌شود.</div>{{else}}<div class="muted" style="margin:-4px 0 12px">فقط درخواست‌های امروز ({{.Today}}) نمایش داده می‌شوند.</div>{{end}}
 {{if .Requests}}
 {{if .CanReview}}
 <div class="daily-print-list" style="margin:0 0 14px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
@@ -119,7 +125,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 </tr>
 {{end}}
 </tbody></table></div>
-{{else}}<div class="empty">هنوز درخواستی ثبت نشده است.</div>{{end}}
+{{else}}<div class="empty">{{if .IsSearching}}درخواستی با این عبارت پیدا نشد.{{else}}امروز هنوز درخواستی ثبت نشده است.{{end}}</div>{{end}}
 </section>
 </main>
 <script>

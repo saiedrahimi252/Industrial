@@ -1,6 +1,9 @@
 package repair
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestWarehouseRequestStatus(t *testing.T) {
 	tests := []struct {
@@ -63,5 +66,36 @@ func TestWarehouseDailyGroupsCombineRequestersByDate(t *testing.T) {
 	groups := warehouseDailyGroups(requests)
 	if len(groups) != 2 || groups[0].Date != "1405/09/24" || groups[0].Count != 2 || groups[1].Date != "1405/09/23" || groups[1].Count != 1 {
 		t.Fatalf("unexpected daily groups: %#v", groups)
+	}
+}
+
+func TestWarehouseRequestListWhereDefaultsToToday(t *testing.T) {
+	where, args := warehouseRequestListWhere("1405/09/26", "", true, 7)
+	if where != "r.request_date=@p1" {
+		t.Fatalf("where=%q, want today's date filter", where)
+	}
+	if len(args) != 1 || args[0] != "1405/09/26" {
+		t.Fatalf("args=%#v, want today's date", args)
+	}
+}
+
+func TestWarehouseRequestListWhereSearchesHistoryAndKeepsRequesterScope(t *testing.T) {
+	where, args := warehouseRequestListWhere("1405/09/26", "پمپ", false, 42)
+	want := "r.requester_user_id=@p1 AND (r.requester_name LIKE @p2 OR r.request_date LIKE @p2 OR CAST(r.id AS NVARCHAR(30)) LIKE @p2 OR i.item_code LIKE @p2 OR i.item_name LIKE @p2 OR i.device_code LIKE @p2 OR i.device_name LIKE @p2)"
+	if where != want {
+		t.Fatalf("where=%q, want %q", where, want)
+	}
+	if len(args) != 2 || args[0] != int64(42) || args[1] != "%پمپ%" {
+		t.Fatalf("args=%#v, want requester scope and search term", args)
+	}
+}
+
+func TestWarehouseRequestListWhereSearchesByDateWithoutRequesterLeak(t *testing.T) {
+	where, args := warehouseRequestListWhere("1405/09/26", "1405/09/20", true, 7)
+	if !strings.Contains(where, "r.request_date LIKE @p1") {
+		t.Fatalf("where=%q, expected historical date search", where)
+	}
+	if len(args) != 1 || args[0] != "%1405/09/20%" {
+		t.Fatalf("args=%#v, want date search term", args)
 	}
 }
