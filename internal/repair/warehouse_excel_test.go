@@ -106,3 +106,33 @@ func cellValue(t *testing.T, book *excelize.File, sheet, cell string) string {
 	}
 	return value
 }
+
+func TestWarehouseFM040CentersTextAndKeepsDateAndNumber(t *testing.T) {
+	data, err := buildWarehouseFM040Excel([]warehousePrintPage{{Date: "1405/09/26", Requests: []warehouseRequestView{{Requester: "کاربر آزمایشی", ExportNumber: 123}}}})
+	if err != nil {
+		t.Fatalf("build FM040 workbook: %v", err)
+	}
+	book, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("open generated workbook: %v", err)
+	}
+	defer book.Close()
+	sheet := book.GetSheetList()[0]
+	for cell, want := range map[string]string{"M5": "1405/09/26", "M6": "123"} {
+		got, err := book.GetCellValue(sheet, cell)
+		if err != nil || got != want {
+			t.Fatalf("%s: got %q, want %q (err=%v)", cell, got, want, err)
+		}
+		styleID, err := book.GetCellStyle(sheet, cell)
+		if err != nil {
+			t.Fatalf("read style %s: %v", cell, err)
+		}
+		style, err := book.GetStyle(styleID)
+		if err != nil {
+			t.Fatalf("read style definition %s: %v", cell, err)
+		}
+		if style.Alignment == nil || style.Alignment.Horizontal != "center" || style.Alignment.Vertical != "center" {
+			t.Errorf("%s is not centered: %#v", cell, style.Alignment)
+		}
+	}
+}
