@@ -1105,6 +1105,16 @@ ORDER BY display_name`)
 	return people, out, totalHours, nil
 }
 
+// compactQuantity removes insignificant trailing decimal zeros without changing integer values.
+func compactQuantity(value string) string {
+	value = strings.TrimSpace(value)
+	if !strings.Contains(value, ".") {
+		return value
+	}
+	value = strings.TrimRight(value, "0")
+	return strings.TrimRight(value, ".")
+}
+
 const consumablesRowsQuery = `
 SELECT CAST(ROW_NUMBER() OVER (ORDER BY sort_date DESC, source_order DESC, sort_id DESC) AS NVARCHAR(20)) AS id,
        code, name, qty, unit, device_code, request_date, request_number, device_name
@@ -1174,6 +1184,7 @@ func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
 		if !containsFa(x.Device, a.Get("device")) || !containsFa(x.DeviceName, a.Get("device_name")) || !containsFa(x.Code, a.Get("goods")) {
 			continue
 		}
+		x.Qty = compactQuantity(x.Qty)
 		out = append(out, x)
 	}
 	if err := rows.Err(); err != nil {
@@ -1213,6 +1224,7 @@ func (h RequestHandler) ConsumablesExport(w http.ResponseWriter, r *http.Request
 		if !containsFa(dc, a.Get("device")) || !containsFa(dn, a.Get("device_name")) || !containsFa(c, a.Get("goods")) {
 			continue
 		}
+		q = compactQuantity(q)
 		data = append(data, []string{id, c, n, q, u, rn, dc, dn, dt})
 	}
 	if err := rows.Err(); err != nil {
