@@ -944,7 +944,7 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 				if it.Availability == "available" {
 					issued = formatCompactQty(it.IssuedQty)
 				} else if it.Availability == "unavailable" {
-					issued = "—"
+					issued = "موجود نیست"
 				}
 				_ = book.SetCellStr(sheetName, fmt.Sprintf("I%d", row), issued)
 				_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", row), it.Code)
