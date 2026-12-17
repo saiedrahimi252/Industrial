@@ -125,13 +125,13 @@ func TestConsumablesRowsQueryIncludesOnlyIssuedActiveWarehouseItems(t *testing.T
 
 func TestCompactQuantity(t *testing.T) {
 	tests := map[string]string{
-		"1.000": "1",
-		"1.500": "1.5",
-		"1.250": "1.25",
-		"0.000": "0",
-		"100": "100",
+		"1.000":   "1",
+		"1.500":   "1.5",
+		"1.250":   "1.25",
+		"0.000":   "0",
+		"100":     "100",
 		"100.000": "100",
-		"2.375": "2.375",
+		"2.375":   "2.375",
 	}
 	for input, want := range tests {
 		if got := compactQuantity(input); got != want {
