@@ -268,7 +268,9 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
 		return
 	}
-	requests, err := loadWarehouseRequests(r, db, s, canReview)
+	today := jalali.TodayString()
+	searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
+	requests, err := loadWarehouseRequests(r, db, s, canReview, today, searchQuery)
 	if err != nil {
 		log.Printf("warehouse requests load failed: %v", err)
 		http.Error(w, "بارگذاری درخواست‌های انبار انجام نشد.", http.StatusInternalServerError)
@@ -277,12 +279,14 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	web.Render(w, "warehouse_requests.html", map[string]any{
 		"PageTitle":   "درخواست کالا از انبار",
 		"CSRFToken":   s.CSRFToken,
-		"Today":       jalali.TodayString(),
+		"Today":       today,
 		"IsAdmin":     s.Role == "admin",
 		"CanRequest":  canRequest,
 		"CanReview":   canReview,
 		"Requests":    requests,
 		"DailyGroups": warehouseDailyGroups(requests),
+		"SearchQuery": searchQuery,
+		"IsSearching": searchQuery != "",
 		"Created":     r.URL.Query().Get("created") == "1",
 	})
 }
@@ -369,17 +373,35 @@ func (h WarehouseRequestHandler) create(w http.ResponseWriter, r *http.Request, 
 	http.Redirect(w, r, "/warehouse/requests?created=1", http.StatusSeeOther)
 }
 
-func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canReview bool) ([]warehouseRequestView, error) {
+func warehouseRequestListWhere(today, search string, canReview bool, userID int64) (string, []any) {
+	conditions := make([]string, 0, 2)
+	args := make([]any, 0, 2)
+	if !canReview {
+		args = append(args, userID)
+		conditions = append(conditions, fmt.Sprintf("r.requester_user_id=@p%d", len(args)))
+	}
+	search = strings.TrimSpace(search)
+	if search == "" {
+		args = append(args, today)
+		conditions = append(conditions, fmt.Sprintf("r.request_date=@p%d", len(args)))
+	} else {
+		args = append(args, "%"+search+"%")
+		p := fmt.Sprintf("@p%d", len(args))
+		conditions = append(conditions, "(r.requester_name LIKE "+p+" OR r.request_date LIKE "+p+" OR CAST(r.id AS NVARCHAR(30)) LIKE "+p+" OR i.item_code LIKE "+p+" OR i.item_name LIKE "+p+" OR i.device_code LIKE "+p+" OR i.device_name LIKE "+p+")")
+	}
+	return strings.Join(conditions, " AND "), args
+}
+
+func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canReview bool, today, search string) ([]warehouseRequestView, error) {
 	query := `SELECT r.id,r.requester_user_id,r.requester_name,r.request_date,r.status,
 		i.id,i.item_code,i.item_name,ISNULL(i.unit,N''),i.requested_qty,i.device_code,i.device_name,
 		i.availability_status,COALESCE(i.issued_qty,0),ISNULL(i.reviewer_note,N''),ISNULL(i.review_date,N''),
 		CASE WHEN i.deleted_at IS NULL THEN CAST(0 AS BIT) ELSE CAST(1 AS BIT) END
 		FROM dbo.warehouse_requests r
 		INNER JOIN dbo.warehouse_request_items i ON i.request_id=r.id`
-	args := []any{}
-	if !canReview {
-		query += ` WHERE r.requester_user_id=@p1`
-		args = append(args, s.UserID)
+	where, args := warehouseRequestListWhere(today, search, canReview, s.UserID)
+	if where != "" {
+		query += " WHERE " + where
 	}
 	query += ` ORDER BY r.created_at DESC,r.id DESC,i.id ASC`
 	rows, err := db.QueryContext(r.Context(), query, args...)
