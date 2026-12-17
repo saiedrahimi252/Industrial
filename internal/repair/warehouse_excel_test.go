@@ -25,10 +25,10 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 	if dateLabel == "1405/09/25" || numberLabel == "12" || dateLabel == "" || numberLabel == "" {
 		t.Fatalf("FM040 labels must remain intact; J5=%q J6=%q", dateLabel, numberLabel)
 	}
-	dateValue, _ := book.GetCellValue(sheet, "M5")
-	numberValue, _ := book.GetCellValue(sheet, "M6")
-	if dateValue != "1405/09/25" || numberValue != "12" {
-		t.Fatalf("expected date and request number in M5/M6, got %q/%q", dateValue, numberValue)
+	dateValue, _ := book.GetCellValue(sheet, "J5")
+	numberValue, _ := book.GetCellValue(sheet, "J6")
+	if dateValue != "تاریخ درخواست: 1405/09/25" || numberValue != "شماره درخواست: 12" {
+		t.Fatalf("expected labeled date and request number in J5/J6, got %q/%q", dateValue, numberValue)
 	}
 	name, err := book.GetCellValue(sheet, "C8")
 	if err != nil {
