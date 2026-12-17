@@ -720,7 +720,7 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	requests, err := loadWarehouseRequests(r, db, s, true)
+	requests, err := loadWarehouseRequests(r, db, s, true, jalali.TodayString(), date)
 	if err != nil {
 		log.Printf("warehouse export load failed: %v", err)
 		http.Error(w, "بارگذاری درخواست‌های انبار برای خروجی انجام نشد.", http.StatusInternalServerError)
