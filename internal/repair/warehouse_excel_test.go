@@ -2,8 +2,11 @@ package repair
 
 import (
 	"bytes"
-	"github.com/xuri/excelize/v2"
+	"strings"
+	"strconv"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
 )
 
 func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
@@ -36,6 +39,104 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 	}
 	if name != "نام درخواست کننده: علی رضا بیاتی" {
 		t.Fatalf("expected requester name in FM040 form, got %q", name)
+	}
+}
+
+func TestWarehouseFM040ExportCopiesLogoAndClearsUnusedRequesters(t *testing.T) {
+	firstPage := warehousePrintPage{Date: "1405/09/25"}
+	for i := 1; i <= 5; i++ {
+		firstPage.Requests = append(firstPage.Requests, warehouseRequestView{
+			Requester:    "درخواست‌کننده " + strconv.Itoa(i),
+			ExportNumber: int64(i),
+		})
+	}
+	secondPage := warehousePrintPage{
+		Date: "1405/09/25",
+		Requests: []warehouseRequestView{{
+			Requester:    "درخواست‌کننده ششم",
+			ExportNumber: 6,
+		}},
+	}
+
+	data, err := buildWarehouseFM040Excel([]warehousePrintPage{firstPage, secondPage})
+	if err != nil {
+		t.Fatalf("build multi-sheet FM040 workbook: %v", err)
+	}
+	book, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("open multi-sheet FM040 workbook: %v", err)
+	}
+	defer book.Close()
+
+	sheets := book.GetSheetList()
+	if len(sheets) != 2 {
+		t.Fatalf("got %d sheets, want 2", len(sheets))
+	}
+	firstPictures, err := book.GetPictureCells(sheets[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondPictures, err := book.GetPictureCells(sheets[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(firstPictures) == 0 {
+		t.Fatal("reference template should contain its original logo")
+	}
+	if len(secondPictures) != len(firstPictures) {
+		t.Fatalf("second sheet has %d picture anchors, want %d", len(secondPictures), len(firstPictures))
+	}
+	if got := cellValue(t, book, sheets[1], "C8"); got != "نام درخواست کننده: درخواست‌کننده ششم" {
+		t.Fatalf("second sheet first requester = %q", got)
+	}
+	for _, cell := range []string{"C26", "C44", "C62", "C80"} {
+		if got := cellValue(t, book, sheets[1], cell); got != "" {
+			t.Errorf("unused requester cell %s retained stale value %q", cell, got)
+		}
+	}
+}
+
+func TestWarehouseFM040ExportKeepsDeletedItemsAndReviewNotes(t *testing.T) {
+	page := warehousePrintPage{
+		Date: "1405/09/25",
+		Requests: []warehouseRequestView{{
+			Requester:    "آزمایش",
+			ExportNumber: 7,
+			Items: []warehouseRequestItem{{
+				Code:         "1181",
+				Name:         "قطعه آزمایشی",
+				Unit:         "عدد",
+				RequestedQty: 2,
+				DeviceCode:   "CNC001",
+				DeviceName:   "فرز آزمایشی",
+				Availability: "unavailable",
+				ReviewerNote: "در انبار موجود نیست",
+				Deleted:      true,
+			}},
+		}},
+	}
+
+	data, err := buildWarehouseFM040Excel([]warehousePrintPage{page})
+	if err != nil {
+		t.Fatalf("build FM040 workbook with deleted item: %v", err)
+	}
+	book, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("open FM040 workbook with deleted item: %v", err)
+	}
+	defer book.Close()
+
+	description := cellValue(t, book, book.GetSheetList()[0], "D11")
+	for _, expected := range []string{"قطعه آزمایشی", "حذف‌شده", "توضیح انبار: در انبار موجود نیست", "وضعیت: ناموجود"} {
+		if !strings.Contains(description, expected) {
+			t.Errorf("item description %q does not contain %q", description, expected)
+		}
+	}
+	if got := cellValue(t, book, book.GetSheetList()[0], "H11"); got != "CNC001 - فرز آزمایشی" {
+		t.Errorf("usage location = %q", got)
+	}
+	if got := cellValue(t, book, book.GetSheetList()[0], "I11"); got != "—" {
+		t.Errorf("issued quantity for unavailable item = %q, want em dash", got)
 	}
 }
 
