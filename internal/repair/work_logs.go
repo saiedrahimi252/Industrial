@@ -1105,6 +1105,44 @@ ORDER BY display_name`)
 	return people, out, totalHours, nil
 }
 
+const consumablesRowsQuery = `
+SELECT CAST(ROW_NUMBER() OVER (ORDER BY sort_date DESC, source_order DESC, sort_id DESC) AS NVARCHAR(20)) AS id,
+       code, name, qty, unit, device_code, request_date, request_number, device_name
+FROM (
+    SELECT CAST(mv.code AS NVARCHAR(255)) AS code,
+           CAST(mv.name AS NVARCHAR(MAX)) AS name,
+           CAST(mv.qty AS NVARCHAR(50)) AS qty,
+           CAST(mv.vahed AS NVARCHAR(100)) AS unit,
+           CAST(mv.kod_dastgah AS NVARCHAR(255)) AS device_code,
+           CAST(mv.tarikh AS NVARCHAR(20)) AS request_date,
+           CAST(d.shomare_darkhast AS NVARCHAR(100)) AS request_number,
+           CAST(d.namdastgah AS NVARCHAR(MAX)) AS device_name,
+           CAST(mv.tarikh AS NVARCHAR(20)) AS sort_date,
+           0 AS source_order,
+           TRY_CONVERT(BIGINT, mv.id) AS sort_id
+    FROM dbo.mvademasrafi mv
+    LEFT JOIN dbo.data d ON d.id = mv.shomare_darkhast
+    UNION ALL
+    SELECT CAST(i.item_code AS NVARCHAR(255)),
+           CAST(i.item_name AS NVARCHAR(MAX)),
+           CONVERT(NVARCHAR(50), CAST(i.issued_qty AS DECIMAL(18,3))),
+           CAST(ISNULL(i.unit, N'') AS NVARCHAR(100)),
+           CAST(i.device_code AS NVARCHAR(255)),
+           CAST(r.request_date AS NVARCHAR(20)),
+           CONCAT(N'انبار-', CAST(r.id AS NVARCHAR(30))),
+           CAST(i.device_name AS NVARCHAR(MAX)),
+           CAST(r.request_date AS NVARCHAR(20)),
+           1,
+           i.id
+    FROM dbo.warehouse_request_items i
+    INNER JOIN dbo.warehouse_requests r ON r.id = i.request_id
+    WHERE i.deleted_at IS NULL
+      AND i.availability_status = N'available'
+      AND COALESCE(i.issued_qty, 0) > 0
+) AS consumables
+ORDER BY sort_date DESC, source_order DESC, sort_id DESC
+`
+
 func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
 	d, s, err := h.db(r)
 	if err != nil {
@@ -1115,8 +1153,12 @@ func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
+	if err := ensureWarehouseRequestSchema(d); err != nil {
+		http.Error(w, "آماده‌سازی سوابق درخواست انبار ناموفق بود.", 500)
+		return
+	}
 	a := r.URL.Query()
-	rows, err := d.QueryContext(r.Context(), "SELECT mv.id,mv.code,mv.name,mv.qty,mv.vahed,mv.kod_dastgah,mv.tarikh,d.shomare_darkhast,d.namdastgah FROM mvademasrafi mv LEFT JOIN data d ON d.id=mv.shomare_darkhast ORDER BY mv.id DESC")
+	rows, err := d.QueryContext(r.Context(), consumablesRowsQuery)
 	if err != nil {
 		http.Error(w, "خواندن اطلاعات اقلام مصرفی ناموفق بود.", 500)
 		return
@@ -1134,6 +1176,10 @@ func (h RequestHandler) Consumables(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, x)
 	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "خواندن سوابق مواد مصرفی کامل نشد.", 500)
+		return
+	}
 	web.Render(w, "consumables.html", map[string]any{"Rows": out, "Device": a.Get("device"), "DeviceName": a.Get("device_name"), "Goods": a.Get("goods")})
 }
 
@@ -1147,8 +1193,12 @@ func (h RequestHandler) ConsumablesExport(w http.ResponseWriter, r *http.Request
 		http.Error(w, "شما مجوز دسترسی به این بخش را ندارید.", 403)
 		return
 	}
+	if err := ensureWarehouseRequestSchema(d); err != nil {
+		http.Error(w, "آماده‌سازی سوابق درخواست انبار ناموفق بود.", 500)
+		return
+	}
 	a := r.URL.Query()
-	rows, err := d.QueryContext(r.Context(), "SELECT mv.id,mv.code,mv.name,mv.qty,mv.vahed,mv.kod_dastgah,mv.tarikh,d.shomare_darkhast,d.namdastgah FROM mvademasrafi mv LEFT JOIN data d ON d.id=mv.shomare_darkhast ORDER BY mv.id DESC")
+	rows, err := d.QueryContext(r.Context(), consumablesRowsQuery)
 	if err != nil {
 		http.Error(w, "خواندن اطلاعات اقلام مصرفی برای اکسل ناموفق بود.", 500)
 		return
@@ -1164,6 +1214,10 @@ func (h RequestHandler) ConsumablesExport(w http.ResponseWriter, r *http.Request
 			continue
 		}
 		data = append(data, []string{id, c, n, q, u, rn, dc, dn, dt})
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "خواندن سوابق مواد مصرفی برای اکسل کامل نشد.", 500)
+		return
 	}
 	x, err := buildPassportXLSX([]string{"ردیف", "کد کالا", "نام کالا", "تعداد", "واحد", "شماره درخواست", "کد دستگاه", "نام دستگاه", "تاریخ"}, data)
 	if err != nil {
