@@ -1,4 +1,4 @@
-# 1.17.35 — 2026-12-17
+## 1.17.35 — 2026-12-17
 - Preserve the FM040 logo on every generated worksheet, clear requester data on copied sheets, include soft-deleted items and warehouse review notes, and fail on cell-write errors.
 
 ## 1.17.34 — 2026-12-17
