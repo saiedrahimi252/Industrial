@@ -25,10 +25,10 @@ func TestWarehouseFM040ExportUsesReferenceTemplate(t *testing.T) {
 	if dateLabel == "1405/09/25" || numberLabel == "12" || dateLabel == "" || numberLabel == "" {
 		t.Fatalf("FM040 labels must remain intact; J5=%q J6=%q", dateLabel, numberLabel)
 	}
-	dateValue, _ := book.GetCellValue(sheet, "M5")
-	numberValue, _ := book.GetCellValue(sheet, "M6")
-	if dateValue != "1405/09/25" || numberValue != "12" {
-		t.Fatalf("expected date and request number in M5/M6, got %q/%q", dateValue, numberValue)
+	dateValue, _ := book.GetCellValue(sheet, "J5")
+	numberValue, _ := book.GetCellValue(sheet, "J6")
+	if dateValue != "تاریخ درخواست: 1405/09/25" || numberValue != "شماره درخواست: 12" {
+		t.Fatalf("expected labeled date and request number in J5/J6, got %q/%q", dateValue, numberValue)
 	}
 	name, err := book.GetCellValue(sheet, "C8")
 	if err != nil {
@@ -105,4 +105,34 @@ func cellValue(t *testing.T, book *excelize.File, sheet, cell string) string {
 		t.Fatalf("read %s: %v", cell, err)
 	}
 	return value
+}
+
+func TestWarehouseFM040CentersTextAndKeepsDateAndNumber(t *testing.T) {
+	data, err := buildWarehouseFM040Excel([]warehousePrintPage{{Date: "1405/09/26", Requests: []warehouseRequestView{{Requester: "کاربر آزمایشی", ExportNumber: 123}}}})
+	if err != nil {
+		t.Fatalf("build FM040 workbook: %v", err)
+	}
+	book, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("open generated workbook: %v", err)
+	}
+	defer book.Close()
+	sheet := book.GetSheetList()[0]
+	for cell, want := range map[string]string{"J5": "تاریخ درخواست: 1405/09/26", "J6": "شماره درخواست: 123"} {
+		got, err := book.GetCellValue(sheet, cell)
+		if err != nil || got != want {
+			t.Fatalf("%s: got %q, want %q (err=%v)", cell, got, want, err)
+		}
+		styleID, err := book.GetCellStyle(sheet, cell)
+		if err != nil {
+			t.Fatalf("read style %s: %v", cell, err)
+		}
+		style, err := book.GetStyle(styleID)
+		if err != nil {
+			t.Fatalf("read style definition %s: %v", cell, err)
+		}
+		if style.Alignment == nil || style.Alignment.Horizontal != "center" || style.Alignment.Vertical != "center" {
+			t.Errorf("%s is not centered: %#v", cell, style.Alignment)
+		}
+	}
 }
