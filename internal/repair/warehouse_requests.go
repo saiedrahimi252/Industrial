@@ -885,6 +885,8 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 
 		for b := 0; b < maxBlocks; b++ {
 			base := b * blockStride
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 5+base), "")
+			_ = book.SetCellStr(sheetName, fmt.Sprintf("J%d", 6+base), "")
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 5+base), "")
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("M%d", 6+base), "")
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "")
@@ -904,19 +906,21 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 				break
 			}
 			base := b * blockStride
-			dateCell := fmt.Sprintf("M%d", 5+base)
-			numberCell := fmt.Sprintf("M%d", 6+base)
+			dateCell := fmt.Sprintf("J%d", 5+base)
+			numberCell := fmt.Sprintf("J%d", 6+base)
 			requestNumber := strconv.FormatInt(req.ExportNumber, 10)
-			if err := book.SetCellStr(sheetName, dateCell, page.Date); err != nil {
+			dateText := "تاریخ درخواست: " + page.Date
+			numberText := "شماره درخواست: " + requestNumber
+			if err := book.SetCellStr(sheetName, dateCell, dateText); err != nil {
 				return nil, fmt.Errorf("ثبت تاریخ درخواست در سلول %s: %w", dateCell, err)
 			}
-			if err := book.SetCellStr(sheetName, numberCell, requestNumber); err != nil {
+			if err := book.SetCellStr(sheetName, numberCell, numberText); err != nil {
 				return nil, fmt.Errorf("ثبت شماره درخواست در سلول %s: %w", numberCell, err)
 			}
-			if got, _ := book.GetCellValue(sheetName, dateCell); got != page.Date {
+			if got, _ := book.GetCellValue(sheetName, dateCell); got != dateText {
 				return nil, fmt.Errorf("تاریخ درخواست در سلول %s ذخیره نشد", dateCell)
 			}
-			if got, _ := book.GetCellValue(sheetName, numberCell); got != requestNumber {
+			if got, _ := book.GetCellValue(sheetName, numberCell); got != numberText {
 				return nil, fmt.Errorf("شماره درخواست در سلول %s ذخیره نشد", numberCell)
 			}
 			_ = book.SetCellStr(sheetName, fmt.Sprintf("C%d", 7+base), "واحد درخواست کننده: تعمیرات")
