@@ -99,3 +99,26 @@ func TestWarehouseRequestListWhereSearchesByDateWithoutRequesterLeak(t *testing.
 		t.Fatalf("args=%#v, want date search term", args)
 	}
 }
+
+func TestConsumablesRowsQueryIncludesOnlyIssuedActiveWarehouseItems(t *testing.T) {
+	query := strings.ToLower(consumablesRowsQuery)
+	for _, required := range []string{
+		"union all",
+		"warehouse_request_items",
+		"warehouse_requests",
+		"i.deleted_at is null",
+		"i.availability_status = n'available'",
+		"coalesce(i.issued_qty, 0) > 0",
+		"i.issued_qty",
+		"r.request_date",
+		"i.device_code",
+		"i.device_name",
+	} {
+		if !strings.Contains(query, required) {
+			t.Errorf("consumablesRowsQuery missing required clause %q", required)
+		}
+	}
+	if strings.Contains(query, "insert into") {
+		t.Fatal("warehouse consumption history must be read directly, not copied into a second table")
+	}
+}
