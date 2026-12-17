@@ -139,3 +139,21 @@ func TestCompactQuantity(t *testing.T) {
 		}
 	}
 }
+
+func TestNextGoodsCodeFromMax(t *testing.T) {
+	tests := []struct {
+		max  int64
+		want string
+	}{
+		{max: 0, want: "1001"},
+		{max: 999, want: "1001"},
+		{max: 1000, want: "1001"},
+		{max: 1001, want: "1002"},
+		{max: 4500, want: "4501"},
+	}
+	for _, tt := range tests {
+		if got := nextGoodsCodeFromMax(tt.max); got != tt.want {
+			t.Errorf("nextGoodsCodeFromMax(%d)=%q, want %q", tt.max, got, tt.want)
+		}
+	}
+}
