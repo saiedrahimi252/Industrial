@@ -2379,6 +2379,22 @@ func seedCommonGoods(r *http.Request, db *sql.DB) error {
 	return tx.Commit()
 }
 
+func nextGoodsCodeFromMax(max int64) string {
+	if max < 1000 {
+		max = 1000
+	}
+	return strconv.FormatInt(max+1, 10)
+}
+
+func nextGoodsCode(ctx context.Context, db *sql.DB) (string, error) {
+	var max int64
+	err := db.QueryRowContext(ctx, "SELECT ISNULL(MAX(TRY_CONVERT(BIGINT, LTRIM(RTRIM(cod)))),1000) FROM kalajadid").Scan(&max)
+	if err != nil {
+		return "", err
+	}
+	return nextGoodsCodeFromMax(max), nil
+}
+
 func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.db(r)
 	if err != nil {
@@ -2414,6 +2430,14 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		cod, name, unit := strings.TrimSpace(r.FormValue("cod")), strings.TrimSpace(r.FormValue("name")), strings.TrimSpace(r.FormValue("vahed"))
 		orig := strings.TrimSpace(r.FormValue("original_cod"))
+		suggestedCode := strings.TrimSpace(r.FormValue("suggested_cod"))
+		if orig == "" && (cod == "" || (suggestedCode != "" && cod == suggestedCode)) {
+			cod, err = nextGoodsCode(r.Context(), db)
+			if err != nil {
+				http.Error(w, "خطا در تولید خودکار کد کالا", 500)
+				return
+			}
+		}
 		if cod == "" || name == "" {
 			http.Error(w, "کد و نام کالا الزامی است", 400)
 			return
@@ -2493,7 +2517,12 @@ func (h LegacyPageHandler) Goods(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit, "Page": page, "PrevPage": page - 1, "NextPage": page + 1, "TotalPages": totalPages, "TotalGoods": total})
+	nextCode, err := nextGoodsCode(r.Context(), db)
+	if err != nil {
+		http.Error(w, "خطا در تولید کد پیشنهادی کالا", 500)
+		return
+	}
+	web.Render(w, "goods.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Goods": gs, "Edit": edit, "NextGoodsCode": nextCode, "Page": page, "PrevPage": page - 1, "NextPage": page + 1, "TotalPages": totalPages, "TotalGoods": total})
 }
 
 type reportHoursRow struct {
