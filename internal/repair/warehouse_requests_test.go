@@ -140,20 +140,24 @@ func TestCompactQuantity(t *testing.T) {
 	}
 }
 
-func TestNextGoodsCodeFromMax(t *testing.T) {
+func TestNextGoodsCodeFromUsed(t *testing.T) {
 	tests := []struct {
-		max  int64
+		name string
+		used []int64
 		want string
 	}{
-		{max: 0, want: "1001"},
-		{max: 999, want: "1001"},
-		{max: 1000, want: "1001"},
-		{max: 1001, want: "1002"},
-		{max: 4500, want: "4501"},
+		{name: "empty inventory starts at 1001", used: nil, want: "1001"},
+		{name: "continues through consecutive codes", used: []int64{1001, 1002, 1003}, want: "1004"},
+		{name: "fills first gap instead of following maximum", used: []int64{1001, 1002, 2042, 1000000}, want: "1003"},
+		{name: "finds a later missing code", used: []int64{1001, 1002, 1003, 2042}, want: "1004"},
+		{name: "ignores values below start", used: []int64{1, 999, 1000, 1002}, want: "1001"},
+		{name: "sorts unordered codes", used: []int64{1003, 1001, 1002, 2042}, want: "1004"},
 	}
 	for _, tt := range tests {
-		if got := nextGoodsCodeFromMax(tt.max); got != tt.want {
-			t.Errorf("nextGoodsCodeFromMax(%d)=%q, want %q", tt.max, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := nextGoodsCodeFromUsed(tt.used); got != tt.want {
+				t.Errorf("nextGoodsCodeFromUsed(%v)=%q, want %q", tt.used, got, tt.want)
+			}
+		})
 	}
 }
