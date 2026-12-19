@@ -80,8 +80,8 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, e = db.ExecContext(r.Context(), `IF OBJECT_ID('dbo.maintenance_task_assignees','U') IS NULL
 		CREATE TABLE dbo.maintenance_task_assignees(id INT IDENTITY PRIMARY KEY,task_id INT NOT NULL,assignee_user_id INT NULL,assignee_name NVARCHAR(255) NOT NULL,duration_minutes INT NULL,created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`)
 	if e != nil { http.Error(w, "آماده‌سازی مسئولان کار ناموفق بود.", 500); return }
-	_, e = db.ExecContext(r.Context(), `INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_name)
-		SELECT t.id,t.assignee_name FROM dbo.maintenance_tasks t
+	_, e = db.ExecContext(r.Context(), `INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_name,duration_minutes)
+		SELECT t.id,t.assignee_name,t.duration_minutes FROM dbo.maintenance_tasks t
 		WHERE NULLIF(LTRIM(RTRIM(ISNULL(t.assignee_name,''))),'') IS NOT NULL
 		AND NOT EXISTS(SELECT 1 FROM dbo.maintenance_task_assignees a WHERE a.task_id=t.id)`)
 	if e != nil { http.Error(w, "انتقال مسئولان قبلی کارها ناموفق بود.", 500); return }
@@ -141,16 +141,6 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			x.Notes = strings.TrimSpace(r.FormValue("notes"))
 			x.Start = strings.TrimSpace(r.FormValue("start"))
 			x.End = strings.TrimSpace(r.FormValue("end"))
-			var dur any
-			raw := strings.TrimSpace(r.FormValue("duration"))
-			if raw != "" {
-				n, er := strconv.Atoi(raw)
-				if er != nil || n < 0 {
-					http.Error(w, "مدت زمان واردشده معتبر نیست؛ زمان را به‌صورت ساعت و دقیقه وارد کنید.", 400)
-					return
-				}
-				dur = n
-			}
 			if x.Title == "" || len(x.Assignees)==0 || x.Date == "" || taskTypeNames[x.Type] == "" {
 				http.Error(w, "عنوان، حداقل یک مسئول و تاریخ را وارد کنید.", 400); return
 			}
