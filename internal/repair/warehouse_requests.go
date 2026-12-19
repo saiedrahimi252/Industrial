@@ -848,6 +848,76 @@ func centerWarehouseText(book *excelize.File, sheet string) error {
 	return nil
 }
 
+// setWarehouseCellFont changes only font size and boldness, preserving the rest of each template cell style.
+func setWarehouseCellFont(book *excelize.File, sheet, cell string, size float64, bold bool, cache map[string]int) error {
+	styleID, err := book.GetCellStyle(sheet, cell)
+	if err != nil {
+		return err
+	}
+	key := fmt.Sprintf("%d|%.1f|%t", styleID, size, bold)
+	newID, ok := cache[key]
+	if !ok {
+		style, err := book.GetStyle(styleID)
+		if err != nil {
+			return err
+		}
+		if style.Font == nil {
+			style.Font = &excelize.Font{}
+		} else {
+			fontCopy := *style.Font
+			style.Font = &fontCopy
+		}
+		style.Font.Size = size
+		style.Font.Bold = bold
+		newID, err = book.NewStyle(style)
+		if err != nil {
+			return err
+		}
+		cache[key] = newID
+	}
+	return book.SetCellStyle(sheet, cell, cell, newID)
+}
+
+// styleWarehouseExportText formats only cells populated by the exporter.
+func styleWarehouseExportText(book *excelize.File, sheet string, pages []warehousePrintPage, pageIndex int) error {
+	cache := make(map[string]int)
+	page := pages[pageIndex]
+	for b, req := range page.Requests {
+		if b >= 5 {
+			break
+		}
+		base := b * 18
+		cells := []string{
+			fmt.Sprintf("J%d", 5+base),
+			fmt.Sprintf("J%d", 6+base),
+			fmt.Sprintf("C%d", 7+base),
+			fmt.Sprintf("C%d", 8+base),
+		}
+		itemIdx := 0
+		for _, item := range req.Items {
+			if item.Deleted || itemIdx >= 5 {
+				continue
+			}
+			row := 11 + base + itemIdx
+			for _, col := range []string{"C", "D", "F", "G", "H", "I", "J"} {
+				cells = append(cells, fmt.Sprintf("%s%d", col, row))
+			}
+			itemIdx++
+		}
+		for _, cell := range cells {
+			if err := setWarehouseCellFont(book, sheet, cell, 8, false, cache); err != nil {
+				return fmt.Errorf("تنظیم فونت سلول %s: %w", cell, err)
+			}
+		}
+	}
+	for _, cell := range []string{"D9", "I9"} {
+		if err := setWarehouseCellFont(book, sheet, cell, 12, true, cache); err != nil {
+			return fmt.Errorf("تنظیم فونت سرستون %s: %w", cell, err)
+		}
+	}
+	return nil
+}
+
 func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 	templatePath, err := findFM040Template()
 	if err != nil {
@@ -975,6 +1045,9 @@ func buildWarehouseFM040Excel(pages []warehousePrintPage) ([]byte, error) {
 		}
 		if err := centerWarehouseText(book, sheetName); err != nil {
 			return nil, fmt.Errorf("وسط‌چین کردن نوشته‌های شیت %s: %w", sheetName, err)
+		}
+		if err := styleWarehouseExportText(book, sheetName, pages, pageIdx); err != nil {
+			return nil, fmt.Errorf("تنظیم فونت خروجی شیت %s: %w", sheetName, err)
 		}
 	}
 
