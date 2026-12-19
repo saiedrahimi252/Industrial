@@ -9,7 +9,7 @@
 <div class="field"><label class="form-label" for="type">نوع کار *</label><select class="form-select" id="type" name="type" required>{{range $k,$v := .Types}}<option value="{{$k}}" {{if eq $.Task.Type $k}}selected{{end}}>{{$v}}</option>{{end}}</select></div>
 <div class="field"><label class="form-label" for="device">دستگاه <span style="color:#64748b;font-weight:normal">(اختیاری)</span></label><select class="form-select" id="device" name="device"><option value="">بدون دستگاه مشخص</option>{{range .Devices}}<option value="{{.Code}}" {{if eq $.Task.Device .Code}}selected{{end}}>{{.Code}} - {{.Name}}</option>{{end}}</select></div>
 <div class="field"><label class="form-label" for="location">محل انجام <span style="color:#64748b;font-weight:normal">(اختیاری)</span></label><input class="form-control" id="location" name="location" value="{{.Task.Location}}" placeholder="مثلاً سالن تولید"></div>
-<div class="field" style="grid-column:1/-1"><label class="form-label">مسئولان انجام کار * و زمان هر نفر</label><div class="help">یک یا چند نفر را انتخاب کن و ساعت و دقیقه هر نفر را جداگانه وارد کن.</div><div class="assignee-grid">{{range .Assignees}}<div class="assignee-row"><label class="assignee-check"><input type="checkbox" name="assignee" value="{{.}}" {{if index $.SelectedNames .}}checked{{end}} onchange="toggleAssignee(this)"> {{.}}</label><div class="duration-parts"><label>ساعت<input type="number" min="0" name="duration_hours" value="{{with index $.AssigneeDurations .}}{{.Hours}}{{else}}0{{end}}" {{if not (index $.SelectedNames .)}}disabled{{end}}></label><label>دقیقه<input type="number" min="0" max="59" name="duration_extra_minutes" value="{{with index $.AssigneeDurations .}}{{.Minutes}}{{else}}0{{end}}" {{if not (index $.SelectedNames .)}}disabled{{end}}></label></div></div>{{end}}</div><div class="help">مدیران و کاربران فعال دارای دسترسی تعمیرات نمایش داده می‌شوند.</div></div>
+<div class="field" style="grid-column:1/-1"><label class="form-label">مسئولان انجام کار * و زمان هر نفر</label><div class="help">نام مسئول را جستجو کن و با دکمه افزودن، او را به فهرست اضافه کن. زمان هر نفر جداگانه ثبت می‌شود.</div><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input class="form-control" id="assignee-search" type="search" placeholder="جستجوی نام مسئول..." autocomplete="off"><button class="btn" type="button" onclick="searchAssignees()">جستجو</button></div><div id="assignee-results" class="assignee-grid" aria-live="polite"></div><div id="selected-assignees" class="assignee-grid">{{range .Assignees}}<div class="assignee-row"><div class="assignee-check"><span>{{.}}</span><button class="btn" type="button" onclick="this.closest('.assignee-row').remove()" style="min-height:28px;padding:3px 8px">حذف</button></div><input type="hidden" name="assignee" value="{{.}}"><div class="duration-parts"><label>ساعت<input type="number" min="0" name="duration_hours" value="{{with index $.AssigneeDurations .}}{{.Hours}}{{else}}0{{end}}"></label><label>دقیقه<input type="number" min="0" max="59" name="duration_extra_minutes" value="{{with index $.AssigneeDurations .}}{{.Minutes}}{{else}}0{{end}}"></label></div></div>{{end}}</div><div class="help">فقط مدیران و کاربران فعال دارای دسترسی تعمیرات در نتایج جستجو نمایش داده می‌شوند.</div></div>
 <div class="field"><label class="form-label" for="date">تاریخ *</label><input class="form-control jalali-date" id="date" name="date" value="{{.Task.Date}}" required></div>
 </div>
 <div class="field"><label class="form-label" for="notes">توضیحات / نتیجه</label><textarea class="form-control" id="notes" name="notes" rows="3">{{.Task.Notes}}</textarea></div>
@@ -19,4 +19,50 @@
 
 </div></div>{{end}}
 <div class="actions"><button class="btn btn-primary" type="submit">{{if .Editing}}ذخیره تغییرات{{else}}ثبت کار{{end}}</button><a class="btn" href="/tasks">انصراف</a></div>
-</form></div></section></main><script>function toggleAssignee(box){box.closest('.assignee-row').querySelectorAll('.duration-parts input').forEach(input=>input.disabled=!box.checked)}</script></body></html>
+</form></div></section></main><script>
+let assigneeSearchTimer=null;
+async function searchAssignees(){
+ const input=document.getElementById('assignee-search');
+ const results=document.getElementById('assignee-results');
+ const query=input.value.trim();
+ results.replaceChildren();
+ if(query.length<2){results.textContent='برای جستجو حداقل دو حرف وارد کن.';return;}
+ results.textContent='در حال جستجو...';
+ try{
+  const response=await fetch('/tasks/assignees/search?q='+encodeURIComponent(query),{headers:{'Accept':'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('search failed');
+  const names=await response.json();
+  results.replaceChildren();
+  if(!names.length){results.textContent='مسئولی با این نام پیدا نشد.';return;}
+  names.forEach(name=>{
+   const button=document.createElement('button');
+   button.type='button';button.className='btn';button.textContent='افزودن: '+name;
+   button.addEventListener('click',()=>addAssignee(name));
+   results.appendChild(button);
+  });
+ }catch(error){results.textContent='خطا در جستجوی کاربران.';}
+}
+function addAssignee(name){
+ const list=document.getElementById('selected-assignees');
+ const exists=Array.from(list.querySelectorAll('input[name="assignee"]')).some(input=>input.value===name);
+ if(exists)return;
+ const row=document.createElement('div');row.className='assignee-row';
+ const header=document.createElement('div');header.className='assignee-check';
+ const title=document.createElement('span');title.textContent=name;
+ const remove=document.createElement('button');remove.type='button';remove.className='btn';remove.style.cssText='min-height:28px;padding:3px 8px';remove.textContent='حذف';remove.addEventListener('click',()=>row.remove());
+ header.append(title,remove);
+ const hidden=document.createElement('input');hidden.type='hidden';hidden.name='assignee';hidden.value=name;
+ const durations=document.createElement('div');durations.className='duration-parts';
+ [['ساعت','duration_hours',0],['دقیقه','duration_extra_minutes',0]].forEach(([label,name,value])=>{
+  const wrap=document.createElement('label');wrap.append(document.createTextNode(label));
+  const field=document.createElement('input');field.type='number';field.min='0';field.name=name;field.value=value;
+  if(name==='duration_extra_minutes')field.max='59';
+  wrap.appendChild(field);durations.appendChild(wrap);
+ });
+ row.append(header,hidden,durations);list.appendChild(row);
+}
+document.getElementById('assignee-search').addEventListener('input',()=>{
+ clearTimeout(assigneeSearchTimer);
+ assigneeSearchTimer=setTimeout(searchAssignees,300);
+});
+</script></body></html>
