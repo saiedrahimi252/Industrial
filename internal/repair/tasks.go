@@ -89,7 +89,15 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, e = db.ExecContext(r.Context(), `IF OBJECT_ID('dbo.maintenance_task_assignees','U') IS NULL
 		CREATE TABLE dbo.maintenance_task_assignees(id INT IDENTITY PRIMARY KEY,task_id INT NOT NULL,assignee_user_id INT NULL,assignee_name NVARCHAR(255) NOT NULL,duration_minutes INT NULL,created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`)
 	if e != nil {
+		log.Printf("tasks assignee table creation failed: %v", e)
 		http.Error(w, "آماده‌سازی مسئولان کار ناموفق بود.", 500)
+		return
+	}
+	// Upgrade installations where the assignee table predates per-user IDs.
+	if _, e = db.ExecContext(r.Context(), `IF COL_LENGTH('dbo.maintenance_task_assignees','assignee_user_id') IS NULL
+		ALTER TABLE dbo.maintenance_task_assignees ADD assignee_user_id INT NULL`); e != nil {
+		log.Printf("tasks assignee table migration failed: %v", e)
+		http.Error(w, "به‌روزرسانی ساختار مسئولان کار ناموفق بود.", 500)
 		return
 	}
 	_, e = db.ExecContext(r.Context(), `INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_name,duration_minutes)
@@ -334,7 +342,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if e != nil {
 				_ = tx.Rollback()
-				log.Printf("task save failed: %v", e)
+				log.Printf("task save failed: task_id=%d assignees=%d err=%v", taskID, len(x.Assignees), e)
 				http.Error(w, "ذخیره کار و مسئولان ناموفق بود.", 500)
 				return
 			}
