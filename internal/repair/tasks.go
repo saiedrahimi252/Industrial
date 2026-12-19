@@ -121,7 +121,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rows, queryErr := db.QueryContext(r.Context(), `
-			SELECT TOP 15 DISTINCT COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
+			SELECT DISTINCT TOP 15 COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
 			FROM dbo.users u
 			WHERE ISNULL(u.is_active, 1) = 1
 			  AND COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) LIKE @p1
