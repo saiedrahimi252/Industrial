@@ -18,13 +18,16 @@ type TaskHandler struct {
 	Sessions *auth.SessionManager
 }
 type taskAssignee struct {
-	Name string
-	DurationMinutes int
-	DurationHours int
+	Name              string
+	DurationMinutes   int
+	DurationHours     int
 	DurationRemainder int
-	DurationValid bool
+	DurationValid     bool
 }
-type taskDurationParts struct { Hours int; Minutes int }
+type taskDurationParts struct {
+	Hours   int
+	Minutes int
+}
 type taskItem struct {
 	ID                                                                       int64
 	Title, Type, Device, Location, Assignee, Date, Status, Start, End, Notes string
@@ -32,7 +35,7 @@ type taskItem struct {
 	AssigneeSummary                                                          string
 	TotalDurationMinutes                                                     int
 	TotalDurationHours                                                       int
-	TotalDurationRemainder                                                    int
+	TotalDurationRemainder                                                   int
 	Duration                                                                 sql.NullInt64
 	DurationHours                                                            float64
 }
@@ -175,23 +178,35 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			x.TotalDurationMinutes = 0
 			for i, name := range names {
 				name = strings.TrimSpace(name)
-				if name == "" { continue }
+				if name == "" {
+					continue
+				}
 				h, m := 0, 0
 				if i < len(hours) && strings.TrimSpace(hours[i]) != "" {
 					n, er := strconv.Atoi(strings.TrimSpace(hours[i]))
-					if er != nil || n < 0 { http.Error(w, "ساعت هر نفر معتبر نیست.", 400); return }
+					if er != nil || n < 0 {
+						http.Error(w, "ساعت هر نفر معتبر نیست.", 400)
+						return
+					}
 					h = n
 				}
 				if i < len(minutes) && strings.TrimSpace(minutes[i]) != "" {
 					n, er := strconv.Atoi(strings.TrimSpace(minutes[i]))
-					if er != nil || n < 0 || n > 59 { http.Error(w, "دقیقه هر نفر باید بین صفر تا 59 باشد.", 400); return }
+					if er != nil || n < 0 || n > 59 {
+						http.Error(w, "دقیقه هر نفر باید بین صفر تا 59 باشد.", 400)
+						return
+					}
 					m = n
 				}
-				a := taskAssignee{Name:name, DurationMinutes:h*60+m, DurationHours:h, DurationRemainder:m, DurationValid:true}
+				a := taskAssignee{Name: name, DurationMinutes: h*60 + m, DurationHours: h, DurationRemainder: m, DurationValid: true}
 				x.TotalDurationMinutes += a.DurationMinutes
 				x.Assignees = append(x.Assignees, a)
 			}
-			if len(x.Assignees) > 0 { x.Assignee = x.Assignees[0].Name } else { x.Assignee = "" }
+			if len(x.Assignees) > 0 {
+				x.Assignee = x.Assignees[0].Name
+			} else {
+				x.Assignee = ""
+			}
 			x.Date = strings.TrimSpace(r.FormValue("date"))
 			x.Notes = strings.TrimSpace(r.FormValue("notes"))
 			x.Start = strings.TrimSpace(r.FormValue("start"))
@@ -354,7 +369,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		selectedDurations := map[string]taskDurationParts{}
 		selectedNames := map[string]bool{}
 		for _, a := range x.Assignees {
-			selectedDurations[a.Name] = taskDurationParts{Hours:a.DurationMinutes/60, Minutes:a.DurationMinutes%60}
+			selectedDurations[a.Name] = taskDurationParts{Hours: a.DurationMinutes / 60, Minutes: a.DurationMinutes % 60}
 			selectedNames[a.Name] = true
 		}
 		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames, "Assignees": assignees, "SelectedNames": selectedNames, "AssigneeDurations": selectedDurations, "Devices": devices, "ShowTimeFields": edit && x.Status == "done"})
