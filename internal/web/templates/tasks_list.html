@@ -24,7 +24,7 @@ td:last-child form.inline[action*="/delete"]{border:0!important;outline:0!import
 <div class="card scroll"><table><thead><tr><th>تاریخ</th><th>شرح کار</th><th>نوع</th><th>دستگاه</th><th>محل</th><th>مسئول</th><th>زمان صرف‌شده</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
 {{range .Tasks}}
 <tr>
-<td>{{.Date}}</td><td>{{.Title}}</td><td>{{index $.Types .Type}}</td><td>{{if .Device}}{{.Device}}{{else}}-{{end}}</td><td>{{if .Location}}{{.Location}}{{else}}-{{end}}</td><td>{{if .Assignee}}{{.Assignee}}{{else}}-{{end}}</td><td>{{if .Duration.Valid}}{{printf "%.1f" .DurationHours}} ساعت{{else}}-{{end}}</td>
+<td>{{.Date}}</td><td>{{.Title}}</td><td>{{index $.Types .Type}}</td><td>{{if .Device}}{{.Device}}{{else}}-{{end}}</td><td>{{if .Location}}{{.Location}}{{else}}-{{end}}</td><td>{{if .AssigneeSummary}}{{.AssigneeSummary}}{{else if .Assignee}}{{.Assignee}}{{else}}-{{end}}{{if .Assignees}}<div style="margin-top:5px;color:#64748b">{{range .Assignees}}<div>{{.Name}}: {{if .DurationValid}}{{.DurationMinutes}} دقیقه{{else}}زمان ثبت نشده{{end}}</div>{{end}}</div>{{end}}</td><td>{{if gt .TotalDurationMinutes 0}}{{.TotalDurationMinutes}} دقیقه{{else if .Duration.Valid}}{{printf "%.1f" .DurationHours}} ساعت{{else}}-{{end}}</td>
 <td>{{if eq .Status "done"}}<span class="badge done">انجام شده</span>{{else if eq .Status "in_progress"}}<span class="badge progress">در حال انجام</span>{{else}}<span class="badge pending">انجام نشده</span>{{end}}</td>
 <td>
 <a href="/tasks/{{.ID}}/edit">ویرایش</a>
