@@ -1037,36 +1037,85 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		http.Error(w, "برگه 01 در فایل مرجع FM107 وجود ندارد", http.StatusInternalServerError)
 		return
 	}
+	// First preserve any device codes already present in the workbook.
+	used := make(map[string]bool, len(machines))
+	blankRows := make([]int, 0, len(mainRows))
 	for row := 9; row <= len(mainRows); row++ {
 		code := keyEquipmentCell(f, "01", 4, row)
 		if code == "" {
+			blankRows = append(blankRows, row)
 			continue
 		}
-		if x, ok := by[keyEquipmentCode(code)]; ok {
+		key := keyEquipmentCode(code)
+		if x, ok := by[key]; ok {
 			markMain("01", row, x)
+			used[key] = true
 		}
+	}
+	// The reference FM107 is normally a blank form. Fill its existing
+	// preformatted rows with the remaining database devices, without adding
+	// rows or rebuilding any part of the workbook.
+	nextMachine := 0
+	for _, row := range blankRows {
+		for nextMachine < len(machines) && used[keyEquipmentCode(machines[nextMachine].Cod)] {
+			nextMachine++
+		}
+		if nextMachine >= len(machines) {
+			break
+		}
+		x := machines[nextMachine]
+		markMain("01", row, x)
+		used[keyEquipmentCode(x.Cod)] = true
+		nextMachine++
 	}
 
 	const summarySheet = "تجهیزات کلیدی بر اساس کارنامه"
 	if idx, sheetErr := f.GetSheetIndex(summarySheet); sheetErr == nil && idx >= 0 {
 		summaryRows, _ := f.GetRows(summarySheet)
-		keyIndex := 0
-		for row := 6; row <= len(summaryRows); row++ {
-			code := keyEquipmentCell(f, summarySheet, 5, row)
-			if code == "" {
-				continue
+		keys := make([]keyEquipmentRow, 0)
+		for _, x := range machines {
+			if strings.TrimSpace(x.Classification) == "کلیدی" {
+				keys = append(keys, x)
 			}
-			x, ok := by[keyEquipmentCode(code)]
-			if !ok || strings.TrimSpace(x.Classification) != "کلیدی" {
-				continue
-			}
-			keyIndex++
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("B%d", row), keyIndex)
+		}
+		keyByCode := make(map[string]keyEquipmentRow, len(keys))
+		for _, x := range keys {
+			keyByCode[keyEquipmentCode(x.Cod)] = x
+		}
+		written := make(map[string]bool, len(keys))
+		blankSummaryRows := make([]int, 0, len(summaryRows))
+		writeSummary := func(row, index int, x keyEquipmentRow) {
+			_ = f.SetCellValue(summarySheet, fmt.Sprintf("B%d", row), index)
 			_ = f.SetCellValue(summarySheet, fmt.Sprintf("C%d", row), x.Name)
 			_ = f.SetCellValue(summarySheet, fmt.Sprintf("E%d", row), x.Cod)
 			_ = f.SetCellValue(summarySheet, fmt.Sprintf("F%d", row), x.SubstituteNames)
 			_ = f.SetCellValue(summarySheet, fmt.Sprintf("G%d", row), x.SubstituteCodes)
 			_ = f.SetCellValue(summarySheet, fmt.Sprintf("H%d", row), x.ContractorAlternative)
+		}
+		keyIndex := 0
+		for row := 6; row <= len(summaryRows); row++ {
+			code := keyEquipmentCell(f, summarySheet, 5, row)
+			if code == "" {
+				blankSummaryRows = append(blankSummaryRows, row)
+				continue
+			}
+			if x, ok := keyByCode[keyEquipmentCode(code)]; ok {
+				keyIndex++
+				writeSummary(row, keyIndex, x)
+				written[keyEquipmentCode(x.Cod)] = true
+			}
+		}
+		for _, row := range blankSummaryRows {
+			for _, x := range keys {
+				key := keyEquipmentCode(x.Cod)
+				if written[key] {
+					continue
+				}
+				keyIndex++
+				writeSummary(row, keyIndex, x)
+				written[key] = true
+				break
+			}
 		}
 	}
 
