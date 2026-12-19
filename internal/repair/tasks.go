@@ -2,6 +2,7 @@ package repair
 
 import (
 	"database/sql"
+	"encoding/json"
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
@@ -107,6 +108,54 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := strings.Trim(strings.TrimPrefix(r.URL.Path, "/tasks"), "/")
+	if p == "assignees/search" {
+		if r.Method != http.MethodGet {
+			http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+			return
+		}
+		query := strings.TrimSpace(r.URL.Query().Get("q"))
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		if len([]rune(query)) < 2 {
+			_ = json.NewEncoder(w).Encode([]string{})
+			return
+		}
+		rows, queryErr := db.QueryContext(r.Context(), `
+			SELECT TOP 15 DISTINCT COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
+			FROM dbo.users u
+			WHERE ISNULL(u.is_active, 1) = 1
+			  AND COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) LIKE @p1
+			  AND (
+				LOWER(LTRIM(RTRIM(ISNULL(u.role, '')))) = 'admin'
+				OR EXISTS (
+					SELECT 1 FROM dbo.user_permissions up
+					WHERE up.user_id = u.id AND up.permission_key LIKE 'repair.%'
+				)
+			  )
+			ORDER BY name
+		`, "%"+query+"%")
+		if queryErr != nil {
+			log.Printf("tasks assignee search failed: %v", queryErr)
+			http.Error(w, "جستجوی کاربران ناموفق بود.", http.StatusInternalServerError)
+			return
+		}
+		defer rows.Close()
+		names := []string{}
+		for rows.Next() {
+			var name string
+			if scanErr := rows.Scan(&name); scanErr != nil {
+				http.Error(w, "خواندن نتیجه جستجو ناموفق بود.", http.StatusInternalServerError)
+				return
+			}
+			names = append(names, name)
+		}
+		if rowsErr := rows.Err(); rowsErr != nil {
+			http.Error(w, "خواندن نتیجه جستجو ناموفق بود.", http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(names)
+		return
+	}
 	if p == "new" || strings.HasSuffix(p, "/edit") {
 		edit := strings.HasSuffix(p, "/edit")
 		var id int64
@@ -296,53 +345,16 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/tasks", 303)
 			return
 		}
-		assignees := []string{}
-		// Same source as Repair/tasks.py: active users with at least one repair permission.
-		assigneeRows, assigneeErr := db.QueryContext(r.Context(), `
-			SELECT DISTINCT COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
-			FROM dbo.users u
-			WHERE ISNULL(u.is_active, 1) = 1
-			  AND (
-				LOWER(LTRIM(RTRIM(ISNULL(u.role, '')))) = 'admin'
-				OR EXISTS (
-					SELECT 1 FROM dbo.user_permissions up
-					WHERE up.user_id = u.id AND up.permission_key LIKE 'repair.%'
-				)
-			  )
-			ORDER BY name
-		`)
-		if assigneeErr != nil {
-			log.Printf("tasks assignee users query failed: %v", assigneeErr)
-			// Preserve already-used names if this database lacks the legacy user tables.
-			assigneeRows, assigneeErr = db.QueryContext(r.Context(), "SELECT DISTINCT assignee_name FROM dbo.maintenance_tasks WHERE NULLIF(LTRIM(RTRIM(assignee_name)), '') IS NOT NULL ORDER BY assignee_name")
+		assignees := make([]string, 0, len(x.Assignees))
+		for _, assignee := range x.Assignees {
+			name := strings.TrimSpace(assignee.Name)
+			if name == "" {
+				continue
+			}
+			assignees = append(assignees, name)
 		}
-		if assigneeErr != nil {
-			log.Printf("tasks assignee list query failed: %v", assigneeErr)
-		} else {
-			for assigneeRows.Next() {
-				var name string
-				if scanErr := assigneeRows.Scan(&name); scanErr != nil {
-					log.Printf("tasks assignee list scan failed: %v", scanErr)
-					break
-				}
-				assignees = append(assignees, name)
-			}
-			if closeErr := assigneeRows.Err(); closeErr != nil {
-				log.Printf("tasks assignee list iteration failed: %v", closeErr)
-			}
-			assigneeRows.Close()
-		}
-		if strings.TrimSpace(x.Assignee) != "" {
-			found := false
-			for _, name := range assignees {
-				if strings.EqualFold(strings.TrimSpace(name), strings.TrimSpace(x.Assignee)) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				assignees = append(assignees, x.Assignee)
-			}
+		if len(assignees) == 0 && strings.TrimSpace(x.Assignee) != "" {
+			assignees = append(assignees, strings.TrimSpace(x.Assignee))
 		}
 		devices := []struct{ Code, Name string }{}
 		deviceRows, deviceErr := db.QueryContext(r.Context(), "SELECT cod,name FROM dbo.dastgahjadid ORDER BY name,cod")
