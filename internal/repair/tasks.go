@@ -18,9 +18,9 @@ type TaskHandler struct {
 	Sessions *auth.SessionManager
 }
 type taskAssignee struct {
-	Name string
+	Name            string
 	DurationMinutes int
-	DurationValid bool
+	DurationValid   bool
 }
 type taskItem struct {
 	ID                                                                       int64
@@ -79,12 +79,18 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	_, e = db.ExecContext(r.Context(), `IF OBJECT_ID('dbo.maintenance_task_assignees','U') IS NULL
 		CREATE TABLE dbo.maintenance_task_assignees(id INT IDENTITY PRIMARY KEY,task_id INT NOT NULL,assignee_user_id INT NULL,assignee_name NVARCHAR(255) NOT NULL,duration_minutes INT NULL,created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`)
-	if e != nil { http.Error(w, "آماده‌سازی مسئولان کار ناموفق بود.", 500); return }
+	if e != nil {
+		http.Error(w, "آماده‌سازی مسئولان کار ناموفق بود.", 500)
+		return
+	}
 	_, e = db.ExecContext(r.Context(), `INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_name,duration_minutes)
 		SELECT t.id,t.assignee_name,t.duration_minutes FROM dbo.maintenance_tasks t
 		WHERE NULLIF(LTRIM(RTRIM(ISNULL(t.assignee_name,''))),'') IS NOT NULL
 		AND NOT EXISTS(SELECT 1 FROM dbo.maintenance_task_assignees a WHERE a.task_id=t.id)`)
-	if e != nil { http.Error(w, "انتقال مسئولان قبلی کارها ناموفق بود.", 500); return }
+	if e != nil {
+		http.Error(w, "انتقال مسئولان قبلی کارها ناموفق بود.", 500)
+		return
+	}
 	// Repair stores the responsible person as maintenance_tasks.assignee_user_id.
 	// Industrial must read that canonical field when sharing the same company DB.
 	var assigneeUserIDColumn int
@@ -121,11 +127,33 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "خواندن اطلاعات ناموفق بود.", 500)
 				return
 			}
-			x.Assignees=[]taskAssignee{}
-			ar,ae:=db.QueryContext(r.Context(),"SELECT assignee_name,duration_minutes FROM dbo.maintenance_task_assignees WHERE task_id=@p1 ORDER BY id",id)
-			if ae!=nil { http.Error(w,"خواندن مسئولان کار ناموفق بود.",500); return }
-			for ar.Next(){ var a taskAssignee; var dm sql.NullInt64; if ae=ar.Scan(&a.Name,&dm); ae!=nil { ar.Close(); http.Error(w,"خواندن زمان مسئولان ناموفق بود.",500); return }; if dm.Valid { a.DurationMinutes=int(dm.Int64); a.DurationValid=true; x.TotalDurationMinutes+=a.DurationMinutes }; x.Assignees=append(x.Assignees,a) }
-			if ae=ar.Err(); ae!=nil { ar.Close(); http.Error(w,"خواندن مسئولان کار ناموفق بود.",500); return }; ar.Close()
+			x.Assignees = []taskAssignee{}
+			ar, ae := db.QueryContext(r.Context(), "SELECT assignee_name,duration_minutes FROM dbo.maintenance_task_assignees WHERE task_id=@p1 ORDER BY id", id)
+			if ae != nil {
+				http.Error(w, "خواندن مسئولان کار ناموفق بود.", 500)
+				return
+			}
+			for ar.Next() {
+				var a taskAssignee
+				var dm sql.NullInt64
+				if ae = ar.Scan(&a.Name, &dm); ae != nil {
+					ar.Close()
+					http.Error(w, "خواندن زمان مسئولان ناموفق بود.", 500)
+					return
+				}
+				if dm.Valid {
+					a.DurationMinutes = int(dm.Int64)
+					a.DurationValid = true
+					x.TotalDurationMinutes += a.DurationMinutes
+				}
+				x.Assignees = append(x.Assignees, a)
+			}
+			if ae = ar.Err(); ae != nil {
+				ar.Close()
+				http.Error(w, "خواندن مسئولان کار ناموفق بود.", 500)
+				return
+			}
+			ar.Close()
 		}
 		if r.Method == http.MethodPost {
 			_ = r.ParseForm()
@@ -133,16 +161,40 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			x.Type = r.FormValue("type")
 			x.Device = strings.TrimSpace(r.FormValue("device"))
 			x.Location = strings.TrimSpace(r.FormValue("location"))
-			names:=r.Form["assignee"]; durations:=r.Form["duration_minutes"]
-			x.Assignees=[]taskAssignee{}; x.TotalDurationMinutes=0
-			for i,name:=range names { name=strings.TrimSpace(name); if name=="" { continue }; a:=taskAssignee{Name:name}; if i<len(durations)&&strings.TrimSpace(durations[i])!="" { n,er:=strconv.Atoi(strings.TrimSpace(durations[i])); if er!=nil||n<0 { http.Error(w,"مدت زمان هر نفر باید عددی نامنفی باشد.",400); return }; a.DurationMinutes=n; a.DurationValid=true; x.TotalDurationMinutes+=n }; x.Assignees=append(x.Assignees,a) }
-			if len(x.Assignees)>0 { x.Assignee=x.Assignees[0].Name } else { x.Assignee="" }
+			names := r.Form["assignee"]
+			durations := r.Form["duration_minutes"]
+			x.Assignees = []taskAssignee{}
+			x.TotalDurationMinutes = 0
+			for i, name := range names {
+				name = strings.TrimSpace(name)
+				if name == "" {
+					continue
+				}
+				a := taskAssignee{Name: name}
+				if i < len(durations) && strings.TrimSpace(durations[i]) != "" {
+					n, er := strconv.Atoi(strings.TrimSpace(durations[i]))
+					if er != nil || n < 0 {
+						http.Error(w, "مدت زمان هر نفر باید عددی نامنفی باشد.", 400)
+						return
+					}
+					a.DurationMinutes = n
+					a.DurationValid = true
+					x.TotalDurationMinutes += n
+				}
+				x.Assignees = append(x.Assignees, a)
+			}
+			if len(x.Assignees) > 0 {
+				x.Assignee = x.Assignees[0].Name
+			} else {
+				x.Assignee = ""
+			}
 			x.Date = strings.TrimSpace(r.FormValue("date"))
 			x.Notes = strings.TrimSpace(r.FormValue("notes"))
 			x.Start = strings.TrimSpace(r.FormValue("start"))
 			x.End = strings.TrimSpace(r.FormValue("end"))
-			if x.Title == "" || len(x.Assignees)==0 || x.Date == "" || taskTypeNames[x.Type] == "" {
-				http.Error(w, "عنوان، حداقل یک مسئول و تاریخ را وارد کنید.", 400); return
+			if x.Title == "" || len(x.Assignees) == 0 || x.Date == "" || taskTypeNames[x.Type] == "" {
+				http.Error(w, "عنوان، حداقل یک مسئول و تاریخ را وارد کنید.", 400)
+				return
 			}
 			if x.Start != "" && !validTaskClock(x.Start) || x.End != "" && !validTaskClock(x.End) {
 				http.Error(w, "ساعت واردشده معتبر نیست.", 400)
@@ -163,17 +215,65 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				assigneeUserID = resolvedID
 			}
-			tx,txErr:=db.BeginTx(r.Context(),nil); if txErr!=nil { http.Error(w,"شروع ذخیره کار ناموفق بود.",500); return }
-			taskID:=id; var totalValue any; if x.TotalDurationMinutes>0 { totalValue=x.TotalDurationMinutes }
-			if edit {
-				if assigneeUserIDColumn==1 { _,e=tx.ExecContext(r.Context(),"UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,assignee_user_id=@p6,task_date=@p7,notes=@p8,start_time=@p9,end_time=@p10,duration_minutes=@p11 WHERE id=@p12",x.Title,x.Type,taskNull(x.Device),taskNull(x.Location),x.Assignee,assigneeUserID,x.Date,taskNull(x.Notes),taskNull(x.Start),taskNull(x.End),totalValue,id) } else { _,e=tx.ExecContext(r.Context(),"UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,task_date=@p6,notes=@p7,start_time=@p8,end_time=@p9,duration_minutes=@p10 WHERE id=@p11",x.Title,x.Type,taskNull(x.Device),taskNull(x.Location),x.Assignee,x.Date,taskNull(x.Notes),taskNull(x.Start),taskNull(x.End),totalValue,id) }
-			} else {
-				if assigneeUserIDColumn==1 { _,e=tx.ExecContext(r.Context(),"INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,assignee_user_id,task_date,notes,created_by_user_id,duration_minutes) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10)",x.Title,x.Type,taskNull(x.Device),taskNull(x.Location),x.Assignee,assigneeUserID,x.Date,taskNull(x.Notes),s.UserID,totalValue) } else { _,e=tx.ExecContext(r.Context(),"INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,task_date,notes,created_by_user_id,duration_minutes) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)",x.Title,x.Type,taskNull(x.Device),taskNull(x.Location),x.Assignee,x.Date,taskNull(x.Notes),s.UserID,totalValue) }
-				if e==nil { e=tx.QueryRowContext(r.Context(),"SELECT CAST(SCOPE_IDENTITY() AS BIGINT)").Scan(&taskID) }
+			tx, txErr := db.BeginTx(r.Context(), nil)
+			if txErr != nil {
+				http.Error(w, "شروع ذخیره کار ناموفق بود.", 500)
+				return
 			}
-			if e==nil { _,e=tx.ExecContext(r.Context(),"DELETE FROM dbo.maintenance_task_assignees WHERE task_id=@p1",taskID) }
-			for _,a:=range x.Assignees { if e!=nil { break }; var uid any; if assigneeUserIDColumn==1 { var n int64; re:=tx.QueryRowContext(r.Context(),`SELECT TOP 1 id FROM dbo.users WHERE LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 OR LTRIM(RTRIM(ISNULL(username,'')))=@p1 ORDER BY CASE WHEN LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 THEN 0 ELSE 1 END,id`,a.Name).Scan(&n); if re!=nil { e=re; break }; uid=n }; var dm any; if a.DurationValid { dm=a.DurationMinutes }; _,e=tx.ExecContext(r.Context(),"INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_user_id,assignee_name,duration_minutes) VALUES(@p1,@p2,@p3,@p4)",taskID,uid,a.Name,dm) }
-			if e!=nil { _=tx.Rollback(); log.Printf("task save failed: %v",e); http.Error(w,"ذخیره کار و مسئولان ناموفق بود.",500); return }; if e=tx.Commit(); e!=nil { http.Error(w,"ثبت نهایی کار ناموفق بود.",500); return }
+			taskID := id
+			var totalValue any
+			if x.TotalDurationMinutes > 0 {
+				totalValue = x.TotalDurationMinutes
+			}
+			if edit {
+				if assigneeUserIDColumn == 1 {
+					_, e = tx.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,assignee_user_id=@p6,task_date=@p7,notes=@p8,start_time=@p9,end_time=@p10,duration_minutes=@p11 WHERE id=@p12", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), totalValue, id)
+				} else {
+					_, e = tx.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,task_date=@p6,notes=@p7,start_time=@p8,end_time=@p9,duration_minutes=@p10 WHERE id=@p11", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), totalValue, id)
+				}
+			} else {
+				if assigneeUserIDColumn == 1 {
+					_, e = tx.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,assignee_user_id,task_date,notes,created_by_user_id,duration_minutes) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), s.UserID, totalValue)
+				} else {
+					_, e = tx.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,task_date,notes,created_by_user_id,duration_minutes) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), s.UserID, totalValue)
+				}
+				if e == nil {
+					e = tx.QueryRowContext(r.Context(), "SELECT CAST(SCOPE_IDENTITY() AS BIGINT)").Scan(&taskID)
+				}
+			}
+			if e == nil {
+				_, e = tx.ExecContext(r.Context(), "DELETE FROM dbo.maintenance_task_assignees WHERE task_id=@p1", taskID)
+			}
+			for _, a := range x.Assignees {
+				if e != nil {
+					break
+				}
+				var uid any
+				if assigneeUserIDColumn == 1 {
+					var n int64
+					re := tx.QueryRowContext(r.Context(), `SELECT TOP 1 id FROM dbo.users WHERE LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 OR LTRIM(RTRIM(ISNULL(username,'')))=@p1 ORDER BY CASE WHEN LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 THEN 0 ELSE 1 END,id`, a.Name).Scan(&n)
+					if re != nil {
+						e = re
+						break
+					}
+					uid = n
+				}
+				var dm any
+				if a.DurationValid {
+					dm = a.DurationMinutes
+				}
+				_, e = tx.ExecContext(r.Context(), "INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_user_id,assignee_name,duration_minutes) VALUES(@p1,@p2,@p3,@p4)", taskID, uid, a.Name, dm)
+			}
+			if e != nil {
+				_ = tx.Rollback()
+				log.Printf("task save failed: %v", e)
+				http.Error(w, "ذخیره کار و مسئولان ناموفق بود.", 500)
+				return
+			}
+			if e = tx.Commit(); e != nil {
+				http.Error(w, "ثبت نهایی کار ناموفق بود.", 500)
+				return
+			}
 			http.Redirect(w, r, "/tasks", 303)
 			return
 		}
@@ -247,9 +347,13 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		deviceRows.Close()
-		selectedMinutes:=map[string]int{}; selectedNames:=map[string]bool{}
-		for _,a:=range x.Assignees { selectedMinutes[a.Name]=a.DurationMinutes; selectedNames[a.Name]=true }
-		web.Render(w,"tasks_form.html",map[string]any{"CompanyName":s.CompanyName,"FullName":s.FullName,"CSRFToken":s.CSRFToken,"Task":x,"Editing":edit,"Types":taskTypeNames,"Assignees":assignees,"SelectedNames":selectedNames,"AssigneeMinutes":selectedMinutes,"Devices":devices,"ShowTimeFields":edit&&x.Status=="done"})
+		selectedMinutes := map[string]int{}
+		selectedNames := map[string]bool{}
+		for _, a := range x.Assignees {
+			selectedMinutes[a.Name] = a.DurationMinutes
+			selectedNames[a.Name] = true
+		}
+		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames, "Assignees": assignees, "SelectedNames": selectedNames, "AssigneeMinutes": selectedMinutes, "Devices": devices, "ShowTimeFields": edit && x.Status == "done"})
 		return
 	}
 	if p != "" {
@@ -350,13 +454,37 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "خواندن اطلاعات ناموفق بود.", 500)
 			return
 		}
-		if x.Duration.Valid { x.DurationHours=float64(x.Duration.Int64)/60 }
-		x.Assignees=[]taskAssignee{}
-		ar,ae:=db.QueryContext(r.Context(),"SELECT assignee_name,duration_minutes FROM dbo.maintenance_task_assignees WHERE task_id=@p1 ORDER BY id",x.ID)
-		if ae!=nil { http.Error(w,"خواندن مسئولان کار ناموفق بود.",500); return }
-		for ar.Next(){ var a taskAssignee; var dm sql.NullInt64; if ae=ar.Scan(&a.Name,&dm); ae!=nil { ar.Close(); http.Error(w,"خواندن زمان مسئولان ناموفق بود.",500); return }; if dm.Valid { a.DurationMinutes=int(dm.Int64); a.DurationValid=true; x.TotalDurationMinutes+=a.DurationMinutes }; x.Assignees=append(x.Assignees,a) }
-		ar.Close(); names:=make([]string,0,len(x.Assignees)); for _,a:=range x.Assignees { names=append(names,a.Name) }; x.AssigneeSummary=strings.Join(names,"، ")
-		items=append(items,x)
+		if x.Duration.Valid {
+			x.DurationHours = float64(x.Duration.Int64) / 60
+		}
+		x.Assignees = []taskAssignee{}
+		ar, ae := db.QueryContext(r.Context(), "SELECT assignee_name,duration_minutes FROM dbo.maintenance_task_assignees WHERE task_id=@p1 ORDER BY id", x.ID)
+		if ae != nil {
+			http.Error(w, "خواندن مسئولان کار ناموفق بود.", 500)
+			return
+		}
+		for ar.Next() {
+			var a taskAssignee
+			var dm sql.NullInt64
+			if ae = ar.Scan(&a.Name, &dm); ae != nil {
+				ar.Close()
+				http.Error(w, "خواندن زمان مسئولان ناموفق بود.", 500)
+				return
+			}
+			if dm.Valid {
+				a.DurationMinutes = int(dm.Int64)
+				a.DurationValid = true
+				x.TotalDurationMinutes += a.DurationMinutes
+			}
+			x.Assignees = append(x.Assignees, a)
+		}
+		ar.Close()
+		names := make([]string, 0, len(x.Assignees))
+		for _, a := range x.Assignees {
+			names = append(names, a.Name)
+		}
+		x.AssigneeSummary = strings.Join(names, "، ")
+		items = append(items, x)
 	}
 	web.Render(w, "tasks_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Tasks": items, "SelectedStatus": status, "Types": taskTypeNames})
 }
