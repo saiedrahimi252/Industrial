@@ -16,7 +16,7 @@
 {{if .ShowTimeFields}}<div class="section"><div class="section-title">زمان ثبت‌شده توسط اپراتور</div><div class="grid">
 <div class="field"><label class="form-label" for="start">ساعت شروع</label><input class="form-control" id="start" name="start" type="time" step="60" value="{{.Task.Start}}"></div>
 <div class="field"><label class="form-label" for="end">ساعت پایان</label><input class="form-control" id="end" name="end" type="time" step="60" value="{{.Task.End}}"></div>
-<div class="field"><label class="form-label" for="duration">مدت زمان (دقیقه)</label><input class="form-control" id="duration" name="duration" type="number" min="0" value="{{if .Task.Duration.Valid}}{{.Task.Duration.Int64}}{{end}}"></div>
+
 </div></div>{{end}}
 <div class="actions"><button class="btn btn-primary" type="submit">{{if .Editing}}ذخیره تغییرات{{else}}ثبت کار{{end}}</button><a class="btn" href="/tasks">انصراف</a></div>
 </form></div></section></main><script>function toggleAssignee(box){box.closest('.assignee-row').querySelector('input[name="duration_minutes"]').disabled=!box.checked}</script></body></html>
