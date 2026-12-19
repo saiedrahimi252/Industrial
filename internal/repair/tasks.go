@@ -2,7 +2,6 @@ package repair
 
 import (
 	"database/sql"
-	"encoding/json"
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/jalali"
 	"github.com/saiedrahimi252/industrial/internal/tenant"
@@ -18,25 +17,9 @@ type TaskHandler struct {
 	Tenants  tenant.Repository
 	Sessions *auth.SessionManager
 }
-type taskAssignee struct {
-	Name              string
-	DurationMinutes   int
-	DurationHours     int
-	DurationRemainder int
-	DurationValid     bool
-}
-type taskDurationParts struct {
-	Hours   int
-	Minutes int
-}
 type taskItem struct {
 	ID                                                                       int64
 	Title, Type, Device, Location, Assignee, Date, Status, Start, End, Notes string
-	Assignees                                                                []taskAssignee
-	AssigneeSummary                                                          string
-	TotalDurationMinutes                                                     int
-	TotalDurationHours                                                       int
-	TotalDurationRemainder                                                   int
 	Duration                                                                 sql.NullInt64
 	DurationHours                                                            float64
 }
@@ -86,28 +69,6 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	_, e = db.ExecContext(r.Context(), `IF OBJECT_ID('dbo.maintenance_task_assignees','U') IS NULL
-		CREATE TABLE dbo.maintenance_task_assignees(id INT IDENTITY PRIMARY KEY,task_id INT NOT NULL,assignee_user_id INT NULL,assignee_name NVARCHAR(255) NOT NULL,duration_minutes INT NULL,created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`)
-	if e != nil {
-		log.Printf("tasks assignee table creation failed: %v", e)
-		http.Error(w, "آماده‌سازی مسئولان کار ناموفق بود.", 500)
-		return
-	}
-	// Upgrade installations where the assignee table predates per-user IDs.
-	if _, e = db.ExecContext(r.Context(), `IF COL_LENGTH('dbo.maintenance_task_assignees','assignee_user_id') IS NULL
-		ALTER TABLE dbo.maintenance_task_assignees ADD assignee_user_id INT NULL`); e != nil {
-		log.Printf("tasks assignee table migration failed: %v", e)
-		http.Error(w, "به‌روزرسانی ساختار مسئولان کار ناموفق بود.", 500)
-		return
-	}
-	_, e = db.ExecContext(r.Context(), `INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_name,duration_minutes)
-		SELECT t.id,t.assignee_name,t.duration_minutes FROM dbo.maintenance_tasks t
-		WHERE NULLIF(LTRIM(RTRIM(ISNULL(t.assignee_name,''))),'') IS NOT NULL
-		AND NOT EXISTS(SELECT 1 FROM dbo.maintenance_task_assignees a WHERE a.task_id=t.id)`)
-	if e != nil {
-		http.Error(w, "انتقال مسئولان قبلی کارها ناموفق بود.", 500)
-		return
-	}
 	// Repair stores the responsible person as maintenance_tasks.assignee_user_id.
 	// Industrial must read that canonical field when sharing the same company DB.
 	var assigneeUserIDColumn int
@@ -116,54 +77,6 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := strings.Trim(strings.TrimPrefix(r.URL.Path, "/tasks"), "/")
-	if p == "assignees/search" {
-		if r.Method != http.MethodGet {
-			http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
-			return
-		}
-		query := strings.TrimSpace(r.URL.Query().Get("q"))
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		if len([]rune(query)) < 2 {
-			_ = json.NewEncoder(w).Encode([]string{})
-			return
-		}
-		rows, queryErr := db.QueryContext(r.Context(), `
-			SELECT DISTINCT TOP 15 COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
-			FROM dbo.users u
-			WHERE ISNULL(u.is_active, 1) = 1
-			  AND COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) LIKE @p1
-			  AND (
-				LOWER(LTRIM(RTRIM(ISNULL(u.role, '')))) = 'admin'
-				OR EXISTS (
-					SELECT 1 FROM dbo.user_permissions up
-					WHERE up.user_id = u.id AND up.permission_key LIKE 'repair.%'
-				)
-			  )
-			ORDER BY name
-		`, "%"+query+"%")
-		if queryErr != nil {
-			log.Printf("tasks assignee search failed: %v", queryErr)
-			http.Error(w, "جستجوی کاربران ناموفق بود.", http.StatusInternalServerError)
-			return
-		}
-		defer rows.Close()
-		names := []string{}
-		for rows.Next() {
-			var name string
-			if scanErr := rows.Scan(&name); scanErr != nil {
-				http.Error(w, "خواندن نتیجه جستجو ناموفق بود.", http.StatusInternalServerError)
-				return
-			}
-			names = append(names, name)
-		}
-		if rowsErr := rows.Err(); rowsErr != nil {
-			http.Error(w, "خواندن نتیجه جستجو ناموفق بود.", http.StatusInternalServerError)
-			return
-		}
-		_ = json.NewEncoder(w).Encode(names)
-		return
-	}
 	if p == "new" || strings.HasSuffix(p, "/edit") {
 		edit := strings.HasSuffix(p, "/edit")
 		var id int64
@@ -192,35 +105,6 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "خواندن اطلاعات ناموفق بود.", 500)
 				return
 			}
-			x.Assignees = []taskAssignee{}
-			ar, ae := db.QueryContext(r.Context(), "SELECT assignee_name,duration_minutes FROM dbo.maintenance_task_assignees WHERE task_id=@p1 ORDER BY id", id)
-			if ae != nil {
-				http.Error(w, "خواندن مسئولان کار ناموفق بود.", 500)
-				return
-			}
-			for ar.Next() {
-				var a taskAssignee
-				var dm sql.NullInt64
-				if ae = ar.Scan(&a.Name, &dm); ae != nil {
-					ar.Close()
-					http.Error(w, "خواندن زمان مسئولان ناموفق بود.", 500)
-					return
-				}
-				if dm.Valid {
-					a.DurationMinutes = int(dm.Int64)
-					a.DurationHours = a.DurationMinutes / 60
-					a.DurationRemainder = a.DurationMinutes % 60
-					a.DurationValid = true
-					x.TotalDurationMinutes += a.DurationMinutes
-				}
-				x.Assignees = append(x.Assignees, a)
-			}
-			if ae = ar.Err(); ae != nil {
-				ar.Close()
-				http.Error(w, "خواندن مسئولان کار ناموفق بود.", 500)
-				return
-			}
-			ar.Close()
 		}
 		if r.Method == http.MethodPost {
 			_ = r.ParseForm()
@@ -228,48 +112,23 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			x.Type = r.FormValue("type")
 			x.Device = strings.TrimSpace(r.FormValue("device"))
 			x.Location = strings.TrimSpace(r.FormValue("location"))
-			names := r.Form["assignee"]
-			hours := r.Form["duration_hours"]
-			minutes := r.Form["duration_extra_minutes"]
-			x.Assignees = []taskAssignee{}
-			x.TotalDurationMinutes = 0
-			for i, name := range names {
-				name = strings.TrimSpace(name)
-				if name == "" {
-					continue
-				}
-				h, m := 0, 0
-				if i < len(hours) && strings.TrimSpace(hours[i]) != "" {
-					n, er := strconv.Atoi(strings.TrimSpace(hours[i]))
-					if er != nil || n < 0 {
-						http.Error(w, "ساعت هر نفر معتبر نیست.", 400)
-						return
-					}
-					h = n
-				}
-				if i < len(minutes) && strings.TrimSpace(minutes[i]) != "" {
-					n, er := strconv.Atoi(strings.TrimSpace(minutes[i]))
-					if er != nil || n < 0 || n > 59 {
-						http.Error(w, "دقیقه هر نفر باید بین صفر تا 59 باشد.", 400)
-						return
-					}
-					m = n
-				}
-				a := taskAssignee{Name: name, DurationMinutes: h*60 + m, DurationHours: h, DurationRemainder: m, DurationValid: true}
-				x.TotalDurationMinutes += a.DurationMinutes
-				x.Assignees = append(x.Assignees, a)
-			}
-			if len(x.Assignees) > 0 {
-				x.Assignee = x.Assignees[0].Name
-			} else {
-				x.Assignee = ""
-			}
+			x.Assignee = strings.TrimSpace(r.FormValue("assignee"))
 			x.Date = strings.TrimSpace(r.FormValue("date"))
 			x.Notes = strings.TrimSpace(r.FormValue("notes"))
 			x.Start = strings.TrimSpace(r.FormValue("start"))
 			x.End = strings.TrimSpace(r.FormValue("end"))
-			if x.Title == "" || len(x.Assignees) == 0 || x.Date == "" || taskTypeNames[x.Type] == "" {
-				http.Error(w, "عنوان، حداقل یک مسئول و تاریخ را وارد کنید.", 400)
+			var dur any
+			raw := strings.TrimSpace(r.FormValue("duration"))
+			if raw != "" {
+				n, er := strconv.Atoi(raw)
+				if er != nil || n < 0 {
+					http.Error(w, "مدت زمان واردشده معتبر نیست؛ زمان را به‌صورت ساعت و دقیقه وارد کنید.", 400)
+					return
+				}
+				dur = n
+			}
+			if x.Title == "" || x.Assignee == "" || x.Date == "" || taskTypeNames[x.Type] == "" {
+				http.Error(w, "عنوان، نوع کار، مسئول و تاریخ را وارد کنید.", 400)
 				return
 			}
 			if x.Start != "" && !validTaskClock(x.Start) || x.End != "" && !validTaskClock(x.End) {
@@ -291,78 +150,73 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				assigneeUserID = resolvedID
 			}
-			tx, txErr := db.BeginTx(r.Context(), nil)
-			if txErr != nil {
-				http.Error(w, "شروع ذخیره کار ناموفق بود.", 500)
-				return
-			}
-			taskID := id
-			var totalValue any
-			if x.TotalDurationMinutes > 0 {
-				totalValue = x.TotalDurationMinutes
-			}
 			if edit {
 				if assigneeUserIDColumn == 1 {
-					_, e = tx.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,assignee_user_id=@p6,task_date=@p7,notes=@p8,start_time=@p9,end_time=@p10,duration_minutes=@p11 WHERE id=@p12", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), totalValue, id)
+					_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,assignee_user_id=@p6,task_date=@p7,notes=@p8,start_time=@p9,end_time=@p10,duration_minutes=@p11 WHERE id=@p12", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), dur, id)
 				} else {
-					_, e = tx.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,task_date=@p6,notes=@p7,start_time=@p8,end_time=@p9,duration_minutes=@p10 WHERE id=@p11", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), totalValue, id)
+					_, e = db.ExecContext(r.Context(), "UPDATE maintenance_tasks SET title=@p1,task_type=@p2,device_code=@p3,location=@p4,assignee_name=@p5,task_date=@p6,notes=@p7,start_time=@p8,end_time=@p9,duration_minutes=@p10 WHERE id=@p11", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), taskNull(x.Start), taskNull(x.End), dur, id)
 				}
 			} else {
 				if assigneeUserIDColumn == 1 {
-					_, e = tx.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,assignee_user_id,task_date,notes,created_by_user_id,duration_minutes) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), s.UserID, totalValue)
+					_, e = db.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,assignee_user_id,task_date,notes,created_by_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, assigneeUserID, x.Date, taskNull(x.Notes), s.UserID)
 				} else {
-					_, e = tx.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,task_date,notes,created_by_user_id,duration_minutes) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), s.UserID, totalValue)
+					_, e = db.ExecContext(r.Context(), "INSERT INTO maintenance_tasks(title,task_type,device_code,location,assignee_name,task_date,notes,created_by_user_id) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", x.Title, x.Type, taskNull(x.Device), taskNull(x.Location), x.Assignee, x.Date, taskNull(x.Notes), s.UserID)
 				}
-				if e == nil {
-					e = tx.QueryRowContext(r.Context(), "SELECT CAST(SCOPE_IDENTITY() AS BIGINT)").Scan(&taskID)
-				}
-			}
-			if e == nil {
-				_, e = tx.ExecContext(r.Context(), "DELETE FROM dbo.maintenance_task_assignees WHERE task_id=@p1", taskID)
-			}
-			for _, a := range x.Assignees {
-				if e != nil {
-					break
-				}
-				var uid any
-				if assigneeUserIDColumn == 1 {
-					var n int64
-					re := tx.QueryRowContext(r.Context(), `SELECT TOP 1 id FROM dbo.users WHERE LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 OR LTRIM(RTRIM(ISNULL(username,'')))=@p1 ORDER BY CASE WHEN LTRIM(RTRIM(ISNULL(full_name,'')))=@p1 THEN 0 ELSE 1 END,id`, a.Name).Scan(&n)
-					if re != nil {
-						e = re
-						break
-					}
-					uid = n
-				}
-				var dm any
-				if a.DurationValid {
-					dm = a.DurationMinutes
-				}
-				_, e = tx.ExecContext(r.Context(), "INSERT INTO dbo.maintenance_task_assignees(task_id,assignee_user_id,assignee_name,duration_minutes) VALUES(@p1,@p2,@p3,@p4)", taskID, uid, a.Name, dm)
 			}
 			if e != nil {
-				_ = tx.Rollback()
-				log.Printf("task save failed: task_id=%d assignees=%d err=%v", taskID, len(x.Assignees), e)
-				http.Error(w, "ذخیره کار و مسئولان ناموفق بود.", 500)
-				return
-			}
-			if e = tx.Commit(); e != nil {
-				http.Error(w, "ثبت نهایی کار ناموفق بود.", 500)
+				http.Error(w, "ذخیره اطلاعات ناموفق بود.", 500)
 				return
 			}
 			http.Redirect(w, r, "/tasks", 303)
 			return
 		}
-		assignees := make([]string, 0, len(x.Assignees))
-		for _, assignee := range x.Assignees {
-			name := strings.TrimSpace(assignee.Name)
-			if name == "" {
-				continue
-			}
-			assignees = append(assignees, name)
+		assignees := []string{}
+		// Same source as Repair/tasks.py: active users with at least one repair permission.
+		assigneeRows, assigneeErr := db.QueryContext(r.Context(), `
+			SELECT DISTINCT COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.username) AS name
+			FROM dbo.users u
+			WHERE ISNULL(u.is_active, 1) = 1
+			  AND (
+				LOWER(LTRIM(RTRIM(ISNULL(u.role, '')))) = 'admin'
+				OR EXISTS (
+					SELECT 1 FROM dbo.user_permissions up
+					WHERE up.user_id = u.id AND up.permission_key LIKE 'repair.%'
+				)
+			  )
+			ORDER BY name
+		`)
+		if assigneeErr != nil {
+			log.Printf("tasks assignee users query failed: %v", assigneeErr)
+			// Preserve already-used names if this database lacks the legacy user tables.
+			assigneeRows, assigneeErr = db.QueryContext(r.Context(), "SELECT DISTINCT assignee_name FROM dbo.maintenance_tasks WHERE NULLIF(LTRIM(RTRIM(assignee_name)), '') IS NOT NULL ORDER BY assignee_name")
 		}
-		if len(assignees) == 0 && strings.TrimSpace(x.Assignee) != "" {
-			assignees = append(assignees, strings.TrimSpace(x.Assignee))
+		if assigneeErr != nil {
+			log.Printf("tasks assignee list query failed: %v", assigneeErr)
+		} else {
+			for assigneeRows.Next() {
+				var name string
+				if scanErr := assigneeRows.Scan(&name); scanErr != nil {
+					log.Printf("tasks assignee list scan failed: %v", scanErr)
+					break
+				}
+				assignees = append(assignees, name)
+			}
+			if closeErr := assigneeRows.Err(); closeErr != nil {
+				log.Printf("tasks assignee list iteration failed: %v", closeErr)
+			}
+			assigneeRows.Close()
+		}
+		if strings.TrimSpace(x.Assignee) != "" {
+			found := false
+			for _, name := range assignees {
+				if strings.EqualFold(strings.TrimSpace(name), strings.TrimSpace(x.Assignee)) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				assignees = append(assignees, x.Assignee)
+			}
 		}
 		devices := []struct{ Code, Name string }{}
 		deviceRows, deviceErr := db.QueryContext(r.Context(), "SELECT cod,name FROM dbo.dastgahjadid ORDER BY name,cod")
@@ -386,13 +240,7 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		deviceRows.Close()
-		selectedDurations := map[string]taskDurationParts{}
-		selectedNames := map[string]bool{}
-		for _, a := range x.Assignees {
-			selectedDurations[a.Name] = taskDurationParts{Hours: a.DurationMinutes / 60, Minutes: a.DurationMinutes % 60}
-			selectedNames[a.Name] = true
-		}
-		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames, "Assignees": assignees, "SelectedNames": selectedNames, "AssigneeDurations": selectedDurations, "Devices": devices, "ShowTimeFields": edit && x.Status == "done"})
+		web.Render(w, "tasks_form.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Task": x, "Editing": edit, "Types": taskTypeNames, "Assignees": assignees, "Devices": devices, "ShowTimeFields": edit && x.Status == "done"})
 		return
 	}
 	if p != "" {
@@ -496,35 +344,6 @@ func (h TaskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if x.Duration.Valid {
 			x.DurationHours = float64(x.Duration.Int64) / 60
 		}
-		x.Assignees = []taskAssignee{}
-		ar, ae := db.QueryContext(r.Context(), "SELECT assignee_name,duration_minutes FROM dbo.maintenance_task_assignees WHERE task_id=@p1 ORDER BY id", x.ID)
-		if ae != nil {
-			http.Error(w, "خواندن مسئولان کار ناموفق بود.", 500)
-			return
-		}
-		for ar.Next() {
-			var a taskAssignee
-			var dm sql.NullInt64
-			if ae = ar.Scan(&a.Name, &dm); ae != nil {
-				ar.Close()
-				http.Error(w, "خواندن زمان مسئولان ناموفق بود.", 500)
-				return
-			}
-			if dm.Valid {
-				a.DurationMinutes = int(dm.Int64)
-				a.DurationValid = true
-				x.TotalDurationMinutes += a.DurationMinutes
-			}
-			x.Assignees = append(x.Assignees, a)
-		}
-		ar.Close()
-		names := make([]string, 0, len(x.Assignees))
-		for _, a := range x.Assignees {
-			names = append(names, a.Name)
-		}
-		x.AssigneeSummary = strings.Join(names, "، ")
-		x.TotalDurationHours = x.TotalDurationMinutes / 60
-		x.TotalDurationRemainder = x.TotalDurationMinutes % 60
 		items = append(items, x)
 	}
 	web.Render(w, "tasks_list.html", map[string]any{"CompanyName": s.CompanyName, "FullName": s.FullName, "CSRFToken": s.CSRFToken, "Tasks": items, "SelectedStatus": status, "Types": taskTypeNames})
