@@ -1018,11 +1018,11 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 	f.SetActiveSheet(sheetIndex)
 
 	type passportExportRow struct {
-		Code, Name, CentralGoodsCode, ManufacturerCompany           string
-		UsefulLife, ManufactureDate, SerialNumber, CommissioningDate string
-		TechnicalInfo, EnergyConsumption, OtherEnergy                string
-		EnergyCutting, EnergyHydraulic, CoolingSystem                string
-		Length, Width, Height, Accessories                           string
+		Code, Name, CentralGoodsCode, ManufacturerCompany	string
+		UsefulLife, ManufactureDate, SerialNumber, CommissioningDate	string
+		TechnicalInfo, EnergyConsumption, OtherEnergy	string
+		EnergyCutting, EnergyHydraulic, CoolingSystem	string
+		Length, Width, Height, Accessories	string
 	}
 	rows, err := db.QueryContext(r.Context(), `SELECT
 		d.cod, ISNULL(d.name,N''),
