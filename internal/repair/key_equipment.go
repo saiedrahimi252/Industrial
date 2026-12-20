@@ -1018,11 +1018,11 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 	f.SetActiveSheet(sheetIndex)
 
 	type passportExportRow struct {
-		Code, Name, CentralGoodsCode, ManufacturerCompany	string
-		UsefulLife, ManufactureDate, SerialNumber, CommissioningDate	string
-		TechnicalInfo, EnergyConsumption, OtherEnergy	string
-		EnergyCutting, EnergyHydraulic, CoolingSystem	string
-		Length, Width, Height, Accessories	string
+		Code, Name, CentralGoodsCode, ManufacturerCompany            string
+		UsefulLife, ManufactureDate, SerialNumber, CommissioningDate string
+		TechnicalInfo, EnergyConsumption, OtherEnergy                string
+		EnergyCutting, EnergyHydraulic, CoolingSystem                string
+		Length, Width, Height, Accessories                           string
 	}
 	rows, err := db.QueryContext(r.Context(), `SELECT
 		d.cod, ISNULL(d.name,N''),
@@ -1056,7 +1056,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		); err != nil {
 			log.Printf("FM107 device passport scan failed: %v", err)
 			http.Error(w, "خواندن اطلاعات شناسنامه دستگاه‌ها ناموفق بود", http.StatusInternalServerError)
-			return
+	                                                             return
 		}
 		if keyEquipmentMachine(d.Name) {
 			devices = append(devices, d)
@@ -1084,7 +1084,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 			if err := f.SetCellValue(sheet, cell, nil); err != nil {
 				log.Printf("clear FM107 cell %s failed: %v", cell, err)
 				http.Error(w, "آماده‌سازی ردیف‌های فرم FM107 ناموفق بود", http.StatusInternalServerError)
-				return
+		                                                             return
 			}
 		}
 	}
@@ -1104,7 +1104,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 			if err := f.SetCellValue(sheet, cell, value); err != nil {
 				log.Printf("write FM107 cell %s for device %q failed: %v", cell, d.Code, err)
 				http.Error(w, "ثبت اطلاعات دستگاه در فرم FM107 ناموفق بود", http.StatusInternalServerError)
-				return
+		                                                             return
 			}
 		}
 	}
