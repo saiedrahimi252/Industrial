@@ -1021,7 +1021,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		Code, Name, CentralGoodsCode, ManufacturerCompany string
 		UsefulLife, ManufactureDate, SerialNumber, CommissioningDate string
 		TechnicalInfo, EnergyConsumption, OtherEnergy string
-		OilConsumption, EnergyHydraulic, CoolingSystem string
+		EnergyCutting, EnergyHydraulic, CoolingSystem string
 		Length, Width, Height, Accessories string
 	}
 	rows, err := db.QueryContext(r.Context(), `SELECT
@@ -1030,7 +1030,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		ISNULL(p.useful_life,N''), ISNULL(p.manufacture_date,N''),
 		ISNULL(p.serial_number,N''), ISNULL(p.commissioning_date,N''),
 		ISNULL(p.technical_info,N''), ISNULL(p.energy_consumption,N''),
-		ISNULL(p.other_energy,N''), ISNULL(p.oil_consumption,N''),
+		ISNULL(p.other_energy,N''), ISNULL(p.energy_cutting,N''),
 		ISNULL(p.energy_hydraulic,N''), ISNULL(p.cooling_system,N''),
 		ISNULL(p.dimensions_length,N''), ISNULL(p.dimensions_width,N''),
 		ISNULL(p.dimensions_height,N''), ISNULL(p.accessories,N'')
@@ -1051,7 +1051,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 			&d.Code, &d.Name, &d.CentralGoodsCode, &d.ManufacturerCompany,
 			&d.UsefulLife, &d.ManufactureDate, &d.SerialNumber, &d.CommissioningDate,
 			&d.TechnicalInfo, &d.EnergyConsumption, &d.OtherEnergy,
-			&d.OilConsumption, &d.EnergyHydraulic, &d.CoolingSystem,
+			&d.EnergyCutting, &d.EnergyHydraulic, &d.CoolingSystem,
 			&d.Length, &d.Width, &d.Height, &d.Accessories,
 		); err != nil {
 			log.Printf("FM107 device passport scan failed: %v", err)
@@ -1095,7 +1095,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 			1: i + 1, 2: d.Name, 3: d.Code, 4: d.CentralGoodsCode,
 			5: d.ManufacturerCompany, 6: d.UsefulLife, 7: d.ManufactureDate,
 			8: d.SerialNumber, 9: d.CommissioningDate, 10: d.TechnicalInfo,
-			11: d.EnergyConsumption, 12: d.OtherEnergy, 13: d.OilConsumption,
+			11: d.EnergyConsumption, 12: d.OtherEnergy, 13: d.EnergyCutting,
 			14: d.EnergyHydraulic, 15: d.CoolingSystem, 16: d.Length,
 			17: d.Width, 18: d.Height, 19: d.Accessories,
 		}
