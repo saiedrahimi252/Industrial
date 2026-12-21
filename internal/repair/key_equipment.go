@@ -309,7 +309,7 @@ func keyEquipmentOption(f *excelize.File, row int, cols []int, opts []string) st
 	return ""
 }
 func keyEquipmentLoadDevices(db *sql.DB) ([]keyEquipmentDevice, error) {
-	rows, e := db.Query("SELECT cod,ISNULL(name,'') FROM dbo.dastgahjadid ORDER BY cod")
+	rows, e := db.Query("SELECT cod,ISNULL(name,'') FROM dbo.dastgahjadid WHERE ISNULL(is_machine,1)=1 ORDER BY cod")
 	if e != nil {
 		return nil, e
 	}
@@ -775,6 +775,10 @@ func (h KeyEquipmentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "company database unavailable", 500)
 		return
 	}
+	if e = ensureDeviceTypeSchema(r.Context(), db); e != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	if e = keyEquipmentEnsure(db); e != nil {
 		log.Printf("key equipment initialization failed: %v", e)
 		http.Error(w, "آماده‌سازی بخش تجهیزات کلیدی ناموفق بود", 500)
@@ -1036,6 +1040,7 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 		ISNULL(p.dimensions_height,N''), ISNULL(p.accessories,N'')
 	FROM dbo.dastgahjadid d
 	LEFT JOIN dbo.machine_passport p ON p.device_cod=d.cod
+	WHERE ISNULL(d.is_machine,1)=1
 	ORDER BY d.cod`)
 	if err != nil {
 		log.Printf("FM107 device passport query failed: %v", err)
