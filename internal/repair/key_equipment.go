@@ -978,11 +978,6 @@ func keyEquipmentFM107Template() ([]byte, error) {
 }
 
 func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *sql.DB) {
-	rows, err := keyEquipmentReadRows(r.Context(), db)
-	if err != nil {
-		http.Error(w, "دریافت اطلاعات خروجی ناموفق بود", http.StatusInternalServerError)
-		return
-	}
 	raw, err := keyEquipmentFM107Template()
 	if err != nil {
 		log.Printf("FM107 template read failed: %v", err)
@@ -996,137 +991,136 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 	}
 	defer f.Close()
 
-	by := make(map[string]keyEquipmentRow, len(rows))
-	machines := make([]keyEquipmentRow, 0, len(rows))
-	for _, row := range rows {
-		by[keyEquipmentCode(row.Cod)] = row
-		if keyEquipmentMachine(row.Name) {
-			machines = append(machines, row)
-		}
-	}
-	sort.Slice(machines, func(i, j int) bool { return machines[i].Cod < machines[j].Cod })
-
-	markMain := func(sheet string, row int, x keyEquipmentRow) {
-		_ = f.SetCellValue(sheet, fmt.Sprintf("C%d", row), x.Name)
-		_ = f.SetCellValue(sheet, fmt.Sprintf("D%d", row), x.Cod)
-		keyEquipmentMark(f, sheet, row, []int{5, 6, 7}, []string{"1", "2", ">2"}, x.MachineCount)
-		keyEquipmentMark(f, sheet, row, []int{8, 9}, []string{"بله", "خیر"}, x.Bottleneck)
-		keyEquipmentMark(f, sheet, row, []int{10, 11}, []string{"بله", "خیر"}, x.ProductCount)
-		keyEquipmentMark(f, sheet, row, []int{12, 13}, []string{"<430", ">=430"}, x.MTBF)
-		keyEquipmentMark(f, sheet, row, []int{14, 15, 16}, []string{"خیر", "0.5", "1"}, x.ExternalParts)
-		keyEquipmentMark(f, sheet, row, []int{17, 18, 19}, []string{">100", "50-100", "<50"}, x.DowntimeHours)
-		keyEquipmentMark(f, sheet, row, []int{20, 21}, []string{">10سال", "<=10سال"}, x.MachineAge)
-		keyEquipmentMark(f, sheet, row, []int{22, 23}, []string{"بله", "خیر"}, x.SpareParts)
-		keyEquipmentMark(f, sheet, row, []int{24, 25, 26}, []string{">3", "2-3", "<2"}, x.RepeatedStops)
-		keyEquipmentMark(f, sheet, row, []int{27, 28, 29}, []string{"زیاد", "متوسط", "کم"}, x.CustomerImpact)
-		keyEquipmentMark(f, sheet, row, []int{30, 31, 32}, []string{"زیاد", "متوسط", "کم"}, x.QualityImpact)
-		score := keyEquipmentScore(map[string]string{
-			"machine_count": x.MachineCount, "bottleneck": x.Bottleneck, "product_count": x.ProductCount,
-			"mtbf": x.MTBF, "external_parts": x.ExternalParts, "downtime_hours": x.DowntimeHours,
-			"machine_age": x.MachineAge, "spare_parts": x.SpareParts, "repeated_stops": x.RepeatedStops,
-			"customer_impact": x.CustomerImpact, "quality_impact": x.QualityImpact,
-		})
-		_ = f.SetCellValue(sheet, fmt.Sprintf("AG%d", row), score)
-		_ = f.SetCellValue(sheet, fmt.Sprintf("AH%d", row), keyEquipmentClass(score))
-	}
-
-	// FM107 is the source of truth: only existing cells are populated.
-	// No row insertion/deletion, merge changes, style changes, or sheet rebuilding.
-	mainRows, err := f.GetRows("01")
-	if err != nil {
-		http.Error(w, "برگه 01 در فایل مرجع FM107 وجود ندارد", http.StatusInternalServerError)
-		return
-	}
-	// First preserve any device codes already present in the workbook.
-	used := make(map[string]bool, len(machines))
-	blankRows := make([]int, 0, len(mainRows))
-	for row := 9; row <= len(mainRows); row++ {
-		code := keyEquipmentCell(f, "01", 4, row)
-		if code == "" {
-			blankRows = append(blankRows, row)
+	// The exported workbook must contain only the FM107 passport sheet.
+	const sheet = "FM107 -01"
+	sheets := f.GetSheetList()
+	found := false
+	for _, name := range sheets {
+		if name == sheet {
+			found = true
 			continue
 		}
-		key := keyEquipmentCode(code)
-		if x, ok := by[key]; ok {
-			markMain("01", row, x)
-			used[key] = true
+		if err := f.DeleteSheet(name); err != nil {
+			log.Printf("remove non-FM107 worksheet %q failed: %v", name, err)
+			http.Error(w, "حذف برگه‌های اضافی از خروجی FM107 ناموفق بود", http.StatusInternalServerError)
+			return
 		}
 	}
-	// The reference FM107 is normally a blank form. Fill its existing
-	// preformatted rows with the remaining database devices, without adding
-	// rows or rebuilding any part of the workbook.
-	nextMachine := 0
-	for _, row := range blankRows {
-		for nextMachine < len(machines) && used[keyEquipmentCode(machines[nextMachine].Cod)] {
-			nextMachine++
+	if !found {
+		http.Error(w, "برگه FM107 -01 در فایل مرجع وجود ندارد", http.StatusInternalServerError)
+		return
+	}
+	sheetIndex, err := f.GetSheetIndex(sheet)
+	if err != nil || sheetIndex < 0 {
+		http.Error(w, "انتخاب برگه FM107 ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	f.SetActiveSheet(sheetIndex)
+
+	type passportExportRow struct {
+		Code, Name, CentralGoodsCode, ManufacturerCompany            string
+		UsefulLife, ManufactureDate, SerialNumber, CommissioningDate string
+		TechnicalInfo, EnergyConsumption, OtherEnergy                string
+		EnergyCutting, EnergyHydraulic, CoolingSystem                string
+		Length, Width, Height, Accessories                           string
+	}
+	rows, err := db.QueryContext(r.Context(), `SELECT
+		d.cod, ISNULL(d.name,N''),
+		ISNULL(p.central_goods_code,N''), ISNULL(p.manufacturer_company,N''),
+		ISNULL(p.useful_life,N''), ISNULL(p.manufacture_date,N''),
+		ISNULL(p.serial_number,N''), ISNULL(p.commissioning_date,N''),
+		ISNULL(p.technical_info,N''), ISNULL(p.energy_consumption,N''),
+		ISNULL(p.other_energy,N''), ISNULL(p.energy_cutting,N''),
+		ISNULL(p.energy_hydraulic,N''), ISNULL(p.cooling_system,N''),
+		ISNULL(p.dimensions_length,N''), ISNULL(p.dimensions_width,N''),
+		ISNULL(p.dimensions_height,N''), ISNULL(p.accessories,N'')
+	FROM dbo.dastgahjadid d
+	LEFT JOIN dbo.machine_passport p ON p.device_cod=d.cod
+	ORDER BY d.cod`)
+	if err != nil {
+		log.Printf("FM107 device passport query failed: %v", err)
+		http.Error(w, "خواندن اطلاعات شناسنامه دستگاه‌ها ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	devices := make([]passportExportRow, 0, 128)
+	for rows.Next() {
+		var d passportExportRow
+		if err := rows.Scan(
+			&d.Code, &d.Name, &d.CentralGoodsCode, &d.ManufacturerCompany,
+			&d.UsefulLife, &d.ManufactureDate, &d.SerialNumber, &d.CommissioningDate,
+			&d.TechnicalInfo, &d.EnergyConsumption, &d.OtherEnergy,
+			&d.EnergyCutting, &d.EnergyHydraulic, &d.CoolingSystem,
+			&d.Length, &d.Width, &d.Height, &d.Accessories,
+		); err != nil {
+			log.Printf("FM107 device passport scan failed: %v", err)
+			http.Error(w, "خواندن اطلاعات شناسنامه دستگاه‌ها ناموفق بود", http.StatusInternalServerError)
+			return
 		}
-		if nextMachine >= len(machines) {
-			break
+		if keyEquipmentMachine(d.Name) {
+			devices = append(devices, d)
 		}
-		x := machines[nextMachine]
-		markMain("01", row, x)
-		used[keyEquipmentCode(x.Cod)] = true
-		nextMachine++
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("FM107 device passport iteration failed: %v", err)
+		http.Error(w, "خواندن فهرست دستگاه‌ها ناموفق بود", http.StatusInternalServerError)
+		return
 	}
 
-	const summarySheet = "تجهیزات کلیدی بر اساس کارنامه"
-	if idx, sheetErr := f.GetSheetIndex(summarySheet); sheetErr == nil && idx >= 0 {
-		summaryRows, _ := f.GetRows(summarySheet)
-		keys := make([]keyEquipmentRow, 0)
-		for _, x := range machines {
-			if strings.TrimSpace(x.Classification) == "کلیدی" {
-				keys = append(keys, x)
-			}
-		}
-		keyByCode := make(map[string]keyEquipmentRow, len(keys))
-		for _, x := range keys {
-			keyByCode[keyEquipmentCode(x.Cod)] = x
-		}
-		written := make(map[string]bool, len(keys))
-		blankSummaryRows := make([]int, 0, len(summaryRows))
-		writeSummary := func(row, index int, x keyEquipmentRow) {
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("B%d", row), index)
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("C%d", row), x.Name)
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("E%d", row), x.Cod)
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("F%d", row), x.SubstituteNames)
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("G%d", row), x.SubstituteCodes)
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("H%d", row), x.ContractorAlternative)
-		}
-		keyIndex := 0
-		for row := 6; row <= len(summaryRows); row++ {
-			code := keyEquipmentCell(f, summarySheet, 5, row)
-			if code == "" {
-				blankSummaryRows = append(blankSummaryRows, row)
-				continue
-			}
-			if x, ok := keyByCode[keyEquipmentCode(code)]; ok {
-				keyIndex++
-				writeSummary(row, keyIndex, x)
-				written[keyEquipmentCode(x.Cod)] = true
-			}
-		}
-		for _, row := range blankSummaryRows {
-			for _, x := range keys {
-				key := keyEquipmentCode(x.Cod)
-				if written[key] {
-					continue
-				}
-				keyIndex++
-				writeSummary(row, keyIndex, x)
-				written[key] = true
-				break
+	// The original form has preformatted device rows 8 through 333.
+	const firstDataRow, lastDataRow = 8, 333
+	const capacity = lastDataRow - firstDataRow + 1
+	if len(devices) > capacity {
+		http.Error(w, fmt.Sprintf("تعداد دستگاه‌ها (%d) از ظرفیت فرم FM107 (%d ردیف) بیشتر است", len(devices), capacity), http.StatusConflict)
+		return
+	}
+
+	// Clear old sample values only. Cell styles, borders, merged cells,
+	// dimensions, images, print settings and the rest of the form stay intact.
+	for row := firstDataRow; row <= lastDataRow; row++ {
+		for col := 1; col <= 19; col++ {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			if err := f.SetCellValue(sheet, cell, nil); err != nil {
+				log.Printf("clear FM107 cell %s failed: %v", cell, err)
+				http.Error(w, "آماده‌سازی ردیف‌های فرم FM107 ناموفق بود", http.StatusInternalServerError)
+				return
 			}
 		}
 	}
+
+	for i, d := range devices {
+		row := firstDataRow + i
+		values := map[int]any{
+			1: i + 1, 2: d.Name, 3: d.Code, 4: d.CentralGoodsCode,
+			5: d.ManufacturerCompany, 6: d.UsefulLife, 7: d.ManufactureDate,
+			8: d.SerialNumber, 9: d.CommissioningDate, 10: d.TechnicalInfo,
+			11: d.EnergyConsumption, 12: d.OtherEnergy, 13: d.EnergyCutting,
+			14: d.EnergyHydraulic, 15: d.CoolingSystem, 16: d.Length,
+			17: d.Width, 18: d.Height, 19: d.Accessories,
+		}
+		for col, value := range values {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			if err := f.SetCellValue(sheet, cell, value); err != nil {
+				log.Printf("write FM107 cell %s for device %q failed: %v", cell, d.Code, err)
+				http.Error(w, "ثبت اطلاعات دستگاه در فرم FM107 ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+		}
+	}
+
+	// Put revision and preparation date directly below the document code.
+	_ = f.SetCellValue(sheet, "C4", nil)
+	_ = f.SetCellValue(sheet, "S4", "تاریخ تهیه : "+jalali.TodayString())
 
 	var buf bytes.Buffer
 	if err := f.Write(&buf); err != nil {
-		log.Printf("key equipment Excel write failed: %v", err)
+		log.Printf("FM107 Excel write failed: %v", err)
 		http.Error(w, "ساخت فایل Excel ناموفق بود", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''%D9%85%D8%B9%DB%8C%D8%A7%D8%B1_%DA%A9%D9%84%DB%8C%D8%AF%DB%8C_%D9%88_%D8%AA%D8%AC%D9%87%DB%8C%D8%B2%D8%A7%D8%AA_%D8%AC%D8%A7%DB%8C%DA%AF%D8%B2%DB%8C%D9%86.xlsx")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''FM107.xlsx")
 	_, _ = w.Write(buf.Bytes())
 }
 
