@@ -27,6 +27,40 @@ func mtbfProblemDeviceName(ctx context.Context, db *sql.DB, code string) (string
 	return name, err
 }
 
+// legacyMTBFProblemDefaultFields supplies editable defaults for a new 8D report.
+// Defaults are applied only when creating a new report, so users can clear N/A
+// and saved empty values remain empty when an existing report is reopened.
+func legacyMTBFProblemDefaultFields() map[string]string {
+	fields := map[string]string{}
+	textFields := []string{
+		"f_requester", "f_shift", "f_problem_description",
+		"f_process_plan", "f_occurrence_point", "f_standard", "f_deviation",
+		"f_frequency", "f_affected_areas", "f_unplanned_event",
+		"f_cause_materials", "f_cause_people", "f_cause_resources",
+		"f_cause_environment", "f_cause_machine", "f_cause_method",
+		"f_cause_measurement", "f_direct_cause_summary",
+		"f_why_1", "f_why_2", "f_why_3", "f_why_4", "f_why_5",
+		"f_root_cause", "f_rpn", "f_selected_solution",
+		"f_distribution", "f_team_members", "f_closure_date",
+		"f_containment_action_1", "f_containment_action_2", "f_containment_action_3",
+		"f_containment_owner_1", "f_containment_owner_2", "f_containment_owner_3",
+		"f_containment_date_1", "f_containment_date_2", "f_containment_date_3",
+		"f_containment_status_1", "f_containment_status_2", "f_containment_status_3",
+		"f_action_1", "f_action_2", "f_action_3", "f_action_4",
+		"f_action_owner_1", "f_action_owner_2", "f_action_owner_3", "f_action_owner_4",
+		"f_action_due_1", "f_action_due_2", "f_action_due_3", "f_action_due_4",
+		"f_action_evidence_1", "f_action_evidence_2", "f_action_evidence_3", "f_action_evidence_4",
+	}
+	for _, key := range textFields {
+		fields[key] = "N/A"
+	}
+	fields["f_detection_source"] = "نگهداری و تعمیرات"
+	for i, status := range []string{"شناسایی شده", "پیاده‌سازی شده", "بازخورد گرفته شده", "بسته شده"} {
+		fields[fmt.Sprintf("f_action_status_%d", i+1)] = status
+	}
+	return fields
+}
+
 // MTBFProblem opens and persists an FM 073 / 8D problem-solving report.
 // The report is stored in the currently selected company's operational database.
 func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
@@ -194,6 +228,12 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 		if err := json.Unmarshal([]byte(payload), &view.Fields); err != nil {
 			view.Fields = map[string]string{}
 		}
+		for i, status := range []string{"شناسایی شده", "پیاده‌سازی شده", "بازخورد گرفته شده", "بسته شده"} {
+			key := fmt.Sprintf("f_action_status_%d", i+1)
+			if strings.TrimSpace(view.Fields[key]) == "" {
+				view.Fields[key] = status
+			}
+		}
 		if strings.TrimSpace(view.Fields["f_workflow_status"]) != "تکمیل‌شده" {
 			view.Fields["f_workflow_status"] = "در حال بررسی"
 		}
@@ -246,6 +286,7 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "بررسی فرم قبلی ناموفق بود", http.StatusInternalServerError)
 			return
 		}
+		view.Fields = legacyMTBFProblemDefaultFields()
 	}
 	if view.MetricType == "mttr" {
 		view.MetricLabel = "میانگین زمان تعمیر (MTTR)"

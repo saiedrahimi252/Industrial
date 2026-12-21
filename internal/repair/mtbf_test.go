@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"fmt"
 	"math"
 	"testing"
 )
@@ -81,6 +82,30 @@ func TestLegacyMTBFProblemPeriodKeySeparatesDeviceMetricAndExactPeriod(t *testin
 	} {
 		if different == base {
 			t.Fatalf("distinct report key unexpectedly matched %q", base)
+		}
+	}
+}
+
+func TestLegacyMTBFProblemDefaultFields(t *testing.T) {
+	fields := legacyMTBFProblemDefaultFields()
+	if got := fields["f_detection_source"]; got != "نگهداری و تعمیرات" {
+		t.Fatalf("detection source = %q, want default maintenance text", got)
+	}
+	for _, key := range []string{"f_problem_description", "f_process_plan", "f_root_cause", "f_closure_date", "f_action_1"} {
+		if got := fields[key]; got != "N/A" {
+			t.Errorf("%s = %q, want N/A", key, got)
+		}
+	}
+	wantStatuses := []string{"شناسایی شده", "پیاده‌سازی شده", "بازخورد گرفته شده", "بسته شده"}
+	for i, want := range wantStatuses {
+		key := fmt.Sprintf("f_action_status_%d", i+1)
+		if got := fields[key]; got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	for i := 1; i <= 20; i++ {
+		if _, exists := fields[fmt.Sprintf("f_followup_day_%d", i)]; exists {
+			t.Errorf("follow-up day %d should start uncolored", i)
 		}
 	}
 }
