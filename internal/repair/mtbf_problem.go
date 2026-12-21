@@ -55,9 +55,6 @@ func legacyMTBFProblemDefaultFields() map[string]string {
 		fields[key] = "N/A"
 	}
 	fields["f_detection_source"] = "نگهداری و تعمیرات"
-	for i, status := range []string{"شناسایی شده", "پیاده‌سازی شده", "بازخورد گرفته شده", "بسته شده"} {
-		fields[fmt.Sprintf("f_action_status_%d", i+1)] = status
-	}
 	return fields
 }
 
@@ -227,12 +224,6 @@ func (h LegacyPageHandler) MTBFProblem(w http.ResponseWriter, r *http.Request) {
 		view.MetricType = metricType
 		if err := json.Unmarshal([]byte(payload), &view.Fields); err != nil {
 			view.Fields = map[string]string{}
-		}
-		for i, status := range []string{"شناسایی شده", "پیاده‌سازی شده", "بازخورد گرفته شده", "بسته شده"} {
-			key := fmt.Sprintf("f_action_status_%d", i+1)
-			if strings.TrimSpace(view.Fields[key]) == "" {
-				view.Fields[key] = status
-			}
 		}
 		if strings.TrimSpace(view.Fields["f_workflow_status"]) != "تکمیل‌شده" {
 			view.Fields["f_workflow_status"] = "در حال بررسی"

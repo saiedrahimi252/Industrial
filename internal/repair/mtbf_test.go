@@ -96,11 +96,10 @@ func TestLegacyMTBFProblemDefaultFields(t *testing.T) {
 			t.Errorf("%s = %q, want N/A", key, got)
 		}
 	}
-	wantStatuses := []string{"شناسایی شده", "پیاده‌سازی شده", "بازخورد گرفته شده", "بسته شده"}
-	for i, want := range wantStatuses {
-		key := fmt.Sprintf("f_action_status_%d", i+1)
-		if got := fields[key]; got != want {
-			t.Errorf("%s = %q, want %q", key, got, want)
+	for i := 1; i <= 4; i++ {
+		key := fmt.Sprintf("f_action_status_%d", i)
+		if _, exists := fields[key]; exists {
+			t.Errorf("%s must remain unset until the user chooses a status", key)
 		}
 	}
 	for i := 1; i <= 20; i++ {
