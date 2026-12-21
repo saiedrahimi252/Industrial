@@ -35,6 +35,9 @@ type DeviceComponentTemplate struct {
 // newly registered devices by default. A one-time migration initializes legacy rows;
 // later user opt-outs are preserved across requests.
 func ensureDeviceInspectionEligibility(r *http.Request, db *sql.DB) error {
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		return err
+	}
 	stmts := []string{
 		`IF COL_LENGTH(N'dbo.dastgahjadid', N'inspection_preventive_enabled') IS NULL
  ALTER TABLE dbo.dastgahjadid ADD inspection_preventive_enabled BIT NOT NULL CONSTRAINT DF_dastgahjadid_inspection_preventive_enabled DEFAULT (1) WITH VALUES
@@ -182,6 +185,10 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "خطای پایگاه داده", 500)
 		return
 	}
+	if err = ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	if err = ensureDeviceComponents(r, db); err != nil {
 		http.Error(w, "خطای آماده سازی قطعات", 500)
 		return
@@ -223,7 +230,7 @@ func (h ComponentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var exists int
-	if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM dastgahjadid WHERE cod=@p1", cod).Scan(&exists); err != nil || exists == 0 {
+	if err = db.QueryRowContext(r.Context(), "SELECT COUNT(1) FROM dastgahjadid WHERE cod=@p1 AND ISNULL(is_machine,1)=1", cod).Scan(&exists); err != nil || exists == 0 {
 		http.Error(w, "دستگاه یافت نشد", 404)
 		return
 	}

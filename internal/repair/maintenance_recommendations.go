@@ -488,18 +488,19 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 	}
 	cutoff := nowJ.AddDate(-1, 0, 0)
 
-	devices, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid ORDER BY name")
+	devices, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(is_machine,1),ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid ORDER BY name")
 	if err != nil {
 		return nil, err
 	}
 	type device struct {
 		cod, name                            string
+		isMachine                            bool
 		preventiveEnabled, predictiveEnabled bool
 	}
 	var all []device
 	for devices.Next() {
 		var d device
-		if err := devices.Scan(&d.cod, &d.name, &d.preventiveEnabled, &d.predictiveEnabled); err != nil {
+		if err := devices.Scan(&d.cod, &d.name, &d.isMachine, &d.preventiveEnabled, &d.predictiveEnabled); err != nil {
 			devices.Close()
 			return nil, err
 		}
@@ -515,7 +516,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 	for _, d := range all {
 		// Per-device opt-in is authoritative; name heuristics remain as a second
 		// guard against generic locations such as production halls.
-		if !isDeviceInspectionEnabled(d.preventiveEnabled, d.predictiveEnabled) || !isRecommendationMachine(d.cod, d.name) {
+		if !d.isMachine || !isDeviceInspectionEnabled(d.preventiveEnabled, d.predictiveEnabled) || !isRecommendationMachine(d.cod, d.name) {
 			continue
 		}
 

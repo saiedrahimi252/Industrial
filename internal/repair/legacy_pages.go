@@ -204,6 +204,10 @@ func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	checklist := []struct{ Key, Label string }{
 		{"ravankari", "روانکاری مناسب"}, {"seday_ghyrmoadi", "صدای غیرعادی"}, {"nashti", "نشتی"}, {"hefazha_imeni", "حفاظ‌های ایمنی"},
 		{"sim_keshi_bargh", "سیم‌کشی و برق"}, {"tamizi_mohit", "تمیزی محیط"}, {"feshar_hava_roghan", "فشار هوا / روغن"},
@@ -222,6 +226,12 @@ func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 		}
 		if cod == "" || name == "" || date == "" {
 			http.Error(w, "اطلاعات دستگاه و تاریخ الزامی است", 400)
+			return
+		}
+		var registeredName string
+		var isMachine bool
+		if err := db.QueryRowContext(r.Context(), "SELECT name,ISNULL(is_machine,1) FROM dbo.dastgahjadid WHERE cod=@p1", cod).Scan(&registeredName, &isMachine); err != nil || !isMachine || registeredName != name {
+			http.Error(w, "بازدید روزانه فقط برای مواردی که به‌عنوان دستگاه تعریف شده‌اند مجاز است", 400)
 			return
 		}
 		args := []any{cod, name, date}
@@ -254,6 +264,10 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	where := []string{"1=1"}
 	args := []any{}
 	if v := strings.TrimSpace(r.URL.Query().Get("device")); v != "" {
@@ -272,7 +286,7 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "tarikh<=?")
 		args = append(args, v)
 	}
-	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,CONVERT(VARCHAR(40),created_at,126) FROM bazdid_rozane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,CONVERT(VARCHAR(40),created_at,126) FROM bazdid_rozane WHERE EXISTS (SELECT 1 FROM dbo.dastgahjadid d WHERE d.cod=bazdid_rozane.kod_dastgah AND ISNULL(d.is_machine,1)=1) AND " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		http.Error(w, "خطا در خواندن بازدیدها", 500)
@@ -383,6 +397,10 @@ func (h LegacyPageHandler) DailyEdit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	path := strings.TrimSuffix(r.URL.Path, "/")
 	idPart := strings.TrimSuffix(strings.TrimPrefix(path, "/inspections/daily/"), "/edit")
 	id, err := strconv.ParseInt(idPart, 10, 64)
@@ -407,7 +425,7 @@ func (h LegacyPageHandler) DailyEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	load := func() (record, error) {
 		var x record
-		err := db.QueryRowContext(r.Context(), "SELECT kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE id=@p1", id).Scan(
+		err := db.QueryRowContext(r.Context(), "SELECT kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat FROM bazdid_rozane WHERE id=@p1 AND EXISTS (SELECT 1 FROM dbo.dastgahjadid d WHERE d.cod=bazdid_rozane.kod_dastgah AND ISNULL(d.is_machine,1)=1)", id).Scan(
 			&x.Cod, &x.Name, &x.Date, &x.Flags[0], &x.Flags[1], &x.Flags[2], &x.Flags[3], &x.Flags[4], &x.Flags[5], &x.Flags[6], &x.Flags[7], &x.Flags[8], &x.Flags[9], &x.Visitor, &x.Notes)
 		return x, err
 	}
@@ -478,6 +496,10 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	if err := ensurePreventiveInspectionColumns(r, db); err != nil {
 		http.Error(w, "آماده‌سازی ساختار بازدیدها ناموفق بود", 500)
 		return
@@ -525,8 +547,13 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		var registeredDeviceName string
+		var isMachine bool
 		var inspectionEnabled bool
-		if err := db.QueryRowContext(r.Context(), `SELECT name, CASE WHEN @p2=N'پیشگیرانه' THEN ISNULL(inspection_preventive_enabled,0) WHEN @p2=N'پیش‌بینانه' THEN ISNULL(inspection_predictive_enabled,0) ELSE 0 END FROM dastgahjadid WHERE cod=@p1`, cod, typ).Scan(&registeredDeviceName, &inspectionEnabled); err != nil {
+		if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+			http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+			return
+		}
+		if err := db.QueryRowContext(r.Context(), `SELECT name, ISNULL(is_machine,1), CASE WHEN @p2=N'پیشگیرانه' THEN ISNULL(inspection_preventive_enabled,0) WHEN @p2=N'پیش‌بینانه' THEN ISNULL(inspection_predictive_enabled,0) ELSE 0 END FROM dastgahjadid WHERE cod=@p1`, cod, typ).Scan(&registeredDeviceName, &isMachine, &inspectionEnabled); err != nil {
 			if err == sql.ErrNoRows {
 				http.Error(w, "دستگاه انتخاب‌شده در فهرست دستگاه‌ها وجود ندارد", 400)
 				return
@@ -534,7 +561,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			http.Error(w, "بررسی مجوز بازدید دستگاه ناموفق بود", 500)
 			return
 		}
-		if registeredDeviceName != name || !isRecommendationMachine(cod, registeredDeviceName) {
+		if !isMachine || registeredDeviceName != name || !isRecommendationMachine(cod, registeredDeviceName) {
 			http.Error(w, "فقط دستگاه واقعی را از فهرست دستگاه‌ها انتخاب کنید", 400)
 			return
 		}
@@ -739,6 +766,10 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	if err := ensurePreventiveInspectionColumns(r, db); err != nil {
 		http.Error(w, "آماده‌سازی ساختار بازدیدها ناموفق بود", 500)
 		return
@@ -766,7 +797,7 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
 		addFilter("tarikh", "<=", v)
 	}
-	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe FROM dbo.bazdid_pishgirane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe FROM dbo.bazdid_pishgirane WHERE EXISTS (SELECT 1 FROM dbo.dastgahjadid d WHERE d.cod=dbo.bazdid_pishgirane.kod_dastgah AND ISNULL(d.is_machine,1)=1) AND " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		log.Printf("preventive inspection list query failed: %v", err)
@@ -977,6 +1008,11 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 			http.Error(w, "کد دستگاه، نام دستگاه و تاریخ بازدید الزامی است", 400)
 			return
 		}
+		var isMachine bool
+		if err := db.QueryRowContext(r.Context(), "SELECT ISNULL(is_machine,1) FROM dbo.dastgahjadid WHERE cod=@p1", cod).Scan(&isMachine); err != nil || !isMachine {
+			http.Error(w, "ویرایش بازدید فقط برای دستگاه‌های فعال مجاز است", 400)
+			return
+		}
 		userID, parseErr := strconv.ParseInt(strings.TrimSpace(r.FormValue("bazresh_user_id")), 10, 64)
 		if parseErr != nil || userID <= 0 {
 			http.Error(w, "مسئول بازدید را از فهرست انتخاب کنید", 400)
@@ -1018,7 +1054,7 @@ func (h LegacyPageHandler) PreventiveRecord(w http.ResponseWriter, r *http.Reque
 	var cod, name, date, typ, status, next, visitor, notes, startTime, endTime sql.NullString
 	var duration, visitorUserID sql.NullInt64
 	var flags [14]int64
-	err = db.QueryRowContext(r.Context(), "SELECT id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe,bazresh_user_id FROM bazdid_pishgirane WHERE id=@p1", id).Scan(&entryID, &cod, &name, &date, &typ, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes, &startTime, &endTime, &duration, &visitorUserID)
+	err = db.QueryRowContext(r.Context(), "SELECT id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,bearing_motor,tasme_coupling,filter_roghan,filter_hava,larzesh_motor,damaye_motor,ettesalat_bargh,roghan_gearbox,sistem_hydrolic,calibration_sensor,limit_switch_imeni,zanjir_tasme_naghale,tamizkari_gireskari,panel_bargh_control,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe,bazresh_user_id FROM bazdid_pishgirane WHERE id=@p1 AND EXISTS (SELECT 1 FROM dbo.dastgahjadid d WHERE d.cod=bazdid_pishgirane.kod_dastgah AND ISNULL(d.is_machine,1)=1)", id).Scan(&entryID, &cod, &name, &date, &typ, &flags[0], &flags[1], &flags[2], &flags[3], &flags[4], &flags[5], &flags[6], &flags[7], &flags[8], &flags[9], &flags[10], &flags[11], &flags[12], &flags[13], &status, &next, &visitor, &notes, &startTime, &endTime, &duration, &visitorUserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			http.NotFound(w, r)

@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"html/template"
@@ -37,6 +38,21 @@ func isDeviceDuplicateError(err error) bool {
 		strings.Contains(message, "unique key")
 }
 
+// ensureDeviceTypeSchema adds a classification flag. Existing records and new records
+// default to machines; the checkbox can explicitly mark a record as a non-machine.
+func ensureDeviceTypeSchema(ctx context.Context, db *sql.DB) error {
+	_, err := db.ExecContext(ctx, `IF COL_LENGTH(N'dbo.dastgahjadid', N'is_machine') IS NULL
+ ALTER TABLE dbo.dastgahjadid ADD is_machine BIT NOT NULL
+ CONSTRAINT DF_dastgahjadid_is_machine DEFAULT (1) WITH VALUES;
+ ELSE IF NOT EXISTS (
+   SELECT 1 FROM sys.default_constraints
+   WHERE parent_object_id=OBJECT_ID(N'dbo.dastgahjadid')
+     AND parent_column_id=COLUMNPROPERTY(OBJECT_ID(N'dbo.dastgahjadid'),N'is_machine',N'ColumnId')
+ )
+ ALTER TABLE dbo.dastgahjadid ADD CONSTRAINT DF_dastgahjadid_is_machine DEFAULT (1) FOR is_machine;`)
+	return err
+}
+
 type DeviceHandler struct {
 	Config   config.Config
 	Tenants  tenant.Repository
@@ -62,8 +78,14 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// pooled: do not close company DB
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		log.Printf("device classification schema initialization failed: %v", err)
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", http.StatusInternalServerError)
+		return
+	}
 
 	if r.Method == http.MethodPost {
+		isMachine := r.FormValue("is_machine") == "1"
 		cod := strings.TrimSpace(r.FormValue("cod"))
 		name := strings.TrimSpace(r.FormValue("name"))
 		original := strings.TrimSpace(r.FormValue("original_cod"))
@@ -87,6 +109,10 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		}
 		metrics := make(map[string]any, len(metricNames))
 		for key, label := range metricNames {
+			if !isMachine {
+				metrics[key] = nil
+				continue
+			}
 			value, err := parseFloat(key)
 			if err != nil {
 				http.Error(w, "مقدار «"+label+"» معتبر نیست.", http.StatusBadRequest)
@@ -109,7 +135,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx := r.Context()
 		if original != "" {
-			if _, err := db.ExecContext(ctx, "UPDATE dastgahjadid SET name=@p1,hadaftedadkharabi=@p2,pazireshtedadkharabi=@p3,hadafzamantavaghof=@p4,pazireshzamantavaghof=@p5 WHERE cod=@p6", name, targetFailure, targetAccepted, targetDown, targetDownAccepted, original); err != nil {
+			if _, err := db.ExecContext(ctx, "UPDATE dastgahjadid SET name=@p1,hadaftedadkharabi=@p2,pazireshtedadkharabi=@p3,hadafzamantavaghof=@p4,pazireshzamantavaghof=@p5,is_machine=@p6 WHERE cod=@p7", name, targetFailure, targetAccepted, targetDown, targetDownAccepted, isMachine, original); err != nil {
 				log.Printf("device update failed for cod %q: %v", cod, err)
 				http.Error(w, "ذخیره تغییرات دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
 				return
@@ -136,7 +162,7 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			case err == sql.ErrNoRows:
-				if _, err := tx.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof) VALUES(@p1,@p2,@p3,@p4,@p5,@p6)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted); err != nil {
+				if _, err := tx.ExecContext(ctx, "INSERT INTO dastgahjadid(cod,name,hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof,is_machine) VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7)", cod, name, targetFailure, targetAccepted, targetDown, targetDownAccepted, isMachine); err != nil {
 					if isDeviceDuplicateError(err) {
 						log.Printf("device registration duplicate-key race for cod %q: %v", cod, err)
 						http.Error(w, "این کد دستگاه هم‌زمان در درخواست دیگری ثبت شده است. فهرست دستگاه‌ها را تازه‌سازی کنید.", http.StatusConflict)
@@ -152,10 +178,12 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			if _, err := tx.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
-				log.Printf("device passport insert failed for cod %q; transaction will roll back: %v", cod, err)
-				http.Error(w, "ثبت شناسنامه دستگاه ناموفق بود؛ ثبت دستگاه لغو شد. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
-				return
+			if isMachine {
+				if _, err := tx.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
+					log.Printf("device passport insert failed for cod %q; transaction will roll back: %v", cod, err)
+					http.Error(w, "ثبت شناسنامه دستگاه ناموفق بود؛ ثبت دستگاه لغو شد. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
+					return
+				}
 			}
 			if err := tx.Commit(); err != nil {
 				log.Printf("device registration commit failed for cod %q: %v", cod, err)
@@ -167,16 +195,18 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Existing-device edits keep their established save path.
-		if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
-			log.Printf("device passport update failed for cod %q: %v", cod, err)
-			http.Error(w, "ذخیره شناسنامه دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
-			return
+		if isMachine {
+			if _, err := db.ExecContext(ctx, "IF NOT EXISTS (SELECT 1 FROM machine_passport WHERE device_cod=@p1) INSERT INTO machine_passport(device_cod,device_name,source_name,source_cod,updated_at) VALUES(@p1,@p2,@p3,@p4,@p5)", cod, name, name, cod, time.Now().UTC()); err != nil {
+				log.Printf("device passport update failed for cod %q: %v", cod, err)
+				http.Error(w, "ذخیره شناسنامه دستگاه ناموفق بود. جزئیات در گزارش سرور ثبت شد.", http.StatusInternalServerError)
+				return
+			}
 		}
 		http.Redirect(w, r, "/devices", http.StatusSeeOther)
 		return
 	}
 
-	rows, err := db.QueryContext(r.Context(), "SELECT cod,name FROM dastgahjadid ORDER BY cod")
+	rows, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(is_machine,1),hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid ORDER BY cod")
 	if err != nil {
 		log.Printf("device list identity query failed: %v", err)
 		http.Error(w, "device query failed", http.StatusInternalServerError)
@@ -185,18 +215,16 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	type Device struct {
 		Cod, Name                                                string
+		IsMachine                                                bool
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 	}
 	devices := []Device{}
 	for rows.Next() {
 		var d Device
-		if err := rows.Scan(&d.Cod, &d.Name); err != nil {
+		if err := rows.Scan(&d.Cod, &d.Name, &d.IsMachine, &d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
 			log.Printf("device list scan failed: %v", err)
 			http.Error(w, "device query failed", http.StatusInternalServerError)
 			return
-		}
-		if err := db.QueryRowContext(r.Context(), "SELECT hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid WHERE cod=@p1", d.Cod).Scan(&d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
-			log.Printf("device target metrics unavailable for cod %q: %v", d.Cod, err)
 		}
 		devices = append(devices, d)
 	}
@@ -264,6 +292,10 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", http.StatusInternalServerError)
+		return
+	}
 	if err := ensureDeviceInspectionEligibility(r, db); err != nil {
 		http.Error(w, "آماده‌سازی تنظیمات بازدید دستگاه ناموفق بود", http.StatusInternalServerError)
 		return
@@ -272,11 +304,12 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		Cod, Name                                                string
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 		PreventiveInspectionEnabled, PredictiveInspectionEnabled bool
+		IsMachine                                                bool
 	}
 	// Load the identity and inspection settings separately so optional target
 	// metrics remain independent of the per-device inspection configuration.
 	var preventiveEnabled, predictiveEnabled sql.NullBool
-	err = db.QueryRowContext(r.Context(), "SELECT cod,name,ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.Cod, &d.Name, &preventiveEnabled, &predictiveEnabled)
+	err = db.QueryRowContext(r.Context(), "SELECT cod,name,ISNULL(is_machine,1),ISNULL(inspection_preventive_enabled,0),ISNULL(inspection_predictive_enabled,0) FROM dastgahjadid WHERE cod=@p1", cod).Scan(&d.Cod, &d.Name, &d.IsMachine, &preventiveEnabled, &predictiveEnabled)
 	if err != nil {
 		log.Printf("device passport identity query failed for cod %q: %v", cod, err)
 		if err == sql.ErrNoRows {
@@ -284,6 +317,10 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.Error(w, "device query failed", http.StatusInternalServerError)
+		return
+	}
+	if !d.IsMachine {
+		http.NotFound(w, r)
 		return
 	}
 	inspectionEnabled := isDeviceInspectionEnabled(preventiveEnabled.Bool, predictiveEnabled.Bool)
