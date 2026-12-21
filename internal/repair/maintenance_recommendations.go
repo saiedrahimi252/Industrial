@@ -494,7 +494,7 @@ func calculateMaintenanceRecommendations(r *http.Request, db *sql.DB) ([]mainten
 	}
 	type device struct {
 		cod, name                            string
-		isMachine                             bool
+		isMachine                            bool
 		preventiveEnabled, predictiveEnabled bool
 	}
 	var all []device
