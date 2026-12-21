@@ -47,7 +47,7 @@ func ensureDeviceTypeSchema(ctx context.Context, db *sql.DB) error {
  ELSE IF NOT EXISTS (
    SELECT 1 FROM sys.default_constraints
    WHERE parent_object_id=OBJECT_ID(N'dbo.dastgahjadid')
-     AND name=N'DF_dastgahjadid_is_machine'
+     AND parent_column_id=COLUMNPROPERTY(OBJECT_ID(N'dbo.dastgahjadid'),N'is_machine',N'ColumnId')
  )
  ALTER TABLE dbo.dastgahjadid ADD CONSTRAINT DF_dastgahjadid_is_machine DEFAULT (1) FOR is_machine;`)
 	return err
