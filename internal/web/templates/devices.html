@@ -16,10 +16,13 @@
 {{if .Editing}}<input type="hidden" name="original_cod" value="{{.Edit.Cod}}">{{end}}
 <label>کد دستگاه <input name="cod" value="{{.Edit.Cod}}" {{if .Editing}}readonly{{end}} required></label>
 <label>نام دستگاه <input name="name" value="{{.Edit.Name}}" required></label>
+<label style="display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #cfd6dd;border-radius:8px"><input type="checkbox" name="is_machine" value="1" style="width:18px;height:18px;margin:0" {{if or (not .Editing) .Edit.IsMachine}}checked{{end}} onchange="toggleDeviceFields(this.checked)"> این مورد دستگاه است</label>
+<div id="device-target-fields" {{if and .Editing (not .Edit.IsMachine)}}hidden{{end}}>
 <label>هدف تعداد خرابی <input type="number" step="any" name="hadaftedadkharabi" value="{{.Edit.TargetFailure.Float64}}"></label>
 <label>خرابی پذیرفته‌شده <input type="number" step="any" name="pazireshtedadkharabi" value="{{.Edit.AcceptedFailure.Float64}}"></label>
 <label>هدف زمان توقف <input type="number" step="any" name="hadafzamantavaghof" value="{{.Edit.TargetDown.Float64}}"></label>
 <label>زمان توقف پذیرفته‌شده <input type="number" step="any" name="pazireshzamantavaghof" value="{{.Edit.AcceptedDown.Float64}}"></label>
+</div>
 <button type="submit">ذخیره دستگاه</button>
 {{if .Editing}}<a href="/devices">ثبت دستگاه جدید</a>{{end}}
 </form>
@@ -27,12 +30,18 @@
 <div class="panel"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2>فهرست دستگاه‌ها</h2><a class="action-link passport-link" href="/devices/passports/export">خروجی اکسل همه دستگاه‌ها</a></div>
 <table><thead><tr><th>کد</th><th>نام</th><th>هدف خرابی</th><th>خرابی پذیرفته</th><th>هدف توقف</th><th>توقف پذیرفته</th><th>عملیات</th></tr></thead>
 <tbody>{{range .Devices}}<tr>
-<td>{{.Cod}}</td><td>{{.Name}}</td><td>{{.TargetFailure.Float64}}</td><td>{{.AcceptedFailure.Float64}}</td><td>{{.TargetDown.Float64}}</td><td>{{.AcceptedDown.Float64}}</td>
-<td><a class="action-link passport-link" href="/devices/{{.Cod}}/profile">ویرایش شناسنامه</a> <a class="action-link passport-link" href="/devices/{{.Cod}}/profile?components=1">تعریف موارد بازدید</a> <a class="action-link" href="/devices?edit={{.Cod}}">ویرایش اطلاعات دستگاه</a>
+<td>{{.Cod}}</td><td>{{.Name}}</td><td>{{if .IsMachine}}{{.TargetFailure.Float64}}{{else}}—{{end}}</td><td>{{if .IsMachine}}{{.AcceptedFailure.Float64}}{{else}}—{{end}}</td><td>{{if .IsMachine}}{{.TargetDown.Float64}}{{else}}—{{end}}</td><td>{{if .IsMachine}}{{.AcceptedDown.Float64}}{{else}}—{{end}}</td>
+<td>{{if .IsMachine}}<a class="action-link passport-link" href="/devices/{{.Cod}}/profile">ویرایش شناسنامه</a> <a class="action-link passport-link" href="/devices/{{.Cod}}/profile?components=1">تعریف موارد بازدید</a>{{else}}<span style="color:#9b1c1c">دستگاه نیست</span>{{end}} <a class="action-link" href="/devices?edit={{.Cod}}">ویرایش اطلاعات</a>
 <form method="post" action="/devices/{{.Cod}}/delete" style="display:inline" onsubmit="return confirm('حذف شود؟')">
 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
 <button type="submit">حذف</button></form></td>
 </tr>{{else}}<tr><td colspan="7">دستگاهی ثبت نشده است.</td></tr>{{end}}</tbody></table>
 </div>
 </main>
+<script>
+function toggleDeviceFields(isMachine){
+ const fields=document.getElementById('device-target-fields');
+ if(fields) fields.hidden=!isMachine;
+}
+</script>
 </body></html>
