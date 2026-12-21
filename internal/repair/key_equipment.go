@@ -34,10 +34,10 @@ type KeyEquipmentHandler struct {
 }
 
 type keyEquipmentRow struct {
-	Cod, Name, LinkedDeviceCod                                                   string
-	MachineCount, Bottleneck, ProductCount, ShiftWork, MTBF                     string
-	ExternalParts, DowntimeHours, MachineAge, SpareParts, RepeatedStops          string
-	CustomerImpact, QualityImpact, Score, Classification                        string
+	Cod, Name, LinkedDeviceCod                                                       string
+	MachineCount, Bottleneck, ProductCount, ShiftWork, MTBF                          string
+	ExternalParts, DowntimeHours, MachineAge, SpareParts, RepeatedStops              string
+	CustomerImpact, QualityImpact, Score, Classification                             string
 	SubstituteCodes, SubstituteNames, ContractorAlternative, ManualFields, UpdatedAt string
 }
 type keyEquipmentField struct {
@@ -143,7 +143,7 @@ func keyEquipmentTokens(name string) map[string]bool {
 
 type keyEquipmentDevice struct{ Cod, Name string }
 type keyEquipmentSubstitute struct {
-	Score    int
+	Score     int
 	Cod, Name string
 }
 
@@ -329,7 +329,7 @@ func keyEquipmentLoadDevices(db *sql.DB) ([]keyEquipmentDevice, error) {
 
 type keyEquipmentFailureRecord struct {
 	Code, Downtime, RequestDate string
-	Accidental, Repeated         bool
+	Accidental, Repeated        bool
 }
 
 type keyEquipmentFailureStats struct {
@@ -1018,11 +1018,11 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 	f.SetActiveSheet(sheetIndex)
 
 	type passportExportRow struct {
-	Code, Name, CentralGoodsCode, ManufacturerCompany             string
+	Code, Name, CentralGoodsCode, ManufacturerCompany            string
 	UsefulLife, ManufactureDate, SerialNumber, CommissioningDate string
-	TechnicalInfo, EnergyConsumption, OtherEnergy                 string
+	TechnicalInfo, EnergyConsumption, OtherEnergy                string
 	EnergyCutting, EnergyHydraulic, CoolingSystem                string
-	Length, Width, Height, Accessories                            string
+	Length, Width, Height, Accessories                           string
 }
 
 var _ = time.Second
