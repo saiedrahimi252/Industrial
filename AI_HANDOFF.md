@@ -1,3 +1,10 @@
+### 2026-12-21 — بازطراحی فرم 8D در MTTR/MTBF (Industrial 1.17.53)
+- فرم `internal/web/templates/mtbf_problem.html` بازچینی شد: شش گزینه اثرگذاری در یک کادر کنار شیفت قرار گرفتند؛ کادر در عرض موبایل و چاپ محدود می‌ماند. «مرجع شناسایی مشکل» در فرم جدید با مقدار قابل ویرایش «نگهداری و تعمیرات» آغاز می‌شود.
+- فیلدهای متنی فرم جدید با `N/A` مقداردهی اولیه می‌شوند؛ این مقدارها قابل پاک‌کردن هستند و پس از ذخیره، مقدار خالی کاربر نیز حفظ می‌شود. گزارش‌های قبلی بدون بازنویسی داده‌ها باز می‌شوند.
+- شرح اثر مشکل، سربرگ تکراری صفحه دوم، فیلد ارجاع PFMEA و راه‌حل‌های جایگزین از رابط حذف شدند. ستون وضعیت اقدامات با چهار مرحله «شناسایی شده»، «پیاده‌سازی شده»، «بازخورد گرفته شده» و «بسته شده» مقداردهی می‌شود.
+- پیگیری روزانه به شبکه ۲۰ خانه تغییر کرد؛ هر خانه بین بدون رنگ، سبز و قرمز تغییر می‌کند و مقدار آن در همان JSON گزارش ذخیره می‌شود. وضعیت حل‌وفصل به بله/خیر همراه تاریخ، درس‌آموخته به بله/خیر و امضا به یک کادر تبدیل شد.
+- تغییرات فقط در داده JSON همان گزارش است و مهاجرت دیتابیس لازم ندارد. تست‌های Go و CI باید پیش از ادغام بررسی شوند؛ استقرار روی سرور انجام نشده است.
+
 ### 2026-12-17 — Merge requester/day items in FM040 Excel export (Industrial 1.17.34)
 - Fixed daily Excel export grouping: database request records belonging to the same requester and Jalali date are merged into one FM040 form, matching the shared request number shown in the application list.
 - Each form receives up to five item rows; requesters with more than five items continue on additional forms with the same request number. This prevents one-item forms and omitted item rows caused by rendering each database request record separately.
