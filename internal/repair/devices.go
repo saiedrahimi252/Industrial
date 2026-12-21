@@ -304,7 +304,7 @@ func (h DeviceHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		Cod, Name                                                string
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 		PreventiveInspectionEnabled, PredictiveInspectionEnabled bool
-		IsMachine bool
+		IsMachine                                                bool
 	}
 	// Load the identity and inspection settings separately so optional target
 	// metrics remain independent of the per-device inspection configuration.
