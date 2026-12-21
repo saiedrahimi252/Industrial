@@ -254,6 +254,10 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	where := []string{"1=1"}
 	args := []any{}
 	if v := strings.TrimSpace(r.URL.Query().Get("device")); v != "" {
@@ -737,6 +741,10 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	}
 	if !legacyAllowed(s, "repair.preventive") {
 		http.Error(w, "forbidden", 403)
+		return
+	}
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
 		return
 	}
 	if err := ensurePreventiveInspectionColumns(r, db); err != nil {
