@@ -204,6 +204,10 @@ func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+		http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+		return
+	}
 	checklist := []struct{ Key, Label string }{
 		{"ravankari", "روانکاری مناسب"}, {"seday_ghyrmoadi", "صدای غیرعادی"}, {"nashti", "نشتی"}, {"hefazha_imeni", "حفاظ‌های ایمنی"},
 		{"sim_keshi_bargh", "سیم‌کشی و برق"}, {"tamizi_mohit", "تمیزی محیط"}, {"feshar_hava_roghan", "فشار هوا / روغن"},
@@ -222,6 +226,12 @@ func (h LegacyPageHandler) DailyNew(w http.ResponseWriter, r *http.Request) {
 		}
 		if cod == "" || name == "" || date == "" {
 			http.Error(w, "اطلاعات دستگاه و تاریخ الزامی است", 400)
+			return
+		}
+		var registeredName string
+		var isMachine bool
+		if err := db.QueryRowContext(r.Context(), "SELECT name,ISNULL(is_machine,1) FROM dbo.dastgahjadid WHERE cod=@p1", cod).Scan(&registeredName, &isMachine); err != nil || !isMachine || registeredName != name {
+			http.Error(w, "بازدید روزانه فقط برای مواردی که به‌عنوان دستگاه تعریف شده‌اند مجاز است", 400)
 			return
 		}
 		args := []any{cod, name, date}
@@ -276,7 +286,7 @@ func (h LegacyPageHandler) DailyList(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "tarikh<=?")
 		args = append(args, v)
 	}
-	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,CONVERT(VARCHAR(40),created_at,126) FROM bazdid_rozane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,ravankari,seday_ghyrmoadi,nashti,hefazha_imeni,sim_keshi_bargh,tamizi_mohit,feshar_hava_roghan,stop_ezterari,abzar_janebi,damaye_dastgah,bazresh_konande,tozihat,CONVERT(VARCHAR(40),created_at,126) FROM bazdid_rozane WHERE EXISTS (SELECT 1 FROM dbo.dastgahjadid d WHERE d.cod=bazdid_rozane.kod_dastgah AND ISNULL(d.is_machine,1)=1) AND " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		http.Error(w, "خطا در خواندن بازدیدها", 500)
@@ -529,8 +539,13 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		var registeredDeviceName string
+		var isMachine bool
 		var inspectionEnabled bool
-		if err := db.QueryRowContext(r.Context(), `SELECT name, CASE WHEN @p2=N'پیشگیرانه' THEN ISNULL(inspection_preventive_enabled,0) WHEN @p2=N'پیش‌بینانه' THEN ISNULL(inspection_predictive_enabled,0) ELSE 0 END FROM dastgahjadid WHERE cod=@p1`, cod, typ).Scan(&registeredDeviceName, &inspectionEnabled); err != nil {
+		if err := ensureDeviceTypeSchema(r.Context(), db); err != nil {
+			http.Error(w, "آماده‌سازی نوع مورد ناموفق بود", 500)
+			return
+		}
+		if err := db.QueryRowContext(r.Context(), `SELECT name, ISNULL(is_machine,1), CASE WHEN @p2=N'پیشگیرانه' THEN ISNULL(inspection_preventive_enabled,0) WHEN @p2=N'پیش‌بینانه' THEN ISNULL(inspection_predictive_enabled,0) ELSE 0 END FROM dastgahjadid WHERE cod=@p1`, cod, typ).Scan(&registeredDeviceName, &isMachine, &inspectionEnabled); err != nil {
 			if err == sql.ErrNoRows {
 				http.Error(w, "دستگاه انتخاب‌شده در فهرست دستگاه‌ها وجود ندارد", 400)
 				return
@@ -538,7 +553,7 @@ func (h LegacyPageHandler) PreventiveNew(w http.ResponseWriter, r *http.Request)
 			http.Error(w, "بررسی مجوز بازدید دستگاه ناموفق بود", 500)
 			return
 		}
-		if registeredDeviceName != name || !isRecommendationMachine(cod, registeredDeviceName) {
+		if !isMachine || registeredDeviceName != name || !isRecommendationMachine(cod, registeredDeviceName) {
 			http.Error(w, "فقط دستگاه واقعی را از فهرست دستگاه‌ها انتخاب کنید", 400)
 			return
 		}
@@ -774,7 +789,7 @@ func (h LegacyPageHandler) PreventiveList(w http.ResponseWriter, r *http.Request
 	if v := strings.TrimSpace(r.URL.Query().Get("to")); v != "" {
 		addFilter("tarikh", "<=", v)
 	}
-	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe FROM dbo.bazdid_pishgirane WHERE " + strings.Join(where, " AND ") + " ORDER BY id DESC"
+	q := "SELECT TOP 500 id,kod_dastgah,nam_dastgah,tarikh,noe_bazdid,vaziat_kolli,tarikh_bazdid_badi,bazresh_konande,tozihat,ISNULL(saat_shoro,''),ISNULL(saat_payan,''),modat_daghighe FROM dbo.bazdid_pishgirane WHERE EXISTS (SELECT 1 FROM dbo.dastgahjadid d WHERE d.cod=dbo.bazdid_pishgirane.kod_dastgah AND ISNULL(d.is_machine,1)=1) AND " + strings.Join(where, " AND ") + " ORDER BY id DESC"
 	rows, err := db.QueryContext(r.Context(), q, args...)
 	if err != nil {
 		log.Printf("preventive inspection list query failed: %v", err)
