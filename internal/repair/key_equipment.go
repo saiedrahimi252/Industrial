@@ -1018,11 +1018,110 @@ func (h KeyEquipmentHandler) export(w http.ResponseWriter, r *http.Request, db *
 	f.SetActiveSheet(sheetIndex)
 
 	type passportExportRow struct {
-	Code, Name, CentralGoodsCode, ManufacturerCompany            string
-	UsefulLife, ManufactureDate, SerialNumber, CommissioningDate string
-	TechnicalInfo, EnergyConsumption, OtherEnergy                string
-	EnergyCutting, EnergyHydraulic, CoolingSystem                string
-	Length, Width, Height, Accessories                           string
+		Code, Name, CentralGoodsCode, ManufacturerCompany            string
+		UsefulLife, ManufactureDate, SerialNumber, CommissioningDate string
+		TechnicalInfo, EnergyConsumption, OtherEnergy                string
+		EnergyCutting, EnergyHydraulic, CoolingSystem                string
+		Length, Width, Height, Accessories                           string
+	}
+	rows, err := db.QueryContext(r.Context(), `SELECT
+		d.cod, ISNULL(d.name,N''),
+		ISNULL(p.central_goods_code,N''), ISNULL(p.manufacturer_company,N''),
+		ISNULL(p.useful_life,N''), ISNULL(p.manufacture_date,N''),
+		ISNULL(p.serial_number,N''), ISNULL(p.commissioning_date,N''),
+		ISNULL(p.technical_info,N''), ISNULL(p.energy_consumption,N''),
+		ISNULL(p.other_energy,N''), ISNULL(p.energy_cutting,N''),
+		ISNULL(p.energy_hydraulic,N''), ISNULL(p.cooling_system,N''),
+		ISNULL(p.dimensions_length,N''), ISNULL(p.dimensions_width,N''),
+		ISNULL(p.dimensions_height,N''), ISNULL(p.accessories,N'')
+	FROM dbo.dastgahjadid d
+	LEFT JOIN dbo.machine_passport p ON p.device_cod=d.cod
+	ORDER BY d.cod`)
+	if err != nil {
+		log.Printf("FM107 device passport query failed: %v", err)
+		http.Error(w, "خواندن اطلاعات شناسنامه دستگاه‌ها ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	devices := make([]passportExportRow, 0, 128)
+	for rows.Next() {
+		var d passportExportRow
+		if err := rows.Scan(
+			&d.Code, &d.Name, &d.CentralGoodsCode, &d.ManufacturerCompany,
+			&d.UsefulLife, &d.ManufactureDate, &d.SerialNumber, &d.CommissioningDate,
+			&d.TechnicalInfo, &d.EnergyConsumption, &d.OtherEnergy,
+			&d.EnergyCutting, &d.EnergyHydraulic, &d.CoolingSystem,
+			&d.Length, &d.Width, &d.Height, &d.Accessories,
+		); err != nil {
+			log.Printf("FM107 device passport scan failed: %v", err)
+			http.Error(w, "خواندن اطلاعات شناسنامه دستگاه‌ها ناموفق بود", http.StatusInternalServerError)
+			return
+		}
+		if keyEquipmentMachine(d.Name) {
+			devices = append(devices, d)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("FM107 device passport iteration failed: %v", err)
+		http.Error(w, "خواندن فهرست دستگاه‌ها ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+
+	// The original form has preformatted device rows 8 through 333.
+	const firstDataRow, lastDataRow = 8, 333
+	const capacity = lastDataRow - firstDataRow + 1
+	if len(devices) > capacity {
+		http.Error(w, fmt.Sprintf("تعداد دستگاه‌ها (%d) از ظرفیت فرم FM107 (%d ردیف) بیشتر است", len(devices), capacity), http.StatusConflict)
+		return
+	}
+
+	// Clear old sample values only. Cell styles, borders, merged cells,
+	// dimensions, images, print settings and the rest of the form stay intact.
+	for row := firstDataRow; row <= lastDataRow; row++ {
+		for col := 1; col <= 19; col++ {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			if err := f.SetCellValue(sheet, cell, nil); err != nil {
+				log.Printf("clear FM107 cell %s failed: %v", cell, err)
+				http.Error(w, "آماده‌سازی ردیف‌های فرم FM107 ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+		}
+	}
+
+	for i, d := range devices {
+		row := firstDataRow + i
+		values := map[int]any{
+			1: i + 1, 2: d.Name, 3: d.Code, 4: d.CentralGoodsCode,
+			5: d.ManufacturerCompany, 6: d.UsefulLife, 7: d.ManufactureDate,
+			8: d.SerialNumber, 9: d.CommissioningDate, 10: d.TechnicalInfo,
+			11: d.EnergyConsumption, 12: d.OtherEnergy, 13: d.EnergyCutting,
+			14: d.EnergyHydraulic, 15: d.CoolingSystem, 16: d.Length,
+			17: d.Width, 18: d.Height, 19: d.Accessories,
+		}
+		for col, value := range values {
+			cell, _ := excelize.CoordinatesToCellName(col, row)
+			if err := f.SetCellValue(sheet, cell, value); err != nil {
+				log.Printf("write FM107 cell %s for device %q failed: %v", cell, d.Code, err)
+				http.Error(w, "ثبت اطلاعات دستگاه در فرم FM107 ناموفق بود", http.StatusInternalServerError)
+				return
+			}
+		}
+	}
+
+	// Put revision and preparation date directly below the document code.
+	_ = f.SetCellValue(sheet, "C4", nil)
+	_ = f.SetCellValue(sheet, "S4", "تاریخ تهیه : "+jalali.TodayString())
+
+	var buf bytes.Buffer
+	if err := f.Write(&buf); err != nil {
+		log.Printf("FM107 Excel write failed: %v", err)
+		http.Error(w, "ساخت فایل Excel ناموفق بود", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''FM107.xlsx")
+	_, _ = w.Write(buf.Bytes())
 }
 
 var _ = time.Second
