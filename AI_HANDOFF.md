@@ -919,3 +919,11 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Updated `warehouse_requests.html` to include the dedicated header rather than `site_header.html`; the shared maintenance header and other sections are unchanged.
 - Bumped `internal/version/version.go` to 1.17.1 and added the matching changelog entry.
 - CI/build and production browser/SQL Server verification are pending; this change has not been deployed.
+
+
+## 2026-12-21 — Device vs. non-device classification (Industrial 1.17.55)
+- Added `dastgahjadid.is_machine` with a SQL Server default of `1` and `WITH VALUES`, so all existing rows remain classified as machines and new rows default to machines.
+- Device management stores the checkbox independently; target/acceptance values are cleared when an item is marked as a non-machine. Passport creation is skipped for new non-machine records, and the passport/profile endpoint returns not found for non-machines.
+- Device component APIs reject non-machine records. Daily and preventive inspection creation is blocked for non-machines; old inspection list rows for non-machines are filtered. Maintenance recommendation generation skips non-machines, preventing new inspection schedules for them.
+- UI hides target/acceptance values and passport/inspection actions for non-machines. Historical passport/inspection data is retained rather than destructively deleted; it is inaccessible while the classification is off.
+- Version and changelog updated to 1.17.55. GitHub Actions must pass before merge. No production deployment or SQL Server/browser runtime verification has been performed.
