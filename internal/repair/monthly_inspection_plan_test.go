@@ -88,3 +88,12 @@ func TestCanAccessFM111(t *testing.T) {
 		})
 	}
 }
+
+func TestGroupMonthlyInspectionPlanRows(t *testing.T) {
+ rows:=[]monthlyInspectionPlanRow{{ScheduleID:11,Code:"CNC007",Device:"EMAG5",Operation:"پیشگیرانه برق",DueDate:"1405/10/14"},{ScheduleID:12,Code:"CNC009",Device:"EMAG3",Operation:"پیشگیرانه مکانیک",DueDate:"1405/10/13"},{ScheduleID:13,Code:"CNC007",Device:"EMAG5",Operation:"پیشگیرانه مکانیک",DueDate:"1405/10/02"}}
+ got:=groupMonthlyInspectionPlanRows(rows)
+ if len(got)!=2 { t.Fatalf("got %d rows, want 2",len(got)) }
+ if got[0].Code!="CNC007"||got[0].DueDate!="1405/10/02" { t.Fatalf("first group = %+v",got[0]) }
+ if len(got[0].ScheduleIDs)!=2||got[0].ScheduleIDsValue!="11,13" { t.Fatalf("ids = %v / %s",got[0].ScheduleIDs,got[0].ScheduleIDsValue) }
+ if got[0].Operation!="پیشگیرانه برق، پیشگیرانه مکانیک" { t.Fatalf("operations = %s",got[0].Operation) }
+}

@@ -24,7 +24,8 @@ type monthlyInspectionPlanRow struct {
 	Number                            int
 	ScheduleID                        int64
 	Code, Device, Operation, DueDate  string
-	ProposedDate, ProposedTime, Notes string
+	ScheduleIDs []int64
+	ScheduleIDsValue string, ProposedTime, Notes string
 	EstimatedHours, MachineState      string
 }
 
@@ -183,86 +184,53 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 			http.Error(w, "اطلاعات ارسالی نامعتبر است", http.StatusBadRequest)
 			return
 		}
-		ids := r.Form["schedule_id"]
-		dates := r.Form["proposed_date"]
-		times := r.Form["proposed_time"]
-		notes := r.Form["notes"]
-		hoursValues := r.Form["estimated_hours"]
-		machineStates := r.Form["machine_state"]
-		if len(ids) != len(dates) || len(ids) != len(times) || len(ids) != len(notes) || len(ids) != len(hoursValues) || len(ids) != len(machineStates) {
-			http.Error(w, "تعداد اطلاعات ردیف‌ها یکسان نیست", http.StatusBadRequest)
-			return
+		groupIDs := r.Form["schedule_ids"]
+		dates := r.Form["group_proposed_date"]
+		times := r.Form["group_proposed_time"]
+		notes := r.Form["group_notes"]
+		hoursValues := r.Form["group_estimated_hours"]
+		machineStates := r.Form["group_machine_state"]
+		if len(groupIDs) != len(dates) || len(groupIDs) != len(times) || len(groupIDs) != len(notes) || len(groupIDs) != len(hoursValues) || len(groupIDs) != len(machineStates) {
+			http.Error(w, "تعداد اطلاعات ردیف‌ها یکسان نیست", http.StatusBadRequest); return
 		}
 		tx, err := db.BeginTx(r.Context(), nil)
-		if err != nil {
-			http.Error(w, "شروع ذخیره‌سازی ناموفق بود", 500)
-			return
-		}
+		if err != nil { http.Error(w, "شروع ذخیره‌سازی ناموفق بود", 500); return }
 		defer tx.Rollback()
 		if planID == 0 {
-			if err := tx.QueryRowContext(r.Context(), "INSERT INTO dbo.fm111_monthly_plans(plan_year,plan_month,status) OUTPUT INSERTED.id VALUES(@p1,@p2,N'draft')", year, month).Scan(&planID); err != nil {
-				http.Error(w, "ایجاد برنامه ماهانه ناموفق بود", 500)
-				return
-			}
+			if err := tx.QueryRowContext(r.Context(), "INSERT INTO dbo.fm111_monthly_plans(plan_year,plan_month,status) OUTPUT INSERTED.id VALUES(@p1,@p2,N'draft')", year, month).Scan(&planID); err != nil { http.Error(w, "ایجاد برنامه ماهانه ناموفق بود", 500); return }
 		}
-		if _, err := tx.ExecContext(r.Context(), "DELETE FROM dbo.fm111_monthly_plan_items WHERE plan_id=@p1", planID); err != nil {
-			http.Error(w, "آماده‌سازی ردیف‌های برنامه ناموفق بود", 500)
-			return
-		}
-		for i, rawID := range ids {
-			id, parseErr := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
-			if parseErr != nil || id < 1 {
-				http.Error(w, "شناسه یکی از ردیف‌ها نامعتبر است", 400)
-				return
+		if _, err := tx.ExecContext(r.Context(), "DELETE FROM dbo.fm111_monthly_plan_items WHERE plan_id=@p1", planID); err != nil { http.Error(w, "آماده‌سازی ردیف‌های برنامه ناموفق بود", 500); return }
+		for i, rawGroup := range groupIDs {
+			ids := make([]int64, 0); seen := map[int64]bool{}
+			for _, part := range strings.Split(rawGroup, ",") {
+				id, e := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
+				if e != nil || id < 1 || seen[id] { http.Error(w, "شناسه یکی از ردیف‌های برنامه نامعتبر است", 400); return }
+				seen[id] = true; ids = append(ids, id)
 			}
+			if len(ids)==0 { http.Error(w, "برای یکی از دستگاه‌ها بازدیدی انتخاب نشده است", 400); return }
 			date := strings.TrimSpace(dates[i])
-			if date != "" {
-				if _, ok := jalali.ParseJalaliDate(date); !ok {
-					http.Error(w, "تاریخ پیشنهادی تولید نامعتبر است", 400)
-					return
-				}
-			}
-			clock := strings.TrimSpace(times[i])
-			if !validFM111Time(clock) {
-				http.Error(w, "زمان پیشنهادی تولید باید به صورت ساعت:دقیقه باشد", 400)
-				return
-			}
-			note := strings.TrimSpace(notes[i])
-			if len([]rune(note)) > 1000 {
-				http.Error(w, "توضیحات هر ردیف حداکثر ۱۰۰۰ نویسه است", 400)
-				return
-			}
-			estimatedHours := normalizeFM111Digits(hoursValues[i])
-			if !validFM111Hours(estimatedHours) {
-				http.Error(w, "ساعات کار پیش‌بینی‌شده نامعتبر است", 400)
-				return
-			}
-			machineState := strings.TrimSpace(machineStates[i])
-			if !validFM111MachineState(machineState) {
-				http.Error(w, "وضعیت دستگاه نامعتبر است", 400)
-				return
-			}
-			var code, device, title, inspectionType, dueDate string
-			err := tx.QueryRowContext(r.Context(), `SELECT s.device_cod,ISNULL(d.name,N''),s.title,s.inspection_type,s.due_date
+			if date!="" { if _,ok:=jalali.ParseJalaliDate(date);!ok { http.Error(w,"تاریخ پیشنهادی تولید نامعتبر است",400);return } }
+			clock:=strings.TrimSpace(times[i]); if !validFM111Time(clock) { http.Error(w,"زمان پیشنهادی تولید باید به صورت ساعت:دقیقه باشد",400);return }
+			note:=strings.TrimSpace(notes[i]); if len([]rune(note))>1000 { http.Error(w,"توضیحات هر ردیف حداکثر ۱۰۰۰ نویسه است",400);return }
+			hours:=normalizeFM111Digits(hoursValues[i]); if !validFM111Hours(hours) { http.Error(w,"ساعات کار پیش‌بینی‌شده نامعتبر است",400);return }
+			state:=strings.TrimSpace(machineStates[i]); if !validFM111MachineState(state) { http.Error(w,"وضعیت دستگاه نامعتبر است",400);return }
+			type recType struct { id int64; code,device,operation,dueDate string }
+			records:=make([]recType,0,len(ids)); firstDate,code:="",""
+			for _,id:=range ids {
+				var rec recType; var title,inspectionType string
+				err:=tx.QueryRowContext(r.Context(),`SELECT s.device_cod,ISNULL(d.name,N''),s.title,s.inspection_type,s.due_date
 FROM dbo.device_inspection_schedule s LEFT JOIN dbo.dastgahjadid d ON d.cod=s.device_cod
-WHERE s.id=@p1 AND s.due_date>=@p2 AND s.due_date<@p3 AND s.status IN (N'planned',N'due')`,
-				id, fmt.Sprintf("%04d/%02d/01", year, month), nextFM111Month(year, month)).Scan(&code, &device, &title, &inspectionType, &dueDate)
-			if err != nil {
-				http.Error(w, "یکی از ردیف‌های برنامه دیگر معتبر نیست؛ صفحه را تازه‌سازی کنید", 409)
-				return
+WHERE s.id=@p1 AND s.due_date>=@p2 AND s.due_date<@p3 AND s.status IN (N'planned',N'due')`,id,fmt.Sprintf("%04d/%02d/01",year,month),nextFM111Month(year,month)).Scan(&rec.code,&rec.device,&title,&inspectionType,&rec.dueDate)
+				if err!=nil { http.Error(w,"یکی از ردیف‌های برنامه دیگر معتبر نیست؛ صفحه را تازه‌سازی کنید",409);return }
+				if code!=""&&code!=rec.code { http.Error(w,"بازدیدهای انتخاب‌شده متعلق به یک دستگاه نیستند",400);return }
+				code,rec.id=rec.code,id; discipline:=""
+				for _,d:=range []string{"برق","مکانیک","هر دو","نیازمند تعیین نوع"} { if strings.HasPrefix(title,d+" | ") { discipline=d;break } }
+				rec.operation=monthlyInspectionOperationLabel(inspectionType,discipline)
+				if firstDate==""||rec.dueDate<firstDate { firstDate=rec.dueDate }; records=append(records,rec)
 			}
-			discipline := ""
-			for _, d := range []string{"برق", "مکانیک", "هر دو", "نیازمند تعیین نوع"} {
-				if strings.HasPrefix(title, d+" | ") {
-					discipline = d
-					break
-				}
-			}
-			operation := monthlyInspectionOperationLabel(inspectionType, discipline)
-			if _, err := tx.ExecContext(r.Context(), `INSERT INTO dbo.fm111_monthly_plan_items(plan_id,schedule_id,device_cod,device_name,operation,due_date,proposed_date,proposed_time,notes,estimated_hours,machine_state)
-VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11)`, planID, id, code, device, operation, dueDate, date, clock, note, estimatedHours, machineState); err != nil {
-				http.Error(w, "ذخیره ردیف برنامه ناموفق بود", 500)
-				return
+			for _,rec:=range records {
+				if _,err:=tx.ExecContext(r.Context(),`INSERT INTO dbo.fm111_monthly_plan_items(plan_id,schedule_id,device_cod,device_name,operation,due_date,proposed_date,proposed_time,notes,estimated_hours,machine_state)
+VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11)`,planID,rec.id,rec.code,rec.device,rec.operation,firstDate,date,clock,note,hours,state);err!=nil { http.Error(w,"ذخیره ردیف برنامه ناموفق بود",500);return }
 			}
 		}
 		action := r.FormValue("action")
@@ -302,7 +270,7 @@ VALUES(@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11)`, planID, id, code, device
 FROM dbo.fm111_monthly_plan_items WHERE plan_id=@p1 ORDER BY due_date,device_cod,operation`
 		args = []any{planID}
 	} else {
-		rowsQuery = `SELECT s.id,s.device_cod,ISNULL(d.name,N''),s.title,s.inspection_type,s.due_date,
+		rowsQuery = `SELECT s.id,s.device_cod,ISNULL(d.name,N''),s.title,s.inspection_type,COALESCE(NULLIF(i.due_date,N''),s.due_date),
 ISNULL(i.proposed_date,N''),ISNULL(i.proposed_time,N''),ISNULL(i.notes,N''),ISNULL(i.estimated_hours,N''),ISNULL(i.machine_state,N'')
 FROM dbo.device_inspection_schedule s
 LEFT JOIN dbo.dastgahjadid d ON d.cod=s.device_cod
@@ -340,13 +308,15 @@ ORDER BY s.due_date,s.device_cod,s.title`
 			}
 			item.Operation = monthlyInspectionOperationLabel(inspectionType, discipline)
 		}
-		item.Number = len(items) + 1
+		item.ScheduleIDs = []int64{item.ScheduleID}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
 		http.Error(w, "خطا در خواندن برنامه ماهانه", 500)
 		return
 	}
+	items = groupMonthlyInspectionPlanRows(items)
+	for i := range items { items[i].Number = i + 1 }
 	statusLabel := "پیش‌نویس"
 	if planStatus == "finalized" {
 		statusLabel = "ثبت نهایی شده"
@@ -364,4 +334,22 @@ func nextFM111Month(year, month int) string {
 		return fmt.Sprintf("%04d/01/01", year+1)
 	}
 	return fmt.Sprintf("%04d/%02d/01", year, month+1)
+}
+
+func groupMonthlyInspectionPlanRows(rows []monthlyInspectionPlanRow) []monthlyInspectionPlanRow {
+	grouped:=make([]monthlyInspectionPlanRow,0,len(rows)); indices:=map[string]int{}; seenOps:=map[string]map[string]bool{}
+	for _,row:=range rows {
+		key:=strings.TrimSpace(row.Code); if key=="" { key=fmt.Sprintf("schedule:%d",row.ScheduleID) }
+		idx,ok:=indices[key]
+		if !ok {
+			if len(row.ScheduleIDs)==0 { row.ScheduleIDs=[]int64{row.ScheduleID} }
+			indices[key]=len(grouped); seenOps[key]=map[string]bool{row.Operation:true}; grouped=append(grouped,row); continue
+		}
+		cur:=&grouped[idx]; cur.ScheduleIDs=append(cur.ScheduleIDs,row.ScheduleIDs...)
+		if len(row.ScheduleIDs)==0 { cur.ScheduleIDs=append(cur.ScheduleIDs,row.ScheduleID) }
+		if row.DueDate!=""&&(cur.DueDate==""||row.DueDate<cur.DueDate) { cur.DueDate=row.DueDate }
+		if row.Operation!=""&&!seenOps[key][row.Operation] { cur.Operation+="، "+row.Operation;seenOps[key][row.Operation]=true }
+	}
+	for i:=range grouped { p:=make([]string,0,len(grouped[i].ScheduleIDs));for _,id:=range grouped[i].ScheduleIDs { p=append(p,strconv.FormatInt(id,10)) };grouped[i].ScheduleIDsValue=strings.Join(p,",") }
+	return grouped
 }
