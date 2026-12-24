@@ -118,7 +118,13 @@ func (r Repository) ActivateSessionVersion(ctx context.Context, userID int64) (i
 // Sessions no longer reserve a single account-wide login slot.
 func (r Repository) TouchSessionVersion(ctx context.Context, userID, version int64) error {
 	var current int64
-	return r.DB.QueryRowContext(ctx, "SELECT ISNULL(session_version,0) FROM dbo.users WHERE id=@p1", userID).Scan(&current)
+	if err := r.DB.QueryRowContext(ctx, "SELECT ISNULL(session_version,0) FROM dbo.users WHERE id=@p1", userID).Scan(&current); err != nil {
+		return err
+	}
+	if current != version {
+		return fmt.Errorf("session version mismatch")
+	}
+	return nil
 }
 
 // ReleaseSessionVersion intentionally does not revoke other devices. Clearing the
