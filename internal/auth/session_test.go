@@ -86,7 +86,9 @@ func TestIndependentDeviceSessionsRemainValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	second, err := m.Sign(Session{UserID: 42, SessionVersion: version, CSRFToken: "mobile-token", ExpiresAt: time.Now().Add(time.Hour)})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, token := range []string{first, second} {
 		got, err := m.Verify(token)
 		if err != nil {
@@ -96,5 +98,7 @@ func TestIndependentDeviceSessionsRemainValid(t *testing.T) {
 			t.Fatalf("unexpected session: %+v", got)
 		}
 	}
-	if first == second { t.Fatal("device sessions should have independent CSRF tokens") }
+	if first == second {
+		t.Fatal("device sessions should have independent CSRF tokens")
+	}
 }
