@@ -34,7 +34,9 @@ func TestServiceWorkerDoesNotCacheApplicationRequests(t *testing.T) {
 		t.Fatal("service worker fetch handler must be limited to explicit static asset allowlist")
 	}
 	for _, forbidden := range []string{"/api/", "/login", "/requests"} {
-		if strings.Contains(source, "\"" + forbidden) { t.Fatalf("service worker must not cache %s", forbidden) }
+		if strings.Contains(source, "\"" + forbidden) {
+			t.Fatalf("service worker must not cache %s", forbidden)
+		}
 	}
 }
 
