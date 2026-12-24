@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "سیستم مدیریت تعمیرات",
+  "short_name": "Industrial",
+  "description": "سامانه مدیریت تعمیرات، دستگاه‌ها و انبار",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/section-select",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/pwa/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
