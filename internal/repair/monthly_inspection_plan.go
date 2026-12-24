@@ -24,8 +24,9 @@ type monthlyInspectionPlanRow struct {
 	Number                            int
 	ScheduleID                        int64
 	Code, Device, Operation, DueDate  string
-	ScheduleIDs []int64
-	ScheduleIDsValue string, ProposedTime, Notes string
+	ScheduleIDs                       []int64
+	ScheduleIDsValue                  string
+	ProposedDate, ProposedTime, Notes string
 	EstimatedHours, MachineState      string
 }
 
