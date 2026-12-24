@@ -151,11 +151,7 @@ func (h HTTPHandler) Login(w http.ResponseWriter, r *http.Request, companyID int
 	}
 	activeVersion, err := h.Service.Repo.ActivateSessionVersion(r.Context(), user.ID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			renderError(http.StatusConflict, "این حساب هم‌اکنون در برنامه وارد شده است. ابتدا باید از حساب قبلی خارج شوید.")
-			return
-		}
-		log.Printf("activate login session failed: user_id=%d err=%v", user.ID, err)
+		log.Printf("create login session failed: user_id=%d err=%v", user.ID, err)
 		renderError(http.StatusInternalServerError, "ثبت نشست ورود انجام نشد؛ لطفاً دوباره تلاش کنید.")
 		return
 	}
