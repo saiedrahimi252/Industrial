@@ -44,7 +44,8 @@ func AppMiddleware(repo Repository, sessions *auth.SessionManager, next http.Han
 		}
 		if path == "/login" || path == "/setup" || path == "/select-company" ||
 			path == "/master/setup" || path == "/master/login" || path == "/master/logout" ||
-			strings.HasPrefix(path, "/static/") {
+			path == "/manifest.webmanifest" || path == "/service-worker.js" ||
+			strings.HasPrefix(path, "/pwa/") || strings.HasPrefix(path, "/static/") {
 			next.ServeHTTP(w, r)
 			return
 		}
