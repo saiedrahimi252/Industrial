@@ -112,16 +112,16 @@ td.device,td.operation,td.notes{text-align:right}
 <tbody>
 {{range .Rows}}
 <tr>
-<td>{{.Number}}{{if not $.Finalized}}<input form="fm111-plan-form" type="hidden" name="schedule_id" value="{{.ScheduleID}}">{{end}}</td>
+<td>{{.Number}}{{if not $.Finalized}}<input form="fm111-plan-form" type="hidden" name="schedule_ids" value="{{.ScheduleIDsValue}}">{{end}}</td>
 <td class="device">{{.Device}}</td>
 <td>{{.Code}}</td>
 <td class="operation">{{.Operation}}</td>
 <td>{{.DueDate}}</td>
-<td>{{if $.Finalized}}<span class="readonly-value">{{.EstimatedHours}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" inputmode="decimal" name="estimated_hours" value="{{.EstimatedHours}}" placeholder="مثلاً ۲.۵">{{end}}</td>
-<td colspan="2" class="machine-check">{{if $.Finalized}}<span class="readonly-value">{{.MachineState}}</span>{{else}}<select form="fm111-plan-form" class="plan-input" name="machine_state"><option value="">انتخاب وضعیت</option><option value="متوقف" {{if eq .MachineState "متوقف"}}selected{{end}}>متوقف</option><option value="در حال کار" {{if eq .MachineState "در حال کار"}}selected{{end}}>در حال کار</option></select>{{end}}</td>
-<td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedDate}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="proposed_date" value="{{.ProposedDate}}" placeholder="۱۴۰۵/۰۹/۱۵" maxlength="10">{{end}}</td>
-<td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedTime}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="proposed_time" value="{{.ProposedTime}}" placeholder="۱۴:۳۰" maxlength="5">{{end}}</td>
-<td class="notes">{{if $.Finalized}}<span class="readonly-value">{{.Notes}}</span>{{else}}<textarea form="fm111-plan-form" class="plan-input plan-notes" name="notes" maxlength="1000">{{.Notes}}</textarea>{{end}}</td>
+<td>{{if $.Finalized}}<span class="readonly-value">{{.EstimatedHours}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" inputmode="decimal" name="group_estimated_hours" value="{{.EstimatedHours}}" placeholder="مثلاً ۲.۵">{{end}}</td>
+<td colspan="2" class="machine-check">{{if $.Finalized}}<span class="readonly-value">{{.MachineState}}</span>{{else}}<select form="fm111-plan-form" class="plan-input" name="group_machine_state"><option value="">انتخاب وضعیت</option><option value="متوقف" {{if eq .MachineState "متوقف"}}selected{{end}}>متوقف</option><option value="در حال کار" {{if eq .MachineState "در حال کار"}}selected{{end}}>در حال کار</option></select>{{end}}</td>
+<td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedDate}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="group_proposed_date" value="{{.ProposedDate}}" placeholder="۱۴۰۵/۰۹/۱۵" maxlength="10">{{end}}</td>
+<td>{{if $.Finalized}}<span class="readonly-value">{{.ProposedTime}}</span>{{else}}<input form="fm111-plan-form" class="plan-input" type="text" name="group_proposed_time" value="{{.ProposedTime}}" placeholder="۱۴:۳۰" maxlength="5">{{end}}</td>
+<td class="notes">{{if $.Finalized}}<span class="readonly-value">{{.Notes}}</span>{{else}}<textarea form="fm111-plan-form" class="plan-input plan-notes" name="group_notes" maxlength="1000">{{.Notes}}</textarea>{{end}}</td>
 </tr>
 {{else}}
 <tr><td colspan="11">برای این ماه بازدیدی در برنامه ثبت نشده است.</td></tr>
