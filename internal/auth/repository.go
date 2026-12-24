@@ -101,27 +101,36 @@ func (r Repository) PermissionModes(ctx context.Context, userID int64) (map[stri
 
 func (r Repository) CurrentSessionVersion(ctx context.Context, userID int64) (int64, error) {
 	var v int64
-	err := r.DB.QueryRowContext(ctx, "SELECT CASE WHEN active_session_until > SYSUTCDATETIME() THEN ISNULL(active_session_version,0) ELSE 0 END FROM users WHERE id=@p1", userID).Scan(&v)
+	err := r.DB.QueryRowContext(ctx, "SELECT ISNULL(session_version,0) FROM users WHERE id=@p1", userID).Scan(&v)
 	return v, err
 }
 
-// ActivateSessionVersion atomically reserves the account for one active login.
-// The monotonically increasing version prevents an old cookie from becoming valid again.
+// ActivateSessionVersion returns the account-wide revocation version without reserving
+// the account. Each browser/device keeps its own signed cookie, so multiple sessions
+// can remain active at the same time. IncrementSessionVersion still revokes all of them.
 func (r Repository) ActivateSessionVersion(ctx context.Context, userID int64) (int64, error) {
 	var v int64
-	err := r.DB.QueryRowContext(ctx, "UPDATE dbo.users SET session_version=ISNULL(session_version,0)+1, active_session_version=ISNULL(session_version,0)+1, active_session_until=DATEADD(second,20,SYSUTCDATETIME()) OUTPUT inserted.session_version WHERE id=@p1 AND (ISNULL(active_session_version,0)=0 OR active_session_until<=SYSUTCDATETIME() OR active_session_until IS NULL)", userID).Scan(&v)
+	err := r.DB.QueryRowContext(ctx, "UPDATE dbo.users SET session_version=CASE WHEN ISNULL(session_version,0)=0 THEN 1 ELSE session_version END OUTPUT inserted.session_version WHERE id=@p1", userID).Scan(&v)
 	return v, err
 }
 
-// TouchSessionVersion keeps an actively used login reserved for another 20 seconds.
+// TouchSessionVersion is retained for compatibility with existing middleware.
+// Sessions no longer reserve a single account-wide login slot.
 func (r Repository) TouchSessionVersion(ctx context.Context, userID, version int64) error {
-	_, err := r.DB.ExecContext(ctx, "UPDATE dbo.users SET active_session_until=DATEADD(second,20,SYSUTCDATETIME()) WHERE id=@p1 AND active_session_version=@p2 AND active_session_until>SYSUTCDATETIME()", userID, version)
-	return err
+	var current int64
+	if err := r.DB.QueryRowContext(ctx, "SELECT ISNULL(session_version,0) FROM dbo.users WHERE id=@p1", userID).Scan(&current); err != nil {
+		return err
+	}
+	if current != version {
+		return fmt.Errorf("session version mismatch")
+	}
+	return nil
 }
 
+// ReleaseSessionVersion intentionally does not revoke other devices. Clearing the
+// current browser's cookie is sufficient for a normal logout.
 func (r Repository) ReleaseSessionVersion(ctx context.Context, userID, version int64) error {
-	_, err := r.DB.ExecContext(ctx, "UPDATE dbo.users SET active_session_version=0, active_session_until=NULL WHERE id=@p1 AND active_session_version=@p2", userID, version)
-	return err
+	return nil
 }
 
 func (r Repository) IncrementSessionVersion(ctx context.Context, userID int64) error {

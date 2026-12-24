@@ -50,6 +50,9 @@ func main() {
 	tenantHandler := tenant.HTTPHandler{Repo: tenantRepo, Sessions: sessions}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("/manifest.webmanifest", web.PWAAsset)
+	mux.HandleFunc("/service-worker.js", web.PWAAsset)
+	mux.HandleFunc("/pwa/", web.PWAAsset)
 	logoHandler := branding.Handler{}
 	mux.HandleFunc("/admin/company-logo", logoHandler.Settings)
 	mux.HandleFunc("/company-logo", logoHandler.Logo)
