@@ -255,7 +255,7 @@ func (h MonthlyInspectionPlanHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 				return
 			}
 			type scheduleRecord struct {
-				id                                  int64
+				id                               int64
 				code, device, operation, dueDate string
 			}
 			records := make([]scheduleRecord, 0, len(ids))
