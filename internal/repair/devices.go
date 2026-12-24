@@ -224,9 +224,9 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	type Device struct {
-		Cod, Name                                                string
-		IsMachine                                                bool
-		HasInspectionItems                                      bool
+		Cod, Name string
+		IsMachine bool
+		HasInspectionItems bool
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 	}
 	devices := []Device{}
