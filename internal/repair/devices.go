@@ -206,7 +206,17 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := db.QueryContext(r.Context(), "SELECT cod,name,ISNULL(is_machine,1),hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof FROM dastgahjadid ORDER BY cod")
+	hasComponentTable := false
+	if err := db.QueryRowContext(r.Context(), "SELECT CASE WHEN OBJECT_ID(N'dbo.device_components', N'U') IS NULL THEN 0 ELSE 1 END").Scan(&hasComponentTable); err != nil {
+		log.Printf("device inspection-items table check failed: %v", err)
+		http.Error(w, "device query failed", http.StatusInternalServerError)
+		return
+	}
+	listQuery := "SELECT cod,name,ISNULL(is_machine,1),hadaftedadkharabi,pazireshtedadkharabi,hadafzamantavaghof,pazireshzamantavaghof,CAST(0 AS BIT) FROM dastgahjadid ORDER BY cod"
+	if hasComponentTable {
+		listQuery = "SELECT d.cod,d.name,ISNULL(d.is_machine,1),d.hadaftedadkharabi,d.pazireshtedadkharabi,d.hadafzamantavaghof,d.pazireshzamantavaghof,CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.device_components c WHERE c.device_cod=d.cod) THEN 1 ELSE 0 END AS BIT) FROM dastgahjadid d ORDER BY d.cod"
+	}
+	rows, err := db.QueryContext(r.Context(), listQuery)
 	if err != nil {
 		log.Printf("device list identity query failed: %v", err)
 		http.Error(w, "device query failed", http.StatusInternalServerError)
@@ -216,12 +226,13 @@ func (h DeviceHandler) Devices(w http.ResponseWriter, r *http.Request) {
 	type Device struct {
 		Cod, Name                                                string
 		IsMachine                                                bool
+		HasInspectionItems                                      bool
 		TargetFailure, AcceptedFailure, TargetDown, AcceptedDown sql.NullFloat64
 	}
 	devices := []Device{}
 	for rows.Next() {
 		var d Device
-		if err := rows.Scan(&d.Cod, &d.Name, &d.IsMachine, &d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown); err != nil {
+		if err := rows.Scan(&d.Cod, &d.Name, &d.IsMachine, &d.TargetFailure, &d.AcceptedFailure, &d.TargetDown, &d.AcceptedDown, &d.HasInspectionItems); err != nil {
 			log.Printf("device list scan failed: %v", err)
 			http.Error(w, "device query failed", http.StatusInternalServerError)
 			return
