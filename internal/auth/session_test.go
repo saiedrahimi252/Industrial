@@ -74,3 +74,21 @@ func TestCSRFToken(t *testing.T) {
 		t.Fatal("invalid token accepted")
 	}
 }
+
+func TestIndependentDeviceSessionsRemainValid(t *testing.T) {
+	m, err := NewSessionManager("01234567890123456789012345678901", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := int64(7)
+	first, err := m.Sign(Session{UserID: 42, SessionVersion: version, CSRFToken: "desktop-token", ExpiresAt: time.Now().Add(time.Hour)})
+	if err != nil { t.Fatal(err) }
+	second, err := m.Sign(Session{UserID: 42, SessionVersion: version, CSRFToken: "mobile-token", ExpiresAt: time.Now().Add(time.Hour)})
+	if err != nil { t.Fatal(err) }
+	for _, token := range []string{first, second} {
+		got, err := m.Verify(token)
+		if err != nil { t.Fatalf("valid device session rejected: %v", err) }
+		if got.UserID != 42 || got.SessionVersion != version { t.Fatalf("unexpected session: %+v", got) }
+	}
+	if first == second { t.Fatal("device sessions should have independent CSRF tokens") }
+}
