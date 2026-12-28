@@ -438,3 +438,21 @@ func TestComponentInspectionDisciplinesUsePassportSetting(t *testing.T) {
 		t.Fatalf("shared discipline should create two streams: %v", got)
 	}
 }
+
+
+func TestComponentInspectionIntervalDays(t *testing.T) {
+	tests := []struct { name string; baseDays, failures, averageDays, want int }{
+		{name:"no failure keeps base",baseDays:180,want:180},
+		{name:"one failure halves base",baseDays:180,failures:1,want:90},
+		{name:"two failures use 75 percent mean",baseDays:180,failures:2,averageDays:80,want:60},
+		{name:"repeated failure capped at half base",baseDays:180,failures:3,averageDays:300,want:90},
+		{name:"repeated failure minimum 14 days",baseDays:180,failures:2,averageDays:5,want:14},
+		{name:"short base still has 14 day minimum",baseDays:20,failures:2,averageDays:5,want:14},
+	}
+	for _, tt := range tests { t.Run(tt.name,func(t *testing.T){ if got:=componentInspectionIntervalDays(tt.baseDays,tt.failures,tt.averageDays);got!=tt.want{t.Fatalf("got %d, want %d",got,tt.want)} }) }
+}
+
+func TestAverageRecommendationGapDaysDeduplicatesSameDay(t *testing.T) {
+	got:=averageRecommendationGapDays(map[string]bool{"2026-01-01":true,"2026-02-10":true,"2026-03-22":true})
+	if got!=40 { t.Fatalf("average gap = %d, want 40",got) }
+}
