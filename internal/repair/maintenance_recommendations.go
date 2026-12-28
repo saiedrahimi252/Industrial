@@ -55,6 +55,7 @@ type maintenanceRecommendation struct {
 	Critical                                                                                                 bool
 	AverageInterval                                                                                          any
 	FailureTargets                                                                                           []string
+	SuggestRemoval                                                                                           bool
 }
 
 func (h MaintenanceRecommendationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -882,6 +883,34 @@ func maxRecommendationMonths(days float64) int {
 	return months
 }
 
+
+func averageRecommendationGapDays(days map[string]bool) int {
+	dates := make([]time.Time, 0, len(days))
+	for raw := range days {
+		if parsed, err := time.Parse("2006-01-02", raw); err == nil { dates = append(dates, parsed) }
+	}
+	sort.Slice(dates, func(i, j int) bool { return dates[i].Before(dates[j]) })
+	if len(dates) < 2 { return 0 }
+	total := 0
+	for i := 1; i < len(dates); i++ { total += int(dates[i].Sub(dates[i-1]).Hours() / 24) }
+	return int(float64(total)/float64(len(dates)-1) + 0.5)
+}
+
+func componentInspectionIntervalDays(baseDays, failureCount, averageFailureDays int) int {
+	if baseDays < 1 { baseDays = 180 }
+	half := baseDays / 2
+	if half < 14 { half = 14 }
+	switch {
+	case failureCount <= 0: return baseDays
+	case failureCount == 1: return half
+	default:
+		interval := int(float64(averageFailureDays)*0.75 + 0.5)
+		if interval < 14 { interval = 14 }
+		if interval > half { interval = half }
+		return interval
+	}
+}
+
 func adaptiveInspectionInterval(baseMonths, failureCount, healthyStreak int, critical bool) int {
 	baseMonths = validComponentInterval(baseMonths)
 	switch {
@@ -1000,19 +1029,33 @@ WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)`, cod)
 	}
 
 	baseMonths := validComponentInterval(component.IntervalMonths)
-	adaptiveMonths := adaptiveInspectionInterval(baseMonths, failureCount, healthyStreak, component.Critical)
-	recommended, intervalDays := recommendationNextDate(baseDate, adaptiveMonths, 0)
+	baseNextDate := baseDate.AddDate(0, baseMonths, 0)
+	baseDays := int(baseNextDate.Sub(baseDate).Hours() / 24)
+	averageFailureDays := averageRecommendationGapDays(requestDays)
+	intervalDays := componentInspectionIntervalDays(baseDays, failureCount, averageFailureDays)
+	adaptiveMonths := maxRecommendationMonths(float64(intervalDays))
+	recommended, intervalDays := recommendationNextDate(baseDate, baseMonths, intervalDays)
 	recommendedJ := jalaliDateString(recommended)
 	daysRemaining := int(recommended.Sub(today).Hours() / 24)
 	urgency := recommendationUrgency(daysRemaining)
-	intervalText := fmt.Sprintf("%d ماه", adaptiveMonths)
-	basis := fmt.Sprintf("فاصله پایه %d ماه؛ فاصله اصلاح‌شده بر اساس %d خرابی واقعی: %d ماه", baseMonths, failureCount, adaptiveMonths)
-	var avg any
-	if healthyStreak >= 2 && !component.Critical {
-		basis += "؛ سابقه سالم ثبت شده است"
+	intervalText := fmt.Sprintf("%d روز", intervalDays)
+	basis := fmt.Sprintf("فاصله پایه %d روز؛ بر اساس %d خرابی در ۱۲ ماه اخیر", baseDays, failureCount)
+	if failureCount == 1 {
+		basis += "؛ یک خرابی، فاصله را به نصف کاهش داده است"
+	} else if failureCount >= 2 {
+		basis += fmt.Sprintf("؛ ۷۵ درصد میانگین فاصله خرابی‌ها (%d روز)، با رعایت حداقل ۱۴ روز و سقف نصف فاصله پایه", averageFailureDays)
+	} else {
+		basis += "؛ بدون خرابی ثبت‌شده، فاصله پایه حفظ شده است"
+	}
+	if healthyStreak >= 2 {
+		basis += "؛ دو بازدید سالم متوالی ثبت شده و پیشنهاد حذف بازدید موردی صادر شده است"
 	}
 	if component.Critical {
 		basis += "؛ مورد بحرانی"
+	}
+	var avg any
+	if failureCount >= 2 {
+		avg = averageFailureDays
 	}
 	return maintenanceRecommendation{
 		Cod: cod, Name: deviceName, ComponentID: component.ID, ComponentName: component.Name, Type: component.InspectionType,
@@ -1021,6 +1064,6 @@ WHERE codedastgah=@p1 AND (ISNULL(etefaghi,0)=1 OR ISNULL(tekrary,0)=1)`, cod)
 		DaysRemaining: daysRemaining, BaseIntervalMonths: baseMonths,
 		RecommendedIntervalMonths: adaptiveMonths,
 		RecommendedIntervalDays:   intervalDays, RecommendedIntervalText: intervalText,
-		Critical: component.Critical, AverageInterval: avg,
+		Critical: component.Critical, AverageInterval: avg, SuggestRemoval: healthyStreak >= 2,
 	}, nil
 }
