@@ -887,26 +887,42 @@ func maxRecommendationMonths(days float64) int {
 func averageRecommendationGapDays(days map[string]bool) int {
 	dates := make([]time.Time, 0, len(days))
 	for raw := range days {
-		if parsed, err := time.Parse("2006-01-02", raw); err == nil { dates = append(dates, parsed) }
+		if parsed, err := time.Parse("2006-01-02", raw); err == nil {
+			dates = append(dates, parsed)
+		}
 	}
 	sort.Slice(dates, func(i, j int) bool { return dates[i].Before(dates[j]) })
-	if len(dates) < 2 { return 0 }
+	if len(dates) < 2 {
+		return 0
+	}
 	total := 0
-	for i := 1; i < len(dates); i++ { total += int(dates[i].Sub(dates[i-1]).Hours() / 24) }
+	for i := 1; i < len(dates); i++ {
+		total += int(dates[i].Sub(dates[i-1]).Hours() / 24)
+	}
 	return int(float64(total)/float64(len(dates)-1) + 0.5)
 }
 
 func componentInspectionIntervalDays(baseDays, failureCount, averageFailureDays int) int {
-	if baseDays < 1 { baseDays = 180 }
+	if baseDays < 1 {
+		baseDays = 180
+	}
 	half := baseDays / 2
-	if half < 14 { half = 14 }
+	if half < 14 {
+		half = 14
+	}
 	switch {
-	case failureCount <= 0: return baseDays
-	case failureCount == 1: return half
+	case failureCount <= 0:
+		return baseDays
+	case failureCount == 1:
+		return half
 	default:
 		interval := int(float64(averageFailureDays)*0.75 + 0.5)
-		if interval < 14 { interval = 14 }
-		if interval > half { interval = half }
+		if interval < 14 {
+			interval = 14
+		}
+		if interval > half {
+			interval = half
+		}
 		return interval
 	}
 }
