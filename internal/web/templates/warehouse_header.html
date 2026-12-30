@@ -15,7 +15,7 @@ body,input,button,select,textarea{font-family:Vazirmatn,Tahoma,sans-serif!import
 <header class="warehouse-navbar">
 <nav class="warehouse-navbar-inner">
 <a class="warehouse-brand" href="/section-select"><img class="warehouse-brand-logo" src="/company-logo" alt="لوگوی شرکت" onerror="this.style.display='none'">📦 {{if .CompanyName}}{{.CompanyName}}{{else}}انبار{{end}}</a>
-<div class="warehouse-nav"><a href="/warehouse/requests">📦 درخواست کالا از انبار</a></div>
+<div class="warehouse-nav"><a href="/warehouse/requests">📦 درخواست کالا از انبار</a><a href="/inventory/purchase-list">🛒 لیست خریدها</a></div>
 <div class="warehouse-user-area">
 <div class="warehouse-user">◉ {{if .FullName}}{{.FullName}}{{else}}کاربر{{end}}</div>
 {{if .IsAdmin}}<a href="/admin/company-logo">🖼 لوگوی شرکت</a>{{end}}
