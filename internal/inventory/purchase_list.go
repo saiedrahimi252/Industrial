@@ -133,10 +133,10 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, "warehouse_purchase_list.html", map[string]any{
 			"PageTitle": "لیست خریدها",
 			"CSRFToken": s.CSRFToken,
-			"Today": jalali.TodayString(),
-			"Items": items,
+			"Today":     jalali.TodayString(),
+			"Items":     items,
 			"CanCreate": hasWarehousePermission(s, "warehouse.request_create"),
-			"Created": r.URL.Query().Get("created") == "1",
+			"Created":   r.URL.Query().Get("created") == "1",
 		})
 	case http.MethodPost:
 		if !hasWarehousePermission(s, "warehouse.request_create") {
