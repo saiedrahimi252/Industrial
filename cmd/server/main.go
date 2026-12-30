@@ -378,6 +378,8 @@ func main() {
 	mux.HandleFunc("/goods/", legacy.Goods)
 	warehouseRequests := repair.WarehouseRequestHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/warehouse/requests", warehouseRequests.ServeHTTP)
+	purchaseList := repair.PurchaseListHandler{Tenants: tenantRepo, Sessions: sessions}
+	mux.HandleFunc("/inventory/purchase-list", purchaseList.ServeHTTP)
 	mux.HandleFunc("/warehouse/requests/export", warehouseRequests.ExportDaily)
 	mux.HandleFunc("/warehouse/review", warehouseRequests.Review)
 	mux.HandleFunc("/warehouse/items/delete", warehouseRequests.DeleteItem)
