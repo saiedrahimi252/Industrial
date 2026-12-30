@@ -15,6 +15,7 @@ import (
 	"github.com/saiedrahimi252/industrial/internal/auth"
 	"github.com/saiedrahimi252/industrial/internal/branding"
 	"github.com/saiedrahimi252/industrial/internal/config"
+	"github.com/saiedrahimi252/industrial/internal/inventory"
 	"github.com/saiedrahimi252/industrial/internal/database"
 	"github.com/saiedrahimi252/industrial/internal/repair"
 	"github.com/saiedrahimi252/industrial/internal/speech"
@@ -378,7 +379,7 @@ func main() {
 	mux.HandleFunc("/goods/", legacy.Goods)
 	warehouseRequests := repair.WarehouseRequestHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/warehouse/requests", warehouseRequests.ServeHTTP)
-	purchaseList := repair.PurchaseListHandler{Tenants: tenantRepo, Sessions: sessions}
+	purchaseList := inventory.PurchaseListHandler{Tenants: tenantRepo, Sessions: sessions}
 	mux.HandleFunc("/inventory/purchase-list", purchaseList.ServeHTTP)
 	mux.HandleFunc("/warehouse/requests/export", warehouseRequests.ExportDaily)
 	mux.HandleFunc("/warehouse/review", warehouseRequests.Review)
