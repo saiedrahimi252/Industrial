@@ -948,3 +948,10 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Device component APIs reject non-machine records. Daily and preventive inspection creation is blocked for non-machines; old inspection list rows for non-machines are filtered. Maintenance recommendation generation skips non-machines, preventing new inspection schedules for them.
 - UI hides target/acceptance values and passport/inspection actions for non-machines. Historical passport/inspection data is retained rather than destructively deleted; it is inaccessible while the classification is off.
 - Version and changelog updated to 1.17.55. GitHub Actions must pass before merge. No production deployment or SQL Server/browser runtime verification has been performed.
+
+
+## 2026-12-30 — Inventory purchase list (Industrial 1.17.59)
+- Added `PurchaseListItem` and a tenant-scoped SQL Server table `dbo.warehouse_purchase_list`, initialized idempotently without changing existing warehouse, repair, stock, or request records.
+- Added GET/POST `/inventory/purchase-list`; the server generates the Jalali date and takes the registrant from the authenticated session, ignoring client-supplied values for both fields.
+- Added the Persian RTL `warehouse_purchase_list.html` page and a link in the dedicated Warehouse header only. Listing is newest-first; no polling or automatic refresh was added.
+- CI/build and SQL Server/browser runtime verification are pending; this change has not been deployed.
