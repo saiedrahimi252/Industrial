@@ -951,7 +951,7 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 
 
 ## 2026-12-30 — Inventory purchase list (Industrial 1.17.59)
-- Added `PurchaseListItem` and a tenant-scoped SQL Server table `dbo.warehouse_purchase_list`, initialized idempotently without changing existing warehouse, repair, stock, or request records.
+- Added `internal/inventory.PurchaseListItem` and a tenant-scoped SQL Server table `dbo.warehouse_purchase_list`, initialized idempotently without changing existing warehouse, repair, stock, or request records.
 - Added GET/POST `/inventory/purchase-list`; the server generates the Jalali date and takes the registrant from the authenticated session, ignoring client-supplied values for both fields.
 - Added the Persian RTL `warehouse_purchase_list.html` page and a link in the dedicated Warehouse header only. Listing is newest-first; no polling or automatic refresh was added.
 - CI/build and SQL Server/browser runtime verification are pending; this change has not been deployed.
