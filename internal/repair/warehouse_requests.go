@@ -178,10 +178,16 @@ func (h WarehouseRequestHandler) database(r *http.Request) (*sql.DB, *auth.Sessi
 }
 
 func warehouseHasPermission(s *auth.Session, permission string) bool {
-	if s == nil { return false }
-	if s.Role == "admin" { return true }
+	if s == nil {
+		return false
+	}
+	if s.Role == "admin" {
+		return true
+	}
 	for _, p := range s.Permissions {
-		if p == permission || (permission == "warehouse.storekeeper_review" && p == "warehouse.review") { return true }
+		if p == permission || (permission == "warehouse.storekeeper_review" && p == "warehouse.review") {
+			return true
+		}
 	}
 	return false
 }
@@ -298,19 +304,19 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	web.Render(w, "warehouse_requests.html", map[string]any{
-		"PageTitle":   "درخواست کالا از انبار",
-		"CSRFToken":   s.CSRFToken,
-		"Today":       today,
-		"IsAdmin":     s.Role == "admin",
-		"CanRequest":  canRequest,
-		"CanReview": canReview,
+		"PageTitle":            "درخواست کالا از انبار",
+		"CSRFToken":            s.CSRFToken,
+		"Today":                today,
+		"IsAdmin":              s.Role == "admin",
+		"CanRequest":           canRequest,
+		"CanReview":            canReview,
 		"CanStorekeeperReview": canStorekeeperReview,
-		"CanManagerDecision": canManagerDecision,
-		"Requests": requests,
-		"DailyGroups": warehouseDailyGroups(requests),
-		"SearchQuery": searchQuery,
-		"IsSearching": searchQuery != "",
-		"Created":     r.URL.Query().Get("created") == "1",
+		"CanManagerDecision":   canManagerDecision,
+		"Requests":             requests,
+		"DailyGroups":          warehouseDailyGroups(requests),
+		"SearchQuery":          searchQuery,
+		"IsSearching":          searchQuery != "",
+		"Created":              r.URL.Query().Get("created") == "1",
 	})
 }
 
@@ -618,7 +624,9 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	status := "pending_storekeeper"
-	if pending == 0 { status = "in_review" }
+	if pending == 0 {
+		status = "in_review"
+	}
 	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1,reviewed_by_user_id=@p2,reviewed_by_name=@p3,reviewed_date=@p4 WHERE id=@p5`, status, s.UserID, reviewer, jalali.TodayString(), requestID); err != nil {
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 		return
