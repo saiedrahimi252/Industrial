@@ -1,65 +1,35 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{.PageTitle}}</title>
 <style>
-body{margin:0;background:#f4f7fa;color:#263238;font-family:Vazirmatn,Tahoma,sans-serif}
-.page{max-width:1250px;margin:22px auto;padding:0 14px}
+body{margin:0;background:#f4f7fa;color:#263238;font-family:Vazirmatn,Tahoma,sans-serif}.page{max-width:1400px;margin:22px auto;padding:0 14px}
 .panel{background:#fff;border:1px solid #e1e7ed;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a08}
 .topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:0 0 14px;color:#155e75}
-.muted{color:#64748b;font-size:13px}
-.grid{display:grid;grid-template-columns:2fr 1fr 2fr auto;gap:12px;align-items:end}
-.field label{display:block;font-weight:700;margin-bottom:6px;font-size:13px}
-.field input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd5de;border-radius:8px;font:inherit;background:#fff}
-.date{display:inline-block;padding:9px 12px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-weight:700;direction:ltr}
-.btn{display:inline-block;border:1px solid #0f766e;border-radius:8px;padding:10px 16px;background:#0f766e;color:#fff;font:inherit;text-decoration:none;cursor:pointer}
-.btn.secondary{background:#fff;color:#155e75}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:0 0 14px;color:#155e75}.muted{color:#64748b;font-size:13px}
+.grid{display:grid;grid-template-columns:2fr 1fr 2fr auto;gap:12px;align-items:end}.field label{display:block;font-weight:700;margin-bottom:6px;font-size:13px}
+.field input,.field textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #ccd5de;border-radius:8px;font:inherit;background:#fff}
+.date{display:inline-block;padding:7px 10px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-weight:700;direction:ltr}
+.btn{display:inline-block;border:1px solid #0f766e;border-radius:8px;padding:8px 12px;background:#0f766e;color:#fff;font:inherit;cursor:pointer}.btn.secondary{background:#fff;color:#155e75}.btn.reject{background:#b91c1c;border-color:#b91c1c}
 .success{padding:11px 14px;border-radius:9px;background:#ecfdf5;border:1px solid #a7f3d0;color:#166534;margin-bottom:14px}
-.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}
-th,td{padding:11px;border-bottom:1px solid #e8edf2;text-align:right;vertical-align:middle}
-th{background:#f1f5f9;color:#334155;font-size:13px;white-space:nowrap}
-.empty{padding:24px;text-align:center;color:#64748b}
-@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.grid .field:first-child,.grid .field:nth-child(3){grid-column:1/-1}.grid button{grid-column:1/-1}}
-</style>
-</head>
-<body>
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff;min-width:1100px}th,td{padding:10px;border-bottom:1px solid #e8edf2;text-align:right;vertical-align:top}th{background:#f1f5f9;color:#334155;font-size:13px;white-space:nowrap}
+.smallform{display:grid;gap:6px;min-width:145px}.smallform input{width:100%;box-sizing:border-box;padding:7px;border:1px solid #ccd5de;border-radius:6px;font:inherit}.actions{display:flex;gap:5px;flex-wrap:wrap}.status{font-weight:700;white-space:nowrap}.empty{padding:24px;text-align:center;color:#64748b}
+@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.grid .field:first-child,.grid .field:nth-child(3),.grid button{grid-column:1/-1}}
+</style></head><body>
 {{template "warehouse_header" .}}
 <main class="page">
-<div class="topline">
-<div><h1>لیست خریدها</h1><div class="muted">ثبت و مشاهده اقلام موردنیاز برای خرید</div></div>
-<a class="btn secondary" href="/warehouse/requests">بازگشت به انبار</a>
-</div>
-{{if .Created}}<div class="success">کالا با موفقیت به لیست خریدها اضافه شد.</div>{{end}}
-{{if .CanCreate}}
-<section class="panel">
-<div class="topline">
-<div><h2>ثبت کالای موردنیاز</h2><div class="muted">تاریخ و نام ثبت‌کننده به‌صورت خودکار ثبت می‌شوند و قابل تغییر نیستند.</div></div>
-<div><div class="muted">تاریخ امروز</div><div class="date">{{.Today}}</div></div>
-</div>
-<form method="post" action="/inventory/purchase-list">
-<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-<div class="grid">
-<div class="field"><label for="item_name">نام کالا:</label><input id="item_name" name="item_name" maxlength="500" required></div>
-<div class="field"><label for="quantity">تعداد:</label><input id="quantity" name="quantity" type="number" min="0.001" max="1000000000" step="0.001" required></div>
-<div class="field"><label for="consumption_location">محل مصرف:</label><input id="consumption_location" name="consumption_location" maxlength="500" required></div>
-<button class="btn" type="submit">ثبت در لیست خریدها</button>
-</div>
-</form>
-</section>
-{{end}}
-<section class="panel">
-<div class="topline"><div><h2>اقلام ثبت‌شده</h2><div class="muted">جدیدترین موارد در ابتدای فهرست نمایش داده می‌شوند.</div></div></div>
-{{if .Items}}
-<div class="table-wrap"><table>
-<thead><tr><th>نام کالا</th><th>تعداد</th><th>محل مصرف</th><th>ثبت شده توسط</th><th>تاریخ</th></tr></thead>
-<tbody>{{range .Items}}
-<tr><td>{{.ItemName}}</td><td>{{.Quantity}}</td><td>{{.ConsumptionLocation}}</td><td>{{.RegisteredBy}}</td><td><span class="date">{{.Date}}</span></td></tr>
-{{end}}</tbody></table></div>
-{{else}}<div class="empty">هنوز کالایی در لیست خریدها ثبت نشده است.</div>{{end}}
-</section>
-</main>
-</body>
-</html>
+<div class="topline"><div><h1>لیست خریدها</h1><div class="muted">ثبت، بررسی انباردار و تصمیم نهایی مدیر انبار</div></div><a class="btn secondary" href="/warehouse/requests">بازگشت به انبار</a></div>
+{{if .Created}}<div class="success">کالا با موفقیت ثبت شد.</div>{{end}}{{if .Updated}}<div class="success">اطلاعات ردیف با موفقیت ویرایش شد.</div>{{end}}
+{{if .CanCreate}}<section class="panel"><div class="topline"><div><h2>ثبت کالای موردنیاز</h2><div class="muted">نام ثبت‌کننده و تاریخ به‌صورت خودکار ثبت می‌شوند.</div></div><div><div class="muted">تاریخ امروز</div><div class="date">{{.Today}}</div></div></div>
+<form method="post" action="/inventory/purchase-list"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="create">
+<div class="grid"><div class="field"><label>نام کالا</label><input name="item_name" maxlength="500" required></div><div class="field"><label>تعداد</label><input name="quantity" type="number" min="0.001" max="1000000000" step="0.001" required></div><div class="field"><label>محل مصرف</label><input name="consumption_location" maxlength="500" required></div><button class="btn" type="submit">ثبت در لیست خریدها</button></div></form></section>{{end}}
+<section class="panel"><h2>اقلام ثبت‌شده</h2>
+{{if .Items}}<div class="table-wrap"><table><thead><tr><th>کالا / تعداد / محل مصرف</th><th>ثبت‌کننده</th><th>تاریخ</th><th>وضعیت</th><th>بررسی انباردار</th><th>تصمیم مدیر انبار</th>{{if .IsAdmin}}<th>ویرایش مدیر اصلی</th>{{end}}</tr></thead><tbody>
+{{range .Items}}<tr>
+<td><b>{{.ItemName}}</b><br>{{.Quantity}}<br><span class="muted">{{.ConsumptionLocation}}</span></td><td>{{.RegisteredBy}}</td><td><span class="date">{{.Date}}</span></td>
+<td class="status">{{if eq .Status "pending_storekeeper"}}در انتظار بررسی انباردار{{else if eq .Status "storekeeper_approved"}}تأیید انباردار{{else if eq .Status "storekeeper_rejected"}}رد انباردار{{else if eq .Status "manager_approved"}}تأیید نهایی{{else if eq .Status "manager_rejected"}}رد نهایی{{else}}{{.Status}}{{end}}</td>
+<td>{{if .StorekeeperName}}<b>{{.StorekeeperName}}</b><br>{{.StorekeeperDate}}<br>{{.StorekeeperNote}}{{else if $.CanStorekeeper}}<form class="smallform" method="post"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="storekeeper"><input type="hidden" name="id" value="{{.ID}}"><input name="note" maxlength="500" placeholder="علت رد (در صورت رد)"><div class="actions"><button class="btn" name="decision" value="approved">تأیید</button><button class="btn reject" name="decision" value="rejected">رد</button></div></form>{{else}}—{{end}}</td>
+<td>{{if .ManagerName}}<b>{{.ManagerName}}</b><br>{{.ManagerDate}}<br>{{.ManagerNote}}{{else if and $.CanManager (eq .Status "storekeeper_approved")}}<form class="smallform" method="post"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="manager"><input type="hidden" name="id" value="{{.ID}}"><input name="note" maxlength="500" placeholder="علت رد (در صورت رد)"><div class="actions"><button class="btn" name="decision" value="approved">تأیید نهایی</button><button class="btn reject" name="decision" value="rejected">رد نهایی</button></div></form>{{else}}—{{end}}</td>
+{{if $.IsAdmin}}<td><form class="smallform" method="post"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="action" value="edit"><input type="hidden" name="id" value="{{.ID}}"><input name="item_name" value="{{.ItemName}}" maxlength="500" required><input name="quantity" type="number" min="0.001" step="0.001" value="{{.Quantity}}" required><input name="consumption_location" value="{{.ConsumptionLocation}}" maxlength="500" required><button class="btn secondary" type="submit">ذخیره ویرایش</button></form></td>{{end}}
+</tr>{{end}}</tbody></table></div>{{else}}<div class="empty">هنوز کالایی ثبت نشده است.</div>{{end}}</section></main></body></html>
