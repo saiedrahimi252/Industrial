@@ -92,7 +92,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <div style="margin-top:7px">
 {{if .Deleted}}
 <span class="status deleted">حذف‌شده</span>
-{{else if and $.CanReview (eq .Availability "pending")}}
+{{else if and $.CanStorekeeperReview (eq .Availability "pending")}}
 <form method="post" action="/warehouse/review" class="review-form">
 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}">
 <select name="availability" class="availability-select" required><option value="">تعیین وضعیت این قلم</option><option value="available">موجود است</option><option value="unavailable">موجود نیست</option></select>
@@ -115,12 +115,25 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 </td>
 <td class="request-status-cell">
 {{if eq .Status "deleted"}}<span class="status deleted">همه اقلام حذف شده‌اند</span>
-{{else if eq .Status "pending"}}<span class="status pending">در انتظار بررسی</span>
-{{else if eq .Status "partially_reviewed"}}<span class="status pending">بخشی بررسی شده</span>
+{{else if or (eq .Status "pending_storekeeper") (eq .Status "pending") (eq .Status "partially_reviewed")}}<span class="status pending">در انتظار تأیید انباردار</span>
+{{else if eq .Status "in_review"}}<span class="status pending">در حال بررسی مدیر</span>
+{{else if eq .Status "manager_approved"}}<span class="status fulfilled">تأیید نهایی مدیر</span>{{if .ManagerNote}}<div class="muted">{{.ManagerNote}}</div>{{end}}
+{{else if eq .Status "manager_rejected"}}<span class="status unavailable">رد شده توسط مدیر</span>{{if .ManagerNote}}<div class="muted">علت رد: {{.ManagerNote}}</div>{{end}}
 {{else if eq .Status "fulfilled"}}<span class="status fulfilled">تحویل کامل</span>
 {{else if eq .Status "partially_fulfilled"}}<span class="status pending">تحویل ناقص</span>
 {{else if eq .Status "unavailable"}}<span class="status unavailable">کالا موجود نیست</span>
 {{else}}<span class="status">{{.Status}}</span>{{end}}
+{{if and $.CanManagerDecision (eq .Status "in_review")}}
+<form method="post" action="/warehouse/manager-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+<input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="request_id" value="{{.ID}}"><input type="hidden" name="decision" value="approved">
+<button class="btn small" type="submit">تأیید نهایی</button>
+</form>
+<form method="post" action="/warehouse/manager-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+<input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="request_id" value="{{.ID}}"><input type="hidden" name="decision" value="rejected">
+<input type="text" name="manager_note" maxlength="500" required placeholder="علت رد درخواست" class="note">
+<button class="btn small" type="submit">رد درخواست</button>
+</form>
+{{end}}
 </td>
 </tr>
 {{end}}
