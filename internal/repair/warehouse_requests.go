@@ -690,6 +690,15 @@ func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Reque
 		}
 		return
 	}
+	var requestStatus string
+	if err := tx.QueryRowContext(r.Context(), `SELECT status FROM dbo.warehouse_requests WITH (UPDLOCK, ROWLOCK) WHERE id=@p1`, requestID).Scan(&requestStatus); err != nil {
+		http.Error(w, "درخواست پیدا نشد.", http.StatusNotFound)
+		return
+	}
+	if requestStatus == "manager_approved" || requestStatus == "manager_rejected" {
+		http.Error(w, "پس از تصمیم نهایی مدیر، حذف اقلام درخواست مجاز نیست.", http.StatusConflict)
+		return
+	}
 	deletedBy := strings.TrimSpace(s.FullName)
 	if deletedBy == "" {
 		deletedBy = s.Username
