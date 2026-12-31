@@ -56,6 +56,27 @@ type warehouseRequestView struct {
 	Items           []warehouseRequestItem
 }
 
+type warehouseRequestListRow struct {
+	RequestID int64
+	DisplayNumber int64
+	ItemID int64
+	Requester string
+	Date string
+	Code string
+	Name string
+	Unit string
+	RequestedQty float64
+	DeviceCode string
+	DeviceName string
+	Availability string
+	IssuedQty float64
+	ReviewerNote string
+	ReviewDate string
+	ReviewerName string
+	Deleted bool
+	Status string
+}
+
 type warehouseDayGroup struct {
 	Date  string
 	Count int
@@ -251,6 +272,108 @@ func ensureWarehouseRequestSchema(db *sql.DB) error {
 	return nil
 }
 
+func validWarehouseRequestDate(value string) bool {
+	if len(value) != 10 || value[4] != '/' || value[7] != '/' { return false }
+	for i, r := range value {
+		if i == 4 || i == 7 { continue }
+		if r < '0' || r > '9' { return false }
+	}
+	return true
+}
+
+func warehouseDailyGroupsFromRows(rows []warehouseRequestListRow) []warehouseDayGroup {
+	groups := make([]warehouseDayGroup, 0)
+	indexes := make(map[string]int)
+	for _, row := range rows {
+		idx, ok := indexes[row.Date]
+		if !ok {
+			idx = len(groups)
+			indexes[row.Date] = idx
+			groups = append(groups, warehouseDayGroup{Date: row.Date})
+		}
+		groups[idx].Count++
+	}
+	return groups
+}
+
+func loadWarehouseRequestListRows(r *http.Request, db *sql.DB, s *auth.Session, canReview bool, today, name, location, requester, status, fromDate, toDate string) ([]warehouseRequestListRow, error) {
+	conditions := make([]string, 0, 8)
+	args := make([]any, 0, 8)
+	addLike := func(column, value string) {
+		args = append(args, "%"+value+"%")
+		conditions = append(conditions, fmt.Sprintf("%s LIKE @p%d", column, len(args)))
+	}
+	if !canReview {
+		args = append(args, s.UserID)
+		conditions = append(conditions, fmt.Sprintf("r.requester_user_id=@p%d", len(args)))
+	}
+	if name != "" {
+		args = append(args, "%"+name+"%")
+		p := fmt.Sprintf("@p%d", len(args))
+		conditions = append(conditions, "(i.item_name LIKE "+p+" OR i.item_code LIKE "+p+")")
+	}
+	if location != "" {
+		args = append(args, "%"+location+"%")
+		p := fmt.Sprintf("@p%d", len(args))
+		conditions = append(conditions, "(i.device_code LIKE "+p+" OR i.device_name LIKE "+p+")")
+	}
+	if requester != "" { addLike("r.requester_name", requester) }
+	switch status {
+	case "":
+	case "pending":
+		conditions = append(conditions, "i.deleted_at IS NULL AND i.availability_status='pending'")
+	case "fulfilled":
+		conditions = append(conditions, "i.deleted_at IS NULL AND i.availability_status='available' AND COALESCE(i.issued_qty,0)>=i.requested_qty")
+	case "partial":
+		conditions = append(conditions, "i.deleted_at IS NULL AND i.availability_status='available' AND COALESCE(i.issued_qty,0)<i.requested_qty")
+	case "unavailable":
+		conditions = append(conditions, "i.deleted_at IS NULL AND i.availability_status='unavailable'")
+	case "deleted":
+		conditions = append(conditions, "i.deleted_at IS NOT NULL")
+	default:
+		return nil, fmt.Errorf("invalid warehouse request status filter")
+	}
+	if fromDate != "" {
+		args = append(args, fromDate)
+		conditions = append(conditions, fmt.Sprintf("r.request_date>=@p%d", len(args)))
+	}
+	if toDate != "" {
+		args = append(args, toDate)
+		conditions = append(conditions, fmt.Sprintf("r.request_date<=@p%d", len(args)))
+	}
+	if name == "" && location == "" && requester == "" && status == "" && fromDate == "" && toDate == "" {
+		args = append(args, today)
+		conditions = append(conditions, fmt.Sprintf("r.request_date=@p%d", len(args)))
+	}
+	query := `SELECT r.id,MIN(r.id) OVER (PARTITION BY r.requester_user_id,r.request_date),i.id,
+		r.requester_name,r.request_date,i.item_code,i.item_name,ISNULL(i.unit,N''),i.requested_qty,
+		i.device_code,i.device_name,i.availability_status,COALESCE(i.issued_qty,0),
+		ISNULL(i.reviewer_note,N''),ISNULL(i.review_date,N''),ISNULL(i.reviewed_by_name,N''),
+		CASE WHEN i.deleted_at IS NULL THEN CAST(0 AS BIT) ELSE CAST(1 AS BIT) END
+		FROM dbo.warehouse_requests r
+		INNER JOIN dbo.warehouse_request_items i ON i.request_id=r.id
+		WHERE ` + strings.Join(conditions, " AND ") + `
+		ORDER BY r.created_at DESC,r.id DESC,i.id ASC`
+	dbRows, err := db.QueryContext(r.Context(), query, args...)
+	if err != nil { return nil, err }
+	defer dbRows.Close()
+	result := make([]warehouseRequestListRow, 0)
+	for dbRows.Next() {
+		var row warehouseRequestListRow
+		if err := dbRows.Scan(&row.RequestID, &row.DisplayNumber, &row.ItemID, &row.Requester, &row.Date, &row.Code, &row.Name, &row.Unit, &row.RequestedQty, &row.DeviceCode, &row.DeviceName, &row.Availability, &row.IssuedQty, &row.ReviewerNote, &row.ReviewDate, &row.ReviewerName, &row.Deleted); err != nil { return nil, err }
+		switch {
+		case row.Deleted: row.Status = "deleted"
+		case row.Availability == "pending": row.Status = "pending"
+		case row.Availability == "unavailable": row.Status = "unavailable"
+		case row.IssuedQty+0.0001 >= row.RequestedQty: row.Status = "fulfilled"
+		default: row.Status = "partial"
+		}
+		result = append(result, row)
+	}
+	if err := dbRows.Err(); err != nil { return nil, err }
+	return result, nil
+}
+
 func warehouseRequestStatus(pending, available, unavailable int, issued, requested float64) string {
 	if pending > 0 {
 		if available+unavailable == 0 {
@@ -300,26 +423,45 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	today := jalali.TodayString()
-	searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
-	requests, err := loadWarehouseRequests(r, db, s, canReview, today, searchQuery)
+	nameFilter := strings.TrimSpace(r.URL.Query().Get("name"))
+	locationFilter := strings.TrimSpace(r.URL.Query().Get("location"))
+	requesterFilter := strings.TrimSpace(r.URL.Query().Get("requester"))
+	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
+	fromDate := strings.TrimSpace(normalizeDigits(r.URL.Query().Get("from_date")))
+	toDate := strings.TrimSpace(normalizeDigits(r.URL.Query().Get("to_date")))
+	if (fromDate != "" && !validWarehouseRequestDate(fromDate)) || (toDate != "" && !validWarehouseRequestDate(toDate)) {
+		http.Error(w, "فرمت تاریخ باید به شکل 1405/10/01 باشد.", http.StatusBadRequest)
+		return
+	}
+	if fromDate != "" && toDate != "" && fromDate > toDate {
+		http.Error(w, "تاریخ شروع بازه نباید بعد از تاریخ پایان باشد.", http.StatusBadRequest)
+		return
+	}
+	filtered := nameFilter != "" || locationFilter != "" || requesterFilter != "" || statusFilter != "" || fromDate != "" || toDate != ""
+	rows, err := loadWarehouseRequestListRows(r, db, s, canReview, today, nameFilter, locationFilter, requesterFilter, statusFilter, fromDate, toDate)
 	if err != nil {
-		log.Printf("warehouse requests load failed: %v", err)
+		log.Printf("warehouse request rows load failed: %v", err)
 		http.Error(w, "بارگذاری درخواست‌های انبار انجام نشد.", http.StatusInternalServerError)
 		return
 	}
 	web.Render(w, "warehouse_requests.html", map[string]any{
-		"PageTitle":            "درخواست کالا از انبار",
-		"CSRFToken":            s.CSRFToken,
-		"Today":                today,
-		"IsAdmin":              s.Role == "admin",
-		"CanRequest":           canRequest,
-		"CanReview":            canReview,
+		"PageTitle": "درخواست کالا از انبار",
+		"CSRFToken": s.CSRFToken,
+		"Today": today,
+		"IsAdmin": s.Role == "admin",
+		"CanRequest": canRequest,
+		"CanReview": canReview,
 		"CanStorekeeperReview": canStorekeeperReview,
-		"Requests":             requests,
-		"DailyGroups":          warehouseDailyGroups(requests),
-		"SearchQuery":          searchQuery,
-		"IsSearching":          searchQuery != "",
-		"Created":              r.URL.Query().Get("created") == "1",
+		"Rows": rows,
+		"DailyGroups": warehouseDailyGroupsFromRows(rows),
+		"SearchName": nameFilter,
+		"SearchLocation": locationFilter,
+		"SearchRequester": requesterFilter,
+		"SearchStatus": statusFilter,
+		"FromDate": fromDate,
+		"ToDate": toDate,
+		"IsSearching": filtered,
+		"Created": r.URL.Query().Get("created") == "1",
 	})
 }
 
