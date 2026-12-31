@@ -294,6 +294,7 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		"IsAdmin":     s.Role == "admin",
 		"CanRequest":  canRequest,
 		"CanReview": canReview,
+		"CanStorekeeperReview": canStorekeeperReview,
 		"CanManagerDecision": canManagerDecision,
 		"Requests": requests,
 		"DailyGroups": warehouseDailyGroups(requests),
