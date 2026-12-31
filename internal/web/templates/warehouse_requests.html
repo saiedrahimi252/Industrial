@@ -123,6 +123,8 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 {{else if eq .Status "partially_fulfilled"}}<span class="status pending">تحویل ناقص</span>
 {{else if eq .Status "unavailable"}}<span class="status unavailable">کالا موجود نیست</span>
 {{else}}<span class="status">{{.Status}}</span>{{end}}
+{{if .StorekeeperName}}<div class="muted">بررسی انباردار: {{.StorekeeperName}} - {{.StorekeeperDate}}</div>{{end}}
+{{if .ManagerName}}<div class="muted">تصمیم مدیر: {{.ManagerName}} - {{.ManagerDate}}</div>{{end}}
 {{if and $.CanManagerDecision (eq .Status "in_review")}}
 <form method="post" action="/warehouse/manager-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
 <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="request_id" value="{{.ID}}"><input type="hidden" name="decision" value="approved">
