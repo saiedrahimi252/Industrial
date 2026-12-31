@@ -133,25 +133,51 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		search := strings.TrimSpace(r.URL.Query().Get("q"))
-		today := jalali.TodayString()
-		var rows *sql.Rows
-		if search == "" {
-			rows, err = db.QueryContext(r.Context(), `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date,
-				ISNULL(status,'pending_storekeeper'),ISNULL(storekeeper_name,''),ISNULL(storekeeper_date,''),ISNULL(storekeeper_note,''),
-				ISNULL(manager_name,''),ISNULL(manager_date,''),ISNULL(manager_note,'')
-				FROM dbo.warehouse_purchase_list WHERE purchase_date=@p1 ORDER BY id DESC`, today)
-		} else {
-			pattern := "%" + search + "%"
-			rows, err = db.QueryContext(r.Context(), `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date,
-				ISNULL(status,'pending_storekeeper'),ISNULL(storekeeper_name,''),ISNULL(storekeeper_date,''),ISNULL(storekeeper_note,''),
-				ISNULL(manager_name,''),ISNULL(manager_date,''),ISNULL(manager_note,'')
-				FROM dbo.warehouse_purchase_list
-				WHERE item_name LIKE @p1 OR consumption_location LIKE @p1 OR registered_by LIKE @p1
-				OR purchase_date LIKE @p1 OR ISNULL(status,'') LIKE @p1 OR ISNULL(storekeeper_name,'') LIKE @p1
-				OR ISNULL(storekeeper_note,'') LIKE @p1 OR ISNULL(manager_name,'') LIKE @p1 OR ISNULL(manager_note,'') LIKE @p1
-				ORDER BY purchase_date DESC,id DESC`, pattern)
+		name := strings.TrimSpace(r.URL.Query().Get("name"))
+		location := strings.TrimSpace(r.URL.Query().Get("location"))
+		requester := strings.TrimSpace(r.URL.Query().Get("requester"))
+		statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
+		fromDate := strings.TrimSpace(normalizeQuantityDigits(r.URL.Query().Get("from_date")))
+		toDate := strings.TrimSpace(normalizeQuantityDigits(r.URL.Query().Get("to_date")))
+		filtered := name != "" || location != "" || requester != "" || statusFilter != "" || fromDate != "" || toDate != ""
+		where := make([]string, 0, 8)
+		args := make([]any, 0, 8)
+		addFilter := func(column, value string) {
+			args = append(args, "%"+value+"%")
+			where = append(where, fmt.Sprintf("%s LIKE @p%d", column, len(args)))
 		}
+		if name != "" { addFilter("item_name", name) }
+		if location != "" { addFilter("consumption_location", location) }
+		if requester != "" { addFilter("registered_by", requester) }
+		switch statusFilter {
+		case "pending":
+			where = append(where, "ISNULL(status,'pending_storekeeper')='pending_storekeeper'")
+		case "approved":
+			where = append(where, "status IN ('storekeeper_approved','manager_approved')")
+		case "rejected":
+			where = append(where, "status IN ('storekeeper_rejected','manager_rejected')")
+		case "":
+		default:
+			http.Error(w, "فیلتر وضعیت معتبر نیست.", http.StatusBadRequest)
+			return
+		}
+		if fromDate != "" {
+			args = append(args, fromDate)
+			where = append(where, fmt.Sprintf("purchase_date >= @p%d", len(args)))
+		}
+		if toDate != "" {
+			args = append(args, toDate)
+			where = append(where, fmt.Sprintf("purchase_date <= @p%d", len(args)))
+		}
+		if !filtered {
+			args = append(args, jalali.TodayString())
+			where = append(where, fmt.Sprintf("purchase_date = @p%d", len(args)))
+		}
+		query := `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date,
+			ISNULL(status,'pending_storekeeper'),ISNULL(storekeeper_name,''),ISNULL(storekeeper_date,''),ISNULL(storekeeper_note,''),
+			ISNULL(manager_name,''),ISNULL(manager_date,''),ISNULL(manager_note,'')
+			FROM dbo.warehouse_purchase_list WHERE ` + strings.Join(where, " AND ") + ` ORDER BY purchase_date DESC,id DESC`
+		rows, err := db.QueryContext(r.Context(), query, args...)
 		if err != nil {
 			log.Printf("warehouse purchase list load failed: %v", err)
 			http.Error(w, "بارگذاری فهرست خرید انجام نشد.", 500)
@@ -175,10 +201,12 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		web.Render(w, "warehouse_purchase_list.html", map[string]any{
 			"PageTitle": "لیست خریدها", "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Items": items,
-			"CanCreate":      hasWarehouseWritePermission(s, "warehouse.request_create"),
+			"CanCreate": hasWarehouseWritePermission(s, "warehouse.request_create"),
 			"CanStorekeeper": hasWarehouseWritePermission(s, "warehouse.storekeeper_review") || hasWarehouseWritePermission(s, "warehouse.review"),
-			"CanManager":     hasWarehouseWritePermission(s, "warehouse.manager_decision"), "IsAdmin": s.Role == "admin",
-			"Created": r.URL.Query().Get("created") == "1", "Updated": r.URL.Query().Get("updated") == "1", "Search": search, "IsSearching": search != "",
+			"CanManager": hasWarehouseWritePermission(s, "warehouse.manager_decision"), "IsAdmin": s.Role == "admin",
+			"Created": r.URL.Query().Get("created") == "1", "Updated": r.URL.Query().Get("updated") == "1",
+			"SearchName": name, "SearchLocation": location, "SearchRequester": requester, "SearchStatus": statusFilter,
+			"FromDate": fromDate, "ToDate": toDate, "IsSearching": filtered,
 		})
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
