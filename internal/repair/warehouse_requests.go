@@ -722,7 +722,7 @@ func (h WarehouseRequestHandler) ExportDaily(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	db, s, err := h.database(r)
-	if err != nil || !allowed(s, "warehouse.review") {
+	if err != nil || (!warehouseHasPermission(s, "warehouse.storekeeper_review") && !warehouseHasPermission(s, "warehouse.manager_decision")) {
 		http.Error(w, "شما مجوز دانلود خروجی اکسل انبار را ندارید.", http.StatusForbidden)
 		return
 	}
