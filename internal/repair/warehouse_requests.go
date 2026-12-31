@@ -192,6 +192,17 @@ func warehouseHasPermission(s *auth.Session, permission string) bool {
 	return false
 }
 
+func warehouseCanAct(s *auth.Session, permission string) bool {
+	if !warehouseHasPermission(s, permission) {
+		return false
+	}
+	if s.Role == "admin" {
+		return true
+	}
+	mode := s.PermissionModes[permission]
+	return mode == "" || mode == "write"
+}
+
 func ensureWarehouseRequestSchema(db *sql.DB) error {
 	statements := []string{
 		`IF OBJECT_ID('dbo.warehouse_requests','U') IS NULL
@@ -266,9 +277,11 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	canRequest := allowed(s, "warehouse.request_create")
-	canStorekeeperReview := warehouseHasPermission(s, "warehouse.storekeeper_review")
-	canManagerDecision := warehouseHasPermission(s, "warehouse.manager_decision")
-	canReview := canStorekeeperReview || canManagerDecision
+	canStorekeeperView := warehouseHasPermission(s, "warehouse.storekeeper_review")
+	canStorekeeperReview := warehouseCanAct(s, "warehouse.storekeeper_review")
+	canManagerView := warehouseHasPermission(s, "warehouse.manager_decision")
+	canManagerDecision := warehouseCanAct(s, "warehouse.manager_decision")
+	canReview := canStorekeeperView || canManagerView
 	if !canRequest && !canReview {
 		http.Error(w, "شما مجوز دسترسی به درخواست کالا از انبار را ندارید.", http.StatusForbidden)
 		return
@@ -546,7 +559,7 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	db, s, err := h.database(r)
-	if err != nil || !warehouseHasPermission(s, "warehouse.storekeeper_review") {
+	if err != nil || !warehouseCanAct(s, "warehouse.storekeeper_review") {
 		http.Error(w, "شما مجوز بررسی درخواست‌های انبار را ندارید.", http.StatusForbidden)
 		return
 	}
