@@ -205,7 +205,7 @@ func main() {
 		}
 		canRepair := s.Role == "admin" || has("repair.dashboard") || has("repair.request_create") || has("repair.daily_inspection") || has("repair.preventive") || has("repair.devices") || has("repair.machine_passports") || has("repair.contractors") || has("repair.materials") || has("repair.tasks") || has("repair.work_hours_report") || has("attendance.register") || has("oil.manage") || has("oil.consume")
 		canProduction := s.Role == "admin" || has("production.dashboard") || has("production.plans") || has("production.entries") || has("production.stops") || has("production.waste") || has("production.attendance") || has("production.control") || has("production.performance_quality") || has("production.oee") || has("production.planned_time") || has("production.work_calendar") || has("production.master_data") || has("production.import") || has("production.records")
-		canWarehouse := s.Role == "admin" || has("warehouse.request_create") || has("warehouse.review")
+		canWarehouse := s.Role == "admin" || has("warehouse.request_create") || has("warehouse.review") || has("warehouse.storekeeper_review") || has("warehouse.manager_decision")
 		if section == "production" && !canProduction {
 			http.Error(w, "شما مجوز ورود به بخش تولید را ندارید.", http.StatusForbidden)
 			return
