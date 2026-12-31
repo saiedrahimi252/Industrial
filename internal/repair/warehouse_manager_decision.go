@@ -10,6 +10,34 @@ import (
 )
 
 func ensureWarehouseManagerDecisionSchema(db *sql.DB) error {
+	statements := []string{
+		`IF COL_LENGTH('dbo.warehouse_requests','manager_decision_by_user_id') IS NULL ALTER TABLE dbo.warehouse_requests ADD manager_decision_by_user_id BIGINT NULL`,
+		`IF COL_LENGTH('dbo.warehouse_requests','manager_decision_by_name') IS NULL ALTER TABLE dbo.warehouse_requests ADD manager_decision_by_name NVARCHAR(255) NULL`,
+		`IF COL_LENGTH('dbo.warehouse_requests','manager_decision_date') IS NULL ALTER TABLE dbo.warehouse_requests ADD manager_decision_date NVARCHAR(10) NULL`,
+		`IF COL_LENGTH('dbo.warehouse_requests','manager_decision_note') IS NULL ALTER TABLE dbo.warehouse_requests ADD manager_decision_note NVARCHAR(500) NULL`,
+	}
+	for _, statement := range statements {
+		if _, err := db.Exec(statement); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (h WarehouseRequestHandler) ManagerDecision(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+		return
+	}
+	db, s, err := h.database(r)
+	if err != nil || !warehouseHasPermission(s, "warehouse.manager_decision") {
+		http.Error(w, "شما مجوز تصمیم نهایی درخواست‌های انبار را ندارید.", http.StatusForbidden)
+		return
+	}
+	if err := ensureWarehouseRequestSchema(db); err != nil {
+		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
+		return
+	}
 	if err := ensureWarehouseManagerDecisionSchema(db); err != nil {
 		http.Error(w, "افزودن اطلاعات تصمیم مدیر به ساختار درخواست‌ها انجام نشد.", http.StatusInternalServerError)
 		return
