@@ -46,6 +46,17 @@ func hasWarehousePermission(s *auth.Session, permission string) bool {
 	return false
 }
 
+func hasWarehouseWritePermission(s *auth.Session, permission string) bool {
+	if !hasWarehousePermission(s, permission) {
+		return false
+	}
+	if s.Role == "admin" {
+		return true
+	}
+	mode := s.PermissionModes[permission]
+	return mode == "" || mode == "write"
+}
+
 func normalizeQuantityDigits(value string) string {
 	return strings.NewReplacer(
 		"۰", "0", "۱", "1", "۲", "2", "۳", "3", "۴", "4",
@@ -135,11 +146,11 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"CSRFToken": s.CSRFToken,
 			"Today":     jalali.TodayString(),
 			"Items":     items,
-			"CanCreate": hasWarehousePermission(s, "warehouse.request_create"),
+			"CanCreate": hasWarehouseWritePermission(s, "warehouse.request_create"),
 			"Created":   r.URL.Query().Get("created") == "1",
 		})
 	case http.MethodPost:
-		if !hasWarehousePermission(s, "warehouse.request_create") {
+		if !hasWarehouseWritePermission(s, "warehouse.request_create") {
 			http.Error(w, "شما مجوز ثبت در فهرست خرید را ندارید.", http.StatusForbidden)
 			return
 		}
