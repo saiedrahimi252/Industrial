@@ -326,7 +326,7 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		case "manager":
 			if !hasWarehouseWritePermission(s, "warehouse.manager_decision") {
-				http.Error(w, "مجوز تصمیم نهایی ندارید.", 403)
+				http.Error(w, "مجوز تصمیم نهایی مدیرعامل ندارید.", 403)
 				return
 			}
 			id, e := strconv.ParseInt(r.FormValue("id"), 10, 64)
@@ -346,7 +346,7 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			res, e := db.ExecContext(r.Context(), `UPDATE dbo.warehouse_purchase_list SET status=@p1,manager_name=@p2,manager_date=@p3,manager_note=@p4 WHERE id=@p5 AND status='storekeeper_approved'`, status, by, jalali.TodayString(), note, id)
 			if e != nil {
-				http.Error(w, "ثبت تصمیم مدیر انجام نشد.", 500)
+				http.Error(w, "ثبت تصمیم مدیرعامل انجام نشد.", 500)
 				return
 			}
 			n, _ := res.RowsAffected()

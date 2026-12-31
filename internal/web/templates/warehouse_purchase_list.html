@@ -19,7 +19,7 @@ h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:0 0 14px;color:#155e75
 </style></head><body>
 {{template "warehouse_header" .}}
 <main class="page">
-<div class="topline"><div><h1>لیست خریدها</h1><div class="muted">ثبت، بررسی انباردار و تصمیم نهایی مدیر انبار</div></div><a class="btn secondary" href="/warehouse/requests">بازگشت به انبار</a></div>
+<div class="topline"><div><h1>لیست خریدها</h1><div class="muted">ثبت، بررسی انباردار و تصمیم نهایی مدیرعامل</div></div><a class="btn secondary" href="/warehouse/requests">بازگشت به انبار</a></div>
 {{if .Created}}<div class="success">کالا با موفقیت ثبت شد.</div>{{end}}{{if .Updated}}<div class="success">اطلاعات ردیف با موفقیت ویرایش شد.</div>{{end}}
 {{if .CanCreate}}<section class="panel"><div class="topline"><div><h2>ثبت کالای موردنیاز</h2><div class="muted">نام ثبت‌کننده و تاریخ به‌صورت خودکار ثبت می‌شوند.</div></div><div><div class="muted">تاریخ امروز</div><div class="date">{{.Today}}</div></div></div>
 <form method="post" action="/inventory/purchase-list"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="action" value="create">
@@ -34,7 +34,7 @@ h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:0 0 14px;color:#155e75
 <div class="field"><label for="purchase-to">تا تاریخ (شمسی)</label><input id="purchase-to" name="to_date" value="{{.ToDate}}" placeholder="1405/10/30" dir="ltr"></div>
 <div class="actions"><button class="btn" type="submit">اعمال فیلترها</button><a class="btn secondary" href="/inventory/purchase-list">پاک کردن فیلترها</a></div>
 </form>
-{{if .Items}}<div class="table-wrap"><table><thead><tr><th>کالا / تعداد / محل مصرف</th><th>ثبت‌کننده</th><th>تاریخ</th><th>وضعیت</th><th>بررسی انباردار</th><th>تصمیم مدیر انبار</th>{{if .IsAdmin}}<th>ویرایش مدیر اصلی</th>{{end}}</tr></thead><tbody>
+{{if .Items}}<div class="table-wrap"><table><thead><tr><th>کالا / تعداد / محل مصرف</th><th>ثبت‌کننده</th><th>تاریخ</th><th>وضعیت</th><th>بررسی انباردار</th><th>تصمیم مدیرعامل</th>{{if .IsAdmin}}<th>ویرایش مدیر اصلی</th>{{end}}</tr></thead><tbody>
 {{range .Items}}<tr>
 <td><b>{{.ItemName}}</b><br>{{.Quantity}}<br><span class="muted">{{.ConsumptionLocation}}</span></td><td>{{.RegisteredBy}}</td><td><span class="date">{{.Date}}</span></td>
 <td class="status">{{if eq .Status "pending_storekeeper"}}در انتظار بررسی انباردار{{else if eq .Status "storekeeper_approved"}}تأیید انباردار{{else if eq .Status "storekeeper_rejected"}}رد انباردار{{else if eq .Status "manager_approved"}}تأیید نهایی{{else if eq .Status "manager_rejected"}}رد نهایی{{else}}{{.Status}}{{end}}</td>
