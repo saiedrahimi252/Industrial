@@ -383,7 +383,6 @@ func main() {
 	mux.HandleFunc("/inventory/purchase-list", purchaseList.ServeHTTP)
 	mux.HandleFunc("/warehouse/requests/export", warehouseRequests.ExportDaily)
 	mux.HandleFunc("/warehouse/review", warehouseRequests.Review)
-	mux.HandleFunc("/warehouse/manager-decision", warehouseRequests.ManagerDecision)
 	mux.HandleFunc("/warehouse/items/delete", warehouseRequests.DeleteItem)
 	mux.HandleFunc("/api/warehouse/items", warehouseRequests.SearchItems)
 	mux.HandleFunc("/api/warehouse/devices", warehouseRequests.SearchDevices)

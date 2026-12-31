@@ -51,11 +51,8 @@ type warehouseRequestView struct {
 	Requester       string
 	Date            string
 	Status          string
-	ManagerNote     string
 	StorekeeperName string
 	StorekeeperDate string
-	ManagerName     string
-	ManagerDate     string
 	Items           []warehouseRequestItem
 }
 
@@ -280,9 +277,7 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	canRequest := warehouseCanAct(s, "warehouse.request_create")
 	canStorekeeperView := warehouseHasPermission(s, "warehouse.storekeeper_review")
 	canStorekeeperReview := warehouseCanAct(s, "warehouse.storekeeper_review")
-	canManagerView := warehouseHasPermission(s, "warehouse.manager_decision")
-	canManagerDecision := warehouseCanAct(s, "warehouse.manager_decision")
-	canReview := canStorekeeperView || canManagerView
+	canReview := canStorekeeperView
 	if !canRequestView && !canReview {
 		http.Error(w, "شما مجوز دسترسی به درخواست کالا از انبار را ندارید.", http.StatusForbidden)
 		return
@@ -290,11 +285,6 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	if err := ensureWarehouseRequestSchema(db); err != nil {
 		log.Printf("warehouse request schema initialization failed: %v", err)
 		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
-		return
-	}
-	if err := ensureWarehouseManagerDecisionSchema(db); err != nil {
-		log.Printf("warehouse manager schema initialization failed: %v", err)
-		http.Error(w, "ساختار تصمیم نهایی درخواست انبار آماده نیست.", http.StatusInternalServerError)
 		return
 	}
 	if r.Method == http.MethodPost {
@@ -325,7 +315,6 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		"CanRequest":           canRequest,
 		"CanReview":            canReview,
 		"CanStorekeeperReview": canStorekeeperReview,
-		"CanManagerDecision":   canManagerDecision,
 		"Requests":             requests,
 		"DailyGroups":          warehouseDailyGroups(requests),
 		"SearchQuery":          searchQuery,
@@ -436,7 +425,7 @@ func warehouseRequestListWhere(today, search string, canReview bool, userID int6
 }
 
 func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canReview bool, today, search string) ([]warehouseRequestView, error) {
-	query := `SELECT r.id,r.requester_user_id,r.requester_name,r.request_date,r.status,ISNULL(r.manager_decision_note,N''),ISNULL(r.reviewed_by_name,N''),ISNULL(r.reviewed_date,N''),ISNULL(r.manager_decision_by_name,N''),ISNULL(r.manager_decision_date,N''),
+	query := `SELECT r.id,r.requester_user_id,r.requester_name,r.request_date,r.status,ISNULL(r.reviewed_by_name,N''),ISNULL(r.reviewed_date,N''),
 		i.id,i.item_code,i.item_name,ISNULL(i.unit,N''),i.requested_qty,i.device_code,i.device_name,
 		i.availability_status,COALESCE(i.issued_qty,0),ISNULL(i.reviewer_note,N''),ISNULL(i.review_date,N''),
 		CASE WHEN i.deleted_at IS NULL THEN CAST(0 AS BIT) ELSE CAST(1 AS BIT) END
@@ -456,10 +445,10 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 	indexes := make(map[int64]int)
 	for rows.Next() {
 		var requestID, itemID int64
-		var requester, date, status, managerNote, storekeeperName, storekeeperDate, managerName, managerDate string
+		var requester, date, status, storekeeperName, storekeeperDate string
 		var requesterUserID int64
 		var item warehouseRequestItem
-		if err := rows.Scan(&requestID, &requesterUserID, &requester, &date, &status, &managerNote, &storekeeperName, &storekeeperDate, &managerName, &managerDate, &itemID, &item.Code, &item.Name, &item.Unit, &item.RequestedQty, &item.DeviceCode, &item.DeviceName, &item.Availability, &item.IssuedQty, &item.ReviewerNote, &item.ReviewDate, &item.Deleted); err != nil {
+		if err := rows.Scan(&requestID, &requesterUserID, &requester, &date, &status, &storekeeperName, &storekeeperDate, &itemID, &item.Code, &item.Name, &item.Unit, &item.RequestedQty, &item.DeviceCode, &item.DeviceName, &item.Availability, &item.IssuedQty, &item.ReviewerNote, &item.ReviewDate, &item.Deleted); err != nil {
 			return nil, err
 		}
 		item.ID = itemID
@@ -467,7 +456,7 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 		if !ok {
 			idx = len(requests)
 			indexes[requestID] = idx
-			requests = append(requests, warehouseRequestView{ID: requestID, RequesterUserID: requesterUserID, Requester: requester, Date: date, Status: status, ManagerNote: managerNote, StorekeeperName: storekeeperName, StorekeeperDate: storekeeperDate, ManagerName: managerName, ManagerDate: managerDate, Items: make([]warehouseRequestItem, 0, 2)})
+			requests = append(requests, warehouseRequestView{ID: requestID, RequesterUserID: requesterUserID, Requester: requester, Date: date, Status: status, StorekeeperName: storekeeperName, StorekeeperDate: storekeeperDate, Items: make([]warehouseRequestItem, 0, 2)})
 		}
 		item.RowNumber = len(requests[idx].Items) + 1
 		requests[idx].Items = append(requests[idx].Items, item)
@@ -487,6 +476,29 @@ func loadWarehouseRequests(r *http.Request, db *sql.DB, s *auth.Session, canRevi
 	for i := range requests {
 		key := fmt.Sprintf("%d|%s", requests[i].RequesterUserID, requests[i].Date)
 		requests[i].DisplayNumber = displayNumbers[key]
+		pending, available, unavailable := 0, 0, 0
+		var issued, requested float64
+		for _, item := range requests[i].Items {
+			if item.Deleted {
+				continue
+			}
+			requested += item.RequestedQty
+			issued += item.IssuedQty
+			switch item.Availability {
+			case "pending":
+				pending++
+			case "available":
+				available++
+			case "unavailable":
+				unavailable++
+			}
+		}
+		if pending+available+unavailable == 0 {
+			requests[i].Status = "deleted"
+		} else {
+			// Legacy manager decisions are ignored; the visible state comes from item-level stock responses.
+			requests[i].Status = warehouseRequestStatus(pending, available, unavailable, issued, requested)
+		}
 	}
 	return requests, nil
 }
@@ -637,9 +649,9 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 		return
 	}
-	status := "pending_storekeeper"
-	if pending == 0 {
-		status = "in_review"
+	status := warehouseRequestStatus(pending, available, unavailable, totalIssued, totalRequested)
+	if pending > 0 {
+		status = "pending_storekeeper"
 	}
 	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1,reviewed_by_user_id=@p2,reviewed_by_name=@p3,reviewed_date=@p4 WHERE id=@p5`, status, s.UserID, reviewer, jalali.TodayString(), requestID); err != nil {
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
@@ -696,10 +708,6 @@ func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "درخواست پیدا نشد.", http.StatusNotFound)
 		return
 	}
-	if requestStatus == "manager_approved" || requestStatus == "manager_rejected" {
-		http.Error(w, "پس از تصمیم نهایی مدیر، حذف اقلام درخواست مجاز نیست.", http.StatusConflict)
-		return
-	}
 	deletedBy := strings.TrimSpace(s.FullName)
 	if deletedBy == "" {
 		deletedBy = s.Username
@@ -738,9 +746,6 @@ func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		status := warehouseRequestStatus(pending, available, unavailable, totalIssued, totalRequested)
-		if requestStatus == "in_review" {
-			status = "in_review"
-		}
 		if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1 WHERE id=@p2`, status, requestID); err != nil {
 			http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 			return

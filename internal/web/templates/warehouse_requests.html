@@ -107,7 +107,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 {{else}}
 <span class="status pending">در انتظار بررسی انبار</span>
 {{end}}
-{{if and $.IsAdmin (ne $.Status "manager_approved") (ne $.Status "manager_rejected")}}<div style="margin-top:6px">{{if .Deleted}}<span class="muted">قبلاً حذف شده</span>{{else}}<form method="post" action="/warehouse/items/delete" onsubmit="return confirm(&quot;این ردیف فقط علامت‌گذاری می‌شود و اطلاعاتش باقی می‌ماند. ادامه می‌دهید؟&quot;);"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}"><button type="submit" class="remove-line">حذف قطعه</button></form>{{end}}</div>{{end}}
+{{if $.IsAdmin}}<div style="margin-top:6px">{{if .Deleted}}<span class="muted">قبلاً حذف شده</span>{{else}}<form method="post" action="/warehouse/items/delete" onsubmit="return confirm(&quot;این ردیف فقط علامت‌گذاری می‌شود و اطلاعاتش باقی می‌ماند. ادامه می‌دهید؟&quot;);"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="item_id" value="{{.ID}}"><button type="submit" class="remove-line">حذف قطعه</button></form>{{end}}</div>{{end}}
 </div>
 </div>
 {{end}}
@@ -115,27 +115,12 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 </td>
 <td class="request-status-cell">
 {{if eq .Status "deleted"}}<span class="status deleted">همه اقلام حذف شده‌اند</span>
-{{else if or (eq .Status "pending_storekeeper") (eq .Status "pending") (eq .Status "partially_reviewed")}}<span class="status pending">در انتظار تأیید انباردار</span>
-{{else if eq .Status "in_review"}}<span class="status pending">در حال بررسی</span>
-{{else if eq .Status "manager_approved"}}<span class="status fulfilled">تأیید نهایی مدیر</span>{{if .ManagerNote}}<div class="muted">{{.ManagerNote}}</div>{{end}}
-{{else if eq .Status "manager_rejected"}}<span class="status unavailable">رد شده توسط مدیر</span>{{if .ManagerNote}}<div class="muted">علت رد: {{.ManagerNote}}</div>{{end}}
+{{else if or (eq .Status "pending_storekeeper") (eq .Status "pending") (eq .Status "partially_reviewed")}}<span class="status pending">در انتظار پاسخ انباردار</span>
 {{else if eq .Status "fulfilled"}}<span class="status fulfilled">تحویل کامل</span>
 {{else if eq .Status "partially_fulfilled"}}<span class="status pending">تحویل ناقص</span>
 {{else if eq .Status "unavailable"}}<span class="status unavailable">کالا موجود نیست</span>
 {{else}}<span class="status">{{.Status}}</span>{{end}}
-{{if .StorekeeperName}}<div class="muted">بررسی انباردار: {{.StorekeeperName}} - {{.StorekeeperDate}}</div>{{end}}
-{{if .ManagerName}}<div class="muted">تصمیم مدیر: {{.ManagerName}} - {{.ManagerDate}}</div>{{end}}
-{{if and $.CanManagerDecision (eq .Status "in_review")}}
-<form method="post" action="/warehouse/manager-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-<input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="request_id" value="{{.ID}}"><input type="hidden" name="decision" value="approved">
-<button class="btn small" type="submit">تأیید نهایی</button>
-</form>
-<form method="post" action="/warehouse/manager-decision" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-<input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="request_id" value="{{.ID}}"><input type="hidden" name="decision" value="rejected">
-<input type="text" name="manager_note" maxlength="500" required placeholder="علت رد درخواست" class="note">
-<button class="btn small" type="submit">رد درخواست</button>
-</form>
-{{end}}
+{{if .StorekeeperName}}<div class="muted">پاسخ انباردار: {{.StorekeeperName}} - {{.StorekeeperDate}}</div>{{end}}
 </td>
 </tr>
 {{end}}
