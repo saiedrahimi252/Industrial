@@ -96,7 +96,7 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "برای ادامه وارد سامانه شوید.", http.StatusUnauthorized)
 		return
 	}
-	canView := hasWarehousePermission(s, "warehouse.request_create") || hasWarehousePermission(s, "warehouse.review")
+	canView := hasWarehousePermission(s, "warehouse.request_create") || hasWarehousePermission(s, "warehouse.review") || hasWarehousePermission(s, "warehouse.storekeeper_review") || hasWarehousePermission(s, "warehouse.manager_decision")
 	if !canView {
 		http.Error(w, "شما مجوز دسترسی به فهرست خرید انبار را ندارید.", http.StatusForbidden)
 		return
