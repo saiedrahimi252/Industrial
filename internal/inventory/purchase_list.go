@@ -146,9 +146,15 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			args = append(args, "%"+value+"%")
 			where = append(where, fmt.Sprintf("%s LIKE @p%d", column, len(args)))
 		}
-		if name != "" { addFilter("item_name", name) }
-		if location != "" { addFilter("consumption_location", location) }
-		if requester != "" { addFilter("registered_by", requester) }
+		if name != "" {
+			addFilter("item_name", name)
+		}
+		if location != "" {
+			addFilter("consumption_location", location)
+		}
+		if requester != "" {
+			addFilter("registered_by", requester)
+		}
 		switch statusFilter {
 		case "pending":
 			where = append(where, "ISNULL(status,'pending_storekeeper')='pending_storekeeper'")
@@ -201,9 +207,9 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		web.Render(w, "warehouse_purchase_list.html", map[string]any{
 			"PageTitle": "لیست خریدها", "CSRFToken": s.CSRFToken, "Today": jalali.TodayString(), "Items": items,
-			"CanCreate": hasWarehouseWritePermission(s, "warehouse.request_create"),
+			"CanCreate":      hasWarehouseWritePermission(s, "warehouse.request_create"),
 			"CanStorekeeper": hasWarehouseWritePermission(s, "warehouse.storekeeper_review") || hasWarehouseWritePermission(s, "warehouse.review"),
-			"CanManager": hasWarehouseWritePermission(s, "warehouse.manager_decision"), "IsAdmin": s.Role == "admin",
+			"CanManager":     hasWarehouseWritePermission(s, "warehouse.manager_decision"), "IsAdmin": s.Role == "admin",
 			"Created": r.URL.Query().Get("created") == "1", "Updated": r.URL.Query().Get("updated") == "1",
 			"SearchName": name, "SearchLocation": location, "SearchRequester": requester, "SearchStatus": statusFilter,
 			"FromDate": fromDate, "ToDate": toDate, "IsSearching": filtered,
