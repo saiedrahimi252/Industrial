@@ -57,24 +57,24 @@ type warehouseRequestView struct {
 }
 
 type warehouseRequestListRow struct {
-	RequestID int64
+	RequestID     int64
 	DisplayNumber int64
-	ItemID int64
-	Requester string
-	Date string
-	Code string
-	Name string
-	Unit string
-	RequestedQty float64
-	DeviceCode string
-	DeviceName string
-	Availability string
-	IssuedQty float64
-	ReviewerNote string
-	ReviewDate string
-	ReviewerName string
-	Deleted bool
-	Status string
+	ItemID        int64
+	Requester     string
+	Date          string
+	Code          string
+	Name          string
+	Unit          string
+	RequestedQty  float64
+	DeviceCode    string
+	DeviceName    string
+	Availability  string
+	IssuedQty     float64
+	ReviewerNote  string
+	ReviewDate    string
+	ReviewerName  string
+	Deleted       bool
+	Status        string
 }
 
 type warehouseDayGroup struct {
@@ -273,10 +273,16 @@ func ensureWarehouseRequestSchema(db *sql.DB) error {
 }
 
 func validWarehouseRequestDate(value string) bool {
-	if len(value) != 10 || value[4] != '/' || value[7] != '/' { return false }
+	if len(value) != 10 || value[4] != '/' || value[7] != '/' {
+		return false
+	}
 	for i, r := range value {
-		if i == 4 || i == 7 { continue }
-		if r < '0' || r > '9' { return false }
+		if i == 4 || i == 7 {
+			continue
+		}
+		if r < '0' || r > '9' {
+			return false
+		}
 	}
 	return true
 }
@@ -317,7 +323,9 @@ func loadWarehouseRequestListRows(r *http.Request, db *sql.DB, s *auth.Session, 
 		p := fmt.Sprintf("@p%d", len(args))
 		conditions = append(conditions, "(i.device_code LIKE "+p+" OR i.device_name LIKE "+p+")")
 	}
-	if requester != "" { addLike("r.requester_name", requester) }
+	if requester != "" {
+		addLike("r.requester_name", requester)
+	}
 	switch status {
 	case "":
 	case "pending":
@@ -355,22 +363,33 @@ func loadWarehouseRequestListRows(r *http.Request, db *sql.DB, s *auth.Session, 
 		WHERE ` + strings.Join(conditions, " AND ") + `
 		ORDER BY r.created_at DESC,r.id DESC,i.id ASC`
 	dbRows, err := db.QueryContext(r.Context(), query, args...)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer dbRows.Close()
 	result := make([]warehouseRequestListRow, 0)
 	for dbRows.Next() {
 		var row warehouseRequestListRow
-		if err := dbRows.Scan(&row.RequestID, &row.DisplayNumber, &row.ItemID, &row.Requester, &row.Date, &row.Code, &row.Name, &row.Unit, &row.RequestedQty, &row.DeviceCode, &row.DeviceName, &row.Availability, &row.IssuedQty, &row.ReviewerNote, &row.ReviewDate, &row.ReviewerName, &row.Deleted); err != nil { return nil, err }
+		if err := dbRows.Scan(&row.RequestID, &row.DisplayNumber, &row.ItemID, &row.Requester, &row.Date, &row.Code, &row.Name, &row.Unit, &row.RequestedQty, &row.DeviceCode, &row.DeviceName, &row.Availability, &row.IssuedQty, &row.ReviewerNote, &row.ReviewDate, &row.ReviewerName, &row.Deleted); err != nil {
+			return nil, err
+		}
 		switch {
-		case row.Deleted: row.Status = "deleted"
-		case row.Availability == "pending": row.Status = "pending"
-		case row.Availability == "unavailable": row.Status = "unavailable"
-		case row.IssuedQty+0.0001 >= row.RequestedQty: row.Status = "fulfilled"
-		default: row.Status = "partial"
+		case row.Deleted:
+			row.Status = "deleted"
+		case row.Availability == "pending":
+			row.Status = "pending"
+		case row.Availability == "unavailable":
+			row.Status = "unavailable"
+		case row.IssuedQty+0.0001 >= row.RequestedQty:
+			row.Status = "fulfilled"
+		default:
+			row.Status = "partial"
 		}
 		result = append(result, row)
 	}
-	if err := dbRows.Err(); err != nil { return nil, err }
+	if err := dbRows.Err(); err != nil {
+		return nil, err
+	}
 	return result, nil
 }
 
@@ -445,23 +464,23 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	web.Render(w, "warehouse_requests.html", map[string]any{
-		"PageTitle": "درخواست کالا از انبار",
-		"CSRFToken": s.CSRFToken,
-		"Today": today,
-		"IsAdmin": s.Role == "admin",
-		"CanRequest": canRequest,
-		"CanReview": canReview,
+		"PageTitle":            "درخواست کالا از انبار",
+		"CSRFToken":            s.CSRFToken,
+		"Today":                today,
+		"IsAdmin":              s.Role == "admin",
+		"CanRequest":           canRequest,
+		"CanReview":            canReview,
 		"CanStorekeeperReview": canStorekeeperReview,
-		"Rows": rows,
-		"DailyGroups": warehouseDailyGroupsFromRows(rows),
-		"SearchName": nameFilter,
-		"SearchLocation": locationFilter,
-		"SearchRequester": requesterFilter,
-		"SearchStatus": statusFilter,
-		"FromDate": fromDate,
-		"ToDate": toDate,
-		"IsSearching": filtered,
-		"Created": r.URL.Query().Get("created") == "1",
+		"Rows":                 rows,
+		"DailyGroups":          warehouseDailyGroupsFromRows(rows),
+		"SearchName":           nameFilter,
+		"SearchLocation":       locationFilter,
+		"SearchRequester":      requesterFilter,
+		"SearchStatus":         statusFilter,
+		"FromDate":             fromDate,
+		"ToDate":               toDate,
+		"IsSearching":          filtered,
+		"Created":              r.URL.Query().Get("created") == "1",
 	})
 }
 
