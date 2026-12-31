@@ -172,6 +172,15 @@ func (h WarehouseRequestHandler) database(r *http.Request) (*sql.DB, *auth.Sessi
 	return db, &s, err
 }
 
+func warehouseHasPermission(s *auth.Session, permission string) bool {
+	if s == nil { return false }
+	if s.Role == "admin" { return true }
+	for _, p := range s.Permissions {
+		if p == permission || (permission == "warehouse.storekeeper_review" && p == "warehouse.review") { return true }
+	}
+	return false
+}
+
 func ensureWarehouseRequestSchema(db *sql.DB) error {
 	statements := []string{
 		`IF OBJECT_ID('dbo.warehouse_requests','U') IS NULL
@@ -246,7 +255,9 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	canRequest := allowed(s, "warehouse.request_create")
-	canReview := allowed(s, "warehouse.review")
+	canStorekeeperReview := warehouseHasPermission(s, "warehouse.storekeeper_review")
+	canManagerDecision := warehouseHasPermission(s, "warehouse.manager_decision")
+	canReview := canStorekeeperReview || canManagerDecision
 	if !canRequest && !canReview {
 		http.Error(w, "شما مجوز دسترسی به درخواست کالا از انبار را ندارید.", http.StatusForbidden)
 		return
@@ -282,8 +293,9 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		"Today":       today,
 		"IsAdmin":     s.Role == "admin",
 		"CanRequest":  canRequest,
-		"CanReview":   canReview,
-		"Requests":    requests,
+		"CanReview": canReview,
+		"CanManagerDecision": canManagerDecision,
+		"Requests": requests,
 		"DailyGroups": warehouseDailyGroups(requests),
 		"SearchQuery": searchQuery,
 		"IsSearching": searchQuery != "",
@@ -354,7 +366,7 @@ func (h WarehouseRequestHandler) create(w http.ResponseWriter, r *http.Request, 
 	}
 	requestDate := jalali.TodayString()
 	var requestID int64
-	if err := tx.QueryRowContext(r.Context(), `INSERT INTO dbo.warehouse_requests (requester_user_id, requester_name, request_date) OUTPUT INSERTED.id VALUES (@p1,@p2,@p3)`, s.UserID, requester, requestDate).Scan(&requestID); err != nil {
+	if err := tx.QueryRowContext(r.Context(), `INSERT INTO dbo.warehouse_requests (requester_user_id, requester_name, request_date, status) OUTPUT INSERTED.id VALUES (@p1,@p2,@p3,'pending_storekeeper')`, s.UserID, requester, requestDate).Scan(&requestID); err != nil {
 		http.Error(w, "ثبت سربرگ درخواست انجام نشد.", http.StatusInternalServerError)
 		return
 	}
@@ -517,7 +529,7 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	db, s, err := h.database(r)
-	if err != nil || !allowed(s, "warehouse.review") {
+	if err != nil || !warehouseHasPermission(s, "warehouse.storekeeper_review") {
 		http.Error(w, "شما مجوز بررسی درخواست‌های انبار را ندارید.", http.StatusForbidden)
 		return
 	}
@@ -594,7 +606,8 @@ func (h WarehouseRequestHandler) Review(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 		return
 	}
-	status := warehouseRequestStatus(pending, available, unavailable, totalIssued, totalRequested)
+	status := "pending_storekeeper"
+	if pending == 0 { status = "in_review" }
 	if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1,reviewed_by_user_id=@p2,reviewed_by_name=@p3,reviewed_date=@p4 WHERE id=@p5`, status, s.UserID, reviewer, jalali.TodayString(), requestID); err != nil {
 		http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 		return
