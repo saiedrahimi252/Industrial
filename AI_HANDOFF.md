@@ -988,3 +988,11 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Added GET/POST `/inventory/purchase-list`; the server generates the Jalali date and takes the registrant from the authenticated session, ignoring client-supplied values for both fields.
 - Added the Persian RTL `warehouse_purchase_list.html` page and a link in the dedicated Warehouse header only. Listing is newest-first; no polling or automatic refresh was added.
 - CI/build and SQL Server/browser runtime verification are pending; this change has not been deployed.
+
+
+## 2026-12-31 — Purchase list independent filters (Industrial 1.17.65)
+- Replaced the free-text purchase-list search with independent filters for item name, consumption location, requester, status, and Jalali from/to dates.
+- Status filters: pending maps to pending_storekeeper; approved includes storekeeper_approved and manager_approved; rejected includes storekeeper_rejected and manager_rejected.
+- Filters combine with AND. With no filters, only today's records are shown. Removed reviewer/manager names and decision notes from search.
+- No schema or stock changes; no automatic refresh/polling.
+- Validation and production deployment have not been performed.
