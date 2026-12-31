@@ -24,6 +24,13 @@ type PurchaseListItem struct {
 	ConsumptionLocation string
 	RegisteredBy        string
 	Date                string
+	StorekeeperName string
+	StorekeeperDate string
+	StorekeeperNote string
+	ManagerName string
+	ManagerDate string
+	ManagerNote string
+	Status string
 }
 
 type PurchaseListHandler struct {
@@ -90,6 +97,13 @@ func ensurePurchaseListSchema(db *sql.DB) error {
 			purchase_date NVARCHAR(10) NOT NULL,
 			created_at DATETIME2 NOT NULL CONSTRAINT DF_warehouse_purchase_list_created_at DEFAULT SYSUTCDATETIME()
 		)`,
+		`IF COL_LENGTH('dbo.warehouse_purchase_list','status') IS NULL ALTER TABLE dbo.warehouse_purchase_list ADD status NVARCHAR(40) NOT NULL CONSTRAINT DF_warehouse_purchase_list_status DEFAULT 'pending_storekeeper' WITH VALUES`,
+		`IF COL_LENGTH('dbo.warehouse_purchase_list','storekeeper_name') IS NULL ALTER TABLE dbo.warehouse_purchase_list ADD storekeeper_name NVARCHAR(255) NULL`,
+		`IF COL_LENGTH('dbo.warehouse_purchase_list','storekeeper_date') IS NULL ALTER TABLE dbo.warehouse_purchase_list ADD storekeeper_date NVARCHAR(10) NULL`,
+		`IF COL_LENGTH('dbo.warehouse_purchase_list','storekeeper_note') IS NULL ALTER TABLE dbo.warehouse_purchase_list ADD storekeeper_note NVARCHAR(500) NULL`,
+		`IF COL_LENGTH('dbo.warehouse_purchase_list','manager_name') IS NULL ALTER TABLE dbo.warehouse_purchase_list ADD manager_name NVARCHAR(255) NULL`,
+		`IF COL_LENGTH('dbo.warehouse_purchase_list','manager_date') IS NULL ALTER TABLE dbo.warehouse_purchase_list ADD manager_date NVARCHAR(10) NULL`,
+		`IF COL_LENGTH('dbo.warehouse_purchase_list','manager_note') IS NULL ALTER TABLE dbo.warehouse_purchase_list ADD manager_note NVARCHAR(500) NULL`,
 		`IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_warehouse_purchase_list_date' AND object_id=OBJECT_ID('dbo.warehouse_purchase_list'))
 		CREATE INDEX IX_warehouse_purchase_list_date ON dbo.warehouse_purchase_list(purchase_date DESC, id DESC)`,
 	}
@@ -103,85 +117,72 @@ func ensurePurchaseListSchema(db *sql.DB) error {
 
 func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	db, s, err := h.database(r)
-	if err != nil {
-		http.Error(w, "برای ادامه وارد سامانه شوید.", http.StatusUnauthorized)
-		return
-	}
+	if err != nil { http.Error(w, "برای ادامه وارد سامانه شوید.", http.StatusUnauthorized); return }
 	canView := hasWarehousePermission(s, "warehouse.request_create") || hasWarehousePermission(s, "warehouse.review") || hasWarehousePermission(s, "warehouse.storekeeper_review") || hasWarehousePermission(s, "warehouse.manager_decision")
-	if !canView {
-		http.Error(w, "شما مجوز دسترسی به فهرست خرید انبار را ندارید.", http.StatusForbidden)
-		return
-	}
-	if err := ensurePurchaseListSchema(db); err != nil {
-		log.Printf("warehouse purchase list schema initialization failed: %v", err)
-		http.Error(w, "ساختار فهرست خرید آماده نیست.", http.StatusInternalServerError)
-		return
-	}
-
+	if !canView { http.Error(w, "شما مجوز دسترسی به فهرست خرید انبار را ندارید.", http.StatusForbidden); return }
+	if err := ensurePurchaseListSchema(db); err != nil { log.Printf("warehouse purchase list schema initialization failed: %v", err); http.Error(w, "ساختار فهرست خرید آماده نیست.", http.StatusInternalServerError); return }
 	switch r.Method {
 	case http.MethodGet:
-		rows, err := db.QueryContext(r.Context(), `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date
+		rows, err := db.QueryContext(r.Context(), `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date,
+			ISNULL(status,'pending_storekeeper'),ISNULL(storekeeper_name,''),ISNULL(storekeeper_date,''),ISNULL(storekeeper_note,''),
+			ISNULL(manager_name,''),ISNULL(manager_date,''),ISNULL(manager_note,'')
 			FROM dbo.warehouse_purchase_list ORDER BY id DESC`)
-		if err != nil {
-			log.Printf("warehouse purchase list load failed: %v", err)
-			http.Error(w, "بارگذاری فهرست خرید انجام نشد.", http.StatusInternalServerError)
-			return
-		}
+		if err != nil { log.Printf("warehouse purchase list load failed: %v", err); http.Error(w, "بارگذاری فهرست خرید انجام نشد.", 500); return }
 		defer rows.Close()
 		items := make([]PurchaseListItem, 0)
 		for rows.Next() {
 			var item PurchaseListItem
-			if err := rows.Scan(&item.ID, &item.ItemName, &item.Quantity, &item.ConsumptionLocation, &item.RegisteredBy, &item.Date); err != nil {
-				http.Error(w, "خواندن اطلاعات فهرست خرید انجام نشد.", http.StatusInternalServerError)
-				return
-			}
-			items = append(items, item)
+			var status string
+			if err := rows.Scan(&item.ID,&item.ItemName,&item.Quantity,&item.ConsumptionLocation,&item.RegisteredBy,&item.Date,&status,&item.StorekeeperName,&item.StorekeeperDate,&item.StorekeeperNote,&item.ManagerName,&item.ManagerDate,&item.ManagerNote); err != nil { http.Error(w, "خواندن اطلاعات فهرست خرید انجام نشد.", 500); return }
+			item.Status = status
+			items = append(items,item)
 		}
-		if err := rows.Err(); err != nil {
-			http.Error(w, "خواندن اطلاعات فهرست خرید انجام نشد.", http.StatusInternalServerError)
-			return
-		}
+		if err := rows.Err(); err != nil { http.Error(w, "خواندن اطلاعات فهرست خرید انجام نشد.", 500); return }
 		web.Render(w, "warehouse_purchase_list.html", map[string]any{
-			"PageTitle": "لیست خریدها",
-			"CSRFToken": s.CSRFToken,
-			"Today":     jalali.TodayString(),
-			"Items":     items,
-			"CanCreate": hasWarehouseWritePermission(s, "warehouse.request_create"),
-			"Created":   r.URL.Query().Get("created") == "1",
+			"PageTitle":"لیست خریدها","CSRFToken":s.CSRFToken,"Today":jalali.TodayString(),"Items":items,
+			"CanCreate":hasWarehouseWritePermission(s,"warehouse.request_create"),
+			"CanStorekeeper":hasWarehouseWritePermission(s,"warehouse.storekeeper_review") || hasWarehouseWritePermission(s,"warehouse.review"),
+			"CanManager":hasWarehouseWritePermission(s,"warehouse.manager_decision"), "IsAdmin":s.Role=="admin",
+			"Created":r.URL.Query().Get("created")=="1","Updated":r.URL.Query().Get("updated")=="1",
 		})
 	case http.MethodPost:
-		if !hasWarehouseWritePermission(s, "warehouse.request_create") {
-			http.Error(w, "شما مجوز ثبت در فهرست خرید را ندارید.", http.StatusForbidden)
-			return
+		if err := r.ParseForm(); err != nil { http.Error(w,"اطلاعات ارسالی معتبر نیست.",400); return }
+		action := strings.TrimSpace(r.FormValue("action"))
+		switch action {
+		case "create":
+			if !hasWarehouseWritePermission(s,"warehouse.request_create") { http.Error(w,"مجوز ثبت ندارید.",403); return }
+			name:=strings.TrimSpace(r.FormValue("item_name")); location:=strings.TrimSpace(r.FormValue("consumption_location"))
+			qty, parseErr:=strconv.ParseFloat(normalizeQuantityDigits(strings.TrimSpace(r.FormValue("quantity"))),64)
+			if name=="" || location=="" || len([]rune(name))>500 || len([]rune(location))>500 || parseErr!=nil || qty<=0 || qty>1000000000 || math.IsNaN(qty) || math.IsInf(qty,0) { http.Error(w,"نام کالا، تعداد مثبت و محل مصرف معتبر الزامی است.",400); return }
+			by:=strings.TrimSpace(s.FullName); if by=="" { by=s.Username }
+			if _,err:=db.ExecContext(r.Context(),`INSERT INTO dbo.warehouse_purchase_list(item_name,quantity,consumption_location,registered_by,purchase_date,status) VALUES(@p1,@p2,@p3,@p4,@p5,'pending_storekeeper')`,name,qty,location,by,jalali.TodayString()); err!=nil { log.Printf("purchase list insert failed: %v",err); http.Error(w,"ثبت کالا انجام نشد.",500); return }
+			http.Redirect(w,r,"/inventory/purchase-list?created=1",http.StatusSeeOther); return
+		case "edit":
+			if s.Role!="admin" { http.Error(w,"ویرایش فهرست خرید فقط برای مدیر اصلی مجاز است.",403); return }
+			id,e:=strconv.ParseInt(r.FormValue("id"),10,64); name:=strings.TrimSpace(r.FormValue("item_name")); location:=strings.TrimSpace(r.FormValue("consumption_location"))
+			qty,e2:=strconv.ParseFloat(normalizeQuantityDigits(strings.TrimSpace(r.FormValue("quantity"))),64)
+			if e!=nil || id<=0 || e2!=nil || name=="" || location=="" || len([]rune(name))>500 || len([]rune(location))>500 || qty<=0 || qty>1000000000 || math.IsNaN(qty) || math.IsInf(qty,0) { http.Error(w,"اطلاعات ویرایش معتبر نیست.",400); return }
+			res,e:=db.ExecContext(r.Context(),`UPDATE dbo.warehouse_purchase_list SET item_name=@p1,quantity=@p2,consumption_location=@p3 WHERE id=@p4`,name,qty,location,id)
+			if e!=nil { http.Error(w,"ویرایش انجام نشد.",500); return }; n,_:=res.RowsAffected(); if n!=1 { http.Error(w,"ردیف پیدا نشد.",404); return }
+			http.Redirect(w,r,"/inventory/purchase-list?updated=1",http.StatusSeeOther); return
+		case "storekeeper":
+			if !(hasWarehouseWritePermission(s,"warehouse.storekeeper_review") || hasWarehouseWritePermission(s,"warehouse.review")) { http.Error(w,"مجوز بررسی انباردار ندارید.",403); return }
+			id,e:=strconv.ParseInt(r.FormValue("id"),10,64); decision:=strings.TrimSpace(r.FormValue("decision")); note:=strings.TrimSpace(r.FormValue("note"))
+			if e!=nil || id<=0 || (decision!="approved" && decision!="rejected") || (decision=="rejected" && note=="") || len([]rune(note))>500 { http.Error(w,"تصمیم نامعتبر است؛ علت رد الزامی است.",400); return }
+			by:=strings.TrimSpace(s.FullName); if by=="" { by=s.Username }; status:="storekeeper_approved"; if decision=="rejected" { status="storekeeper_rejected" }
+			res,e:=db.ExecContext(r.Context(),`UPDATE dbo.warehouse_purchase_list SET status=@p1,storekeeper_name=@p2,storekeeper_date=@p3,storekeeper_note=@p4 WHERE id=@p5 AND ISNULL(status,'pending_storekeeper')='pending_storekeeper'`,status,by,jalali.TodayString(),note,id)
+			if e!=nil { http.Error(w,"ثبت بررسی انباردار انجام نشد.",500); return }; n,_:=res.RowsAffected(); if n!=1 { http.Error(w,"این ردیف قبلاً بررسی شده است.",409); return }
+			http.Redirect(w,r,"/inventory/purchase-list",303); return
+		case "manager":
+			if !hasWarehouseWritePermission(s,"warehouse.manager_decision") { http.Error(w,"مجوز تصمیم نهایی ندارید.",403); return }
+			id,e:=strconv.ParseInt(r.FormValue("id"),10,64); decision:=strings.TrimSpace(r.FormValue("decision")); note:=strings.TrimSpace(r.FormValue("note"))
+			if e!=nil || id<=0 || (decision!="approved" && decision!="rejected") || (decision=="rejected" && note=="") || len([]rune(note))>500 { http.Error(w,"تصمیم نامعتبر است؛ علت رد الزامی است.",400); return }
+			by:=strings.TrimSpace(s.FullName); if by=="" { by=s.Username }; status:="manager_approved"; if decision=="rejected" { status="manager_rejected" }
+			res,e:=db.ExecContext(r.Context(),`UPDATE dbo.warehouse_purchase_list SET status=@p1,manager_name=@p2,manager_date=@p3,manager_note=@p4 WHERE id=@p5 AND status='storekeeper_approved'`,status,by,jalali.TodayString(),note,id)
+			if e!=nil { http.Error(w,"ثبت تصمیم مدیر انجام نشد.",500); return }; n,_:=res.RowsAffected(); if n!=1 { http.Error(w,"این ردیف هنوز تأیید انباردار نشده یا قبلاً تعیین تکلیف شده است.",409); return }
+			http.Redirect(w,r,"/inventory/purchase-list",303); return
+		default: http.Error(w,"عملیات نامعتبر است.",400); return
 		}
-		if err := r.ParseForm(); err != nil {
-			http.Error(w, "اطلاعات ثبت معتبر نیست.", http.StatusBadRequest)
-			return
-		}
-		name := strings.TrimSpace(r.FormValue("item_name"))
-		location := strings.TrimSpace(r.FormValue("consumption_location"))
-		qty, err := strconv.ParseFloat(normalizeQuantityDigits(strings.TrimSpace(r.FormValue("quantity"))), 64)
-		if name == "" || location == "" || len([]rune(name)) > 500 || len([]rune(location)) > 500 ||
-			err != nil || qty <= 0 || qty > 1000000000 || math.IsNaN(qty) || math.IsInf(qty, 0) {
-			http.Error(w, "نام کالا، تعداد مثبت و محل مصرف معتبر الزامی است.", http.StatusBadRequest)
-			return
-		}
-		registeredBy := strings.TrimSpace(s.FullName)
-		if registeredBy == "" {
-			registeredBy = s.Username
-		}
-		// Ignore client-supplied date and registrant values; both are assigned
-		// from trusted server time and the authenticated session.
-		date := jalali.TodayString()
-		if _, err := db.ExecContext(r.Context(), `INSERT INTO dbo.warehouse_purchase_list
-			(item_name,quantity,consumption_location,registered_by,purchase_date)
-			VALUES (@p1,@p2,@p3,@p4,@p5)`, name, qty, location, registeredBy, date); err != nil {
-			log.Printf("warehouse purchase list insert failed: %v", err)
-			http.Error(w, "ثبت کالا در فهرست خرید انجام نشد.", http.StatusInternalServerError)
-			return
-		}
-		http.Redirect(w, r, "/inventory/purchase-list?created=1", http.StatusSeeOther)
-	default:
-		http.Error(w, "روش ارسال درخواست مجاز نیست.", http.StatusMethodNotAllowed)
+	default: http.Error(w,"روش ارسال درخواست مجاز نیست.",http.StatusMethodNotAllowed)
 	}
 }
