@@ -133,10 +133,25 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		rows, err := db.QueryContext(r.Context(), `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date,
-			ISNULL(status,'pending_storekeeper'),ISNULL(storekeeper_name,''),ISNULL(storekeeper_date,''),ISNULL(storekeeper_note,''),
-			ISNULL(manager_name,''),ISNULL(manager_date,''),ISNULL(manager_note,'')
-			FROM dbo.warehouse_purchase_list ORDER BY id DESC`)
+		search := strings.TrimSpace(r.URL.Query().Get("q"))
+		today := jalali.TodayString()
+		var rows *sql.Rows
+		if search == "" {
+			rows, err = db.QueryContext(r.Context(), `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date,
+				ISNULL(status,'pending_storekeeper'),ISNULL(storekeeper_name,''),ISNULL(storekeeper_date,''),ISNULL(storekeeper_note,''),
+				ISNULL(manager_name,''),ISNULL(manager_date,''),ISNULL(manager_note,'')
+				FROM dbo.warehouse_purchase_list WHERE purchase_date=@p1 ORDER BY id DESC`, today)
+		} else {
+			pattern := "%" + search + "%"
+			rows, err = db.QueryContext(r.Context(), `SELECT id,item_name,quantity,consumption_location,registered_by,purchase_date,
+				ISNULL(status,'pending_storekeeper'),ISNULL(storekeeper_name,''),ISNULL(storekeeper_date,''),ISNULL(storekeeper_note,''),
+				ISNULL(manager_name,''),ISNULL(manager_date,''),ISNULL(manager_note,'')
+				FROM dbo.warehouse_purchase_list
+				WHERE item_name LIKE @p1 OR consumption_location LIKE @p1 OR registered_by LIKE @p1
+				OR purchase_date LIKE @p1 OR ISNULL(status,'') LIKE @p1 OR ISNULL(storekeeper_name,'') LIKE @p1
+				OR ISNULL(storekeeper_note,'') LIKE @p1 OR ISNULL(manager_name,'') LIKE @p1 OR ISNULL(manager_note,'') LIKE @p1
+				ORDER BY purchase_date DESC,id DESC`, pattern)
+		}
 		if err != nil {
 			log.Printf("warehouse purchase list load failed: %v", err)
 			http.Error(w, "بارگذاری فهرست خرید انجام نشد.", 500)
@@ -163,7 +178,7 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"CanCreate":      hasWarehouseWritePermission(s, "warehouse.request_create"),
 			"CanStorekeeper": hasWarehouseWritePermission(s, "warehouse.storekeeper_review") || hasWarehouseWritePermission(s, "warehouse.review"),
 			"CanManager":     hasWarehouseWritePermission(s, "warehouse.manager_decision"), "IsAdmin": s.Role == "admin",
-			"Created": r.URL.Query().Get("created") == "1", "Updated": r.URL.Query().Get("updated") == "1",
+			"Created": r.URL.Query().Get("created") == "1", "Updated": r.URL.Query().Get("updated") == "1", "Search": search, "IsSearching": search != "",
 		})
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
