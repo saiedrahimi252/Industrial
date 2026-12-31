@@ -276,13 +276,14 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "برای ادامه وارد سامانه شوید.", http.StatusUnauthorized)
 		return
 	}
-	canRequest := allowed(s, "warehouse.request_create")
+	canRequestView := warehouseHasPermission(s, "warehouse.request_create")
+	canRequest := warehouseCanAct(s, "warehouse.request_create")
 	canStorekeeperView := warehouseHasPermission(s, "warehouse.storekeeper_review")
 	canStorekeeperReview := warehouseCanAct(s, "warehouse.storekeeper_review")
 	canManagerView := warehouseHasPermission(s, "warehouse.manager_decision")
 	canManagerDecision := warehouseCanAct(s, "warehouse.manager_decision")
 	canReview := canStorekeeperView || canManagerView
-	if !canRequest && !canReview {
+	if !canRequestView && !canReview {
 		http.Error(w, "شما مجوز دسترسی به درخواست کالا از انبار را ندارید.", http.StatusForbidden)
 		return
 	}
@@ -504,7 +505,7 @@ func (h WarehouseRequestHandler) searchCatalog(w http.ResponseWriter, r *http.Re
 		return
 	}
 	db, s, err := h.database(r)
-	if err != nil || !allowed(s, "warehouse.request_create") {
+	if err != nil || !warehouseCanAct(s, "warehouse.request_create") {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
