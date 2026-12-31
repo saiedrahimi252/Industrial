@@ -737,6 +737,9 @@ func (h WarehouseRequestHandler) DeleteItem(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		status := warehouseRequestStatus(pending, available, unavailable, totalIssued, totalRequested)
+		if requestStatus == "in_review" {
+			status = "in_review"
+		}
 		if _, err := tx.ExecContext(r.Context(), `UPDATE dbo.warehouse_requests SET status=@p1 WHERE id=@p2`, status, requestID); err != nil {
 			http.Error(w, "به‌روزرسانی وضعیت درخواست انجام نشد.", http.StatusInternalServerError)
 			return
