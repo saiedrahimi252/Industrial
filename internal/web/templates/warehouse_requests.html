@@ -116,7 +116,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;bor
 <td class="request-status-cell">
 {{if eq .Status "deleted"}}<span class="status deleted">همه اقلام حذف شده‌اند</span>
 {{else if or (eq .Status "pending_storekeeper") (eq .Status "pending") (eq .Status "partially_reviewed")}}<span class="status pending">در انتظار تأیید انباردار</span>
-{{else if eq .Status "in_review"}}<span class="status pending">در حال بررسی مدیر</span>
+{{else if eq .Status "in_review"}}<span class="status pending">در حال بررسی</span>
 {{else if eq .Status "manager_approved"}}<span class="status fulfilled">تأیید نهایی مدیر</span>{{if .ManagerNote}}<div class="muted">{{.ManagerNote}}</div>{{end}}
 {{else if eq .Status "manager_rejected"}}<span class="status unavailable">رد شده توسط مدیر</span>{{if .ManagerNote}}<div class="muted">علت رد: {{.ManagerNote}}</div>{{end}}
 {{else if eq .Status "fulfilled"}}<span class="status fulfilled">تحویل کامل</span>
