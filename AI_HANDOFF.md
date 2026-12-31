@@ -996,3 +996,8 @@ Fixed the request-edit POST validation so a request can be continued when its ex
 - Filters combine with AND. With no filters, only today's records are shown. Removed reviewer/manager names and decision notes from search.
 - No schema or stock changes; no automatic refresh/polling.
 - Validation and production deployment have not been performed.
+
+
+## 2026-12-31 — Purchase list date validation follow-up (Industrial 1.17.66)
+- Validate Jalali date filter format and reject reversed date ranges. Version/changelog included in same commit as source.
+- CI and production verification pending.

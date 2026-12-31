@@ -64,6 +64,12 @@ func hasWarehouseWritePermission(s *auth.Session, permission string) bool {
 	return mode == "" || mode == "write"
 }
 
+func validPurchaseListDate(value string) bool {
+ if len(value) != 10 || value[4] != '/' || value[7] != '/' { return false }
+ for i, r := range value { if i == 4 || i == 7 { continue }; if r < '0' || r > '9' { return false } }
+ return true
+}
+
 func normalizeQuantityDigits(value string) string {
 	return strings.NewReplacer(
 		"۰", "0", "۱", "1", "۲", "2", "۳", "3", "۴", "4",
@@ -139,6 +145,14 @@ func (h PurchaseListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
 		fromDate := strings.TrimSpace(normalizeQuantityDigits(r.URL.Query().Get("from_date")))
 		toDate := strings.TrimSpace(normalizeQuantityDigits(r.URL.Query().Get("to_date")))
+		if (fromDate != "" && !validPurchaseListDate(fromDate)) || (toDate != "" && !validPurchaseListDate(toDate)) {
+			http.Error(w, "فرمت تاریخ باید به شکل 1405/10/01 باشد.", http.StatusBadRequest)
+			return
+		}
+		if fromDate != "" && toDate != "" && fromDate > toDate {
+			http.Error(w, "تاریخ شروع بازه نباید بعد از تاریخ پایان باشد.", http.StatusBadRequest)
+			return
+		}
 		filtered := name != "" || location != "" || requester != "" || statusFilter != "" || fromDate != "" || toDate != ""
 		where := make([]string, 0, 8)
 		args := make([]any, 0, 8)
