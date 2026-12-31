@@ -65,9 +65,18 @@ func hasWarehouseWritePermission(s *auth.Session, permission string) bool {
 }
 
 func validPurchaseListDate(value string) bool {
- if len(value) != 10 || value[4] != '/' || value[7] != '/' { return false }
- for i, r := range value { if i == 4 || i == 7 { continue }; if r < '0' || r > '9' { return false } }
- return true
+	if len(value) != 10 || value[4] != '/' || value[7] != '/' {
+		return false
+	}
+	for i, r := range value {
+		if i == 4 || i == 7 {
+			continue
+		}
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func normalizeQuantityDigits(value string) string {
