@@ -30,7 +30,7 @@ func (h WarehouseRequestHandler) ManagerDecision(w http.ResponseWriter, r *http.
 		return
 	}
 	db, s, err := h.database(r)
-	if err != nil || !warehouseHasPermission(s, "warehouse.manager_decision") {
+	if err != nil || !warehouseCanAct(s, "warehouse.manager_decision") {
 		http.Error(w, "شما مجوز تصمیم نهایی درخواست‌های انبار را ندارید.", http.StatusForbidden)
 		return
 	}
