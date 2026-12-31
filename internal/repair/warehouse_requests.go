@@ -268,6 +268,11 @@ func (h WarehouseRequestHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "ساختار اطلاعات درخواست انبار آماده نیست.", http.StatusInternalServerError)
 		return
 	}
+	if err := ensureWarehouseManagerDecisionSchema(db); err != nil {
+		log.Printf("warehouse manager schema initialization failed: %v", err)
+		http.Error(w, "ساختار تصمیم نهایی درخواست انبار آماده نیست.", http.StatusInternalServerError)
+		return
+	}
 	if r.Method == http.MethodPost {
 		if !canRequest {
 			http.Error(w, "شما مجوز ثبت درخواست کالا را ندارید.", http.StatusForbidden)
